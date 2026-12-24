@@ -262,4 +262,7 @@ abstract class SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1") abstract suspend fun get(): Settings?
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun insertIfMissing(settings: Settings)
     @Update abstract suspend fun update(settings: Settings)
+
+    /** Does nothing once there is a key. */
+    @Query("UPDATE settings SET calendarKey = :key WHERE id = 1 AND calendarKey = ''") abstract suspend fun setCalendarKey(key: String)
 }

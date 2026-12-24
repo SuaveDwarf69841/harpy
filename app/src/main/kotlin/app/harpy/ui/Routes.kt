@@ -28,6 +28,7 @@ object Routes {
     const val PACKAGES = "packages"
     const val EXPENSES = "expenses"
     const val TRIPS = "trips"
+    const val PHONE_CALENDAR = "phoneCalendar"
     const val EQUIPMENT = "equipment"
 
     fun booking(id: Long) = "booking/$id"

@@ -36,10 +36,10 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
-/** [id] 0 is a new song. */
+/** [id] 0 is a new song, which can start with a [title]. */
 @Composable
-fun HarpyScope.EditSongScreen(id: Long, bookingId: Long? = null) {
-    val saved = if (id == 0L) Song() else data.song(id) ?: return
+fun HarpyScope.EditSongScreen(id: Long, bookingId: Long? = null, title: String? = null) {
+    val saved = if (id == 0L) Song(title = title.orEmpty()) else data.song(id) ?: return
     val original by rememberDraft { saved }
     var draft by rememberDraft { saved }
     var ownTag by rememberSaveable { mutableStateOf("") }

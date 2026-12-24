@@ -49,6 +49,11 @@ fun List<Song>.search(text: String, tags: Collection<String> = emptyList()): Lis
     }
 }
 
+/** What was typed in a search box, as a title. Nobody bothers with capitals when searching. */
+fun String.asTitle(): String = trim().split(Regex("\\s+")).joinToString(" ").let { words ->
+    if (words != words.lowercase()) words else words.split(" ").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
+}
+
 /** Songs with this exact title, ignoring case and accents. There can be two, such as Schubert's and Gounod's Ave Maria. */
 fun List<Song>.titled(title: String): List<Song> = title.searchable().let { wanted -> filter { it.title.searchable() == wanted } }
 

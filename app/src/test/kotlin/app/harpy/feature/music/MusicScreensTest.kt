@@ -45,6 +45,21 @@ class MusicScreensTest {
         compose.onNodeWithText("4 songs").assertIsDisplayed()
     }
 
+    @Test fun aSongThatIsntThereCanBeAddedFromTheSearch() {
+        compose.openHarpy(Routes.MUSIC)
+        val search = "Search songs, composers, moods"
+        compose.onNodeWithText(search).performTextInput("clair de lune ")
+        compose.onAllNodesWithText("Add “", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("clair de lune ").performTextReplacement("clair")
+        compose.onNodeWithText("Clair de Lune").assertIsDisplayed()
+        compose.onNodeWithText("Add “Clair”").assertIsDisplayed()
+        compose.onNodeWithText("clair").performTextReplacement("river & sea? 50%")
+        compose.screenshot("music-add-searched")
+        compose.onNodeWithText("Add “River & Sea? 50%”").performClick()
+        compose.onNodeWithText("Add song").assertIsDisplayed()
+        compose.onNodeWithText("River & Sea? 50%").assertIsDisplayed()
+    }
+
     @Test fun dark() {
         compose.openHarpy(Routes.MUSIC, dark = true)
         compose.onNodeWithText("Romantic").performClick()

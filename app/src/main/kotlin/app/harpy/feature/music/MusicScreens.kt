@@ -71,7 +71,7 @@ private fun HarpyScope.Repertoire() {
         EmptyState("No songs yet", "Add the pieces you play, with the moods and occasions they suit, and find them here.", "Add song") { go(Routes.editSong()) }
         return
     }
-    SongBrowser(data.songs, bottom = 96.dp) { song ->
+    SongBrowser(data.songs, bottom = 96.dp, onAdd = { go(Routes.editSong(title = it)) }) { song ->
         ListRow(
             song.title, detail = listOf(song.composer, song.tagList.joinToString(", ")).filter { it.isNotBlank() }.joinToString("\n"),
             trailing = if (song.minutes > 0) song.minutes.asDuration() else "",

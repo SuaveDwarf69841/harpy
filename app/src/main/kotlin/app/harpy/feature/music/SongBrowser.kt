@@ -44,10 +44,11 @@ import app.harpy.ui.sideMargin
 
 /**
  * A list of songs with a search box and mood and occasion filters. Used by the repertoire and the
- * song picker. [bottom] is the space left to scroll past a floating button.
+ * song picker. [bottom] is the space left to scroll past a floating button. [onAdd] starts a new
+ * song with the title that was searched for.
  */
 @Composable
-fun SongBrowser(songs: List<Song>, bottom: Dp, row: @Composable (Song) -> Unit) {
+fun SongBrowser(songs: List<Song>, bottom: Dp, onAdd: (String) -> Unit, row: @Composable (Song) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var chosen by rememberDraft { emptyList<String>() }
     val inUse = songs.tagsInUse()
@@ -80,8 +81,11 @@ fun SongBrowser(songs: List<Song>, bottom: Dp, row: @Composable (Song) -> Unit) 
                     if (tags.isNotEmpty()) TextButton(onClick = { chosen = emptyList() }) { Text("Clear filters") }
                 }
             }
-            if (found.isEmpty()) item(key = "none") { EmptyState("No songs match", "Try fewer filters or a different word.") }
+            val title = text.asTitle().takeIf { it.isNotEmpty() && songs.titled(it).isEmpty() }
+            val add = title?.let { "Add “$it”" }
+            if (found.isEmpty()) item(key = "none") { EmptyState("No songs match", "Try fewer filters or a different word.", add) { title?.let(onAdd) } }
             items(found, key = { it.id }) { row(it) }
+            if (found.isNotEmpty() && add != null) item(key = "add") { TextButton(onClick = { onAdd(title) }) { Text(add) } }
         }
     }
 }

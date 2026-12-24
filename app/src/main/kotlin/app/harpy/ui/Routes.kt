@@ -84,7 +84,7 @@ object Routes {
     fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     /** A new song goes straight onto the set list of [bookingId], when there is one. */
-    fun editSong(id: Long = 0, bookingId: Long? = null) = "editSong/$id" + query("booking" to bookingId)
+    fun editSong(id: Long = 0, bookingId: Long? = null, title: String? = null) = "editSong/$id" + query("booking" to bookingId, "title" to title?.let(Uri::encode))
     fun song(id: Long) = "song/$id"
     fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"

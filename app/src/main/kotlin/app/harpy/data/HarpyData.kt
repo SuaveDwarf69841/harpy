@@ -4,6 +4,9 @@ package app.harpy.data
  * Every record in the app at one moment. Screens and calculations read from this.
  * A solo business has a few thousand rows at most, so holding them in memory is cheap and keeps
  * the calculations plain functions that are easy to test.
+ *
+ * Everything on a screen is worked out again after every change, so look a record up with the
+ * functions below. Searching a whole list for each record of another takes seconds after a few years.
  */
 data class HarpyData(
     val clients: List<Client> = emptyList(),
@@ -41,32 +44,46 @@ data class HarpyData(
     private val bookingsById by lazy { bookings.associateBy { it.id } }
     private val invoicesById by lazy { invoices.associateBy { it.id } }
     private val linesByInvoice by lazy { invoiceLines.groupBy { it.invoiceId } }
-    private val covered by lazy { invoiceBookings.toSet() }
     private val paymentsByInvoice by lazy { payments.groupBy { it.invoiceId } }
+    private val songsById by lazy { songs.associateBy { it.id } }
+    private val studentsById by lazy { students.associateBy { it.id } }
+    private val invoicesByBooking by lazy { invoices.groupBy { it.bookingId } }
+    private val packingByBooking by lazy { packing.groupBy { it.bookingId } }
+    private val setListByBooking by lazy { setListItems.groupBy { it.bookingId } }
+    private val notesByStudent by lazy { lessonNotes.groupBy { it.studentId } }
+    private val sheetsBySong by lazy { sheets.groupBy { it.songId } }
+    private val contractsByBooking by lazy { contracts.groupBy { it.bookingId } }
+    private val bookingsByInvoice by lazy {
+        invoiceBookings.groupBy({ it.invoiceId }) { booking(it.bookingId) }
+            .mapValues { (_, bookings) -> bookings.filterNotNull().sortedWith(compareBy({ it.date }, { it.startMinute })) }
+    }
+    private val coveringByBooking by lazy {
+        val covered = invoiceBookings.groupBy({ it.invoiceId }) { it.bookingId }
+        invoices.flatMap { invoice -> (covered[invoice.id].orEmpty() + listOfNotNull(invoice.bookingId)).distinct().map { it to invoice } }.groupBy({ it.first }) { it.second }
+    }
 
     fun client(id: Long?): Client? = clientsById[id]
     fun booking(id: Long?): Booking? = bookingsById[id]
     fun invoice(id: Long?): Invoice? = invoicesById[id]
-    fun song(id: Long?): Song? = songs.firstOrNull { it.id == id }
+    fun song(id: Long?): Song? = songsById[id]
     fun linesOf(invoiceId: Long): List<InvoiceLine> = linesByInvoice[invoiceId].orEmpty()
     fun paymentsOf(invoiceId: Long): List<Payment> = paymentsByInvoice[invoiceId].orEmpty()
-    fun invoicesFor(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId }
+    fun invoicesFor(bookingId: Long): List<Invoice> = invoicesByBooking[bookingId].orEmpty()
     /** Every invoice or quote that charges for this booking, alone or among others. */
-    fun invoicesCovering(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId || InvoiceBooking(it.id, bookingId) in covered }
+    fun invoicesCovering(bookingId: Long): List<Invoice> = coveringByBooking[bookingId].orEmpty()
 
     /** The bookings that an invoice for several of them charges for, in date order. */
-    fun bookingsOn(invoiceId: Long): List<Booking> =
-        invoiceBookings.filter { it.invoiceId == invoiceId }.mapNotNull { booking(it.bookingId) }.sortedWith(compareBy({ it.date }, { it.startMinute }))
+    fun bookingsOn(invoiceId: Long): List<Booking> = bookingsByInvoice[invoiceId].orEmpty()
 
-    fun packingFor(bookingId: Long): List<PackingItem> = packing.filter { it.bookingId == bookingId }
-    fun setListFor(bookingId: Long): List<SetListItem> = setListItems.filter { it.bookingId == bookingId }
+    fun packingFor(bookingId: Long): List<PackingItem> = packingByBooking[bookingId].orEmpty()
+    fun setListFor(bookingId: Long): List<SetListItem> = setListByBooking[bookingId].orEmpty()
 
-    fun student(id: Long?): Student? = students.firstOrNull { it.id == id }
+    fun student(id: Long?): Student? = studentsById[id]
     fun studentsOf(clientId: Long): List<Student> = students.filter { it.clientId == clientId }
-    fun notesFor(studentId: Long): List<LessonNote> = lessonNotes.filter { it.studentId == studentId }
-    fun sheetsFor(songId: Long): List<Sheet> = sheets.filter { it.songId == songId }
+    fun notesFor(studentId: Long): List<LessonNote> = notesByStudent[studentId].orEmpty()
+    fun sheetsFor(songId: Long): List<Sheet> = sheetsBySong[songId].orEmpty()
     fun contract(id: Long?): Contract? = contracts.firstOrNull { it.id == id }
-    fun contractsFor(bookingId: Long): List<Contract> = contracts.filter { it.bookingId == bookingId }
+    fun contractsFor(bookingId: Long): List<Contract> = contractsByBooking[bookingId].orEmpty()
     fun equipment(id: Long?): Equipment? = equipment.firstOrNull { it.id == id }
 
     /** The harps still owned, by name. */

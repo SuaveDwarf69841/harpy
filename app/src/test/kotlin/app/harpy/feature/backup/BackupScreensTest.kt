@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
 import app.harpy.HarpyViewModel
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -268,11 +270,16 @@ class BackupScreensTest {
         backUp()
         runBlocking(Dispatchers.IO) { app.db.clearAllTables() }
         File(app.filesDir, "receipts").deleteRecursively()
+        val bars = compose.activity.window.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars.isAppearanceLightStatusBars = true
         open(Routes.WELCOME)
         waitFor("Welcome to Harpy")
+        assertFalse("the clock is pale on green", bars.isAppearanceLightStatusBars)
         press("Restore from a backup")
+        assertTrue("and dark again on a light screen", bars.isAppearanceLightStatusBars)
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("Welcome to Harpy")
+        assertFalse(bars.isAppearanceLightStatusBars)
         press("Restore from a backup")
         press("Choose backup file")
         pick(uri)

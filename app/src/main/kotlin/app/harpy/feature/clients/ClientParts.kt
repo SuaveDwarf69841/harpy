@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import app.harpy.data.Client
 import app.harpy.data.Invoice
 import app.harpy.domain.InvoiceState
@@ -102,6 +103,9 @@ fun HarpyScope.ClientBasics(client: Client, onChange: (Client) -> Unit, nameErro
 @Composable
 fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, onDismiss: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
+    // Its own width, for the reason given in FormDialog.
+    modifier = Modifier.padding(horizontal = 24.dp),
+    properties = DialogProperties(usePlatformDefaultWidth = false),
     title = { Text("Choose a client") },
     text = { ClientPickerList(clients, onPick, onNew) },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

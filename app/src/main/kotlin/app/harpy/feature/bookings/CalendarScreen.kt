@@ -92,7 +92,7 @@ fun HarpyScope.CalendarScreen() {
         floatingAction = {
             ExtendedFloatingActionButton(
                 onClick = { go(Routes.editBooking(date = if (view == CalendarView.MONTH) selected else null)) },
-                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add booking") },
+                icon = { Icon(Icons.Filled.Add, "Add booking") }, text = { Text("Add booking") },
             )
         },
     ) { padding ->

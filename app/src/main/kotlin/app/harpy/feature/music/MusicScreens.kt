@@ -46,7 +46,7 @@ fun HarpyScope.MusicScreen() {
         floatingAction = {
             if (tab == MusicTab.REPERTOIRE && data.songs.isNotEmpty()) {
                 ExtendedFloatingActionButton(
-                    text = { Text("Add song") }, icon = { Icon(Icons.Filled.Add, null) }, onClick = { go(Routes.editSong()) },
+                    text = { Text("Add song") }, icon = { Icon(Icons.Filled.Add, "Add song") }, onClick = { go(Routes.editSong()) },
                 )
             }
         },

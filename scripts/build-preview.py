@@ -5,7 +5,7 @@
     ./gradlew :app:testDebugUnitTest -Ppreview=dark --tests '*PreviewTourTest'
     python3 scripts/build-preview.py        # needs Pillow
 """
-import base64, io, json, re, shutil
+import base64, io, json, shutil
 from pathlib import Path
 from PIL import Image
 
@@ -30,11 +30,6 @@ for theme in ("light", "dark"):
     # One file of pictures per theme, a line each, so there is little to publish.
     lines = ",\n".join(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in pictures.items())
     (out / f"{theme}.js").write_text(f"window.{theme}={{\n{lines}\n}};\n")
-# A screen still on the ComingSoon stand-in says so in the list of screens.
-unbuilt = set()
-for source in (root / "app/src/main/kotlin/app/harpy/feature").rglob("*.kt"):
-    for name in re.findall(r"fun HarpyScope\.(\w+)Screen\([^)]*\) = ComingSoon", source.read_text()):
-        unbuilt.add(name[0].lower() + name[1:])
 page = (root / "scripts/preview.html").read_text()
-(out / "index.html").write_text(page.replace("/*SCREENS*/{}", json.dumps(screens).replace("</", "<\\/")).replace("/*UNBUILT*/[]", json.dumps(sorted(unbuilt))))
+(out / "index.html").write_text(page.replace("/*SCREENS*/{}", json.dumps(screens).replace("</", "<\\/")))
 print(len(screens), "screens,", sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1024, "KB")

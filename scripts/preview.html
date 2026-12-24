@@ -25,7 +25,6 @@ header button:disabled{opacity:.4;cursor:default}
 dialog{width:min(92vw,420px);max-height:80vh;border:0;border-radius:16px;padding:16px;background:light-dark(#fff,#19212a);color:light-dark(#17212b,#e1e7ed)}
 dialog::backdrop{background:rgba(5,15,25,.6)}dialog h2{font-size:21px;margin:0 0 8px}
 dialog button{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;background:none;padding:6px 0;border-top:1px solid light-dark(#dde3e9,#303c48)}
-dialog small{font-size:14px;color:light-dark(#4b5865,#b6c1cc)}
 @media(min-width:620px){#phone{flex:0 1 820px;width:393px;border-radius:34px;margin:6px 0 20px;box-shadow:0 0 0 9px #0b1016,0 0 0 10px #56616d}}
 </style></head><body>
 <header><h1>Harpy preview<small>Pictures with sample data</small></h1>
@@ -37,7 +36,6 @@ dialog small{font-size:14px;color:light-dark(#4b5865,#b6c1cc)}
 const S=/*SCREENS*/{};
 const W=411,TOP=64,$=i=>document.getElementById(i),phone=$('phone'),scroll=$('scroll');
 const names={home:'Home',calendar:'Calendar',money:'Money',music:'Music',tax:'Tax',settings:'Settings',clients:'Clients',packages:'Packages and prices',expenses:'Expenses',trips:'Trip log',booking:'Booking',editBooking:'Booking form',client:'Client',editClient:'Client form',invoice:'Quote or invoice',editInvoice:'Quote or invoice form',editSong:'Song form',setList:'Set list',packing:'Packing checklist',editExpense:'Expense form',editTrip:'Trip form'};
-const unbuilt=/*UNBUILT*/[];
 const kind=r=>r.split(/[/?]/)[0];
 let trail=['home'];
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
@@ -64,8 +62,7 @@ $('back').onclick=()=>open('back');
 phone.onclick=()=>{phone.classList.remove('hint');void phone.offsetWidth;phone.classList.add('hint')};
 const shown=new Set;
 for(const r of Object.keys(S)){const n=names[kind(r)]||r;if(shown.has(n))continue;shown.add(n);
-  const b=document.createElement('button');b.append(n);if(unbuilt.includes(kind(r))){const m=document.createElement('small');m.textContent='Not built yet';b.append(m)}
-  b.onclick=()=>{$('list').close();open(r)};$('names').append(b)}
+  const b=document.createElement('button');b.append(n);b.onclick=()=>{$('list').close();open(r)};$('names').append(b)}
 $('all').onclick=()=>$('list').showModal();
 $('list').onclick=e=>{if(e.target===$('list'))$('list').close()};
 const size=new ResizeObserver(()=>draw(true));size.observe(phone);

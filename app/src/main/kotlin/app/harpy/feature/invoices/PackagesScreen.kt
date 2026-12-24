@@ -39,7 +39,7 @@ fun HarpyScope.PackagesScreen() {
         "Price list", ::back,
         floatingAction = {
             if (data.packages.isNotEmpty()) {
-                ExtendedFloatingActionButton(text = { Text("Add package") }, icon = { Icon(Icons.Filled.Add, null) }, onClick = { editing = 0 })
+                ExtendedFloatingActionButton(text = { Text("Add package") }, icon = { Icon(Icons.Filled.Add, "Add package") }, onClick = { editing = 0 })
             }
         },
     ) { padding ->

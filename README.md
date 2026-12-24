@@ -8,6 +8,7 @@ An Android app for running a harpist's business: bookings, clients, quotes and i
 scripts/setup-android.sh                # Linux only, once
 ./gradlew :app:testDebugUnitTest        # tests; screenshots go to app/build/screenshots
 ./gradlew :app:assembleDebug            # app/build/outputs/apk/debug
+scripts/preview.sh                      # tests, then a tap-through web preview in build/preview-page
 ```
 
 If the Gradle download is cut off, run the command again. Kotlin, Jetpack Compose (Material 3) and Room; versions are in `gradle/libs.versions.toml`. Android 9 and later.
@@ -25,8 +26,6 @@ Everything is under `app/src/main/kotlin/app/harpy`.
 | `ui` | Theme, `Screen` frame, list rows, form fields, `Routes`, and `HarpyRoot`, which maps routes to screens |
 | `platform` | Sharing files, phone, email, maps, receipt photo storage |
 | `feature/*` | One folder per feature |
-
-`feature/home` and `feature/settings` are built. The other feature folders hold stub screens that show "Not built yet".
 
 ## How a screen works
 
@@ -48,21 +47,6 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
 - Changing a table after the first release needs a Room migration. Never add a destructive fallback.
-
-## Working on features in parallel
-
-One branch per feature, named `feature/<folder>`, from the latest `main`. Stay inside your own folder, your own DAO and your own tests, and add new files freely there. Keep the names and parameters of the screen functions and of `Reminders`.
-
-| Branch | Owns |
-| --- | --- |
-| `feature/bookings` | `feature/bookings`, `feature/clients`, `BookingDao`, `ClientDao` |
-| `feature/invoices` | `feature/invoices`, `InvoiceDao` |
-| `feature/music` | `feature/music`, `MusicDao` |
-| `feature/reminders` | `feature/reminders`, `PackingDao` |
-| `feature/expenses` | `feature/expenses`, `platform/Receipts.kt`, `ExpenseDao` |
-| `feature/tax` | `feature/tax`, `TaxDao` |
-
-Everything else is shared: tables, `domain`, `ui`, `platform`, the manifest, Gradle files, `SampleData.kt`, Home and Settings. The integrator looks after it. Small additions there are fine if they only add; ask before renaming, removing or changing a table.
 
 ## Tax facts used
 

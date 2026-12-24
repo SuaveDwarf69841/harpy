@@ -60,7 +60,7 @@ fun HarpyScope.ClientsScreen() {
     Screen(
         "Clients", ::back,
         floatingAction = {
-            ExtendedFloatingActionButton(onClick = { go(Routes.editClient()) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add client") })
+            ExtendedFloatingActionButton(onClick = { go(Routes.editClient()) }, icon = { Icon(Icons.Filled.Add, "Add client") }, text = { Text("Add client") })
         },
     ) { padding ->
         val shown = remember(data.clients, search) { data.clients.matching(search) }

@@ -151,7 +151,7 @@ private fun Link(label: String, modifier: Modifier, onClick: () -> Unit) {
 private fun HarpyScope.NewButton() {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        ExtendedFloatingActionButton(text = { Text("New") }, icon = { Icon(Icons.Filled.Add, null) }, onClick = { open = true })
+        ExtendedFloatingActionButton(text = { Text("New") }, icon = { Icon(Icons.Filled.Add, "New") }, onClick = { open = true })
         DropdownMenu(open, onDismissRequest = { open = false }) {
             DropdownMenuItem({ Text("Invoice", style = MaterialTheme.typography.bodyLarge) }, onClick = { open = false; go(Routes.editInvoice()) })
             DropdownMenuItem({ Text("Quote", style = MaterialTheme.typography.bodyLarge) }, onClick = { open = false; go(Routes.editInvoice(quote = true)) })

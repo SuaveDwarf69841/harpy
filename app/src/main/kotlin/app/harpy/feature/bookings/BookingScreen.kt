@@ -25,6 +25,7 @@ import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.platform.directionsTo
+import app.harpy.feature.music.setListSummary
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
@@ -72,15 +73,9 @@ fun HarpyScope.BookingScreen(id: Long) {
             }
 
             SectionTitle("Get ready")
-            val pieces = data.setListFor(id)
-            val requests = pieces.count { it.requestedByClient }
             ListRow(
                 if (booking.type == BookingType.LESSON) "Music" else "Set list", onClick = { go(Routes.setList(id)) },
-                detail = when {
-                    pieces.isEmpty() -> "Nothing chosen yet"
-                    requests == 0 -> count(pieces.size, "piece")
-                    else -> "${count(pieces.size, "piece")}, $requests requested by the client"
-                },
+                detail = data.setListSummary(id),
             )
             val packing = data.packingFor(id)
             ListRow(

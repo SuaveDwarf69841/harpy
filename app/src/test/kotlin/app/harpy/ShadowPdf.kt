@@ -4,8 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfDocument
+import androidx.core.content.FileProvider
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Resetter
 import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.io.OutputStream
@@ -18,6 +20,16 @@ import java.io.OutputStream
 @Implements(PdfDocument::class)
 class ShadowPdf {
     companion object {
+        /**
+         * FileProvider remembers where the first test kept its files, but every test has its own folder.
+         * Not about PDFs, but a shadow is the one place Robolectric offers to clean up after every test.
+         */
+        @JvmStatic @Resetter
+        fun forgetFileProviderFolders() {
+            val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>
+            synchronized(cache) { cache.clear() }
+        }
+
         private const val SCALE = 2
         private val pages = mutableListOf<Bitmap>()
 

@@ -57,7 +57,7 @@ class BackupsTest {
     private fun fill() = runBlocking {
         app.db.insert(SampleData.create())
         // The app may have put in blank settings by itself first.
-        app.db.settings().update(SampleData.create().settings)
+        app.db.settings().update(SampleData.create().settings.copy(calendarKey = "a1b2c3d4"))
         app.db.expenses().save(app.db.load().expenses.first { it.id == 1L }.copy(receiptFile = "strings.jpg"))
         attach("receipts/strings.jpg", "receipt")
         attach("sheets/clair.pdf", "music")
@@ -92,7 +92,7 @@ class BackupsTest {
         assertTrue(found.phoneIsEmpty)
         assertTrue(found.losesNothing)
         assertEquals(before.bookings.size, found.lines.single { it.label == "Bookings" }.there)
-        assertEquals("nothing changes before the person says so", HarpyData(), load())
+        assertEquals("nothing changes before the person says so", 0, load().recordCount())
 
         backups.restoreOpened()
         settled(RestoreStep.Done::class.java)

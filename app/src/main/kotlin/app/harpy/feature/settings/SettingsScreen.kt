@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Settings
 import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.reminders.ReminderPermissionCard
+import app.harpy.feature.phonecalendar.calendarLinkSummary
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
@@ -74,6 +75,9 @@ fun HarpyScope.SettingsScreen() {
             }
             Field("Car", draft.defaultCar, { draft = draft.copy(defaultCar = it) }, help = "Used in the trip log, such as the make or number plate")
             Field("Packing checklist", draft.packingTemplate, { draft = draft.copy(packingTemplate = it) }, lines = 6, help = "One item per line")
+
+            SectionTitle("Phone calendar")
+            ListRow("Google or Samsung calendar", detail = calendarLinkSummary(), onClick = { go(Routes.PHONE_CALENDAR) })
 
             SectionTitle("Reminders")
             SwitchRow("Daily reminder", draft.remindersOn, { draft = draft.copy(remindersOn = it) }, help = "Tomorrow's bookings, packing and unpaid balances")

@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Build
 import app.harpy.HarpyApp
-import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
 import app.harpy.feature.reminders.Reminders
@@ -281,7 +280,7 @@ class Backups(private val app: HarpyApp) {
     fun restoreOpened() {
         val info = (step.value as? RestoreStep.Compare ?: return).info
         restoring("Restoring your records", canLeave = false) {
-            val hadRecords = app.db.load() != HarpyData() || attachments(app.filesDir).isNotEmpty()
+            val hadRecords = hasAnythingToLose()
             swapIn(Unpacked(opened))
             if (!hadRecords) forgetReplaced()
             RestoreStep.Done(info, canContinueThere = current.value.place == null && source != null, canUndo = hadRecords)
@@ -396,7 +395,20 @@ class Backups(private val app: HarpyApp) {
         }
         (before - new.listed().toSet()).forEach { path -> if (live(path).exists()) live(path).moveTo(File(old.files, path)) }
         change { it.copy(replacedAt = System.currentTimeMillis()) }
-        afterRestore(app, app.db.settings().get() ?: Settings())
+        afterRestore()
+    }
+
+    /** Everything outside the database that has to follow when all the records have just been swapped for others. */
+    private suspend fun afterRestore() {
+        Reminders.sync(app, app.db.settings().get() ?: Settings())
+        app.calendarCopy.afterRestore()
+    }
+
+    private suspend fun hasAnythingToLose(): Boolean {
+        val settings = app.db.settings().get() ?: Settings()
+        // Every phone is given its own calendar key when Harpy first starts, so that alone is nothing to keep.
+        return app.db.openHelper.writableDatabase.countRows().any { (table, rows) -> table != "settings" && rows > 0 } ||
+            settings != Settings(calendarKey = settings.calendarKey) || attachments(app.filesDir).isNotEmpty()
     }
 
     private fun forgetReplaced() {
@@ -427,9 +439,4 @@ internal fun unseal(input: InputStream, key: BackupKey?): InputStream {
     val header = SealedHeader.read(buffered) ?: return buffered
     if (key == null || !header.fits(key)) throw UnreadableBackup(ReadProblem.DAMAGED)
     return header.open(buffered, key)
-}
-
-/** Everything that has to hear about it when all the records have just been swapped for others. */
-private suspend fun afterRestore(context: Context, settings: Settings) {
-    Reminders.sync(context, settings)
 }

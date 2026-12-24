@@ -47,6 +47,12 @@ class LargeTextTest {
         compose.screenshot("wide-money")
     }
 
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun homeOnItsSide() {
+        compose.openHarpy()
+        compose.screenshot("wide-home")
+    }
+
     private fun look(route: String, name: String) {
         RuntimeEnvironment.setFontScale(2f)
         compose.openHarpy(route)

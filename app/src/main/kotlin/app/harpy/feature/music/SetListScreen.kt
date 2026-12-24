@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +48,7 @@ import app.harpy.domain.asRelativeDate
 import app.harpy.domain.blockTime
 import app.harpy.domain.timeBlock
 import app.harpy.platform.shareText
+import app.harpy.ui.BOTTOM_BAR
 import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
@@ -149,7 +151,7 @@ private fun HarpyScope.SetList(booking: Booking, listState: LazyListState, onPic
 
 @Composable
 private fun AddBar(onPick: () -> Unit, onRequest: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.testTag(BOTTOM_BAR), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

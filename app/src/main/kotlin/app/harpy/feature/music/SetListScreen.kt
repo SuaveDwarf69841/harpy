@@ -36,10 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.SetListItem
@@ -55,9 +58,11 @@ import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
 import app.harpy.ui.Panel
+import app.harpy.ui.ROW_GAP
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.listPadding
+import app.harpy.ui.sideMargin
 import app.harpy.ui.strings
 
 /** What will be played at one booking, in order, with the client's requests. */
@@ -103,7 +108,8 @@ private fun HarpyScope.SetList(booking: Booking, listState: LazyListState, onPic
     fun saveOrder() { val ids = items.map { it.id }; write { music().reorder(ids) } }
 
     val reorder = rememberReorderState(
-        listState, onDrop = ::saveOrder,
+        // Not ::saveOrder, which counts as equal to the last one, so a second drag would save the first one's order.
+        listState, onDrop = { saveOrder() },
         onMove = { from, to, down ->
             val start = items.indexOfFirst { it.id == from }
             val end = items.indexOfFirst { it.id == to }
@@ -152,12 +158,15 @@ private fun HarpyScope.SetList(booking: Booking, listState: LazyListState, onPic
 
 @Composable
 private fun AddBar(onPick: () -> Unit, onRequest: () -> Unit) {
+    val request: @Composable (Modifier) -> Unit = { OutlinedButton(onRequest, it.heightIn(min = 52.dp)) { Text("Client request") } }
+    val add: @Composable (Modifier) -> Unit = { Button(onPick, it.heightIn(min = 52.dp)) { Text("Add songs") } }
     Surface(Modifier.testTag(BOTTOM_BAR), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            OutlinedButton(onClick = onRequest, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Client request") }
-            Button(onClick = onPick, Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Add songs") }
+        val around = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = sideMargin(), vertical = 10.dp)
+        // Large text or a small phone leaves no room for two labels side by side.
+        if (LocalWindowInfo.current.containerDpSize.width / LocalDensity.current.fontScale < 340.dp) {
+            Column(around, verticalArrangement = Arrangement.spacedBy(8.dp)) { add(Modifier.fillMaxWidth()); request(Modifier.fillMaxWidth()) }
+        } else {
+            Row(around, horizontalArrangement = Arrangement.spacedBy(12.dp)) { request(Modifier.weight(1f)); add(Modifier.weight(1f)) }
         }
     }
 }
@@ -167,7 +176,7 @@ private fun AddBar(onPick: () -> Unit, onRequest: () -> Unit) {
 private fun HarpyScope.BookingSummary(booking: Booking) {
     val totals = data.setListTotals(booking.id)
     val block = booking.timeBlock()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
         ListRow(
             data.titleOf(booking), detail = "Play ${block.start.blockTime()} to ${block.end.blockTime()}", trailing = booking.date.asRelativeDate(today),
             string = MaterialTheme.strings.of(booking.type), onClick = { go(Routes.booking(booking.id)) },
@@ -181,7 +190,7 @@ private fun HarpyScope.BookingSummary(booking: Booking) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            FilledTonalButton(onClick = { go(Routes.playSetList(booking.id)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open the music stand") }
+            FilledTonalButton(onClick = { go(Routes.playSetList(booking.id)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open the music stand", textAlign = TextAlign.Center) }
             val ready = data.songsWithSheets(booking.id)
             Text(
                 if (ready == 0) "None of these songs have sheet music yet. The stand shows their names and playing notes."

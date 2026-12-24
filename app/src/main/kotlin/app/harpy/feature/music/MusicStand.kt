@@ -4,6 +4,7 @@ import app.harpy.data.HarpyData
 import app.harpy.data.Sheet
 import app.harpy.data.Song
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.serialization.Serializable
 
 /*
@@ -43,6 +44,10 @@ fun partsOf(pageHeight: Float, viewHeight: Float): Int =
 /** How far the page is moved up to show [part]. The last part always ends at the foot of the page. */
 fun partOffset(part: Int, pageHeight: Float, viewHeight: Float): Float =
     (part * viewHeight * STEP).coerceIn(0f, maxOf(0f, pageHeight - viewHeight))
+
+/** The part that shows the line now at the top of the screen, when the screen's height has changed. */
+fun partAt(offset: Float, pageHeight: Float, viewHeight: Float): Int =
+    if (viewHeight <= 0) 0 else (offset / (viewHeight * STEP)).roundToInt().coerceIn(0, partsOf(pageHeight, viewHeight) - 1)
 
 /** Where the player is up to. A [part] past the last one means the last one, because a page's parts aren't known until it is drawn. */
 data class Place(val page: Int, val part: Int = 0) {

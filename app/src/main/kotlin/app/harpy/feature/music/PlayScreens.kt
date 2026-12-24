@@ -2,6 +2,7 @@ package app.harpy.feature.music
 
 import android.content.Context
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,12 +54,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.view.WindowCompat
@@ -67,8 +74,10 @@ import app.harpy.platform.SheetPage
 import app.harpy.platform.SheetPages
 import app.harpy.ui.EmptyState
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.LimitTextSize
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
+import app.harpy.ui.strings
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
@@ -106,6 +115,9 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
     var pencil by rememberSaveable { mutableStateOf<Tool?>(null) }
     var options by remember { mutableStateOf(loadStandOptions(context)) }
     val marks = remember { mutableStateMapOf<String, List<Mark>>() }
+    var topBar by remember { mutableIntStateOf(0) }
+    var bottomBar by remember { mutableIntStateOf(0) }
+    var comingBar by remember { mutableIntStateOf(0) }
 
     // The controls cover some of the first page, so they leave by themselves unless they are being used.
     var using by rememberSaveable { mutableStateOf(false) }
@@ -134,12 +146,19 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
         val page = loaded[index]?.page
         val nextPage = pages.getOrNull(index + 1)?.takeIf { it.piece == current.piece && it.sheet != null }
         val halfTurn = options.halfPageTurns && !fillWidth && pencil == null && nextPage != null
+        // Whatever has to stay on screen goes beside the music, never over it.
+        val coming = pieces.getOrNull(current.piece + 1)?.takeIf { pages[index + 1].piece != current.piece }
+        val above = if (pencil != null) topBar else 0
+        val below = if (pencil != null) bottomBar else if (coming != null) comingBar else 0
+        val paperHeight = view.height - above - below
+        val pageHeight = page?.heightAt(view.width) ?: 0f
         val parts = when {
-            fillWidth && page != null -> partsOf(page.heightAt(view.width), view.height)
+            fillWidth && page != null -> partsOf(pageHeight, paperHeight)
             halfTurn -> 2
             else -> 1
         }
         val shownPart = part.coerceAtMost(parts - 1)
+        KeepPlace(paperHeight.takeIf { fillWidth && page != null }) { before -> part = partAt(partOffset(part, pageHeight, before), pageHeight, paperHeight) }
 
         fun turn(forward: Boolean, keepControls: Boolean = false) {
             val from = Place(index, part)
@@ -153,7 +172,7 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
 
         // Not ::turn, which counts as equal to the last page's, so the pedals would keep turning from there.
         TurnWithKeys({ turn(it) }, Modifier.fillMaxSize()) {
-            if (current.sheet != null) {
+            if (current.sheet != null) Box(Modifier.fillMaxSize().padding(top = above.px(), bottom = below.px())) {
                 val key = markKey(current)
                 Paper(
                     PaperPage(page, marks[key].orEmpty()),
@@ -175,6 +194,7 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
                     onAdd = piece.song?.let { song -> { go(Routes.song(song.id)) } }, Modifier.align(Alignment.Center),
                 )
             }
+            if (coming != null && pencil == null) ComingUp(coming, Modifier.align(Alignment.BottomCenter).onSizeChanged { comingBar = it.height })
             if (controls || pencil != null) {
                 StandControls(
                     pieces, current.piece, where = pages.whereIs(index), options, pencil,
@@ -188,10 +208,8 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
                         marks[markKey(current)] = fewer
                         write { SheetFiles.saveMarks(context, sheet.file, current.page, fewer.asText()) }
                     },
-                    onTurn = { turn(it, keepControls = true) },
+                    onTurn = { turn(it, keepControls = true) }, onHeights = { top, bottom -> topBar = top; bottomBar = bottom },
                 )
-            } else if (shownPart == parts - 1 && pages.getOrNull(index + 1)?.piece == current.piece + 1) {
-                ComingUp(pieces[current.piece + 1], Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -205,6 +223,20 @@ private fun List<StandPage>.whereIs(index: Int): String {
     if (current.sheet == null) return ""
     val own = indices.filter { this[it].piece == current.piece }
     return "Page ${own.indexOf(index) + 1} of ${own.size}"
+}
+
+@Composable
+private fun Int.px(): Dp = with(LocalDensity.current) { toDp() }
+
+/** Tells [onChange] the old height when [height] changes, so the player can be kept at the same line of music. */
+@Composable
+private fun KeepPlace(height: Float?, onChange: (before: Float) -> Unit) {
+    var before by remember { mutableStateOf(height) }
+    LaunchedEffect(height) {
+        val old = before
+        if (old != null && height != null && old != height) onChange(old)
+        if (height != null) before = height
+    }
 }
 
 private fun SheetPage.heightAt(width: Float) = width * picture.height / picture.width
@@ -279,8 +311,10 @@ private fun TurnWithKeys(onTurn: (Boolean) -> Unit, modifier: Modifier, content:
         if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) turn(forward)
         return true
     }
-    Box(modifier.onPreviewKeyEvent(::onKey).focusRequester(focus).focusable(), content = content)
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Keys only arrive while something in here has the focus. A button that had it may go away.
+    var focused by remember { mutableStateOf(false) }
+    Box(modifier.onPreviewKeyEvent(::onKey).focusRequester(focus).onFocusChanged { focused = it.hasFocus }.focusable(), content = content)
+    LaunchedEffect(focused) { if (!focused) focus.requestFocus() }
 }
 
 /** Most of the screen turns forwards, so it can be hit without looking. */
@@ -313,7 +347,7 @@ private fun Zone(label: String, modifier: Modifier, onClick: () -> Unit) =
 
 /** Stands in for sheet music, with what is worth knowing before playing the piece from memory. */
 @Composable
-private fun TitleCard(piece: StandPiece, number: String, ink: Color, onAdd: (() -> Unit)?, modifier: Modifier) {
+private fun TitleCard(piece: StandPiece, number: String, ink: Color, onAdd: (() -> Unit)?, modifier: Modifier) = LimitTextSize(1.3f) {
     Column(modifier.padding(32.dp).widthIn(max = 560.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val quiet = ink.copy(alpha = 0.7f)
         val above = listOf(number, piece.moment).filter { it.isNotBlank() }.joinToString(" · ")
@@ -321,17 +355,22 @@ private fun TitleCard(piece: StandPiece, number: String, ink: Color, onAdd: (() 
         Text(piece.title, style = MaterialTheme.typography.displaySmall, color = ink, textAlign = TextAlign.Center)
         if (!piece.song?.composer.isNullOrBlank()) Text(piece.song.composer, style = MaterialTheme.typography.titleLarge, color = quiet, textAlign = TextAlign.Center)
         if (!piece.song?.notes.isNullOrBlank()) Text(piece.song.notes, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.headlineSmall, color = ink, textAlign = TextAlign.Center)
-        if (onAdd != null) OutlinedButton(onAdd, Modifier.padding(top = 20.dp)) { Text("Add sheet music") }
+        if (onAdd != null) OutlinedButton(
+            onAdd, Modifier.padding(top = 20.dp), border = BorderStroke(1.dp, quiet), colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+        ) { Text("Add sheet music") }
     }
 }
 
-/** At the foot of a song's last page: what comes next, and any levers or pedals to set for it. */
+/** Under a song's last page: what comes next, and any levers or pedals to set for it. */
 @Composable
-private fun ComingUp(next: StandPiece, modifier: Modifier) {
-    Surface(modifier.padding(12.dp).widthIn(max = 560.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.88f)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text("Next: ${next.title}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.inverseOnSurface)
-            if (!next.song?.notes.isNullOrBlank()) Text(next.song.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
+private fun ComingUp(next: StandPiece, modifier: Modifier) = LimitTextSize(1.3f) {
+    val colors = MaterialTheme.strings
+    Surface(modifier.fillMaxWidth(), color = colors.hero) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text("Next: ${next.title}", style = MaterialTheme.typography.titleMedium, color = colors.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!next.song?.notes.isNullOrBlank()) {
+                Text(next.song.notes, style = MaterialTheme.typography.bodyLarge, color = colors.onHeroQuiet, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

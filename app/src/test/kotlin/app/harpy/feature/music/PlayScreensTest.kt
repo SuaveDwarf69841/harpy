@@ -182,10 +182,48 @@ class PlayScreensTest {
         app.until { saved().map { it.pen } == listOf(Pen.RED) }
         compose.onNodeWithContentDescription("Undo").performClick()
         app.until { saved().isEmpty() }
-        compose.onNodeWithText("Done").performClick()
-        next()
+        compose.onNodeWithContentDescription("Done").performClick()
+        key(Key.PageDown)
         controls()
         shows("Page 2 of 3")
+    }
+
+    private fun drawAt(position: Offset) =
+        compose.onNodeWithContentDescription("Sheet music").performTouchInput { down(position); moveBy(Offset(30f, 0f)); up() }
+
+    /** How far down the first page each mark was made, from 0 to 1. */
+    private fun marksDownThePage(): List<Float> = runBlocking {
+        readMarks(SheetFiles.loadMarks(context, app.load().sheets.first { it.songId == 1L }.file, 0)).map { it.points[1] }
+    }
+
+    @Test fun theFirstLineCanBeWrittenOn() {
+        open(Routes.playSong(1))
+        app.untilShown("Page 1 of 3")
+        app.settle()
+        compose.onNodeWithContentDescription("Write on the music").performClick()
+        drawAt(Offset(300f, 40f))
+        app.until { marksDownThePage().size == 1 }
+        assertTrue("${marksDownThePage()}", marksDownThePage().single() < 0.12f)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun writingOnItsSideStaysAtTheSameLine() {
+        open(Routes.playSong(1))
+        app.untilShown("Page 1 of 3")
+        app.settle()
+        next(); next()
+        app.settle()
+        controls()
+        compose.onNodeWithContentDescription("Write on the music").performClick()
+        app.settle()
+        compose.screenshot("stand-landscape-pencil")
+        drawAt(Offset(600f, 60f))
+        app.until { marksDownThePage().size == 1 }
+        // The third part of the page starts at 1.6 screens down.
+        val top = marksDownThePage().single()
+        assertTrue("$top", top in 0.45f..0.65f)
+        repeat(6) { compose.onNodeWithText("Next").performClick(); if (it == 0) app.settle() }
+        compose.onNodeWithText("Back").performClick()
     }
 
     @Test fun aMissingFileSaysSo() {

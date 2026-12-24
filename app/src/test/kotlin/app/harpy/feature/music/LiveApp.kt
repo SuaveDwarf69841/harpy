@@ -17,7 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
 /** Like openHarpy, but on the real database, so what a test saves comes back to the screen. */
-class LiveApp(private val compose: ComposeContentTestRule, route: String, start: HarpyData = SampleData.create()) {
+class LiveApp(private val compose: ComposeContentTestRule, route: String, start: HarpyData = SampleData.create(), dark: Boolean = false) {
     private val app = ApplicationProvider.getApplicationContext<HarpyApp>()
 
     init {
@@ -28,7 +28,7 @@ class LiveApp(private val compose: ComposeContentTestRule, route: String, start:
         val viewModel = HarpyViewModel(app)
         compose.setContent {
             val data by viewModel.data.collectAsState()
-            HarpyTheme { data?.let { HarpyRoot(it, viewModel, route) } }
+            HarpyTheme(dark) { data?.let { HarpyRoot(it, viewModel, route) } }
         }
         waitUntil { viewModel.data.value != null }
         compose.waitForIdle()

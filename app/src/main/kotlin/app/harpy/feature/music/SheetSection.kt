@@ -11,14 +11,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -30,7 +27,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -62,6 +57,8 @@ import app.harpy.platform.SheetPages
 import app.harpy.platform.contentUri
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.QuickAction
+import app.harpy.ui.QuickActions
 import app.harpy.ui.SectionTitle
 
 /** The files the song is played from, and the ways to add more. */
@@ -108,8 +105,7 @@ fun HarpyScope.SheetSection(song: Song) {
             )
         }
     }
-    if (adding) LinearProgressIndicator(Modifier.fillMaxWidth())
-    AddSheets(enabled = !adding, onPicked = ::add, onProblem = { problem = it })
+    AddSheets(adding, onPicked = { sources, temporary -> add(sources, temporary) }, onProblem = { problem = it })
     if (problem.isNotBlank()) Text(problem, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 
     sheets.firstOrNull { it.id == removing }?.let { sheet ->
@@ -160,7 +156,7 @@ private fun Thumbnail(sheet: Sheet, pages: SheetPages) {
 
 /** [onPicked] gets the chosen files, and the name of the camera's own copy to delete afterwards. */
 @Composable
-private fun AddSheets(enabled: Boolean, onPicked: (List<Uri>, String?) -> Unit, onProblem: (String) -> Unit) {
+private fun AddSheets(adding: Boolean, onPicked: (List<Uri>, String?) -> Unit, onProblem: (String) -> Unit) {
     val context = LocalContext.current
     // Remembered through a restart, because the camera app can push this one out of memory.
     var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
@@ -174,32 +170,31 @@ private fun AddSheets(enabled: Boolean, onPicked: (List<Uri>, String?) -> Unit, 
 
     fun open(missing: String, launch: () -> Unit) = try { launch() } catch (_: ActivityNotFoundException) { onProblem(missing) }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AddButton("PDF", "Add PDF", Icons.Outlined.PictureAsPdf, enabled, Modifier.weight(1f)) {
-            open("No app was found for choosing files.") { files.launch(arrayOf("application/pdf", "image/*")) }
-        }
-        AddButton("Photos", "Add photos", Icons.Outlined.PhotoLibrary, enabled, Modifier.weight(1f)) {
-            open("No photo app was found.") { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        }
-        AddButton("Camera", "Take a photo of a page", Icons.Outlined.PhotoCamera, enabled, Modifier.weight(1f)) {
-            open("No camera app was found.") {
-                val file = SheetFiles.newPhotoName()
-                cameraFile = file
-                camera.launch(context.contentUri(SheetFiles.file(context, file)))
-            }
-        }
+    if (adding) {
+        Text("Adding the music", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        return
     }
+    QuickActions(
+        listOf(
+            QuickAction("Add PDF", Icons.Outlined.PictureAsPdf) {
+                open("No app was found for choosing files.") { files.launch(arrayOf("application/pdf", "image/*")) }
+            },
+            QuickAction("Add photos", Icons.Outlined.PhotoLibrary) {
+                open("No photo app was found.") { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            },
+            QuickAction("Take photo", Icons.Outlined.PhotoCamera) {
+                open("No camera app was found.") {
+                    val file = SheetFiles.newPhotoName()
+                    cameraFile = file
+                    camera.launch(context.contentUri(SheetFiles.file(context, file)))
+                }
+            },
+        ),
+    )
 }
 
 private const val MOST_PHOTOS = 30
-
-@Composable
-private fun AddButton(label: String, description: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled, contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Icon(icon, description, Modifier.size(20.dp))
-        Text(label, Modifier.padding(start = 6.dp), maxLines = 1)
-    }
-}
 
 /** Lets the camera app write to our private file. Newer Android versions no longer allow this unless it is spelled out. */
 private class TakePagePhoto : ActivityResultContracts.TakePicture() {

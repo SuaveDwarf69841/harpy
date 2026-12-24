@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.domain.asDuration
 import app.harpy.domain.asRelativeDate
@@ -56,7 +57,7 @@ fun HarpyScope.SongScreen(id: Long) {
             }
 
             if (data.sheetsFor(id).isNotEmpty()) {
-                Button(onClick = { go(Routes.playSong(id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open on the music stand") }
+                Button(onClick = { go(Routes.playSong(id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open on the music stand", textAlign = TextAlign.Center) }
             }
             SheetSection(song)
 

@@ -29,9 +29,11 @@ import app.harpy.domain.asRelativeDate
 import app.harpy.ui.EmptyState
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
+import app.harpy.ui.ROW_GAP
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.sideMargin
 import app.harpy.ui.strings
 
 private enum class MusicTab(val label: String) { REPERTOIRE("Repertoire"), SET_LISTS("Set lists") }
@@ -69,7 +71,7 @@ private fun HarpyScope.Repertoire() {
         EmptyState("No songs yet", "Add the pieces you play, with the moods and occasions they suit, and find them here.", "Add song") { go(Routes.editSong()) }
         return
     }
-    SongBrowser(data.songs, PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) { song ->
+    SongBrowser(data.songs, bottom = 96.dp) { song ->
         ListRow(
             song.title, detail = listOf(song.composer, song.tagList.joinToString(", ")).filter { it.isNotBlank() }.joinToString("\n"),
             trailing = if (song.minutes > 0) song.minutes.asDuration() else "",
@@ -88,7 +90,7 @@ private fun HarpyScope.SetLists() {
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = sideMargin(), end = sideMargin(), top = 12.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
         items(ahead, key = { it.id }) { SetListRow(it) }
         if (earlier.isNotEmpty()) item { SectionTitle("Earlier") }

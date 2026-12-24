@@ -53,7 +53,7 @@ private val Inverted = ColorFilter.colorMatrix(
     ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)),
 )
 
-private fun Pen.color(dark: Boolean): Color = when (this) {
+internal fun Pen.color(dark: Boolean): Color = when (this) {
     Pen.BLACK -> if (dark) Color.White else Color(0xFF17212B)
     Pen.RED -> if (dark) Color(0xFFFF8A7E) else Color(0xFFC6281C)
     Pen.BLUE -> if (dark) Color(0xFF7DB8FF) else Color(0xFF1B5FB8)

@@ -106,6 +106,8 @@ class ReceiptReadingTest {
         assertEquals(ExpenseCategory.STRINGS, read("2nd octave gut string 38.00").category)
         assertNull(read("Gut strings 38.00\nInsurance 4.00").category)
         assertNull(read("Stringent terms apply").category)
+        assertEquals("the size of a harp", ExpenseCategory.REPAIRS, read("Regulation, 47-string pedal harp 780.00").category)
+        assertEquals(ExpenseCategory.STRINGS, read("5 strings 190.00").category)
     }
 
     @Test fun onlyEmptyFieldsAreFilledIn() {

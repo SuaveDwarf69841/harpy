@@ -8,7 +8,6 @@ import app.harpy.data.HarpyDb
 import app.harpy.feature.widget.NextUpWidget
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,9 +19,7 @@ class HarpyViewModel(app: Application) : AndroidViewModel(app) {
     val data: StateFlow<HarpyData?> = db.observe().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
-        viewModelScope.launch {
-            data.filterNotNull().distinctUntilChanged { a, b -> a.bookings == b.bookings && a.clients == b.clients }.collect { NextUpWidget.refresh(app) }
-        }
+        viewModelScope.launch { data.filterNotNull().collect { NextUpWidget.refresh(app) } }
     }
 
     /** Runs a write that outlives the screen, then calls [then] on the main thread with its result. */

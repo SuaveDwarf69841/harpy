@@ -15,6 +15,12 @@ internal fun dataForEveryScreen() = SampleData.create().withContracts(today).let
         // One booking that was called off, and lessons that nobody has been invoiced for.
         bookings = base.bookings.map { if (it.id == 3L) it.copy(status = BookingStatus.CANCELLED) else it } +
             listOf(4L, 5L).map { Booking(20 + it, type = BookingType.LESSON, clientId = 2, date = today - it, startMinute = 960, endMinute = 1005, studentId = 1) },
+        timeOff = listOf(TimeOff(1, today + 5, today + 25, "Summer holidays")),
+        // Isla's lesson moved, and her father has paid too much.
+        untoldChanges = listOf(UntoldChange(2, today + 2, 900)),
+        payments = base.payments + Payment(3, 3, today - 2, 5_500),
+        invoices = base.invoices + Invoice(6, DocumentKind.INVOICE, "INV-0005", DocumentStatus.DRAFT, IncomeType.LESSONS, 2, null, today, today + 14),
+        invoiceLines = base.invoiceLines + InvoiceLine(7, 6, "45 minute lesson", 2, 5_500),
         otherIncome = listOf(OtherIncome(1, today - 12, OtherIncomeKind.TIPS, "Harbour View Hotel", 6_500)),
         homeHours = listOf(HomeHours(1, today - 1, 90), HomeHours(2, today - 35, 120, HomeWork.ADMIN, "Invoices and email")),
         bankLines = listOf(BankLine(1, today - 2, "Transfer from Harbour View Events INV-0002", 48_000), BankLine(2, today - 3, "WATTLE GROCER 1234 PERTH", -8_215), BankLine(3, today - 10, "WATTLE GROCER 1234 PERTH", -6_140)),
@@ -24,9 +30,9 @@ internal fun dataForEveryScreen() = SampleData.create().withContracts(today).let
 
 internal val everyRoute = listOf(
     Routes.HOME, Routes.CALENDAR, Routes.MONEY, Routes.MUSIC, Routes.TAX, Routes.WELCOME, Routes.SETTINGS, Routes.BACKUP, Routes.RESTORE, Routes.CLIENTS, Routes.PACKAGES, Routes.EXPENSES, Routes.TRIPS,
-    Routes.PHONE_CALENDAR, Routes.EQUIPMENT, Routes.HARPS, Routes.EMAIL_SETUP, Routes.DELETED, Routes.APP_LOCK, Routes.FOLLOW_UPS, Routes.OTHER_INCOME, Routes.HOME_HOURS, Routes.BRANDING, Routes.CONTRACTS,
-    Routes.yearChecklist(year), Routes.bankCheck(year), Routes.booking(1), Routes.booking(2), Routes.booking(3), Routes.booking(5), Routes.editBooking(1), Routes.editBooking(), Routes.client(3), Routes.editClient(3), Routes.student(1),
-    Routes.editStudent(1), Routes.editLessonNote(1), Routes.invoice(1), Routes.invoice(5), Routes.editInvoice(4), Routes.LESSONS_TO_BILL, Routes.editInvoice(clientId = 2, toBill = true), Routes.editInvoice(clientId = 2), Routes.invoicePaper(1), Routes.contract(1), Routes.editContract(1), Routes.signContract(1),
+    Routes.PHONE_CALENDAR, Routes.EQUIPMENT, Routes.HARPS, Routes.EMAIL_SETUP, Routes.DELETED, Routes.APP_LOCK, Routes.FOLLOW_UPS, Routes.OTHER_INCOME, Routes.HOME_HOURS, Routes.TIME_OFF, Routes.BRANDING, Routes.CONTRACTS,
+    Routes.yearChecklist(year), Routes.bankCheck(year), Routes.booking(1), Routes.booking(2), Routes.booking(3), Routes.booking(5), Routes.editBooking(1), Routes.editBooking(), Routes.client(2), Routes.client(3), Routes.editClient(3), Routes.student(1),
+    Routes.editStudent(1), Routes.editLessonNote(1), Routes.invoice(1), Routes.invoice(3), Routes.invoice(5), Routes.invoice(6), Routes.editInvoice(4), Routes.LESSONS_TO_BILL, Routes.editInvoice(clientId = 2, toBill = true), Routes.editInvoice(clientId = 2), Routes.invoicePaper(1), Routes.contract(1), Routes.editContract(1), Routes.signContract(1),
     Routes.contractPaper(1), Routes.wording(ContractKind.PERFORMANCE), Routes.editSong(1), Routes.editSong(bookingId = 1), Routes.song(1), Routes.setList(1), Routes.packing(1), Routes.editExpense(3), Routes.editOtherIncome(1), Routes.editTrip(1),
     Routes.editEquipment(1), Routes.harp(1), Routes.harpSetup(1), Routes.editCare(6, harpId = 1), Routes.editCareJob(1, 1),
 )

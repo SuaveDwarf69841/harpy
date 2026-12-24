@@ -299,8 +299,8 @@ private fun Modifier.outset(by: Dp) = layout { measurable, constraints ->
 
 /** An amount or count worth seeing from across the room, over what it is. */
 @Composable
-fun Figure(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified) {
-    Column(modifier.semantics(mergeDescendants = true) {}) {
+fun Figure(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified, inButton: Boolean = false) {
+    Column(if (inButton) modifier else modifier.semantics(mergeDescendants = true) {}) {
         Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor)
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

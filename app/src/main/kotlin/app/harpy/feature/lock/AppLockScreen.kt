@@ -56,7 +56,7 @@ fun HarpyScope.AppLockScreen() {
                 ListRow("Turn the lock off", onClick = { asking = Asking.REMOVE })
             }
             Text(
-                "If you forget the PIN, your phone's own PIN, pattern or password can take it off. Reminders and the home screen widget still show what's coming up. " +
+                "If you forget the PIN, tap \"Forgot your PIN?\" where it's asked for. Your phone's own PIN, pattern or password can take it off. Reminders and the home screen widget still show what's coming up. " +
                     "The lock belongs to this phone, so it isn't in your backups. To keep a backup private, give it a password.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -104,7 +104,13 @@ private fun CurrentPinDialog(lock: AppLock, title: String, next: String, onRight
                 checking = false
             }
         },
-    ) { PinField("Your PIN now", pin, problem) { pin = it; problem = "" } }
+    ) {
+        PinField("Your PIN now", pin, problem) { pin = it; problem = "" }
+        val askPhone = rememberPhoneLock { lock.remove(); onClose() }
+        var noPhoneLock by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { noPhoneLock = !askPhone() }) { Text("Forgot your PIN?") }
+        if (noPhoneLock) Text(NO_PHONE_LOCK, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 @Composable

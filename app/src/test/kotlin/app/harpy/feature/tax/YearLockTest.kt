@@ -16,10 +16,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.LocalDate
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 class YearLockTest {
-    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), HarpyDb::class.java).build()
+    private var db = open()
+    private fun open() = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), HarpyDb::class.java).build()
     private val last = FinancialYear(2026)
     private val before = LocalDate.of(2026, 3, 10).toEpochDay()
     private val after = LocalDate.of(2026, 8, 10).toEpochDay()
@@ -69,6 +71,66 @@ class YearLockTest {
         refused { tax().saveHours(listOf(HomeHours(date = before, minutes = 30))) }
         refused { tax().save(OtherIncome(date = before, amountCents = 5_000)) }
         refused { expenses().save(load().equipment.single().copy(businessPercent = 50)) }
+    }
+
+    /** Changes made-up businesses at random. Each one is either refused, or leaves everything the accountant was sent as it was. */
+    @Test fun whateverIsAcceptedLeavesTheLockedYearAsItWas() = runBlocking {
+        val today = LocalDate.of(2026, 12, 24).toEpochDay()
+        val years = (2024..2027).map(::FinancialYear)
+        fun HarpyData.sent() = taxYear(last).let { tax -> listOf(tax.document(settings, today).sections.map { it.lines }, tax.returnLines(), basQuarters(last, today).filter { it.gstOnSalesCents != 0L || it.gstOnPurchasesCents != 0L }, tax.income.size, tax.expenses.size, tax.trips.size) }
+        var accepted = 0
+        var refused = 0
+        (1..6).forEach { seed ->
+            db.close()
+            db = open()
+            val start = madeUpBusiness(seed, today, years)
+            db.insert(start)
+            start.kmRates.forEach { db.tax().save(it) }
+            start.taxYearDetails.forEach { db.tax().save(it) }
+            db.lock(last)
+            val sent = load().sent()
+            val other = madeUpBusiness(seed + 100, today, years)
+            fun <T> List<T>.any() = shuffled(Random(accepted * 31 + refused)).firstOrNull()
+            repeat(45) { turn ->
+                val now = load()
+                val change: suspend HarpyDb.() -> Unit = when (turn % 15) {
+                    0 -> ({ other.expenses.any()?.let { expenses().save(it.copy(id = 0)) } })
+                    1 -> ({ now.expenses.any()?.let { expenses().save(it.copy(amountCents = it.amountCents + 1_100)) } })
+                    2 -> ({ now.expenses.any()?.let { expenses().delete(it) } })
+                    3 -> ({ other.otherIncome.any()?.let { tax().save(it.copy(id = 0)) } })
+                    4 -> ({ now.otherIncome.any()?.let { tax().delete(it) } })
+                    5 -> ({ now.payments.any()?.let { invoices().delete(it) } })
+                    6 -> ({ now.payments.any()?.let { invoices().save(it.copy(date = other.expenses.any()?.date ?: today)) } })
+                    7 -> ({ now.invoices.any()?.let { invoices().update(it.copy(includesGst = !it.includesGst)) } })
+                    8 -> ({ other.equipment.any()?.let { expenses().save(it.copy(id = 0)) } })
+                    9 -> ({ now.equipment.any()?.let { expenses().save(it.copy(soldDate = today, soldCents = 50_000)) } })
+                    10 -> ({ now.equipment.any()?.let { expenses().delete(it) } })
+                    11 -> ({ other.trips.any()?.let { expenses().save(it.copy(id = 0)) } })
+                    12 -> ({ other.homeHours.any()?.let { tax().saveHours(listOf(it.copy(id = 0))) } })
+                    13 -> ({ settings().update(now.settings.copy(depreciation = DepreciationRules.entries.any()!!, gstRegistered = !now.settings.gstRegistered)) })
+                    else -> ({ now.taxYearDetails.any()?.let { tax().save(it.copy(claimHomeHours = !it.claimHomeHours)) } })
+                }
+                try {
+                    db.keepingLockedYears(change)
+                    accepted++
+                } catch (e: YearLocked) {
+                    refused++
+                    assertEquals("refused, so nothing changed", now, load())
+                }
+                assertEquals("business $seed, turn $turn", sent, load().sent())
+            }
+        }
+        assertTrue("$accepted accepted, $refused refused", accepted > 60 && refused > 40)
+    }
+
+    @Test fun aGuessedRateIsKeptWithTheYear() = runBlocking {
+        val open = FinancialYear(2027)
+        db.lock(open)
+        assertEquals(atoHomeRate(open).cents, load().detailsFor(open).homeRateCents)
+        assertTrue("2026-27 has a car rate", load().kmRates.isEmpty())
+        db.unlock(open)
+        assertTrue(!load().isLocked(open))
+        assertEquals("a known rate needs no copy", null, load().detailsFor(last).homeRateCents)
     }
 
     @Test fun everythingElseCarriesOn() {

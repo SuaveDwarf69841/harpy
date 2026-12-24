@@ -13,8 +13,6 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Where sheet music lives. Sheet.file holds a file name inside this folder: a PDF, or a photo of one page. */
@@ -101,21 +99,19 @@ object SheetFiles {
         try { marksFiles(context, name, page).firstOrNull()?.second?.readText().orEmpty() } catch (_: IOException) { "" }
     }
 
-    suspend fun saveMarks(context: Context, name: String, page: Int, marks: String): Unit = savingMarks.withLock {
-        withContext(Dispatchers.IO) {
-            val old = marksFiles(context, name, page)
-            if (marks.isNotEmpty()) {
-                // Given its real name only once it is whole, so a flat battery can't leave half a file.
-                val fresh = file(context, "$name.$page.new")
-                fresh.writeText(marks)
-                fresh.renameTo(file(context, "$name.$page.${(old.firstOrNull()?.first ?: 0) + 1}.marks"))
-            }
-            old.forEach { (_, file) -> file.delete() }
+    suspend fun saveMarks(context: Context, name: String, page: Int, marks: String): Unit = withContext(savingMarks) {
+        val old = marksFiles(context, name, page)
+        if (marks.isNotEmpty()) {
+            // Given its real name only once it is whole, so a flat battery can't leave half a file.
+            val fresh = file(context, "$name.$page.new")
+            fresh.writeText(marks)
+            fresh.renameTo(file(context, "$name.$page.${(old.firstOrNull()?.first ?: 0) + 1}.marks"))
         }
+        old.forEach { (_, file) -> file.delete() }
     }
 
     /** Strokes come faster than files are written. One at a time and in order, so the last one is what stays. */
-    private val savingMarks = Mutex()
+    private val savingMarks = Dispatchers.IO.limitedParallelism(1)
 
     /** Closing the renderer closes the file too. */
     internal fun openPdf(file: File): PdfRenderer {

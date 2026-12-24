@@ -85,6 +85,16 @@ class DepreciationTest {
         assertEquals(listOf(2_500_00L, 0L, 0L), listOf(loss.claimCents, loss.incomeCents, loss.closingCents))
     }
 
+    @Test fun whatIsLeftOfASoldHarpIsStillClaimedLater() {
+        val harp = Equipment(1, name = "Grand", boughtDate = day(2024, 8, 1), amountCents = 80_000_00, soldDate = day(2025, 9, 1), soldCents = 10_000_00)
+        // 80,000 less 15%, then less the sale and 30% of 68,000, then 30% of 37,600, then the rest, because 26,320 is still over the limit.
+        assertEquals(listOf(12_000_00L, 20_400_00, 11_280_00, 7_896_00, 18_424_00, 0), business(harp).claims(2025, 2026, 2027, 2028, 2029, 2030))
+        val both = business(harp.copy(soldCents = 75_000_00), Equipment(2, name = "Concert", boughtDate = day(2024, 8, 1), amountCents = 80_000_00))
+        assertEquals("a good price lowers the claim for the other one", listOf(24_000_00L, 40_800_00), both.claims(2025, 2026))
+        assertEquals(-8_220_00L, both.depreciation(FinancialYear(2027)).items.first { it.item.id == 1L }.claimCents)
+        assertEquals("30% of the 20,200 in the whole pool", 6_060_00L, both.claims(2027).single())
+    }
+
     @Test fun primeCostIsEvenAndDiminishingValueStartsHigher() {
         val harp = dearHarp.copy(boughtDate = day(2025, 7, 1), amountCents = 10_000_00, lifeYears = 10)
         assertEquals(listOf(1_000_00L, 1_000_00L), business(harp, rules = DepreciationRules.PRIME_COST).claims(2026, 2027))

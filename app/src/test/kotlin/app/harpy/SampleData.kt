@@ -1,0 +1,79 @@
+package app.harpy
+
+import app.harpy.data.*
+import java.time.LocalDate
+
+/** A made-up harpist's business, with dates relative to [today] so every screen has something to show. */
+object SampleData {
+    fun create(today: Long = LocalDate.now().toEpochDay()) = HarpyData(
+        settings = Settings(
+            businessName = "Willow Harp", abn = "51 824 753 556", phone = "0400 000 000", email = "hello@example.com",
+            address = "1 Example Street, Fremantle WA 6160", paymentDetails = "Willow Harp\nBSB 000-000\nAccount 00000000",
+            travelFeeCentsPerKm = 150, defaultCar = "Subaru Outback", nextQuoteNumber = 2, nextInvoiceNumber = 5,
+        ),
+        clients = listOf(
+            Client(1, "Priya Nair", "0400 000 001", "priya@example.com"),
+            Client(2, "Tom Whitlam", "0400 000 002", "tom@example.com", notes = "Lessons for his daughter Isla"),
+            Client(3, "Harbour View Events", "08 5550 0000", "events@example.com", "2 Example Road, Perth WA 6000"),
+        ),
+        bookings = listOf(
+            Booking(
+                1, "", BookingType.WEDDING, BookingStatus.CONFIRMED, 1, today + 1, 15 * 60, 17 * 60 + 30, 45, 45, "Sandalford Estate",
+                "3210 West Swan Road, Caversham WA", 620, "3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks",
+                "Black formal", "Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.", "Ask for Jo at the gate.",
+            ),
+            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005),
+            Booking(3, "Christmas in the atrium", BookingType.EVENT, clientId = 3, date = today + 9, startMinute = 1110, endMinute = 1260, travelMinutes = 25, setupMinutes = 40, venue = "Harbour View Hotel", returnKmTenths = 384),
+            Booking(4, "", BookingType.FUNERAL, BookingStatus.ENQUIRY, null, today + 9, 660, 720, 30, 30, "Karrakatta Chapel"),
+            Booking(5, "", BookingType.EVENT, BookingStatus.COMPLETED, 3, today - 12, 1080, 1260, 25, 40, "Harbour View Hotel", returnKmTenths = 384),
+        ),
+        packing = listOf("Harp and cover", "Tuning key", "Spare strings", "Stool").mapIndexed { i, s -> PackingItem(i + 1L, 1, s, i < 2, i) },
+        songs = listOf(
+            Song(1, "Canon in D", "Johann Pachelbel", "Ceremony, Processional, Classical", 5, "D major"),
+            Song(2, "Clair de Lune", "Claude Debussy", "Romantic, Classical", 5, "D flat, pedal harp only"),
+            Song(3, "She Moved Through the Fair", "Traditional", "Celtic, Background", 4),
+            Song(4, "A Thousand Years", "Christina Perri", "Romantic, Pop, Processional", 4, "Lever change F sharp in bridge"),
+        ),
+        setListItems = listOf(
+            SetListItem(1, 1, 1, "Canon in D", "Processional", true, 0),
+            SetListItem(2, 1, 4, "A Thousand Years", "Signing", true, 1),
+            SetListItem(3, 1, null, "Theme from their favourite film", "Recessional", true, 2),
+        ),
+        packages = listOf(
+            ServicePackage(1, "Ceremony", "Prelude, ceremony and signing, up to 1 hour", 65_000),
+            ServicePackage(2, "Ceremony and drinks", "Up to 3 hours", 110_000),
+        ),
+        invoices = listOf(
+            Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.EVENTS, 1, 1, today - 30, today + 1, 30_000, today - 16),
+            Invoice(2, DocumentKind.INVOICE, "INV-0002", DocumentStatus.SENT, IncomeType.EVENTS, 3, 5, today - 20, today - 6),
+            Invoice(3, DocumentKind.INVOICE, "INV-0003", DocumentStatus.SENT, IncomeType.LESSONS, 2, null, today - 8, today + 6),
+            Invoice(4, DocumentKind.INVOICE, "INV-0004", DocumentStatus.DRAFT, IncomeType.EVENTS, 3, 3, today, today + 14),
+            Invoice(5, DocumentKind.QUOTE, "Q-0001", DocumentStatus.SENT, IncomeType.EVENTS, 3, null, today - 2, today + 28),
+        ),
+        invoiceLines = listOf(
+            InvoiceLine(1, 1, "Ceremony and drinks", 1, 110_000, 0), InvoiceLine(2, 1, "Travel, 62 km", 1, 9_300, 1),
+            InvoiceLine(3, 2, "Cocktail hour", 1, 48_000), InvoiceLine(4, 3, "45 minute lesson", 4, 5_500),
+            InvoiceLine(5, 4, "Atrium performance", 1, 72_000), InvoiceLine(6, 5, "New Year's Eve, 4 hours", 1, 160_000),
+        ),
+        payments = listOf(Payment(1, 1, today - 18, 30_000), Payment(2, 3, today - 3, 22_000, "Cash")),
+        expenses = listOf(
+            Expense(1, today - 5, "Harp Strings Direct", ExpenseCategory.STRINGS, 18_450),
+            Expense(2, today - 25, "Musicians' Insurance", ExpenseCategory.INSURANCE, 42_000),
+            Expense(3, today - 40, "Phone plan", ExpenseCategory.PHONE, 5_500, businessPercent = 40),
+        ),
+        trips = listOf(Trip(1, today - 40, "Rehearsal", "Home", "Fremantle", 215, "Subaru Outback")),
+    )
+}
+
+/** Puts [data] into an empty database, parents before children. */
+suspend fun HarpyDb.insert(data: HarpyData) {
+    settings().insertIfMissing(data.settings)
+    data.clients.forEach { clients().save(it) }
+    data.bookings.forEach { bookings().save(it) }
+    data.packing.forEach { packing().save(it) }
+    data.songs.forEach { music().save(it) }
+    music().saveItems(data.setListItems)
+    data.packages.forEach { invoices().save(it) }
+    data.expenses.forEach { expenses().save(it) }
+    data.trips.forEach { expenses().save(it) }
+}

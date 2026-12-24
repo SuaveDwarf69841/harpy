@@ -1,0 +1,72 @@
+package app.harpy.ui
+
+import androidx.compose.runtime.Stable
+import androidx.navigation.NavHostController
+import app.harpy.HarpyViewModel
+import app.harpy.data.HarpyData
+import app.harpy.data.HarpyDb
+import java.time.LocalDate
+
+/**
+ * Every place in the app. Features link to each other through these functions only, so a link can
+ * be written before the screen behind it exists. An id of 0 opens a blank form.
+ */
+object Routes {
+    const val HOME = "home"
+    const val CALENDAR = "calendar"
+    const val MONEY = "money"
+    const val MUSIC = "music"
+    const val TAX = "tax"
+
+    const val SETTINGS = "settings"
+    const val CLIENTS = "clients"
+    const val PACKAGES = "packages"
+    const val EXPENSES = "expenses"
+    const val TRIPS = "trips"
+
+    fun booking(id: Long) = "booking/$id"
+    fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null) = "editBooking/$id" + query("date" to date, "client" to clientId)
+    fun client(id: Long) = "client/$id"
+    fun editClient(id: Long = 0) = "editClient/$id"
+
+    fun invoice(id: Long) = "invoice/$id"
+    fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
+        "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
+
+    fun editSong(id: Long = 0) = "editSong/$id"
+    fun setList(bookingId: Long) = "setList/$bookingId"
+    fun packing(bookingId: Long) = "packing/$bookingId"
+
+    fun editExpense(id: Long = 0) = "editExpense/$id"
+    fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
+
+    private fun query(vararg values: Pair<String, Long?>): String =
+        values.filter { it.second != null }.joinToString("&") { "${it.first}=${it.second}" }.let { if (it.isEmpty()) "" else "?$it" }
+}
+
+/** What every screen receives: the records, a way to change them, and a way to move around. */
+@Stable
+class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, private val nav: NavHostController) {
+    /** Epoch day in the phone's time zone. */
+    val today: Long get() = LocalDate.now().toEpochDay()
+
+    fun <T> write(then: (T) -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.write(then, block)
+
+    fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
+
+    /** Opens [route] in place of the current screen, such as the new booking after its form is saved. */
+    fun replaceWith(route: String) {
+        nav.popBackStack()
+        go(route)
+    }
+
+    fun back() {
+        if (nav.previousBackStackEntry != null) nav.popBackStack()
+    }
+
+    /** Leaves the current screen and the one under it, for deleting from an edit form. */
+    fun backTwice() {
+        back()
+        back()
+    }
+}

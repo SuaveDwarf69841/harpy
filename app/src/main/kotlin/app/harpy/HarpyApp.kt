@@ -1,0 +1,25 @@
+package app.harpy
+
+import android.app.Application
+import app.harpy.data.HarpyDb
+import app.harpy.data.Settings
+import app.harpy.feature.reminders.Reminders
+import app.harpy.platform.clearSharedFiles
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class HarpyApp : Application() {
+    val db: HarpyDb by lazy { HarpyDb.open(this) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            clearSharedFiles()
+            db.settings().insertIfMissing(Settings())
+            Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())
+        }
+    }
+}

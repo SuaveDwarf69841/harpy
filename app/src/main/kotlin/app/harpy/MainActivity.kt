@@ -1,0 +1,44 @@
+package app.harpy
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.harpy.ui.HarpyRoot
+import app.harpy.ui.HarpyTheme
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: HarpyViewModel by viewModels()
+    private var openRoute by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) openRoute = routeFrom(intent)
+        setContent {
+            val data by viewModel.data.collectAsStateWithLifecycle()
+            HarpyTheme {
+                data?.let { HarpyRoot(it, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openRoute = routeFrom(intent)
+    }
+
+    /** Other apps can start this activity, so only the routes our notifications use are accepted. */
+    private fun routeFrom(intent: Intent): String? =
+        intent.getStringExtra(EXTRA_ROUTE)?.takeIf { it.matches(Regex("money|(booking|invoice)/\\d{1,18}")) }
+
+    companion object {
+        const val EXTRA_ROUTE = "route"
+    }
+}

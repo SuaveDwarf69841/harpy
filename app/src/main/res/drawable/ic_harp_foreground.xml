@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Strings: C is red, F is blue, as on a concert harp -->
+    <path android:strokeColor="#F3EBDD" android:strokeWidth="1.6" android:pathData="M45,43 V69 M57,43.500 V56" />
+    <path android:strokeColor="#F0675C" android:strokeWidth="2" android:pathData="M51,44.500 V62.500" />
+    <path android:strokeColor="#7FB2EE" android:strokeWidth="2" android:pathData="M63,37.500 V50" />
+    <!-- Pillar, neck and soundbox -->
+    <path android:strokeColor="#F3EBDD" android:strokeWidth="4.500" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M38,33 V78 L73,38 C68,30 63,33 58,39 C52,46 44,44 38,33 Z" />
+    <path android:strokeColor="#F3EBDD" android:strokeWidth="4.500" android:strokeLineCap="round" android:pathData="M34,79 H46" />
+</vector>

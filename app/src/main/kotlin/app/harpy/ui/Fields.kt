@@ -1,0 +1,210 @@
+package app.harpy.ui
+
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.harpy.domain.asLongDate
+import app.harpy.domain.asTime
+import app.harpy.domain.parseCents
+import app.harpy.domain.parseTenths
+import app.harpy.domain.tenthsText
+import java.util.Locale
+
+/** Text input. [error] shows in red under the field; [help] shows there otherwise. */
+@Composable
+fun Field(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    lines: Int = 1,
+    keyboard: KeyboardType = KeyboardType.Text,
+    capitals: KeyboardCapitalization = KeyboardCapitalization.Sentences,
+    help: String = "",
+    error: String = "",
+) {
+    val under = error.ifBlank { help }
+    OutlinedTextField(
+        value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(), label = { Text(label) },
+        singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines + 6,
+        isError = error.isNotBlank(),
+        supportingText = if (under.isBlank()) null else ({ Text(under) }),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = if (keyboard == KeyboardType.Text) capitals else KeyboardCapitalization.None),
+    )
+}
+
+/** Keeps exactly what was typed while reporting the parsed value; unreadable text reports null. */
+@Composable
+private fun NumberField(
+    label: String, initial: String, onText: (String) -> Unit, modifier: Modifier, keyboard: KeyboardType,
+    help: String, error: String, prefix: String = "", suffix: String = "",
+) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    val under = error.ifBlank { help }
+    OutlinedTextField(
+        value = text, onValueChange = { text = it; onText(it) }, modifier = modifier.fillMaxWidth(), label = { Text(label) },
+        singleLine = true, isError = error.isNotBlank(),
+        prefix = if (prefix.isEmpty()) null else ({ Text(prefix) }), suffix = if (suffix.isEmpty()) null else ({ Text(suffix) }),
+        supportingText = if (under.isBlank()) null else ({ Text(under) }),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+    )
+}
+
+/*
+ * The number fields below read their value once, when first shown. To put a new value in from
+ * outside, such as after choosing a package, wrap the field in key(something) { ... }.
+ */
+
+/** Money input. An empty or unreadable field reports 0. */
+@Composable
+fun MoneyField(
+    label: String, cents: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier,
+    help: String = "", error: String = "", allowNegative: Boolean = false,
+) = NumberField(
+    label, if (cents == 0L) "" else "%s%d.%02d".format(Locale.ENGLISH, if (cents < 0) "-" else "", kotlin.math.abs(cents) / 100, kotlin.math.abs(cents) % 100),
+    { text -> onChange((parseCents(text) ?: 0).let { if (allowNegative) it else maxOf(0, it) }) },
+    modifier, if (allowNegative) KeyboardType.Text else KeyboardType.Decimal, help, error, prefix = "$",
+)
+
+/** Whole number input, kept inside [range]. An empty field reports the lowest value. */
+@Composable
+fun IntField(
+    label: String, value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier,
+    range: IntRange = 0..9_999, suffix: String = "", help: String = "", error: String = "",
+) = NumberField(
+    label, value.toString(), { text -> onChange((text.trim().toLongOrNull() ?: range.first.toLong()).coerceIn(range.first.toLong(), range.last.toLong()).toInt()) },
+    modifier, KeyboardType.Number, help, error, suffix = suffix,
+)
+
+/** Distance input in kilometres; reports tenths. */
+@Composable
+fun KmField(label: String, tenths: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier, help: String = "", error: String = "") = NumberField(
+    label, if (tenths == 0L) "" else tenthsText(tenths).replace(",", ""), { onChange(parseTenths(it) ?: 0) },
+    modifier, KeyboardType.Decimal, help, error, suffix = "km",
+)
+
+/** Looks like a text field, acts like a button. Used by everything that opens a picker. */
+@Composable
+private fun PickerField(label: String, value: String, modifier: Modifier, error: String = "", onClick: () -> Unit) {
+    Box(modifier) {
+        OutlinedTextField(
+            value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, isError = error.isNotBlank(), supportingText = if (error.isBlank()) null else ({ Text(error) }),
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+        )
+        Box(Modifier.matchParentSize().clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = onClick))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PickerField(label, day.asLongDate(), modifier) { open = true }
+    if (open) {
+        // The picker works in UTC midnights, which is exactly an epoch day.
+        val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MILLIS)
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = { state.selectedDateMillis?.let { onChange(Math.floorDiv(it, DAY_MILLIS)) }; open = false }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        ) { DatePicker(state) }
+    }
+}
+
+private const val DAY_MILLIS = 86_400_000L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeField(label: String, minute: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    PickerField(label, minute.asTime(), modifier) { open = true }
+    if (open) {
+        val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = false)
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = { TimePicker(state) },
+            confirmButton = { TextButton(onClick = { onChange(state.hour * 60 + state.minute); open = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Choose one of [options] from a menu. For an optional choice, include null in the options. */
+@Composable
+fun <T> ChoiceField(label: String, value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit, modifier: Modifier = Modifier, error: String = "") {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        PickerField(label, text(value), Modifier, error) { open = true }
+        DropdownMenu(open, onDismissRequest = { open = false }, Modifier.heightIn(max = 420.dp)) {
+            options.forEach { option ->
+                DropdownMenuItem(text = { Text(text(option), style = MaterialTheme.typography.bodyLarge) }, onClick = { onChange(option); open = false })
+            }
+        }
+    }
+}
+
+/** Short lists where every option should be visible at once. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> ChoiceChips(value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            FilterChip(selected = option == value, onClick = { onChange(option) }, label = { Text(text(option)) })
+        }
+    }
+}
+
+@Composable
+fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, help: String = "") {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (help.isNotBlank()) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked, onCheckedChange = null)
+    }
+}

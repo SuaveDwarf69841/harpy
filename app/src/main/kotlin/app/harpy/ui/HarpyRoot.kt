@@ -1,0 +1,155 @@
+package app.harpy.ui
+
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import app.harpy.HarpyViewModel
+import app.harpy.data.HarpyData
+import app.harpy.feature.bookings.BookingScreen
+import app.harpy.feature.bookings.CalendarScreen
+import app.harpy.feature.bookings.EditBookingScreen
+import app.harpy.feature.clients.ClientScreen
+import app.harpy.feature.clients.ClientsScreen
+import app.harpy.feature.clients.EditClientScreen
+import app.harpy.feature.expenses.EditExpenseScreen
+import app.harpy.feature.expenses.EditTripScreen
+import app.harpy.feature.expenses.ExpensesScreen
+import app.harpy.feature.expenses.TripsScreen
+import app.harpy.feature.home.HomeScreen
+import app.harpy.feature.invoices.EditInvoiceScreen
+import app.harpy.feature.invoices.InvoiceScreen
+import app.harpy.feature.invoices.MoneyScreen
+import app.harpy.feature.invoices.PackagesScreen
+import app.harpy.feature.music.EditSongScreen
+import app.harpy.feature.music.MusicScreen
+import app.harpy.feature.music.SetListScreen
+import app.harpy.feature.reminders.PackingScreen
+import app.harpy.feature.settings.SettingsScreen
+import app.harpy.feature.tax.TaxScreen
+
+private class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val TABS = listOf(
+    Tab(Routes.HOME, "Home", Icons.Outlined.Home),
+    Tab(Routes.CALENDAR, "Calendar", Icons.Outlined.CalendarMonth),
+    Tab(Routes.MONEY, "Money", Icons.Outlined.Payments),
+    Tab(Routes.MUSIC, "Music", Icons.Outlined.MusicNote),
+    Tab(Routes.TAX, "Tax", Icons.Outlined.AccountBalance),
+)
+
+@Composable
+fun HarpyRoot(data: HarpyData, viewModel: HarpyViewModel, openRoute: String? = null, onRouteOpened: () -> Unit = {}) {
+    val nav = rememberNavController()
+    val current by nav.currentBackStackEntryAsState()
+    val currentRoute = current?.destination?.route
+    // NavHost builds its graph once, so screens must read the newest data through this state.
+    val latest by rememberUpdatedState(HarpyScope(data, viewModel, nav))
+
+    LaunchedEffect(openRoute) {
+        if (openRoute != null) {
+            nav.navigate(openRoute) { launchSingleTop = true }
+            onRouteOpened()
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (TABS.any { it.route == currentRoute }) {
+                NavigationBar {
+                    TABS.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab.route == currentRoute,
+                            onClick = {
+                                nav.navigate(tab.route) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, null) },
+                            label = { Text(tab.label, maxLines = 1) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, Routes.HOME, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            screen(Routes.HOME) { latest.HomeScreen() }
+            screen(Routes.SETTINGS) { latest.SettingsScreen() }
+
+            screen(Routes.CALENDAR) { latest.CalendarScreen() }
+            screen("booking/{id}") { latest.BookingScreen(it.id) }
+            screen("editBooking/{id}?date={date}&client={client}") { latest.EditBookingScreen(it.id, it["date"], it["client"]) }
+            screen(Routes.CLIENTS) { latest.ClientsScreen() }
+            screen("client/{id}") { latest.ClientScreen(it.id) }
+            screen("editClient/{id}") { latest.EditClientScreen(it.id) }
+
+            screen(Routes.MONEY) { latest.MoneyScreen() }
+            screen(Routes.PACKAGES) { latest.PackagesScreen() }
+            screen("invoice/{id}") { latest.InvoiceScreen(it.id) }
+            screen("editInvoice/{id}?quote={quote}&booking={booking}&client={client}") {
+                latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"])
+            }
+
+            screen(Routes.MUSIC) { latest.MusicScreen() }
+            screen("editSong/{id}") { latest.EditSongScreen(it.id) }
+            screen("setList/{id}") { latest.SetListScreen(it.id) }
+
+            screen("packing/{id}") { latest.PackingScreen(it.id) }
+
+            screen(Routes.EXPENSES) { latest.ExpensesScreen() }
+            screen("editExpense/{id}") { latest.EditExpenseScreen(it.id) }
+            screen(Routes.TRIPS) { latest.TripsScreen() }
+            screen("editTrip/{id}?booking={booking}") { latest.EditTripScreen(it.id, it["booking"]) }
+
+            screen(Routes.TAX) { latest.TaxScreen() }
+        }
+    }
+}
+
+/** Numbers taken from a route. A missing one is null. */
+private class Args(private val values: Map<String, Long?>) {
+    val id: Long get() = values.getValue("id")!!
+    operator fun get(name: String): Long? = values[name]
+}
+
+private fun NavGraphBuilder.screen(route: String, content: @Composable (Args) -> Unit) {
+    val names = Regex("\\{(\\w+)\\}").findAll(route).map { it.groupValues[1] }.toList()
+    composable(
+        route,
+        arguments = names.map { name ->
+            navArgument(name) {
+                type = NavType.StringType
+                if (name != "id") nullable = true
+            }
+        },
+    ) { entry -> content(Args(names.associateWith { entry.arguments?.getString(it)?.toLongOrNull() })) }
+}

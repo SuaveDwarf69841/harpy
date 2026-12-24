@@ -1,0 +1,60 @@
+package app.harpy.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteConstraintException
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import app.harpy.SampleData
+import app.harpy.insert
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class HarpyDbTest {
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), HarpyDb::class.java).build()
+
+    @After fun close() = db.close()
+
+    @Test fun newBookingGetsItsOwnPackingList() = runBlocking {
+        db.settings().insertIfMissing(Settings(packingTemplate = "Harp\n\n Stool "))
+        val id = db.bookings().save(Booking(date = 100))
+        assertEquals(listOf("Harp", "Stool"), db.load().packingFor(id).map { it.label })
+        assertEquals(id, db.bookings().save(db.load().booking(id)!!.copy(venue = "Hall")))
+        assertEquals("editing must not add the list again", 2, db.load().packingFor(id).size)
+    }
+
+    @Test fun numbersRunSeparatelyAndLinesAreReplaced() = runBlocking {
+        val client = db.clients().save(Client(name = "A"))
+        fun doc(kind: DocumentKind) = Invoice(kind = kind, clientId = client, issueDate = 1, dueDate = 2)
+        val first = db.invoices().save(doc(DocumentKind.INVOICE), listOf(InvoiceLine(description = "x"), InvoiceLine(description = "y")))
+        db.invoices().save(doc(DocumentKind.QUOTE), emptyList())
+        db.invoices().save(doc(DocumentKind.INVOICE), emptyList())
+        assertEquals(setOf("INV-0001", "Q-0001", "INV-0002"), db.load().invoices.map { it.number }.toSet())
+        db.invoices().save(db.load().invoice(first)!!, listOf(InvoiceLine(description = "z")))
+        assertEquals(listOf("z"), db.load().linesOf(first).map { it.description })
+    }
+
+    @Test fun deletingABookingKeepsItsInvoice() = runBlocking {
+        val client = db.clients().save(Client(name = "A"))
+        val booking = db.bookings().save(Booking(date = 1, clientId = client))
+        val invoice = db.invoices().save(Invoice(clientId = client, bookingId = booking, issueDate = 1, dueDate = 2), emptyList())
+        db.bookings().delete(db.load().booking(booking)!!)
+        assertNull(db.load().invoice(invoice)!!.bookingId)
+        assertThrows(SQLiteConstraintException::class.java) { runBlocking { db.clients().delete(db.load().client(client)!!) } }
+        Unit
+    }
+
+    @Test fun observeSeesWrites() = runBlocking {
+        db.insert(SampleData.create())
+        assertEquals(3, db.observe().first().clients.size)
+        db.clients().save(Client(name = "New"))
+        assertEquals(4, db.observe().first { it.clients.size == 4 }.clients.size)
+    }
+}

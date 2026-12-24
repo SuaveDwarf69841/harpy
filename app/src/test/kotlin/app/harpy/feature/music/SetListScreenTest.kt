@@ -109,7 +109,7 @@ class SetListScreenTest {
         compose.onNodeWithText("Add to repertoire").performScrollTo().performClick()
         val data = app.until { it.songs.size == 5 }
         assertEquals("Theme from their favourite film", data.song(data.setListFor(1).last().songId)!!.title)
-        app.untilShown("Edit song")
+        app.untilShown("Sheet music")
     }
 
     @Test fun removingFromTheSetList() {
@@ -143,6 +143,20 @@ class SetListScreenTest {
         assertEquals(
             listOf("Theme from their favourite film", "Canon in D", "A Thousand Years"),
             app.until { it.setListFor(1).first().title != "Canon in D" }.setListFor(1).map { it.title },
+        )
+    }
+
+    @Test fun aSecondDragIsSavedToo() {
+        val app = LiveApp(compose, Routes.setList(1))
+        app.untilShown("Canon in D")
+        val handles = compose.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)
+        handles[2].performTouchInput { down(center); moveBy(Offset(0f, -30f)); moveBy(Offset(0f, -900f)); up() }
+        app.until { it.setListFor(1).first().title == "Theme from their favourite film" }
+        app.settle()
+        handles[2].performTouchInput { down(center); moveBy(Offset(0f, -30f)); moveBy(Offset(0f, -900f)); up() }
+        assertEquals(
+            listOf("A Thousand Years", "Theme from their favourite film", "Canon in D"),
+            app.until { it.setListFor(1).first().title != "Theme from their favourite film" }.setListFor(1).map { it.title },
         )
     }
 

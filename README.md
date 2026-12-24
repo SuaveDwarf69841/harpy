@@ -23,7 +23,7 @@ Everything is under `app/src/main/kotlin/app/harpy`.
 | --- | --- |
 | `data` | Tables (`Entities.kt`), one DAO per feature (`Daos.kt`), and `HarpyData`, a snapshot of every record |
 | `domain` | Shared sums and formats, with no Android code: money, dates, financial years, invoice totals and status, time blocks and clashes |
-| `ui` | Theme, `Screen` frame, list rows, form fields, `Routes`, and `HarpyRoot`, which maps routes to screens |
+| `ui` | Theme, tabs, `Screen` frame, list rows, form fields, `Routes`, and `HarpyRoot`, which maps routes to screens |
 | `platform` | Sharing files, phone, email, maps, receipt photo storage |
 | `feature/*` | One folder per feature |
 
@@ -56,8 +56,10 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 
 - `Panel` is a card for facts. `ListRow` is a ruled line for going somewhere; give it a `string` colour for a booking (`MaterialTheme.strings.of(type)`) or something that needs attention, and `open = true` for an enquiry.
 - `headline*`, `titleLarge` and `titleMedium` are the serif, for names, headings and totals. Everything else is the sans. `typography.tempo`, the slanted serif, is only for when something happens.
-- `Figure` is a large amount over its label. `QuickActions` is two to four buttons side by side that turn into a list when they don't fit. Don't put your own buttons in a fixed row.
+- `Figure` is a large amount over its label. `QuickActions` is two to four buttons side by side that turn into a list when they don't fit. `FieldPair` does the same for two short fields. Don't put your own buttons or fields in a fixed row.
 - Use `TextField` with `fieldColors()` when `Field` doesn't fit, not `OutlinedTextField`.
+- `Harp` draws the harp on Home and in the welcome. It belongs on the green cover: `Screen(cover = true)` and `strings.hero`.
+- Widgets can't use the app's fonts and don't redraw at midnight, so `NextUpWidget` uses the phone's serif and names days by date.
 - Red text means overdue or wrong. Always say it in words as well as colour.
 - Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.
 

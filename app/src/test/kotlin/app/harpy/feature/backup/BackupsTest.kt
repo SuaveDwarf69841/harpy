@@ -1,5 +1,9 @@
 package app.harpy.feature.backup
 
+import android.app.AlarmManager
+import android.appwidget.AppWidgetManager
+import android.os.Looper
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.NetworkType
@@ -8,10 +12,12 @@ import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.harpy.HarpyApp
+import app.harpy.R
 import app.harpy.SampleData
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
+import app.harpy.feature.widget.NextUpWidget
 import app.harpy.insert
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,6 +29,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -30,6 +37,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -61,6 +69,8 @@ class BackupsTest {
         app.db.expenses().save(app.db.load().expenses.first { it.id == 1L }.copy(receiptFile = "strings.jpg"))
         attach("receipts/strings.jpg", "receipt")
         attach("sheets/clair.pdf", "music")
+        attach("sheets/clair.pdf.0.3.marks", "slower here")
+        attach("brand/logo.png", "logo")
         load()
     }
 
@@ -82,6 +92,8 @@ class BackupsTest {
         newPhone()
         backups.keepIn(uri, "").finish()
         assertNull(state.key)
+        val phone = shadowOf(AppWidgetManager.getInstance(app))
+        val widget = phone.createWidget(NextUpWidget::class.java, R.layout.widget_loading)
 
         backups.openBackup(drive.uri(copy.name))
         assertFalse(settled(RestoreStep.AskPassword::class.java).wrong)
@@ -98,6 +110,15 @@ class BackupsTest {
         settled(RestoreStep.Done::class.java)
         assertEquals(before, load())
         assertEquals(files, files())
+        assertNotNull("time to leave for the next booking", shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm())
+        assertTrue(
+            "the widget shows it too",
+            (1..200).any {
+                Thread.sleep(20)
+                shadowOf(Looper.getMainLooper()).idle()
+                phone.getViewFor(widget).findViewById<TextView>(R.id.title)?.text.toString() == "Wedding, Priya Nair"
+            },
+        )
     }
 
     @Test fun withoutAPasswordItIsAPlainZip() {
@@ -121,6 +142,7 @@ class BackupsTest {
             app.db.expenses().delete(load().expenses.first { it.id == 3L })
         }
         attach("receipts/later.jpg", "later")
+        attach("sheets/clair.pdf.0.3.marks", "pencilled on another phone")
         File(app.filesDir, "receipts/strings.jpg").delete()
         val newer = load()
         val newerFiles = files()
@@ -129,7 +151,7 @@ class BackupsTest {
         val found = settled(RestoreStep.Compare::class.java)
         assertFalse(found.losesNothing)
         assertEquals(mapOf("Bookings" to 1, "Clients" to 1), found.onlyHere.associate { it.label to it.onlyHere })
-        assertEquals(1, found.filesOnlyHere)
+        assertEquals(2, found.filesOnlyHere)
         backups.restoreOpened()
         assertTrue(settled(RestoreStep.Done::class.java).canUndo)
         assertEquals(old, load())

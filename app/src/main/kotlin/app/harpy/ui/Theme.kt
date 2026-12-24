@@ -73,8 +73,8 @@ private val DarkStrings = LightStrings.copy(
     lesson = Color(0xFF8DBDF5), other = Color(0xFFA6B5AE), good = Color(0xFFA3D67C), warning = Color(0xFFF0BE6A),
 )
 
-/** Booking colours that stay readable on the green cover, whichever theme is on. */
-val StringColors.onHeroTypes: StringColors get() = DarkStrings
+/** Booking colours for the green cover, which is dark in both themes. */
+val HeroTypes: StringColors = DarkStrings
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF17493F), onPrimary = Color.White,

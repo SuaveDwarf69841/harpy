@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,6 +30,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -44,6 +44,7 @@ import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
+import app.harpy.ui.ROW_GAP
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -66,31 +67,29 @@ fun HarpyScope.SongPicker(onSet: Set<Long>, onDone: (List<Song>) -> Unit, onCanc
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SongBrowser(data.songs, PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) { song ->
+            SongBrowser(data.songs, bottom = 32.dp) { song ->
                 PickRow(song, song.id in ticked, song.id in onSet) { ticked = if (song.id in ticked) ticked - song.id else ticked + song.id }
             }
         }
     }
 }
 
+/** Ruled like a [ListRow], with a box to tick. */
 @Composable
 private fun PickRow(song: Song, ticked: Boolean, already: Boolean, onToggle: () -> Unit) {
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Card(
-        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = if (ticked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow),
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind { val y = size.height + ROW_GAP.toPx() / 2; drawLine(rule, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()) }
+            .clip(MaterialTheme.shapes.medium).toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() }).heightIn(min = 52.dp).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            Modifier.toggleable(ticked, role = Role.Checkbox, onValueChange = { onToggle() }).fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Checkbox(ticked, onCheckedChange = null)
-            Column(Modifier.weight(1f)) {
-                Text(song.title, style = MaterialTheme.typography.titleSmall)
-                val detail = listOf(song.composer, song.tagList.joinToString(", ")).filter { it.isNotBlank() }.joinToString("\n")
-                if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = quiet)
-                if (already) Text("Already on this set list", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.strings.good)
-            }
+        Checkbox(ticked, onCheckedChange = null)
+        Column(Modifier.weight(1f)) {
+            Text(song.title, style = MaterialTheme.typography.titleSmall)
+            val detail = listOf(song.composer, song.tagList.joinToString(", ")).filter { it.isNotBlank() }.joinToString("\n")
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (already) Text("Already on this set list", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.strings.good)
         }
     }
 }
@@ -126,7 +125,7 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
     ) { padding ->
         ScrollBody(padding) {
             Field(
-                "Song", draft.title, ::setTitle, capitals = KeyboardCapitalization.Words,
+                "Song", draft.title, { setTitle(it) }, capitals = KeyboardCapitalization.Words,
                 error = if (triedToSave && draft.title.isBlank()) "Say which song" else "",
                 help = when {
                     draft.title.isBlank() -> ""
@@ -145,10 +144,10 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
             SwitchRow("The client asked for it", draft.requestedByClient, { draft = draft.copy(requestedByClient = it) })
             // Both keep what was changed here before leaving for the song's own form.
             if (!isNew && song != null) {
-                ListRow("Open in repertoire", detail = "Length, moods and playing notes", onClick = { saveItem(); go(Routes.editSong(song.id)) })
+                ListRow("Open in repertoire", detail = "Sheet music, length and playing notes", onClick = { saveItem(); go(Routes.song(song.id)) })
             } else if (!isNew) {
-                ListRow("Add to repertoire", detail = "Then fill in its length, moods and playing notes", onClick = {
-                    save { edited -> write(then = { id: Long -> go(Routes.editSong(id)) }) { music().addToRepertoire(edited) } }
+                ListRow("Add to repertoire", detail = "Then add its sheet music, length and playing notes", onClick = {
+                    save { edited -> write(then = { id: Long -> go(Routes.song(id)) }) { music().addToRepertoire(edited) } }
                 })
             }
         }
@@ -181,7 +180,7 @@ fun HarpyScope.CopyDialog(booking: Booking, onClose: () -> Unit) {
         onDismissRequest = onClose,
         title = { Text("Copy another set list") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                 data.setListsToCopy(booking.id).forEach { other ->
                     ListRow(
                         data.titleOf(other), detail = data.setListSummary(other.id), trailing = other.date.asRelativeDate(today),

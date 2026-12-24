@@ -74,6 +74,7 @@ fun HarpyScope.PhoneCalendarScreen() {
     var draft by rememberDraft { saved }
     var stopping by rememberSaveable { mutableStateOf(false) }
     var refused by rememberSaveable { mutableStateOf(false) }
+    var tried by rememberSaveable { mutableStateOf(false) }
     // Permission and calendars can both change while the harpist is in another app.
     var looks by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -106,7 +107,7 @@ fun HarpyScope.PhoneCalendarScreen() {
 
     Screen(
         "Phone calendar", rememberDiscardGuard(draft != original, ::back),
-        bottomBar = { SaveBar { if (saved.copying && !draft.copying) stopping = true else if (!unchosen) save() } },
+        bottomBar = { SaveBar { tried = true; if (saved.copying && !draft.copying) stopping = true else if (!unchosen) save() } },
     ) { padding ->
         ScrollBody(padding) {
             Quiet("Works with Google Calendar, Samsung Calendar and any other calendar app on this phone.")
@@ -117,7 +118,7 @@ fun HarpyScope.PhoneCalendarScreen() {
                 "Copy bookings to my calendar", draft.copying, { on -> if (on) needingAccess(draft.copy(copying = true)) else draft = draft.copy(copying = false) },
                 help = "Changes and cancellations are copied too. Harpy never touches your other events.",
             )
-            if (draft.copying && allowed) CopyChoices(draft, calendars, unchosen) { draft = it }
+            if (draft.copying && allowed) CopyChoices(draft, calendars, tried && unchosen) { draft = it }
 
             SwitchRow(
                 "Show my other events in Harpy", draft.reading, { on -> if (on) needingAccess(draft.copy(reading = true)) else draft = draft.copy(reading = false) },
@@ -142,7 +143,7 @@ fun HarpyScope.PhoneCalendarScreen() {
 }
 
 @Composable
-private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCalendar>?, unchosen: Boolean, onChange: (CalendarLink) -> Unit) {
+private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCalendar>?, missing: Boolean, onChange: (CalendarLink) -> Unit) {
     val own = calendars.orEmpty().firstOrNull { it.ref.isOwnCalendar }
     val options = calendars.orEmpty().filter { it.writable && !it.ref.isOwnCalendar }
     val chosen = options.firstOrNull { it.ref == draft.target }
@@ -156,7 +157,7 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
             }
         },
         onChange = { id -> onChange(if (id == OWN_CHOICE) draft.copy(ownCalendar = true, target = own?.ref) else draft.copy(ownCalendar = false, target = options.first { it.id == id }.ref)) },
-        error = if (unchosen && calendars != null) "Choose where your bookings should go." else "",
+        error = if (missing && calendars != null) "Choose where your bookings should go." else "",
     )
     Quiet(
         if (draft.ownCalendar) "You'll see it in your calendar app as Harpy. It isn't sent to any account, so it won't show on a computer or another phone."
@@ -165,7 +166,7 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
 
     SectionTitle("What to copy")
     SwitchRow("Travel and setup time", draft.wholeBlock, { onChange(draft.copy(wholeBlock = it)) }, help = "The event runs from leaving until you're home")
-    SwitchRow("Names", draft.names, { onChange(draft.copy(names = it)) }, help = "The client or booking name. Without it, the event only says “Wedding”.")
+    SwitchRow("Names", draft.names, { onChange(draft.copy(names = it)) }, help = "The client, student or booking name. Without it, the event only says “Wedding”.")
     SwitchRow("Venue and address", draft.venue, { onChange(draft.copy(venue = it)) })
     SwitchRow("Client's phone number", draft.phone, { onChange(draft.copy(phone = it)) })
     SwitchRow("Notes", draft.notes, { onChange(draft.copy(notes = it)) }, help = "Running order, dress code, getting the harp in and your notes")

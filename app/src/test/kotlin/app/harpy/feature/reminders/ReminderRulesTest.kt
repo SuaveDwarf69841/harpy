@@ -260,4 +260,17 @@ class ReminderRulesTest {
         assertEquals(listOf(true), rows(7_500_000).map { it.urgent })
         assertEquals(0, rows(7_500_000, registered = true).size)
     }
+
+    @Test fun activityStatementIsRaisedUntilItIsDue() {
+        fun rows(month: Int, day: Int, registered: Boolean = true) =
+            data().copy(
+                settings = Settings(gstRegistered = registered),
+                expenses = listOf(Expense(date = LocalDate.of(2026, 8, 3).toEpochDay(), supplier = "Strings", amountCents = 11_000, gstCents = 1_000)),
+            ).needsAttention(LocalDate.of(2026, month, day).toEpochDay(), 0)
+        assertEquals(listOf(Attention("Activity statement due today", "GST for July to September 2026", Routes.TAX)), rows(10, 28))
+        assertEquals(1, rows(10, 1).size)
+        assertEquals(0, rows(9, 30).size)
+        assertEquals(0, rows(10, 29).size)
+        assertEquals(0, rows(10, 28, registered = false).size)
+    }
 }

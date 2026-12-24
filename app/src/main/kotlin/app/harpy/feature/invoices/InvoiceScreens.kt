@@ -47,6 +47,7 @@ import app.harpy.domain.summarise
 import app.harpy.feature.contracts.contractFor
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
+import app.harpy.feature.tax.setAsideFrom
 import app.harpy.platform.shareText
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
@@ -168,6 +169,13 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     ListRow(
                         it.date.asShortDate(today), detail = if (it.amountCents < 0) "Refund, ${it.method.lowercase()}" else it.method,
                         trailing = it.amountCents.asMoney(), onClick = { refunding = it.amountCents < 0; payment = it.id },
+                    )
+                }
+                data.paymentsOf(id).lastOrNull()?.let { data.setAsideFrom(it, today) }?.takeIf { it.totalCents >= 100 }?.let {
+                    // In whole dollars, because it is an estimate.
+                    Text(
+                        "Set aside about $${(it.totalCents + 50) / 100} of the last payment for ${if (it.gstCents > 0) "tax and GST" else "tax"}.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

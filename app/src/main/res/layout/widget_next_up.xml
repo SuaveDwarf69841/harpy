@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widgets can't use the app's own fonts, so names are in the phone's serif. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:clipToOutline="true"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/date"
+        style="@style/Widget.Harpy.Line"
+        android:fontFamily="serif"
+        android:text="Sat 6 Mar"
+        android:textColor="@color/gilt"
+        android:textSize="15sp"
+        android:textStyle="italic" />
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/Widget.Harpy.Line"
+        android:fontFamily="serif"
+        android:maxLines="2"
+        android:text="Wedding, Alex and Sam"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/leave"
+        style="@style/Widget.Harpy.Line"
+        android:layout_marginTop="4dp"
+        android:text="Leave 1:15 pm"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/detail"
+        style="@style/Widget.Harpy.Line"
+        android:text="Play 3:00 pm, Rose Garden"
+        android:textColor="@color/ivory_quiet"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:id="@+id/rows"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
+</LinearLayout>

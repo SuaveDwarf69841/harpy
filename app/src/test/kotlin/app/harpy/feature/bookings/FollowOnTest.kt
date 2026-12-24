@@ -100,10 +100,10 @@ class FollowOnTest {
 
     @Test fun aCancelledBookingPointsOutWhatIsStillOwed() {
         val booking = data.booking(7)!!
-        assertTrue(data.owedAfterCancelling(booking, today).isEmpty())
+        assertTrue(data.toSettle(booking, today).isEmpty())
         val cancelled = booking.copy(status = BookingStatus.CANCELLED)
-        assertEquals(listOf("INV-0001 still asks for $600.00"), data.owedAfterCancelling(cancelled, today).map { it.stillOwed() })
-        assertTrue(data.withInvoice { copy(status = DocumentStatus.VOID) }.owedAfterCancelling(cancelled, today).isEmpty())
+        assertEquals(listOf("INV-0001 still asks for $600.00"), data.toSettle(cancelled, today).filter { it.what == LooseEnd.OWED }.map { it.document!!.stillOwed() })
+        assertTrue(data.withInvoice { copy(status = DocumentStatus.VOID) }.toSettle(cancelled, today).none { it.what == LooseEnd.OWED })
     }
 
     @Test fun askingSaysWhatWouldChange() {
@@ -177,6 +177,6 @@ class FollowOnScreensTest {
 
     @Test fun theSampleHasNothingToPointOut() {
         val sample = SampleData.create()
-        assertTrue(sample.bookings.all { sample.owedAfterCancelling(it, today).isEmpty() })
+        assertTrue(sample.bookings.all { sample.toSettle(it, today).isEmpty() })
     }
 }

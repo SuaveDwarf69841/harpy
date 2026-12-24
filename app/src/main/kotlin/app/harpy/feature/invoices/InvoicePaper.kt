@@ -88,7 +88,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
 /** What goes in the email with the PDF. The person can change it before sending. */
 fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
     val summary = summarise(if (invoice.status == DocumentStatus.DRAFT) invoice.copy(status = DocumentStatus.SENT) else invoice, today)
-    val about = booking(invoice.bookingId).forWhat()
+    val about = forWhat(invoice)
     val due = summary.nextDue
     val body = when {
         invoice.kind == DocumentKind.QUOTE ->
@@ -101,6 +101,7 @@ fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
     return greeting(client(invoice.clientId)) + "\n\n" + body + "\n\n" + signOff()
 }
 
-fun greeting(client: Client?): String = "Hi${client?.name?.trim().orEmpty().let { if (it.isEmpty()) "" else " $it" }},"
+/** "Hi Mia,", with the name the harpist calls them by, or their whole name if that was never filled in. */
+fun greeting(client: Client?): String = listOf("Hi", client?.greetingName.orEmpty().ifBlank { client?.name.orEmpty() }.trim()).filled().joinToString(" ") + ","
 
 fun HarpyData.signOff(): String = "Kind regards,\n${settings.businessName}".trim()

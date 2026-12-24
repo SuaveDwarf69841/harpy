@@ -38,6 +38,8 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.upcoming
 import app.harpy.feature.email.EmailSection
 import app.harpy.feature.students.nextLesson
+import app.harpy.feature.invoices.LessonsToBillRow
+import app.harpy.feature.invoices.greeting
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceChips
@@ -45,6 +47,7 @@ import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
 import app.harpy.ui.Field
+import app.harpy.ui.FirstFew
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
@@ -111,9 +114,10 @@ fun HarpyScope.ClientScreen(id: Long) {
         ScrollBody(padding) {
             ContactButtons(client)
             Panel {
-                if (listOf(client.phone, client.email, client.address, client.notes).all { it.isBlank() }) {
+                if (listOf(client.greetingName, client.phone, client.email, client.address, client.notes).all { it.isBlank() }) {
                     Text("No contact details yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                LabelledText("Called", client.greetingName)
                 LabelledText("Phone", client.phone)
                 LabelledText("Email", client.email)
                 LabelledText("Address", client.address)
@@ -141,24 +145,13 @@ fun HarpyScope.ClientScreen(id: Long) {
 
             SectionTitle("Quotes and invoices")
             val owed = data.owedBy(id, today)
+            LessonsToBillRow(id)
             if (owed > 0) Panel { FactRow("Still owed to you", owed.asMoney(), strong = true) }
             if (invoices.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FirstFew(invoices, "Show older ones") { InvoiceRow(it) }
             BillingButtons(id)
         }
     }
-}
-
-private const val FEW = 5
-
-/** A year of weekly lessons would push everything else off the screen, so long lists start short. */
-@Composable
-private fun <T> FirstFew(items: List<T>, more: String, row: @Composable (T) -> Unit) {
-    var all by rememberSaveable { mutableStateOf(false) }
-    // Hiding only one or two would be more trouble than showing them.
-    val short = !all && items.size > FEW + 2
-    (if (short) items.take(FEW) else items).forEach { row(it) }
-    if (short) TextButton(onClick = { all = true }) { Text(more) }
 }
 
 /** A student, with their level and next lesson. */
@@ -205,6 +198,10 @@ fun HarpyScope.EditClientScreen(id: Long) {
     ) { padding ->
         ScrollBody(padding) {
             ClientBasics(draft, { draft = it }, nameError = if (tried && draft.name.isBlank()) "Add a name so you can find them again." else "")
+            Field(
+                "What to call them", draft.greetingName, { draft = draft.copy(greetingName = it) }, capitals = KeyboardCapitalization.Words,
+                help = if (draft.name.isBlank()) "Used in messages. Leave it empty to use their whole name." else "Messages start with “${greeting(draft)}”",
+            )
             Field("Address", draft.address, { draft = draft.copy(address = it) }, lines = 2, capitals = KeyboardCapitalization.Words, help = "Printed on their invoices")
             Field("Notes", draft.notes, { draft = draft.copy(notes = it) }, lines = 3)
             if (id != 0L) {

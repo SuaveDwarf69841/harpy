@@ -109,9 +109,14 @@ fun Booking.atVenueOf(past: Booking): Booking = copy(
     accessNotes = accessNotes.ifBlank { past.accessNotes },
 )
 
-/** Everything on the booking form. A new client or student is saved together with the booking. */
+/**
+ * Everything on the booking form. A new client or student is saved together with the booking.
+ * [needsDate] is true until someone has said which day it is, so that a guess is never saved.
+ */
 @Serializable
-data class BookingForm(val booking: Booking, val newClient: Client? = null, val newStudent: String? = null, val everyWeeks: Int = 0, val times: Int = 8) {
+data class BookingForm(
+    val booking: Booking, val newClient: Client? = null, val newStudent: String? = null, val everyWeeks: Int = 0, val times: Int = 8, val needsDate: Boolean = false,
+) {
     /** One booking, or a run of them on the same weekday. */
     fun bookings(): List<Booking> =
         if (booking.id != 0L || everyWeeks == 0) listOf(booking) else List(times) { booking.copy(date = booking.date + 7L * everyWeeks * it) }
@@ -120,6 +125,7 @@ data class BookingForm(val booking: Booking, val newClient: Client? = null, val 
     fun problem(): String = when {
         newClient != null && newClient.name.isBlank() -> "Add the new client's name, or choose no client."
         booking.type == BookingType.LESSON && newStudent != null && newStudent.isBlank() -> "Add the student's name, or choose no student."
+        needsDate -> "Choose the date."
         booking.startMinute == booking.endMinute -> "The start and finish times are the same."
         else -> ""
     }
@@ -136,6 +142,7 @@ data class BookingForm(val booking: Booking, val newClient: Client? = null, val 
 suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn: FollowOn = FollowOn()): Long = withTransaction {
     followOn.invoices.forEach { invoices().update(it) }
     followOn.contracts.forEach { contracts().save(it) }
+    followOn.dates.forEach { invoices().save(it.savedInvoice(), it.savedLines(), it.covers) }
     val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
     val lesson = form.booking.type == BookingType.LESSON
     val studentId = when {

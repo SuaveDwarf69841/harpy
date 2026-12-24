@@ -47,6 +47,7 @@ import app.harpy.ui.Harp
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.LightStatusBarIcons
+import app.harpy.ui.LimitTextSize
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -161,7 +162,7 @@ private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> U
 private fun Page(step: Int, title: String, why: String, onBack: () -> Unit, onNext: (() -> Unit)?, onFinish: () -> Unit, fields: @Composable () -> Unit) =
     Screen(
         title, onBack,
-        actions = { if (onNext != null) TextButton(onFinish) { Text("Finish later") } },
+        actions = { if (onNext != null) LimitTextSize(1.2f) { TextButton(onFinish) { Text("Finish later") } } },
         bottomBar = { SaveBar(if (onNext != null) "Continue" else "Finish", onNext ?: onFinish) },
     ) { padding ->
         ScrollBody(padding) {

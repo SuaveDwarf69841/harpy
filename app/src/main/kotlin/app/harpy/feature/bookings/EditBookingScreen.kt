@@ -63,7 +63,10 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
         when {
             id != 0L -> BookingForm(data.booking(id)!!)
             copied != null -> data.bookings.again(copied, today)
-            else -> BookingForm(newBooking(data.settings, date ?: today, clientId).let { if (studentId == null) it else it.withType(BookingType.LESSON, data.settings).copy(studentId = studentId) })
+            else -> BookingForm(
+                newBooking(data.settings, date ?: today, clientId).let { if (studentId == null) it else it.withType(BookingType.LESSON, data.settings).copy(studentId = studentId) },
+                needsDate = date == null,
+            )
         }
     }
     var form by rememberDraft { original }
@@ -106,12 +109,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     Screen(
         if (id == 0L) "New booking" else "Edit booking", rememberDiscardGuard(form != original, ::back),
         bottomBar = {
-            Column {
-                if (problem.isNotEmpty()) Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer) {
-                    Text(problem, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
-                }
-                SaveBar(if (id != 0L) "Save" else if (form.everyWeeks > 0) "Add ${form.times} bookings" else "Add booking") { save() }
-            }
+            SaveBar(if (id != 0L) "Save" else if (form.everyWeeks > 0) "Add ${form.times} bookings" else "Add booking", problem = problem) { save() }
         },
     ) { padding ->
         val booking = form.booking
@@ -129,12 +127,13 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
                 "Name for this booking (optional)", booking.title, { edit { copy(title = it) } },
                 help = if (booking.title.isBlank()) "Leave empty to call it “${defaultTitle(form)}”" else "",
             )
-            ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { edit { copy(status = it) } })
+            if (id == 0L) Definite(booking.status) { edit { copy(status = it) } }
+            else ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { edit { copy(status = it) } })
 
             SectionTitle("When") {
-                Text(booking.date.weekday(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!form.needsDate) Text(booking.date.weekday(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            DateField("Date", booking.date, { edit { copy(date = it) } })
+            DateField("Date", booking.date, { form = form.copy(booking = booking.copy(date = it), needsDate = false) }, chosen = !form.needsDate)
             FieldPair(
                 { TimeField("Start", booking.startMinute, { edit { withStart(it) } }, it) },
                 { TimeField("Finish", booking.endMinute, { edit { copy(endMinute = it) } }, it) },
@@ -157,6 +156,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             }
             Panel {
                 DayPlan(booking)
+                if (form.needsDate) return@Panel
                 val clashes = remember(form, data.bookings) {
                     if (booking.isActive) form.bookings().flatMap { data.bookings.clashesWith(it) }.distinct() else emptyList()
                 }
@@ -251,6 +251,17 @@ private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange
     }
 }
 
+/** Asked outright for a new booking, because Harpy treats the two very differently. */
+@Composable
+private fun Definite(status: BookingStatus, onChange: (BookingStatus) -> Unit) = Column {
+    Text("Is it definite?", style = MaterialTheme.typography.titleSmall)
+    ChoiceChips(status, listOf(BookingStatus.ENQUIRY, BookingStatus.CONFIRMED), { if (it == BookingStatus.ENQUIRY) "Only an enquiry" else "Confirmed" }, onChange)
+    Text(
+        if (status == BookingStatus.ENQUIRY) "Harpy keeps the time in your calendar, and reminds you if it goes quiet." else "Harpy helps you pack, get away on time and send the invoice.",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun HarpyScope.Repeat(form: BookingForm, onChange: (BookingForm) -> Unit) {
     ChoiceField(
@@ -260,7 +271,7 @@ private fun HarpyScope.Repeat(form: BookingForm, onChange: (BookingForm) -> Unit
     if (form.everyWeeks == 0) return
     IntField("How many bookings", form.times, { onChange(form.copy(times = it)) }, range = 2..52)
     Text(
-        "The last one is on ${form.bookings().last().date.asShortDate(today)}. You can change or cancel one on its own, or all the later ones together.",
+        (if (form.needsDate) "" else "The last one is on ${form.bookings().last().date.asShortDate(today)}. ") + "You can change or cancel one on its own, or all the later ones together.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

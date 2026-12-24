@@ -43,6 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -60,8 +64,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -204,7 +210,14 @@ fun listPadding(padding: PaddingValues) = PaddingValues(
 
 /** Save button that stays in reach at the bottom of a form. Pass it as [Screen]'s bottomBar. */
 @Composable
-fun SaveBar(label: String = "Save", onSave: () -> Unit) {
+fun SaveBar(label: String = "Save", onSave: () -> Unit) = SaveBar(label, problem = "", onSave)
+
+/** With the [problem] that stopped the last save above the button, if there was one. */
+@Composable
+fun SaveBar(label: String = "Save", problem: String, onSave: () -> Unit) = Column {
+    if (problem.isNotEmpty()) Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Text(problem, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
     Surface(Modifier.testTag(BOTTOM_BAR), color = MaterialTheme.colorScheme.surfaceContainer) {
         Box(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -295,6 +308,18 @@ private fun Modifier.outset(by: Dp) = layout { measurable, constraints ->
     val extra = by.roundToPx() * 2
     val placeable = measurable.measure(constraints.offset(horizontal = extra))
     layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+private const val FEW = 5
+
+/** A year of weekly lessons would push everything else off the screen, so long lists start short. */
+@Composable
+fun <T> FirstFew(items: List<T>, more: String, row: @Composable (T) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    // Hiding only one or two would be more trouble than showing them.
+    val short = !all && items.size > FEW + 2
+    (if (short) items.take(FEW) else items).forEach { row(it) }
+    if (short) TextButton(onClick = { all = true }) { Text(more) }
 }
 
 /** An amount or count worth seeing from across the room, over what it is. */

@@ -1,0 +1,229 @@
+package app.harpy.feature.invoices
+
+import app.harpy.SampleData
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.data.Client
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceBooking
+import app.harpy.data.InvoiceLine
+import app.harpy.data.ServicePackage
+import app.harpy.data.Settings
+import app.harpy.data.Student
+import app.harpy.domain.summarise
+import app.harpy.feature.reminders.needsAttention
+import app.harpy.ui.Routes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class SeveralBookingsTest {
+    private val today = LocalDate.of(2026, 12, 21).toEpochDay()
+    private fun day(month: Int, day: Int) = LocalDate.of(2026, month, day).toEpochDay()
+    private fun lesson(id: Long, date: Long, student: Long = 1, client: Long = 1) =
+        Booking(id, type = BookingType.LESSON, clientId = client, date = date, startMinute = 16 * 60, endMinute = 16 * 60 + 45, studentId = student)
+
+    /** Tom pays for Isla and Finn, who both come on Thursdays. */
+    private val data = HarpyData(
+        settings = Settings(),
+        clients = listOf(Client(1, "Tom Whitlam"), Client(2, "Harbour View Events")),
+        students = listOf(Student(1, 1, "Isla"), Student(2, 1, "Finn")),
+        bookings = listOf(
+            lesson(1, day(11, 26)), lesson(2, day(12, 3)), lesson(3, day(12, 10)), lesson(4, day(12, 17)),
+            lesson(5, day(12, 24)), lesson(6, day(12, 31)), lesson(7, day(12, 17), student = 2),
+        ),
+    )
+
+    private fun HarpyData.with(form: InvoiceForm, id: Long = 90, status: DocumentStatus = DocumentStatus.SENT) = copy(
+        invoices = listOf(form.savedInvoice().copy(id = id, number = "INV-00$id", status = status)) + invoices,
+        invoiceLines = invoiceLines + form.savedLines().mapIndexed { i, line -> line.copy(id = id * 100 + i, invoiceId = id, position = i) },
+        invoiceBookings = invoiceBookings + form.covers.map { InvoiceBooking(id, it) },
+    )
+
+    private fun start(data: HarpyData = this.data, client: Long = 1) = data.newInvoiceForm(quote = false, bookingId = null, clientId = client, today = today, toBill = true)
+
+    @Test fun lessonsThatHaveHappenedShareALineForEachStudent() {
+        val form = start()
+        assertEquals(listOf(1L, 2L, 3L, 4L, 7L), form.covers.sorted())
+        assertEquals(
+            listOf("Harp lesson, Isla, 45 min\n26 November, 3, 10 and 17 December 2026" to 4, "Harp lesson, Finn, 45 min\n17 December 2026" to 1),
+            form.lines.map { it.description to it.quantity },
+        )
+        assertEquals(IncomeType.LESSONS, form.invoice.incomeType)
+        assertEquals("the price has to be filled in the first time", "Add the price", form.problems().first)
+        assertEquals("nor can one line of two go without", "Add the price", form.editLine(form.lines.first().key) { copy(cents = 6_000) }.problems().first)
+    }
+
+    @Test fun thePriceComesFromLastTime() {
+        val first = data.withBookings(start(), listOf(data.booking(1)!!))
+        val billed = data.with(first.editLine(first.lines.single().key) { copy(cents = 6_000) })
+        val next = start(billed)
+        assertEquals(listOf(2L, 3L, 4L, 7L), next.covers.sorted())
+        // Finn's is for a different student, so it is a guess that Harpy leaves alone.
+        assertEquals(listOf(6_000L, 0L), next.lines.map { it.cents })
+    }
+
+    @Test fun thePriceComesFromAnOlderInvoiceForSeveralLessonsOrThePriceList() {
+        val old = Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.LESSONS, 1, null, day(11, 1), day(11, 15))
+        fun priced(vararg lines: InvoiceLine) = start(data.copy(invoices = listOf(old), invoiceLines = lines.toList())).lines.first().cents
+        assertEquals(5_500L, priced(InvoiceLine(1, 1, "45 minute lesson", 4, 5_500)))
+        assertEquals("one line for the month doesn't say what a lesson costs", 0L, priced(InvoiceLine(1, 1, "October lessons", 1, 22_000)))
+        val list = listOf(ServicePackage(1, "Ceremony", "", 65_000), ServicePackage(2, "45 minute lesson", "", 7_000))
+        assertEquals(7_000L, start(data.copy(packages = list)).lines.first().cents)
+        assertEquals("two prices for lessons could be either", 0L, start(data.copy(packages = list + ServicePackage(3, "Lesson, 1 hour", "", 9_000))).lines.first().cents)
+    }
+
+    @Test fun changingTheLessonsKeepsThePriceAndTheWords() {
+        val form = start().let { form -> form.editLine(form.lines.first().key) { copy(description = description.replace("Harp lesson, Isla, 45 min", "Isla's lessons") + "\nThanks for a great term", cents = 6_000) } }
+        val more = data.withBookings(form, listOf(1L, 2L, 5L).map { data.booking(it)!! })
+        assertEquals("Isla's lessons\n26 November, 3 and 24 December 2026\nThanks for a great term", more.lines.single().description)
+        assertEquals(3 to 6_000L, more.lines.single().let { it.quantity to it.cents })
+        assertEquals(listOf(1L, 2L, 5L), more.covers)
+
+        val none = data.withBookings(more, emptyList())
+        assertTrue(none.covers.isEmpty() && none.lines.single().isBlank)
+    }
+
+    @Test fun aSavedInvoiceStillKnowsItsLines() {
+        val form = start().let { form -> form.copy(lines = form.lines.map { it.copy(cents = 6_000) }).add(LineForm(0, description = "Sheet music", cents = 1_500)) }
+        val stored = data.with(form)
+        val opened = stored.invoiceFormFor(stored.invoice(90)!!)
+        assertEquals(form.covers.sorted(), opened.covers.sorted())
+        val changed = stored.withBookings(opened, listOf(stored.booking(7)!!))
+        assertEquals(listOf("Sheet music" to 1, "Harp lesson, Finn, 45 min\n17 December 2026" to 1), changed.lines.map { it.description to it.quantity })
+        assertEquals("its own lessons can stay on it", 7, stored.billable(1, today, invoiceId = 90).size)
+        assertEquals(listOf(5L, 6L), stored.billable(1, today).map { it.id })
+    }
+
+    @Test fun anInvoiceMadeFromOneLessonCanTakeMore() {
+        val old = Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.LESSONS, 1, 2, day(12, 4), day(12, 18))
+        val stored = data.copy(invoices = listOf(old), invoiceLines = listOf(InvoiceLine(1, 1, "Isla's lesson", 1, 5_500)))
+        val form = stored.invoiceFormFor(old)
+        assertEquals(listOf(2L) to null, form.covers to form.invoice.bookingId)
+        val more = stored.withBookings(form, listOf(2L, 3L).map { stored.booking(it)!! })
+        assertEquals("one line, not a second one beside it", Triple("Isla's lesson\n3 and 10 December 2026", 2, 5_500L), more.lines.single().let { Triple(it.description, it.quantity, it.cents) })
+    }
+
+    @Test fun linesWrittenByHandStayAndOnlyNewLessonsAreAdded() {
+        val form = start().let { it.copy(covers = listOf(1L, 2L), lines = listOf(LineForm(1, description = "Term 4 for Isla", cents = 12_000), LineForm(2, description = "Sheet music", cents = 1_500))) }
+        val stored = data.with(form)
+        val opened = stored.invoiceFormFor(stored.invoice(90)!!)
+        val more = stored.withBookings(opened, listOf(1L, 2L, 3L).map { stored.booking(it)!! })
+        assertEquals(listOf("Term 4 for Isla" to 1, "Sheet music" to 1, "Harp lesson, Isla, 45 min\n10 December 2026" to 1), more.lines.map { it.description to it.quantity })
+    }
+
+    @Test fun lessonsAndOtherWorkStartOnSeparateInvoices() {
+        val both = data.copy(bookings = data.bookings + Booking(30, "", BookingType.WEDDING, clientId = 1, date = day(12, 12)))
+        assertTrue(30L !in start(both).covers && start(both).covers.size == 5)
+        assertTrue("it can still be ticked", both.billable(1, today).any { it.id == 30L })
+    }
+
+    @Test fun takingALineOffLetsGoOfItsLessons() {
+        val form = start()
+        val without = data.withoutLine(form, form.lines.first())
+        assertEquals(listOf(7L), without.covers)
+        assertEquals(1, without.lines.size)
+    }
+
+    @Test fun anotherClientTakesTheLessonsOff() {
+        val changed = data.withClient(start(), 2)
+        assertTrue(changed.covers.isEmpty())
+        assertTrue(changed.lines.none { it.group.isNotEmpty() })
+        assertEquals(2L, changed.invoice.clientId)
+    }
+
+    @Test fun travelIsAddedUpAndFollowsTheChoice() {
+        val driven = data.copy(settings = Settings(travelFeeCentsPerKm = 100), bookings = data.bookings.map { it.copy(returnKmTenths = 100) })
+        val form = start(driven)
+        assertEquals("Travel, 50 km" to 5_000L, form.lines.last().let { it.description to it.cents })
+        val fewer = driven.withBookings(form, listOf(driven.booking(1)!!))
+        assertEquals("Travel, 10 km", fewer.lines.last().description)
+        assertEquals(2, fewer.lines.size)
+        val own = driven.withBookings(form.editLine(form.lines.last().key) { copy(cents = 2_000) }, listOf(driven.booking(1)!!))
+        assertEquals("a fee the harpist chose stays", 2_000L, own.lines.single { it.kind == LineKind.TRAVEL }.cents)
+    }
+
+    @Test fun startingFromALessonFillsItIn() {
+        val form = data.newInvoiceForm(false, bookingId = 2, clientId = 1, today = today)
+        assertEquals("Harp lesson, Isla, 45 min\n3 December 2026", form.lines.single().description)
+        assertEquals(listOf(2L), form.covers)
+        assertEquals(null, form.invoice.bookingId)
+    }
+
+    @Test fun onlyWhatCouldBeChargedForIsOffered() {
+        val changed = data.copy(
+            bookings = data.bookings.map {
+                when (it.id) {
+                    1L -> it.copy(status = BookingStatus.CANCELLED)
+                    2L -> it.copy(noCharge = true)
+                    3L -> it.copy(status = BookingStatus.ENQUIRY)
+                    else -> it
+                }
+            },
+        )
+        assertEquals(setOf(4L, 7L), changed.toBillNow(1, today).map { it.id }.toSet())
+        val void = data.with(start(), status = DocumentStatus.VOID)
+        assertEquals("a void invoice asks for nothing", 5, void.toBillNow(1, today).size)
+        val quoted = data.with(start().edit { copy(kind = DocumentKind.QUOTE) })
+        assertEquals(5, quoted.toBillNow(1, today).size)
+    }
+
+    @Test fun lessonsBeforeAnOlderInvoiceWereProbablyOnIt() {
+        val old = Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.LESSONS, 1, null, day(12, 5), day(12, 19))
+        val billed = data.copy(invoices = listOf(old))
+        assertEquals(setOf(3L, 4L, 7L), billed.toBillNow(1, today).map { it.id }.toSet())
+        assertEquals("the rest can still be ticked", 7, billed.billable(1, today).size)
+    }
+
+    @Test fun remindsOnceLessonsHaveWaitedOrStopped() {
+        // The oldest is under four weeks old and another is booked for this week.
+        assertTrue(data.lessonsWaiting(today).isEmpty())
+        assertEquals("four weeks later", 1, data.lessonsWaiting(day(12, 24)).size)
+        val finished = data.copy(bookings = data.bookings.filter { it.date <= today })
+        assertEquals(5, finished.lessonsWaiting(today).single().lessons.size)
+
+        val line = finished.needsAttention(today, 9 * 60).single { "invoice" in it.title }
+        assertEquals("5 lessons to invoice for Tom Whitlam", line.title)
+        assertEquals("26 November, 3, 10 and 17 December 2026", line.detail)
+        assertEquals(Routes.editInvoice(clientId = 1, toBill = true), line.route)
+
+        val two = finished.copy(bookings = finished.bookings + lesson(8, day(12, 18), student = 0, client = 2))
+        assertEquals("6 lessons to invoice", two.needsAttention(today, 9 * 60).single { "invoice" in it.title }.title)
+    }
+
+    @Test fun repeatedJobsForOneClientGoTogether() {
+        fun residency(id: Long, date: Long) = Booking(id, "High tea", BookingType.EVENT, clientId = 2, date = date, startMinute = 14 * 60, endMinute = 16 * 60)
+        val form = start(data.copy(bookings = listOf(residency(1, day(12, 6)), residency(2, day(12, 13)), residency(3, day(12, 27)))), client = 2)
+        assertEquals("High tea, 2 hr\n6 and 13 December 2026" to 2, form.lines.single().let { it.description to it.quantity })
+        assertEquals(IncomeType.EVENTS, form.invoice.incomeType)
+    }
+
+    @Test fun datesReadAsASentence() {
+        fun on(year: Int, month: Int, day: Int) = LocalDate.of(year, month, day).toEpochDay()
+        assertEquals("3 December 2026", listOf(on(2026, 12, 3)).asDates())
+        assertEquals("3, 10 and 17 December 2026", listOf(on(2026, 12, 17), on(2026, 12, 3), on(2026, 12, 10), on(2026, 12, 3)).asDates())
+        assertEquals("28 November, 5 December 2026, 9 and 16 January 2027", listOf(on(2026, 11, 28), on(2026, 12, 5), on(2027, 1, 9), on(2027, 1, 16)).asDates())
+    }
+
+    @Test fun theMessageSaysHowManyLessons() {
+        val billed = data.with(start())
+        assertTrue(billed.coverMessage(billed.invoice(90)!!, today).contains("Here is invoice INV-0090 for 5 harp lessons."))
+        assertTrue(billed.invoicesCovering(3).single().id == 90L)
+        assertTrue(billed.matches(billed.summarise(billed.invoice(90)!!, today), "isla"))
+    }
+
+    @Test fun messagesUseWhatTheClientIsCalled() {
+        assertEquals("Hi Mia Hart,", greeting(Client(name = "Mia Hart ")))
+        assertEquals("Hi Mia,", greeting(Client(name = "Mia Hart", greetingName = " Mia ")))
+        assertEquals("Hi,", greeting(null))
+        val sample = SampleData.create(today).let { d -> d.copy(clients = d.clients.map { it.copy(greetingName = "Pri") }) }
+        val invoice = sample.invoice(1)!!
+        assertTrue(sample.coverMessage(invoice, today).startsWith("Hi Pri,\n"))
+    }
+}

@@ -34,16 +34,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
 import app.harpy.data.Payment
+import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
+import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.feature.bookings.STILL_OWED
 import app.harpy.feature.contracts.contractFor
@@ -54,6 +57,7 @@ import app.harpy.feature.email.emailWriter
 import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
+import app.harpy.feature.tax.isLocked
 import app.harpy.feature.tax.setAsideFrom
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
@@ -61,6 +65,7 @@ import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.FactRow
+import app.harpy.ui.FirstFew
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
@@ -89,6 +94,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     val isDraft = invoice.status == DocumentStatus.DRAFT
     val made = if (isQuote) data.invoiceMadeFrom(invoice) else null
     val noun = if (isQuote) "quote" else "invoice"
+    val covered = data.bookingsOn(id)
 
     var asking by rememberSaveable { mutableStateOf(Asking.NOTHING) }
     // The payment being edited: null for none, 0 for a new one.
@@ -115,7 +121,9 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     if (invoice.status == DocumentStatus.SENT && data.paymentsOf(id).isEmpty()) "Mark as not sent" to { setStatus(DocumentStatus.DRAFT) } else null,
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
                     if (emailed) "Send with another app" to shareElsewhere else null,
-                    "Make a copy" to {
+                    // The dates on it have been charged for, so the next one starts from what hasn't.
+                    if (covered.isNotEmpty()) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
+                    else "Make a copy" to {
                         val copy = data.repeatOf(invoice, today)
                         write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines) }
                     },
@@ -171,12 +179,8 @@ fun HarpyScope.InvoiceScreen(id: Long) {
             }
             made?.let { ListRow("Invoice ${it.number}", detail = "Made from this quote", onClick = { go(Routes.invoice(it.id)) }) }
             data.invoice(invoice.quoteId)?.let { ListRow("Quote ${it.number}", detail = "This invoice was made from it", onClick = { go(Routes.invoice(it.id)) }) }
-            data.booking(invoice.bookingId)?.let {
-                ListRow(
-                    data.titleOf(it), detail = listOf(it.date.asShortDate(today), it.venue).filter(String::isNotBlank).joinToString(", "),
-                    string = MaterialTheme.strings.of(it.type), onClick = { go(Routes.booking(it.id)) },
-                )
-            }
+            data.booking(invoice.bookingId)?.let { Covered(it) }
+            FirstFew(covered, "Show all ${covered.size}") { Covered(it) }
 
             SectionTitle("What it's for")
             Items(summary)
@@ -227,6 +231,14 @@ fun HarpyScope.InvoiceScreen(id: Long) {
         )
     }
 }
+
+/** A booking that the invoice is for. */
+@Composable
+private fun HarpyScope.Covered(booking: Booking) = ListRow(
+    data.titleOf(booking), detail = listOf(booking.date.asShortDate(today), booking.venue).filter(String::isNotBlank).joinToString(", "),
+    string = if (booking.isActive) MaterialTheme.strings.of(booking.type) else MaterialTheme.colorScheme.outline,
+    trailingDetail = if (booking.isActive) "" else booking.status.label, onClick = { go(Routes.booking(booking.id)) },
+)
 
 /** Makes the PDF and opens an email with it in Harpy, or the person's choice of app when Harpy can't email this client. */
 @Composable
@@ -336,7 +348,7 @@ private fun HarpyScope.Items(summary: InvoiceSummary) {
 private val METHODS = listOf("Bank transfer", "Cash", "Card", "Other")
 
 @Composable
-private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onClose: () -> Unit) {
+internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onClose: () -> Unit) {
     val suggested = if (refund) 0 else summary.nextDue?.cents ?: 0
     // A refund is stored as a negative payment, and typed as a plain amount.
     var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: suggested) }
@@ -350,6 +362,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
         refund && cents > received -> "You've only received ${received.asMoney()}"
         else -> ""
     }
+    val locked = if (data.isLocked(date)) "${FinancialYear.of(date).label} is locked. Unlock it on the Tax tab first, under Year-end checklist." else ""
     val help = if (!refund && summary.invoice.status == DocumentStatus.SENT && cents > owing) "That's ${(cents - maxOf(0, owing)).asMoney()} more than they owe" else ""
     val noun = if (refund) "refund" else "payment"
 
@@ -357,7 +370,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
         if (original == null) "Record a $noun" else "Edit $noun",
         onSave = {
             tried = true
-            if (error.isEmpty()) {
+            if (error.isEmpty() && locked.isEmpty()) {
                 val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, method)
                 write { invoices().save(saved) }
                 onClose()
@@ -368,6 +381,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
     ) {
         MoneyField("Amount", cents, { cents = it }, help = help, error = if (tried) error else "")
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })
+        if (locked.isNotEmpty()) Text(locked, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (date > today) Text("This date hasn't happened yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChoiceChips(method, (METHODS + method).distinct(), { it }, { method = it })
     }

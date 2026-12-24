@@ -16,6 +16,7 @@ import app.harpy.feature.expenses.bookingsWithoutTrip
 import app.harpy.feature.expenses.purchasesWith
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.minutes
+import app.harpy.feature.invoices.lessonsToBill
 import app.harpy.feature.invoices.needsInvoice
 import app.harpy.ui.Routes
 
@@ -34,7 +35,7 @@ private const val SHORT_GAP_DAYS = 31
  */
 fun HarpyData.yearChecks(year: FinancialYear, today: Long, minute: Int, backedUpOn: Long?): List<Check> {
     val tax = taxYear(year)
-    return incomeChecks(year, today) + purchaseChecks(tax) + carChecks(tax, today) + homeChecks(tax, today, minute) + bankChecks(year, today) + listOfNotNull(backupCheck(year, today, backedUpOn))
+    return incomeChecks(year, today) + purchaseChecks(tax) + carChecks(tax, today) + homeChecks(tax, today, minute) + bankChecks(year, today) + listOfNotNull(returnNote(tax), backupCheck(year, today, backedUpOn))
 }
 
 fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
@@ -42,12 +43,14 @@ fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
 private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check> {
     val played = neverInvoiced(year, today)
     val unpaid = unpaidInvoices(today).filter { it.invoice.issueDate in year }
+    val lessons = lessonsToBill(today).sumOf { waiting -> waiting.lessons.count { it.date in year } }
     return listOfNotNull(
         when (played.size) {
-            0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "Lessons aren't checked, because they're often billed by the term.", Routes.MONEY) else null
+            0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "That's everything you've played. Lessons are counted apart.", Routes.MONEY) else null
             1 -> Check(CheckState.TO_DO, "1 job has no invoice", titleOf(played.single()), Routes.booking(played.single().id))
             else -> Check(CheckState.TO_DO, "${played.size} jobs have no invoice", played.take(3).joinToString("; ") { titleOf(it) } + if (played.size > 3) " and more" else "", Routes.booking(played.first().id))
         },
+        if (lessons == 0) null else Check(CheckState.TO_DO, count(lessons, "lesson has no invoice", "lessons have no invoice"), "From the last 6 months. Send one, or say that they don't need it.", Routes.LESSONS_TO_BILL),
         if (unpaid.isEmpty()) null else Check(
             CheckState.NOTE, count(unpaid.size, "invoice isn't paid yet", "invoices aren't paid yet"),
             "${unpaid.sumOf { it.owingCents }.asMoney()} altogether. It counts in the year you're paid.", Routes.MONEY,
@@ -121,6 +124,22 @@ private fun HarpyData.bankChecks(year: FinancialYear, today: Long): List<Check> 
             else -> Check(CheckState.DONE, "Your bank statement is checked", "Up to ${check.lastDay!!.asLongDate()}.", route)
         },
     )
+}
+
+/** What the ATO counts a year of performing from. */
+private const val AVERAGING_FROM_CENTS = 250_000L
+
+/** Two rules for performers that are easy to miss on the return. Harpy only points them out, because it doesn't know enough about the harpist's other income. */
+private fun returnNote(tax: TaxYear): Check? = when {
+    tax.profitCents > AVERAGING_FROM_CENTS -> Check(
+        CheckState.NOTE, "Ask about income averaging",
+        "Performers can pay less tax on a good year that follows quieter ones. The return has to show your “taxable professional income” under Other income, or it isn't worked out. Ask if your teaching counts.", Routes.TAX,
+    )
+    tax.profitCents < 0 -> Check(
+        CheckState.NOTE, "This year made a loss",
+        "A performer can take it off their other income, if that comes to less than $40,000. If it's more, ask your accountant, because the loss may have to wait for a later year.", Routes.TAX,
+    )
+    else -> null
 }
 
 /** Only once the year is over, because a copy made before then leaves some of it out. */

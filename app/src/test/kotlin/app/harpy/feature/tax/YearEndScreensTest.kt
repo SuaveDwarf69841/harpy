@@ -87,9 +87,9 @@ class YearEndScreensTest {
     @Test fun aJobPlayedForFreeNeedsNoInvoice() {
         val free = 30L
         val app = LiveApp(compose, Routes.booking(free), live().let { it.copy(bookings = it.bookings + Booking(free, "Aunt Vera's 80th", BookingType.EVENT, date = today - 3, venue = "Her garden")) })
-        compose.onNodeWithText("I'm playing this one for free").performScrollTo().performClick()
+        compose.onNodeWithText("It doesn't need an invoice").performScrollTo().performClick()
         assertTrue(app.until { it.booking(free)!!.noCharge }.booking(free)!!.noCharge)
-        app.untilShown("There's no charge for this one.")
+        app.untilShown("This one doesn't need an invoice.")
         compose.onNodeWithText("Charge for it after all").performScrollTo()
         compose.screenshot("booking-free")
         compose.onNodeWithText("Charge for it after all").performClick()

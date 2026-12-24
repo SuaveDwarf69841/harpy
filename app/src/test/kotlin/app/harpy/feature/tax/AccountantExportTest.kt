@@ -30,7 +30,7 @@ class AccountantExportTest {
     private fun export(data: HarpyData, target: File = File(folder.root, "export.zip")): File {
         val receipts = folder.root.resolve("receipts").apply { mkdirs() }
         data.expenses.mapNotNull { it.receiptFile }.filter { it != "missing.jpg" }.forEach { File(receipts, File(it).name).writeText("photo $it") }
-        writeAccountantExport(target, data.taxYear(year), data.settings, today, { File(receipts, it) }) { summaryPdf(context, it) }
+        writeAccountantExport(target, data.taxYear(year), data.basQuarters(year, today), data.settings, today, { File(receipts, it) }) { summaryPdf(context, it) }
         return target
     }
 
@@ -52,14 +52,14 @@ class AccountantExportTest {
     @Test fun registeredSample() {
         File("build/exports").mkdirs()
         export(TaxSample.create(today, registered = true), File("build/exports/registered.zip"))
-        ShadowPdf.savePages("tax-pdf-registered")
+        assertEquals("a year with GST still fits on one page", 1, ShadowPdf.savePages("tax-pdf-registered"))
     }
 
-    @Test fun manyExpensesRunOnToMorePages() {
+    @Test fun aLongListRunsOnToMorePages() {
         File("build/exports").mkdirs()
-        val equipment = List(60) { Expense(it + 1L, today, "Item $it with quite a long supplier name that has to wrap on to a second line of the page", ExpenseCategory.EQUIPMENT, 10_000) }
-        export(HarpyData(expenses = equipment), File("build/exports/long.zip"))
-        assertEquals(4, ShadowPdf.savePages("tax-pdf-long"))
+        val equipment = List(60) { Equipment(it + 1L, name = "Item $it with a name so long that it has to wrap on to a second line of the summary page, because it lists every last part of the set", boughtDate = today, amountCents = 10_000) }
+        export(HarpyData(equipment = equipment), File("build/exports/long.zip"))
+        assertEquals(3, ShadowPdf.savePages("tax-pdf-long"))
     }
 
     @Test fun summaryAndSpreadsheetAgree() {
@@ -69,21 +69,35 @@ class AccountantExportTest {
         document.sections.filter { it.lines.size > 1 }.forEach { section ->
             assertEquals(section.title, section.lines.last().cents, section.lines.dropLast(1).sumOf { it.cents })
         }
-        assertEquals(totals.getValue("Result"), totals.getValue("Income") - totals.getValue("Running costs") - totals.getValue("Car travel"))
+        assertEquals(totals.getValue("Result"), totals.getValue("Income") - totals.getValue("Running costs") - totals.getValue("Car travel") - totals.getValue("Harps and equipment"))
+    }
+
+    @Test fun equipmentAndStatementsHaveTheirOwnSheets() {
+        val sheets = ZipFile(export(TaxSample.create(today, registered = true))).use { zip ->
+            ZipInputStream(zip.getInputStream(zip.getEntry("Tax records 2026-27.xlsx"))).use { book ->
+                generateSequence { book.nextEntry }.map { it.name to book.readBytes().decodeToString() }.toMap()
+            }
+        }
+        val names = Regex("<sheet name=\"([^\"]+)\"").findAll(sheets.getValue("xl/workbook.xml")).map { it.groupValues[1] }.toList()
+        assertEquals(listOf("Summary", "Income", "Running costs", "Equipment", "BAS", "Trips"), names)
+        val equipment = sheets.getValue("xl/worksheets/sheet4.xml")
+        assertTrue(equipment, equipment.contains("Not claimed, because it was first used before July 2023"))
+        assertTrue(equipment, equipment.contains("Photo missing"))
+        assertTrue(sheets.getValue("xl/worksheets/sheet5.xml").contains("October to December 2026"))
     }
 
     @Test fun aSavedNameCannotReachOutsideTheReceiptFolder() {
         File(folder.root, "secret.jpg").writeText("secret")
         val asked = mutableListOf<String>()
         val data = HarpyData(expenses = listOf(Expense(1, today, "../..", receiptFile = "../secret.jpg")))
-        writeAccountantExport(File(folder.root, "x.zip"), data.taxYear(year), Settings(), today, { asked += it; File(folder.root, "none/$it") }) { ByteArray(0) }
+        writeAccountantExport(File(folder.root, "x.zip"), data.taxYear(year), emptyList(), Settings(), today, { asked += it; File(folder.root, "none/$it") }) { ByteArray(0) }
         assertEquals(listOf("secret.jpg"), asked)
     }
 
     @Test fun aFailedExportLeavesNothingBehind() {
         val target = File(folder.root, "broken.zip")
         assertThrows(IOException::class.java) {
-            writeAccountantExport(target, HarpyData().taxYear(year), Settings(), today, { File(it) }) { throw IOException("disk full") }
+            writeAccountantExport(target, HarpyData().taxYear(year), emptyList(), Settings(), today, { File(it) }) { throw IOException("disk full") }
         }
         assertFalse(target.exists())
     }

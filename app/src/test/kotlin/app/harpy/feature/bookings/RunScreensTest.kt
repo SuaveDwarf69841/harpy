@@ -52,6 +52,9 @@ class RunScreensTest {
         compose.onNodeWithText("Lesson, Isla").assertIsDisplayed()
         compose.onNodeWithText("Confirmed").performClick()
         compose.onNodeWithText("Cancelled").performClick()
+        compose.onNodeWithText("Cancel the later lessons too?").assertIsDisplayed()
+        compose.onNodeWithText("Keep it").assertIsDisplayed()
+        compose.screenshot("run-cancel")
         compose.onNodeWithText("Only this one").performClick()
         val saved = run(app.until { data -> data.booking(21)!!.status == BookingStatus.CANCELLED })
         assertEquals(1, saved.count { it.status == BookingStatus.CANCELLED })
@@ -117,7 +120,7 @@ class RunScreensTest {
         compose.onNodeWithText("Cancelled").performClick()
         compose.onNodeWithText("This and 2 later").assertIsDisplayed()
         compose.screenshot("large-run-change")
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Keep it").performClick()
         compose.onNodeWithText("Add more lessons").performScrollTo()
         compose.screenshot("large-booking-lower")
     }

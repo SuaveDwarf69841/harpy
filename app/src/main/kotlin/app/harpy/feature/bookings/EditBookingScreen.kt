@@ -182,7 +182,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
         }
     }
     if (asking) ChangeRunDialog(
-        form.booking, runChange(), onOne = { asking = false; save(wholeRun = false) }, onLater = { asking = false; save(wholeRun = true) }, onDismiss = { asking = false },
+        form.booking, runChange(), cancelling = original.booking.isActive && !form.booking.isActive, onOne = { asking = false; save(wholeRun = false) }, onLater = { asking = false; save(wholeRun = true) }, onDismiss = { asking = false },
     )
     matching?.let { wholeRun ->
         fun answer(match: Boolean) { matching = null; save(wholeRun, match) }

@@ -53,7 +53,11 @@ object Routes {
     fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     fun editSong(id: Long = 0) = "editSong/$id"
+    fun song(id: Long) = "song/$id"
+    fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"
+    /** Starts at [itemId], or at the beginning. */
+    fun playSetList(bookingId: Long, itemId: Long? = null) = "playSetList/$bookingId" + query("item" to itemId)
     fun packing(bookingId: Long) = "packing/$bookingId"
 
     fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null) =

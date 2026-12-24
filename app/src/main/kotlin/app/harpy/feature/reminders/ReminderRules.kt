@@ -26,6 +26,9 @@ import app.harpy.feature.harps.CARE_NOTICE_DAYS
 import app.harpy.feature.harps.CareState
 import app.harpy.feature.harps.careJobs
 import app.harpy.feature.harps.text
+import app.harpy.feature.invoices.asDates
+import app.harpy.feature.invoices.lessonCount
+import app.harpy.feature.invoices.lessonsWaiting
 import app.harpy.feature.invoices.needsInvoice
 import app.harpy.feature.tax.GST_THRESHOLD_CENTS
 import app.harpy.feature.tax.GstLevel
@@ -124,7 +127,7 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today), followUpAttention(today))
+    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + listOfNotNull(lessonAttention(today)) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today), followUpAttention(today))
 }
 
 /** One line however many there are, because none of them is urgent. A quote about to expire is already listed. */
@@ -165,6 +168,15 @@ private fun HarpyData.notInvoiced(today: Long): List<Attention> = bookings
     .filter { booking -> needsInvoice(booking) }
     .sortedBy { it.date }
     .map { Attention("No invoice yet for ${titleOf(it)}", "Played ${dayInSentence(it.date, today)}", Routes.editInvoice(bookingId = it.id, clientId = it.clientId)) }
+
+/** One line for everyone, because lessons are usually all billed at once. */
+private fun HarpyData.lessonAttention(today: Long): Attention? {
+    val waiting = lessonsWaiting(today)
+    val only = waiting.singleOrNull() ?: return if (waiting.isEmpty()) null else Attention(
+        "${lessonCount(waiting.sumOf { it.lessons.size })} to invoice", "For ${waiting.size} clients, the first from ${waiting.first().lessons.first().date.asShortDate(today)}", Routes.LESSONS_TO_BILL,
+    )
+    return Attention("${only.count} to invoice for ${only.client.name}", only.lessons.map { it.date }.asDates(), Routes.editInvoice(clientId = only.client.id, toBill = true))
+}
 
 /** Never urgent: a harp that is overdue for regulation still plays tonight. */
 private fun HarpyData.careAttention(today: Long): List<Attention> = harps().flatMap { harp ->

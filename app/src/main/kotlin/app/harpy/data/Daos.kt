@@ -50,8 +50,8 @@ abstract class BookingDao {
     /** Also removes its packing list and set list. Invoices and trips are kept, without the link. */
     @Delete abstract suspend fun delete(booking: Booking)
 
-    /** Nothing asks for an invoice while it is free. */
-    @Query("UPDATE bookings SET noCharge = :free WHERE id = :id") abstract suspend fun setNoCharge(id: Long, free: Boolean)
+    /** For ones that were free or paid for some other way, so that nothing asks for an invoice. */
+    @Query("UPDATE bookings SET noCharge = :noCharge WHERE id IN (:ids)") abstract suspend fun setNoCharge(ids: List<Long>, noCharge: Boolean)
 }
 
 @Dao
@@ -178,18 +178,15 @@ abstract class InvoiceDao {
         insertBookings(bookingIds.distinct().map { InvoiceBooking(invoiceId, it) })
     }
 
+    /** Saves it along with the bookings it covers. */
+    @Transaction
+    open suspend fun save(invoice: Invoice, lines: List<InvoiceLine>, bookingIds: List<Long>): Long = save(invoice, lines).also { cover(it, bookingIds) }
+
     private suspend fun takeNumber(kind: DocumentKind): String {
         val settings = settings() ?: Settings()
-        return when (kind) {
-            DocumentKind.QUOTE -> {
-                saveSettings(settings.copy(nextQuoteNumber = settings.nextQuoteNumber + 1))
-                "Q-%04d".format(settings.nextQuoteNumber)
-            }
-            DocumentKind.INVOICE -> {
-                saveSettings(settings.copy(nextInvoiceNumber = settings.nextInvoiceNumber + 1))
-                "INV-%04d".format(settings.nextInvoiceNumber)
-            }
-        }
+        val next = when (kind) { DocumentKind.QUOTE -> settings.nextQuoteNumber; DocumentKind.INVOICE -> settings.nextInvoiceNumber }
+        saveSettings(when (kind) { DocumentKind.QUOTE -> settings.copy(nextQuoteNumber = next + 1); DocumentKind.INVOICE -> settings.copy(nextInvoiceNumber = next + 1) })
+        return kind.number(next)
     }
 
     /** Once it has gone by email. Leaves one that is already further along as it is. */

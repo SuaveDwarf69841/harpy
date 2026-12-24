@@ -82,7 +82,7 @@ fun HarpyScope.SetListScreen(bookingId: Long) {
     }
     if (picking) {
         SongPicker(
-            onSet = data.setListFor(bookingId).mapNotNull { it.songId }.toSet(),
+            bookingId, onSet = data.setListFor(bookingId).mapNotNull { it.songId }.toSet(),
             onDone = { songs ->
                 picking = false
                 write { music().addItems(bookingId, songs.map { SetListItem(bookingId = bookingId, songId = it.id, title = it.title) }) }
@@ -126,7 +126,7 @@ private fun HarpyScope.SetList(booking: Booking, listState: LazyListState, onPic
                 }
             }
         },
-        bottomBar = { AddBar(onPick = { if (data.songs.isEmpty()) go(Routes.editSong()) else onPick() }, onRequest = { onOpen(0) }) },
+        bottomBar = { AddBar(onPick = { if (data.songs.isEmpty()) go(Routes.editSong(bookingId = booking.id)) else onPick() }, onRequest = { onOpen(0) }) },
     ) { padding ->
         LazyColumn(state = listState, contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "booking") { BookingSummary(booking) }

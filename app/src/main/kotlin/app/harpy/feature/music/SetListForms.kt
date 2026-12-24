@@ -56,12 +56,13 @@ import app.harpy.ui.strings
 
 /** The repertoire with tick boxes. [onSet] are songs already on this set list; they can be added again. */
 @Composable
-fun HarpyScope.SongPicker(onSet: Set<Long>, onDone: (List<Song>) -> Unit, onCancel: () -> Unit) {
+fun HarpyScope.SongPicker(bookingId: Long, onSet: Set<Long>, onDone: (List<Song>) -> Unit, onCancel: () -> Unit) {
     /** In the order they were ticked, which is the order they are added. */
     var ticked by rememberDraft { emptyList<Long>() }
     BackHandler(onBack = onCancel)
     Screen(
         "Add songs", onCancel,
+        actions = { TextButton(onClick = { go(Routes.editSong(bookingId = bookingId)) }) { Text("New song") } },
         bottomBar = {
             if (ticked.isNotEmpty()) SaveBar("Add ${songCount(ticked.size)}") { onDone(ticked.mapNotNull { data.song(it) }) }
         },

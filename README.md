@@ -97,6 +97,9 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 - The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
 - A contract's clauses are stored filled in, so changing the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
 - Moving a booking leaves its balance due date and its unsigned contract behind, so `followOn` in `feature/bookings/FollowOn.kt` works out what should move too, and the form asks first. Use it for any other way of moving a booking.
+- An invoice is for one booking (`bookingId`) or for several chosen together (`invoice_bookings`), never both. Ask `invoicesCovering(bookingId)` who charges for a booking, and `bookingsOn(invoiceId)` what an invoice covers. `withBookings` in `feature/invoices/SeveralBookings.kt` is the only thing that should write the lines for them, because it keeps the dates, the quantity and the travel fee in step.
+- When a booking is cancelled, `toSettle` in `feature/bookings/Cancelling.kt` lists what is left over. Nothing there happens by itself: only the harpist knows what was agreed.
+- `greeting(client)` starts every message, so that it uses the name the harpist calls them by.
 - Signatures are stored as strokes (`Signature`), not pictures.
 - `StartingWording.kt` is a starting point, not legal advice, and the app says so. It was written in December 2026 with [Consumer Affairs Victoria's guidance](https://www.consumer.vic.gov.au/consumers-and-businesses/products-and-services/business-practices/contracts/guidance-for-tourism-businesses) in mind: keep only reasonable costs when someone cancels.
 - A signature on screen needs the person's name, a clear yes to signing that way, and the date ([Electronic Transactions Act 1999](https://www.legislation.gov.au/C2004A00553), section 10).

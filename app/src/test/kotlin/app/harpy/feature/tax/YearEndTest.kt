@@ -111,13 +111,14 @@ class YearEndTest {
         assertEquals(CheckState.TO_DO, checks.titled("1 booking has no trip").state)
         assertEquals("1 hr of teaching you may be able to claim for.", checks.titled("1 lesson at home isn't counted").detail)
         assertEquals("It's checked up to 10 May 2026.", checks.titled("Add the rest of your bank statement").detail)
-        assertEquals(6, checks.toDo())
+        assertEquals(Routes.LESSONS_TO_BILL, checks.titled("1 lesson has no invoice").route)
+        assertEquals(7, checks.toDo())
 
         assertTrue("one played for free needs no invoice", data.copy(bookings = data.bookings.map { it.copy(noCharge = true) }).checks().none { "invoice" in it.title && it.state == CheckState.TO_DO })
-        val monthly = data.copy(invoiceBookings = listOf(InvoiceBooking(1, 1)))
+        val monthly = data.copy(invoiceBookings = listOf(InvoiceBooking(1, 1), InvoiceBooking(1, 2)))
         assertTrue("nor does one that is billed with others", monthly.checks().none { "no invoice" in it.title })
         val claimsAnotherWay = data.copy(taxYearDetails = listOf(TaxYearDetails(2026, claimHomeHours = false)))
-        assertTrue("lessons at home don't matter then", claimsAnotherWay.checks().none { it.title.startsWith("1 lesson") })
+        assertTrue("lessons at home don't matter then", claimsAnotherWay.checks().none { "lesson at home" in it.title })
     }
 
     @Test fun payingOtherMusiciansHasItsOwnLine() {

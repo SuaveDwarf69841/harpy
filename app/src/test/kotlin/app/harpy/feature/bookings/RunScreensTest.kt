@@ -82,6 +82,8 @@ class RunScreensTest {
         compose.onNodeWithText("Doesn't repeat").performScrollTo().performClick()
         compose.onNodeWithText("Every week").performClick()
         compose.onNodeWithText("How many bookings").performScrollTo().performTextReplacement("3")
+        compose.onNodeWithText("Not chosen yet").performScrollTo().performClick()
+        compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText("Add 3 bookings").performClick()
 
         val data = app.until { it.student(2) != null && it.bookings.count { b -> b.studentId == 2L } == 3 }

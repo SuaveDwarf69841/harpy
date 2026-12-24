@@ -28,6 +28,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.harpy.data.DocumentKind
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
@@ -153,7 +154,7 @@ private fun HarpyScope.Done(step: RestoreStep.Done, onHome: () -> Unit, onContin
     Text("Your records are back", style = MaterialTheme.typography.titleLarge)
     Quiet("Harpy is as it was ${step.info.madeAt.asMoment()}.")
     if (data.invoices.isNotEmpty()) {
-        Quiet("If you sent any invoices after that, add them again before making new ones, so that no number is used twice. The next invoice will be INV-%04d.".format(data.settings.nextInvoiceNumber))
+        Quiet("If you sent any invoices after that, add them again before making new ones, so that no number is used twice. The next invoice will be ${DocumentKind.INVOICE.number(data.settings.nextInvoiceNumber)}, which you can change in Settings.")
     }
     if (step.canUndo) Quiet("What was on this phone before is kept for 30 days. To put it back, open Backup and restore.")
     if (step.canContinueThere) {

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -175,10 +176,11 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
     }
 }
 
+/** With [chosen] false, [day] is only where the calendar opens. */
 @Composable
-fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier, chosen: Boolean = true) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickerField(label, day.asLongDate(), modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
+    PickerField(label, if (chosen) day.asLongDate() else "Not chosen yet", modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
     if (open) DayDialog(day, onPick = { onChange(it); open = false }, onDismiss = { open = false })
 }
 
@@ -253,5 +255,18 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit, help
             if (help.isNotBlank()) Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked, onCheckedChange = null)
+    }
+}
+
+/** One of several things to tick, for a list in a dialog. */
+@Composable
+fun TickRow(title: String, detail: String, ticked: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 52.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Checkbox(ticked, onCheckedChange = null)
+    Column {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

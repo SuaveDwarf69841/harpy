@@ -12,10 +12,16 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
 import app.harpy.feature.contracts.refilled
+import app.harpy.feature.invoices.InvoiceForm
+import app.harpy.feature.invoices.invoiceFormFor
+import app.harpy.feature.invoices.withBookings
 
-/** What was written for a booking and has to change with it, each as it would be saved: balances due around the day, and contracts nobody has signed. */
-data class FollowOn(val invoices: List<Invoice> = emptyList(), val contracts: List<Contract> = emptyList()) {
-    val size: Int get() = invoices.size + contracts.size
+/**
+ * What was written for a booking and has to change with it, each as it would be saved: balances due
+ * around the day, contracts nobody has signed, and invoices for several bookings with [dates] on them.
+ */
+data class FollowOn(val invoices: List<Invoice> = emptyList(), val contracts: List<Contract> = emptyList(), val dates: List<InvoiceForm> = emptyList()) {
+    val size: Int get() = invoices.size + contracts.size + dates.size
     val isEmpty: Boolean get() = size == 0
 }
 
@@ -27,7 +33,22 @@ fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long): Foll
         bookings = bookings.map { old -> ahead.firstOrNull { it.first.id == old.id }?.second ?: old },
         invoices = invoices.map { old -> balances.firstOrNull { it.id == old.id } ?: old },
     )
-    return FollowOn(balances, ahead.flatMap { (before, _) -> contractsFor(before.id).mapNotNull { changed.refilled(it, this) } })
+    return FollowOn(balances, ahead.flatMap { (before, _) -> contractsFor(before.id).mapNotNull { changed.refilled(it, this) } }, movedDates(changes))
+}
+
+/** Invoices for several bookings, such as a term of lessons, that print the day of one that moved. */
+private fun HarpyData.movedDates(changes: List<Pair<Booking, Booking>>): List<InvoiceForm> {
+    val moved = changes.filter { (before, after) -> before.date != after.date && after.status != BookingStatus.CANCELLED }.associate { (before, after) -> before.id to after }
+    val changed = copy(bookings = bookings.map { moved[it.id] ?: it })
+    return invoices.filter { it.status == DocumentStatus.DRAFT || it.status == DocumentStatus.SENT }
+        .filter { invoice -> bookingsOn(invoice.id).any { it.id in moved } }
+        .mapNotNull { invoice ->
+            val old = invoiceFormFor(invoice)
+            // The harpist may have written the days their own way, and then they are left alone.
+            val asWritten = withBookings(old, bookingsOn(invoice.id)).savedLines() == old.savedLines()
+            // Only the days may change this way, never what the client pays.
+            changed.withBookings(old, changed.bookingsOn(invoice.id)).takeIf { asWritten && it.savedLines() != old.savedLines() && it.totalCents == old.totalCents }
+        }
 }
 
 /**
@@ -65,12 +86,11 @@ fun HarpyData.describe(change: FollowOn): String {
         1 -> listOf("The contract isn't signed yet, so it can still get the new details.")
         else -> listOf("${change.contracts.size} contracts aren't signed yet, so they can still get the new details.")
     }
-    return (balances + contracts).joinToString("\n\n")
+    val dates = change.dates.map { form ->
+        "${form.invoice.number} lists the days it's for, so it would get the new date." + if (form.invoice.status == DocumentStatus.SENT) " You've already sent it, so send it again afterwards." else ""
+    }
+    return (balances + dates + contracts).joinToString("\n\n")
 }
-
-/** Invoices that still count as money owed for a booking that was called off. */
-fun HarpyData.owedAfterCancelling(booking: Booking, today: Long): List<InvoiceSummary> =
-    if (booking.status != BookingStatus.CANCELLED) emptyList() else invoicesFor(booking.id).map { summarise(it, today) }.filter { it.nextDue != null }
 
 const val STILL_OWED = "The booking was cancelled. Void the invoice if they no longer have to pay it."
 

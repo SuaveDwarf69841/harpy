@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.harpy.data.BookingType
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.domain.FinancialYear
@@ -104,6 +105,7 @@ fun HarpyScope.MoneyScreen() {
     var search by rememberSaveable { mutableStateOf("") }
     val summaries = remember(data, today) { data.invoices.map { data.summarise(it, today) } }
     val unpaid = remember(data, today) { data.unpaidInvoices(today) }
+    val toBill = remember(data, today) { data.lessonsToBill(today) }
     val many = summaries.size >= MANY
     val listed = summaries.filter {
         when (show) {
@@ -126,7 +128,18 @@ fun HarpyScope.MoneyScreen() {
 
     Screen("Money", floatingAction = { if (!searching) NewButton() }) { padding ->
         LazyColumn(Modifier.fillMaxSize().imePadding(), list, contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
-            item { Owed(unpaid) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
+                    Owed(unpaid)
+                    if (toBill.isNotEmpty()) {
+                        val names = toBill.map { it.client.name }
+                        ListRow(
+                            "${lessonCount(toBill.sumOf { it.lessons.size })} to invoice", detail = if (names.size <= 3) names.asSentence() else "${names.take(2).joinToString()} and ${names.size - 2} more",
+                            string = MaterialTheme.strings.of(BookingType.LESSON), onClick = { go(Routes.LESSONS_TO_BILL) },
+                        )
+                    }
+                }
+            }
             item {
                 QuickActions(
                     listOf(
@@ -180,7 +193,7 @@ private fun HarpyScope.Owed(unpaid: List<InvoiceSummary>) = Panel {
 @Composable
 private fun HarpyScope.Received() = Panel(Modifier.padding(top = 8.dp)) {
     val year = FinancialYear.of(today)
-    val months = remember(data.payments, year) { data.receivedByMonth(year) }
+    val months = remember(data.payments, data.otherIncome, year) { data.receivedByMonth(year) }
     var picked by rememberSaveable(year) { mutableIntStateOf(months.indexOfFirst { it.month == YearMonth.from(today.toDate()) }.coerceAtLeast(0)) }
     val most = months.maxOf { it.cents }.coerceAtLeast(1)
 

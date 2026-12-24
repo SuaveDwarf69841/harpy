@@ -70,6 +70,27 @@ class SetListScreenTest {
         app.untilShown("2 songs, 9 min")
     }
 
+    @Test fun aNewSongGoesStraightOntoTheListItWasAddedFrom() {
+        val app = LiveApp(compose, Routes.setList(3), SampleData.create().copy(songs = emptyList(), setListItems = emptyList()))
+        compose.onNodeWithText("Add songs").performClick()
+        compose.onNodeWithText("Title").performTextInput("Danny Boy")
+        compose.onNodeWithText("Add to set list").performClick()
+        val first = app.until { it.setListFor(3).size == 1 }
+        assertEquals(first.songs.single().id to "Danny Boy", first.setListFor(3).single().let { it.songId to it.title })
+        app.untilShown("Set list")
+
+        // With a repertoire to choose from, a new one can still be added on the way, without losing what was ticked.
+        compose.onNodeWithText("Add songs").performClick()
+        compose.onNodeWithText("Already on this set list").assertIsDisplayed()
+        compose.onNodeWithText("New song").performClick()
+        compose.onNodeWithText("Title").performTextInput("Ash Grove")
+        compose.onNodeWithText("Add to set list").performClick()
+        app.until { it.setListFor(3).size == 2 }
+        app.untilShown("Ash Grove")
+        compose.screenshot("setlist-new-song")
+        assertEquals(listOf("Danny Boy", "Ash Grove"), app.load().setListFor(3).map { it.title })
+    }
+
     @Test fun clientRequests() {
         val app = LiveApp(compose, Routes.setList(4))
         app.untilShown("Client request")

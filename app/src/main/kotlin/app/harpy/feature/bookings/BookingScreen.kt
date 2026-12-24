@@ -33,7 +33,7 @@ import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
-import app.harpy.feature.invoices.needsInvoice
+import app.harpy.feature.invoices.isUnbilled
 import app.harpy.feature.music.setListSummary
 import app.harpy.feature.phonecalendar.PhoneEventRow
 import app.harpy.feature.phonecalendar.clashingWith
@@ -75,9 +75,7 @@ fun HarpyScope.BookingScreen(id: Long) {
                 )
             }
             Status(booking)
-            data.owedAfterCancelling(booking, today).forEach { owed ->
-                ListRow(owed.stillOwed(), detail = STILL_OWED, string = MaterialTheme.strings.warning, onClick = { go(Routes.invoice(owed.invoice.id)) })
-            }
+            Settling(booking)
 
             clashes.forEach { other ->
                 ListRow(
@@ -123,10 +121,10 @@ fun HarpyScope.BookingScreen(id: Long) {
             SectionTitle("Money")
             val invoices = data.invoicesCovering(id)
             invoices.forEach { InvoiceRow(it) }
-            if (invoices.isEmpty()) Text(if (booking.noCharge) "There's no charge for this one." else "No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (invoices.isEmpty()) Text(if (booking.noCharge) "This one doesn't need an invoice." else "No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!booking.noCharge) BillingButtons(booking.clientId, id)
-            if (booking.noCharge) TextButton(onClick = { write { bookings().setNoCharge(id, false) } }) { Text("Charge for it after all") }
-            else if (booking.isActive && booking.status != BookingStatus.ENQUIRY && data.needsInvoice(booking)) TextButton(onClick = { write { bookings().setNoCharge(id, true) } }) { Text("I'm playing this one for free") }
+            if (booking.noCharge) TextButton(onClick = { write { bookings().setNoCharge(listOf(id), false) } }) { Text("Charge for it after all") }
+            else if (invoices.isEmpty() && data.isUnbilled(booking)) TextButton(onClick = { write { bookings().setNoCharge(listOf(id), true) } }) { Text("It doesn't need an invoice") }
             BookingContractRow(booking)
             Trip(booking)
             val inRun = data.bookings.runOf(booking).size > 1

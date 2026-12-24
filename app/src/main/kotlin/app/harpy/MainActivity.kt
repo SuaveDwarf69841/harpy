@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.feature.welcome.Welcome
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
+import app.harpy.ui.LightStatusBarIcons
 import app.harpy.ui.Routes
 
 class MainActivity : ComponentActivity() {
@@ -36,7 +37,9 @@ class MainActivity : ComponentActivity() {
                 if (savedInstanceState == null && openRoute == null && Welcome.isNeeded(this@MainActivity, loaded)) openRoute = Routes.WELCOME
             }
             HarpyTheme {
-                data?.let { HarpyRoot(it, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
+                val loaded = data
+                // Until the records arrive, the opening screen shows through, and it is dark green in both themes.
+                if (loaded == null) LightStatusBarIcons() else HarpyRoot(loaded, viewModel, openRoute, onRouteOpened = { openRoute = null })
             }
         }
     }

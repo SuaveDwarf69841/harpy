@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.harpy.R
@@ -126,9 +128,13 @@ private val Serif = FontFamily(
 
 // The fonts' digits are lining and of equal width (scripts/bake-figures.py), so amounts line up in lists.
 private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = Sans) =
-    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, lineHeightStyle = WHOLE_LINES)
 
-private fun serif(size: Int, line: Int, weight: FontWeight = FontWeight.Medium) = type(size, line, weight, Serif)
+/** Keeps the space above the first line and under the last. Without it a title and the line under it nearly touch. */
+private val WHOLE_LINES = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+/** Names and headings that need two lines share the words out evenly. */
+private fun serif(size: Int, line: Int, weight: FontWeight = FontWeight.Medium) = type(size, line, weight, Serif).copy(lineBreak = LineBreak.Heading)
 
 private val HarpyType = Typography(
     displayLarge = serif(54, 58), displayMedium = serif(46, 50), displaySmall = serif(38, 42),

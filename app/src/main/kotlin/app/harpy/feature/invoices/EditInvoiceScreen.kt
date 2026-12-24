@@ -169,7 +169,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     }
     TextButton(onClick = addClient, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Add a new client") }
 
-    if (!form.isQuote && data.booking(invoice.bookingId).let { it == null || it.type == BookingType.LESSON }) SeveralBookings(form, onChange)
+    if (!form.isQuote && data.booking(invoice.bookingId) == null) SeveralBookings(form, onChange)
     if (form.covers.isNotEmpty()) return
 
     val bookings = data.bookings
@@ -184,7 +184,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     }
 }
 
-/** Which of the client's bookings the invoice is for, or how many could go on it. Nothing for a client with a single event, who is well served by the choice below it. */
+/** Which of the client's bookings the invoice is for, or how many could go on it. Nothing for a client with a single event, as the choice of one booking below is enough. */
 @Composable
 private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm) -> Unit) {
     val invoice = form.invoice
@@ -240,7 +240,7 @@ private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking
         }
         Group(if (ahead.isEmpty() && older.isEmpty()) "" else "Not invoiced yet", likely)
         Group("Still to come", ahead)
-        Group(if (likely.isEmpty() && ahead.isEmpty()) "" else "Before your last invoice for lessons", older)
+        Group(if (likely.isEmpty() && ahead.isEmpty()) "" else if (older.all { it.type == BookingType.LESSON }) "Before your last invoice for lessons" else "Others without an invoice", older)
     }
 }
 

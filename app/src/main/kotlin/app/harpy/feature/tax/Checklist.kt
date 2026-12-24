@@ -16,6 +16,7 @@ import app.harpy.feature.expenses.bookingsWithoutTrip
 import app.harpy.feature.expenses.purchasesWith
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.minutes
+import app.harpy.feature.invoices.lessonsToBill
 import app.harpy.feature.invoices.needsInvoice
 import app.harpy.ui.Routes
 
@@ -42,12 +43,14 @@ fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
 private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check> {
     val played = neverInvoiced(year, today)
     val unpaid = unpaidInvoices(today).filter { it.invoice.issueDate in year }
+    val lessons = lessonsToBill(today).sumOf { waiting -> waiting.lessons.count { it.date in year } }
     return listOfNotNull(
         when (played.size) {
-            0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "Lessons aren't checked, because they're often billed by the term.", Routes.MONEY) else null
+            0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "That's everything you've played. Lessons are counted apart.", Routes.MONEY) else null
             1 -> Check(CheckState.TO_DO, "1 job has no invoice", titleOf(played.single()), Routes.booking(played.single().id))
             else -> Check(CheckState.TO_DO, "${played.size} jobs have no invoice", played.take(3).joinToString("; ") { titleOf(it) } + if (played.size > 3) " and more" else "", Routes.booking(played.first().id))
         },
+        if (lessons == 0) null else Check(CheckState.TO_DO, count(lessons, "lesson has no invoice", "lessons have no invoice"), "From the last 6 months. Send one, or say that they don't need it.", Routes.LESSONS_TO_BILL),
         if (unpaid.isEmpty()) null else Check(
             CheckState.NOTE, count(unpaid.size, "invoice isn't paid yet", "invoices aren't paid yet"),
             "${unpaid.sumOf { it.owingCents }.asMoney()} altogether. It counts in the year you're paid.", Routes.MONEY,

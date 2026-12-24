@@ -90,7 +90,7 @@ class CancellingTest {
 
     @Test fun aWeddingIsSettledOneChoiceAtATime() {
         val app = LiveApp(compose, Routes.booking(1), wedding)
-        compose.onNodeWithText("INV-0001 still asks for $893.00").assertIsDisplayed()
+        compose.onNodeWithText("INV-0001 still asks for $893.00").performScrollTo().assertIsDisplayed()
         compose.screenshot("cancelled")
         compose.onNodeWithText("Record a refund").performScrollTo()
         compose.screenshot("cancelled-2")
@@ -116,9 +116,9 @@ class CancellingTest {
 
     @Test fun oneLessonComesOffAnInvoiceForSeveral() {
         val app = LiveApp(compose, Routes.booking(12), lessons(DocumentStatus.SENT))
-        compose.onNodeWithText("INV-0005 charges for this one too").assertIsDisplayed()
+        compose.onNodeWithText("INV-0005 charges for this one too").performScrollTo().assertIsDisplayed()
         compose.screenshot("cancelled-lesson")
-        compose.onNodeWithText("Take it off").performClick()
+        compose.onNodeWithText("Take it off").performScrollTo().performClick()
         val after = app.until { it.bookingsOn(6).size == 2 }
         val line = after.linesOf(6).single()
         assertEquals("Harp lesson, Isla, 45 min\n${days.take(2).asDates()}", line.description)
@@ -126,6 +126,15 @@ class CancellingTest {
         assertEquals("still sent, with the same number", DocumentStatus.SENT to "INV-0005", after.invoice(6)!!.let { it.status to it.number })
         app.until { true }
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
+    }
+
+    @Test fun aLineWrittenByHandIsLeftForTheHarpistToChange() {
+        val data = lessons(DocumentStatus.SENT).let { d -> d.copy(invoiceLines = d.invoiceLines.map { if (it.invoiceId == 6L) it.copy(description = "Isla's lessons", quantity = 1, unitCents = 12_000) else it } + InvoiceLine(8, 6, "Sheet music", 1, 1_500)) }
+        val app = LiveApp(compose, Routes.booking(12), data)
+        compose.onNodeWithText("Take it off").performScrollTo().performClick()
+        val after = app.until { it.bookingsOn(6).size == 2 }
+        assertEquals(listOf("Isla's lessons" to 12_000L, "Sheet music" to 1_500L), after.linesOf(6).map { it.description to it.unitCents })
+        app.untilShown("Edit INV-0005")
     }
 
     @Test fun anUnsentInvoiceCanBeDeletedAndPutBack() {
@@ -148,6 +157,7 @@ class CancellingTest {
         assertEquals("INV-0005 lists the days it's for, so it would get the new date.", data.describe(follow))
         assertTrue(lessons(DocumentStatus.SENT, BookingStatus.CONFIRMED).let { it.describe(it.followOn(moved, today)) }.endsWith("You've already sent it, so send it again afterwards."))
 
+        assertTrue("a longer lesson may cost more, which is not for Harpy to say", data.followOn(listOf(lesson to lesson.copy(date = today + 8, endMinute = 1020)), today).isEmpty)
         assertTrue("only the time changed", data.followOn(listOf(lesson to lesson.copy(startMinute = 900, endMinute = 945)), today).isEmpty)
         val reworded = data.copy(invoiceLines = data.invoiceLines.map { if (it.invoiceId == 6L) it.copy(description = "Isla's December lessons") else it })
         assertTrue("the harpist's own words are left alone", reworded.followOn(moved, today).isEmpty)

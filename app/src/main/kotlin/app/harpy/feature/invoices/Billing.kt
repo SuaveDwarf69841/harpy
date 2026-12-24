@@ -234,7 +234,10 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
             cents = if (line.unitCents < 0) -line.unitCents * line.quantity else line.unitCents,
         )
     }
-    return markCovered(InvoiceForm(invoice, lines, covers = bookingsOn(invoice.id).map { it.id }))
+    val covers = bookingsOn(invoice.id).map { it.id }
+    // An invoice from before Harpy could cover several lessons is for the one it was made from, and more can join it.
+    val lesson = booking(invoice.bookingId)?.takeIf { it.type == BookingType.LESSON && invoice.kind == DocumentKind.INVOICE }
+    return markCovered(if (lesson == null) InvoiceForm(invoice, lines, covers = covers) else InvoiceForm(invoice.copy(bookingId = null), lines, covers = covers + lesson.id))
 }
 
 /** Links the form to [booking], swapping the travel fee unless the harpist has changed it. */

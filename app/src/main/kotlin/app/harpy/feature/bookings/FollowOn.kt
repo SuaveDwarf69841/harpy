@@ -46,7 +46,8 @@ private fun HarpyData.movedDates(changes: List<Pair<Booking, Booking>>): List<In
             val old = invoiceFormFor(invoice)
             // The harpist may have written the days their own way, and then they are left alone.
             val asWritten = withBookings(old, bookingsOn(invoice.id)).savedLines() == old.savedLines()
-            changed.withBookings(old, changed.bookingsOn(invoice.id)).takeIf { asWritten && it.savedLines() != old.savedLines() }
+            // Only the days may change this way, never what the client pays.
+            changed.withBookings(old, changed.bookingsOn(invoice.id)).takeIf { asWritten && it.savedLines() != old.savedLines() && it.totalCents == old.totalCents }
         }
 }
 

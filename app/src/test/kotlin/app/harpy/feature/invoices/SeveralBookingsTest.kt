@@ -101,6 +101,29 @@ class SeveralBookingsTest {
         assertEquals(listOf(5L, 6L), stored.billable(1, today).map { it.id })
     }
 
+    @Test fun anInvoiceMadeFromOneLessonCanTakeMore() {
+        val old = Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.LESSONS, 1, 2, day(12, 4), day(12, 18))
+        val stored = data.copy(invoices = listOf(old), invoiceLines = listOf(InvoiceLine(1, 1, "Isla's lesson", 1, 5_500)))
+        val form = stored.invoiceFormFor(old)
+        assertEquals(listOf(2L) to null, form.covers to form.invoice.bookingId)
+        val more = stored.withBookings(form, listOf(2L, 3L).map { stored.booking(it)!! })
+        assertEquals("one line, not a second one beside it", Triple("Isla's lesson\n3 and 10 December 2026", 2, 5_500L), more.lines.single().let { Triple(it.description, it.quantity, it.cents) })
+    }
+
+    @Test fun linesWrittenByHandStayAndOnlyNewLessonsAreAdded() {
+        val form = start().let { it.copy(covers = listOf(1L, 2L), lines = listOf(LineForm(1, description = "Term 4 for Isla", cents = 12_000), LineForm(2, description = "Sheet music", cents = 1_500))) }
+        val stored = data.with(form)
+        val opened = stored.invoiceFormFor(stored.invoice(90)!!)
+        val more = stored.withBookings(opened, listOf(1L, 2L, 3L).map { stored.booking(it)!! })
+        assertEquals(listOf("Term 4 for Isla" to 1, "Sheet music" to 1, "Harp lesson, Isla, 45 min\n10 December 2026" to 1), more.lines.map { it.description to it.quantity })
+    }
+
+    @Test fun lessonsAndOtherWorkStartOnSeparateInvoices() {
+        val both = data.copy(bookings = data.bookings + Booking(30, "", BookingType.WEDDING, clientId = 1, date = day(12, 12)))
+        assertTrue(30L !in start(both).covers && start(both).covers.size == 5)
+        assertTrue("it can still be ticked", both.billable(1, today).any { it.id == 30L })
+    }
+
     @Test fun takingALineOffLetsGoOfItsLessons() {
         val form = start()
         val without = data.withoutLine(form, form.lines.first())

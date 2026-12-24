@@ -60,10 +60,14 @@ private fun HarpyData.lessonsPaidUpTo(clientId: Long): Long = invoices
     .filter { it.bookingId == null && bookingsOn(it.id).isEmpty() }
     .maxOfOrNull { it.issueDate } ?: Long.MIN_VALUE
 
-/** Which of [billable] to start with: what has already happened, unless an earlier invoice was probably for it. */
+/**
+ * Which of [billable] to start with: what has already happened, unless an earlier invoice was
+ * probably for it. Lessons and other work go on separate invoices, unless the harpist mixes them.
+ */
 fun HarpyData.toBillNow(clientId: Long, today: Long): List<Booking> {
     val paidUpTo = lessonsPaidUpTo(clientId)
-    return billable(clientId, today).filter { (it.date < today || it.status == BookingStatus.COMPLETED) && (it.type != BookingType.LESSON || it.date > paidUpTo) }
+    val (lessons, others) = billable(clientId, today).filter { it.date < today || it.status == BookingStatus.COMPLETED }.partition { it.type == BookingType.LESSON }
+    return lessons.filter { it.date > paidUpTo }.ifEmpty { others }
 }
 
 /** Lessons one client has had and not been invoiced for, oldest first. */
@@ -137,8 +141,11 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
     val groups = chosen.sortedBy { it.timeBlock().start }.groupBy(::lineName)
 
     var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit { copy(clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId) }
-    for ((name, theirs) in groups) {
+    for ((name, group) in groups) {
         val line = old[name]
+        // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
+        val theirs = if (line == null) group.filter { it.id !in form.covers } else group
+        if (theirs.isEmpty()) continue
         // The harpist may have reworded the name or added something under the dates.
         val words = line?.description?.lines() ?: listOf(name)
         val description = (words.take(1) + theirs.map { it.date }.asDates() + words.drop(2)).joinToString("\n")

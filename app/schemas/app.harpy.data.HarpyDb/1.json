@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "58ee49c4f8e0d12c44780f0c598fa0dd",
+    "identityHash": "702e805cc6dd84e00fe5418d0716d896",
     "entities": [
       {
         "tableName": "clients",
@@ -447,7 +447,7 @@
       },
       {
         "tableName": "invoices",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `number` TEXT NOT NULL, `status` TEXT NOT NULL, `incomeType` TEXT NOT NULL, `clientId` INTEGER NOT NULL, `bookingId` INTEGER, `issueDate` INTEGER NOT NULL, `dueDate` INTEGER NOT NULL, `depositCents` INTEGER NOT NULL, `depositDueDate` INTEGER, `includesGst` INTEGER NOT NULL, `notes` TEXT NOT NULL, FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`bookingId`) REFERENCES `bookings`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `kind` TEXT NOT NULL, `number` TEXT NOT NULL, `status` TEXT NOT NULL, `incomeType` TEXT NOT NULL, `clientId` INTEGER NOT NULL, `bookingId` INTEGER, `issueDate` INTEGER NOT NULL, `dueDate` INTEGER NOT NULL, `depositCents` INTEGER NOT NULL, `depositDueDate` INTEGER, `includesGst` INTEGER NOT NULL, `notes` TEXT NOT NULL, `quoteId` INTEGER, FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`bookingId`) REFERENCES `bookings`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -524,6 +524,11 @@
             "columnName": "notes",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "quoteId",
+            "columnName": "quoteId",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1048,7 +1053,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '58ee49c4f8e0d12c44780f0c598fa0dd')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '702e805cc6dd84e00fe5418d0716d896')"
     ]
   }
 }

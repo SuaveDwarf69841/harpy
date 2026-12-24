@@ -162,6 +162,8 @@ data class Invoice(
     /** Copied from settings when created, so registering for GST later never rewrites old invoices. */
     val includesGst: Boolean = false,
     val notes: String = "",
+    /** The quote this invoice was made from. Not a foreign key: the quote may be deleted later. */
+    val quoteId: Long? = null,
 )
 
 @Serializable

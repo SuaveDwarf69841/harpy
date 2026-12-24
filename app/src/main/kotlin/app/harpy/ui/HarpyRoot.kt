@@ -20,9 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,6 +54,9 @@ import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
 import app.harpy.feature.tax.TaxScreen
 
+/** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
+const val BOTTOM_BAR = "bottomBar"
+
 private class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val TABS = listOf(
@@ -64,8 +68,13 @@ private val TABS = listOf(
 )
 
 @Composable
-fun HarpyRoot(data: HarpyData, viewModel: HarpyViewModel, openRoute: String? = null, onRouteOpened: () -> Unit = {}) {
-    val nav = rememberNavController()
+fun HarpyRoot(
+    data: HarpyData,
+    viewModel: HarpyViewModel,
+    openRoute: String? = null,
+    onRouteOpened: () -> Unit = {},
+    nav: NavHostController = rememberNavController(),
+) {
     val current by nav.currentBackStackEntryAsState()
     val currentRoute = current?.destination?.route
     // NavHost builds its graph once, so screens must read the newest data through this state.
@@ -73,7 +82,7 @@ fun HarpyRoot(data: HarpyData, viewModel: HarpyViewModel, openRoute: String? = n
 
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
-            nav.navigate(openRoute) { launchSingleTop = true }
+            nav.open(openRoute)
             onRouteOpened()
         }
     }
@@ -81,18 +90,12 @@ fun HarpyRoot(data: HarpyData, viewModel: HarpyViewModel, openRoute: String? = n
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (TABS.any { it.route == currentRoute }) {
-                NavigationBar {
+            if (currentRoute in Routes.TABS) {
+                NavigationBar(Modifier.testTag(BOTTOM_BAR)) {
                     TABS.forEach { tab ->
                         NavigationBarItem(
                             selected = tab.route == currentRoute,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                            onClick = { nav.open(tab.route) },
                             icon = { Icon(tab.icon, null) },
                             label = { Text(tab.label, maxLines = 1) },
                         )

@@ -51,6 +51,16 @@ abstract class PackingDao {
     @Query("SELECT * FROM packing_items ORDER BY position, id") abstract suspend fun all(): List<PackingItem>
     @Upsert abstract suspend fun save(item: PackingItem)
     @Delete abstract suspend fun delete(item: PackingItem)
+    @Query("UPDATE packing_items SET packed = :packed WHERE id = :id") abstract suspend fun setPacked(id: Long, packed: Boolean)
+    @Query("UPDATE packing_items SET packed = 0 WHERE bookingId = :bookingId") abstract suspend fun untickAll(bookingId: Long)
+    @Query("SELECT COALESCE(MAX(position), -1) FROM packing_items WHERE bookingId = :bookingId") protected abstract suspend fun lastPosition(bookingId: Long): Int
+
+    /** Adds to the end of the booking's list. */
+    @Transaction
+    open suspend fun add(bookingId: Long, labels: List<String>) {
+        val next = lastPosition(bookingId) + 1
+        labels.forEachIndexed { i, label -> save(PackingItem(bookingId = bookingId, label = label, position = next + i)) }
+    }
 }
 
 @Dao

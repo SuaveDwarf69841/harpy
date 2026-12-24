@@ -283,6 +283,17 @@ class BackupsTest {
         assertFalse(good.contentEquals(file.readBytes()))
     }
 
+    @Test fun takingOffAStatementIsNotTakenForLostRecords() = runBlocking {
+        repeat(30) { app.db.clients().save(Client(name = "Client $it")) }
+        app.db.bank().add((1L..300).map { BankLine(date = 20_000 + it, description = "Shop $it", amountCents = -100 * it) })
+        backups.keepIn(uri, "").finish()
+        app.db.bank().remove(0, 30_000)
+        assertNull(backups.save(onlyIfChanged = true))
+        assertNull(state.problem)
+        app.db.load().clients.drop(5).forEach { app.db.clients().delete(it) }
+        assertEquals(SaveProblem.FAR_FEWER, backups.save(onlyIfChanged = true))
+    }
+
     @Test fun aFailedBackupSaysSoAndKeepsTheLastDate() {
         fill()
         backups.keepIn(uri, "").finish()

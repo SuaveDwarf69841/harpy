@@ -44,12 +44,21 @@ data class BackupState(
     /** When the backup was last known to match this phone: written, or checked and found unchanged. */
     val matchedAt: Long = 0,
     val bytes: Long = 0,
+    /** How many there were at the last backup, counting everything. */
     val records: Int = 0,
+    /** The same without [EASILY_REPLACED]. 0 until the first backup by a version of Harpy that counts them. */
+    val ownRecords: Int = 0,
     val fingerprint: String = "",
     val problem: SaveProblem? = null,
     /** When a restore last replaced records that can still be put back. 0 for never. */
     val replacedAt: Long = 0,
 )
+
+/**
+ * Tables that can shrink a lot without anything being lost, so they don't count when a backup is
+ * compared with the last one. The bank can always give its lines again.
+ */
+internal val EASILY_REPLACED = setOf("settings", "bank_lines", "deleted_records", "untold_changes")
 
 private const val DAY = 86_400_000L
 private const val ENOUGH_TO_MISS = 5
@@ -87,7 +96,7 @@ private val LABELS = mapOf(
 )
 
 /** Rows that are part of something else, or not worth a line of their own. */
-private val DETAILS = setOf("packing_items", "set_list_items", "invoice_lines", "km_rates", "settings", "branding", "contract_wordings", "harp_profiles", "tax_years", "deleted_records", "follow_ups", "invoice_bookings")
+private val DETAILS = setOf("packing_items", "set_list_items", "invoice_lines", "km_rates", "settings", "branding", "contract_wordings", "harp_profiles", "tax_years", "deleted_records", "follow_ups", "invoice_bookings", "untold_changes")
 
 /** One line of the comparison shown before a restore. */
 data class ComparisonLine(val label: String, val here: Int, val there: Int, val onlyHere: Int)

@@ -173,6 +173,7 @@ class Backups(private val app: HarpyApp) {
         val finished = File(packing, "finished")
         val print: String
         val total: Int
+        val own: Int
         try {
             packing.deleteRecursively()
             packing.mkdirs()
@@ -183,7 +184,9 @@ class Backups(private val app: HarpyApp) {
 
             val records = app.db.openHelper.writableDatabase.countRows()
             total = records.filterKeys { it != "settings" }.values.sum()
-            if (!replaceAnyway && before.records >= 20 && total < before.records / 2) throw SaveFailed(SaveProblem.FAR_FEWER)
+            own = records.filterKeys { it !in EASILY_REPLACED }.values.sum()
+            val (had, has) = if (before.ownRecords > 0) before.ownRecords to own else before.records to total
+            if (!replaceAnyway && had >= 20 && has < had / 2) throw SaveFailed(SaveProblem.FAR_FEWER)
 
             val info = BackupInfo(
                 schema = app.db.openHelper.writableDatabase.version, madeAt = now, appVersion = version(), phone = phoneName(),
@@ -208,7 +211,7 @@ class Backups(private val app: HarpyApp) {
             // The app that holds the file can fail in ways that arrive here as almost anything.
             throw SaveFailed(SaveProblem.CANT_OPEN, e)
         }
-        change { it.copy(savedAt = now, matchedAt = now, bytes = finished.length(), records = total, fingerprint = print, problem = null) }
+        change { it.copy(savedAt = now, matchedAt = now, bytes = finished.length(), records = total, ownRecords = own, fingerprint = print, problem = null) }
     }
 
     /** Asks for the old content to be cleared first. An app that can't do that gets a plain write, which is safe: whatever is left after the end of a backup is ignored. */

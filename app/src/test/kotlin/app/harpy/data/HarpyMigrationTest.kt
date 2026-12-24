@@ -25,7 +25,7 @@ class HarpyMigrationTest {
         const val OLD = "old.db"
 
         /** The schemas people have on their phones, which must never change. */
-        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896")
+        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4")
     }
 
     /** Builds the tables from the schema Room exported for [version]. */

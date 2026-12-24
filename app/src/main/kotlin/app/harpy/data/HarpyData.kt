@@ -30,11 +30,18 @@ data class HarpyData(
     val careJobs: List<CareJob> = emptyList(),
     val careEntries: List<CareEntry> = emptyList(),
     val taxYearDetails: List<TaxYearDetails> = emptyList(),
+    val otherIncome: List<OtherIncome> = emptyList(),
+    val homeHours: List<HomeHours> = emptyList(),
+    val bankLines: List<BankLine> = emptyList(),
+    val deleted: List<DeletedRecord> = emptyList(),
+    val followUps: List<FollowUp> = emptyList(),
+    val invoiceBookings: List<InvoiceBooking> = emptyList(),
 ) {
     private val clientsById by lazy { clients.associateBy { it.id } }
     private val bookingsById by lazy { bookings.associateBy { it.id } }
     private val invoicesById by lazy { invoices.associateBy { it.id } }
     private val linesByInvoice by lazy { invoiceLines.groupBy { it.invoiceId } }
+    private val covered by lazy { invoiceBookings.toSet() }
     private val paymentsByInvoice by lazy { payments.groupBy { it.invoiceId } }
 
     fun client(id: Long?): Client? = clientsById[id]
@@ -44,6 +51,13 @@ data class HarpyData(
     fun linesOf(invoiceId: Long): List<InvoiceLine> = linesByInvoice[invoiceId].orEmpty()
     fun paymentsOf(invoiceId: Long): List<Payment> = paymentsByInvoice[invoiceId].orEmpty()
     fun invoicesFor(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId }
+    /** Every invoice or quote that charges for this booking, alone or among others. */
+    fun invoicesCovering(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId || InvoiceBooking(it.id, bookingId) in covered }
+
+    /** The bookings that an invoice for several of them charges for, in date order. */
+    fun bookingsOn(invoiceId: Long): List<Booking> =
+        invoiceBookings.filter { it.invoiceId == invoiceId }.mapNotNull { booking(it.bookingId) }.sortedWith(compareBy({ it.date }, { it.startMinute }))
+
     fun packingFor(bookingId: Long): List<PackingItem> = packing.filter { it.bookingId == bookingId }
     fun setListFor(bookingId: Long): List<SetListItem> = setListItems.filter { it.bookingId == bookingId }
 

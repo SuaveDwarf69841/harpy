@@ -33,6 +33,7 @@ import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -186,17 +187,18 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     }
     if (deleting) {
         val later = data.bookings.laterInRun(original.booking)
-        val kept = "Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead."
-        fun delete(gone: List<Booking>) {
+        val kept = "Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. $DELETED_NOTE"
+        fun remove(gone: List<Booking>) {
             deleting = false
-            write(then = { _: Unit -> backTwice() }) { deleteBookings(gone) }
+            val title = if (gone.size == 1) "Booking, ${data.titleOf(original.booking)}, ${original.booking.date.asShortDate(today)}" else "${gone.size} bookings, ${data.titleOf(original.booking)}"
+            delete(title, then = ::backTwice) { deleteBookings(gone) }
         }
         if (later.isEmpty()) {
-            ConfirmDialog("Delete this booking?", kept, "Delete", onConfirm = { delete(listOf(original.booking)) }, onDismiss = { deleting = false })
+            ConfirmDialog("Delete this booking?", kept, "Delete", onConfirm = { remove(listOf(original.booking)) }, onDismiss = { deleting = false })
         } else {
             RunDialog(
                 "Delete which ${original.booking.things()}?", kept, later.size,
-                onOne = { delete(listOf(original.booking)) }, onLater = { delete(later + original.booking) }, onDismiss = { deleting = false },
+                onOne = { remove(listOf(original.booking)) }, onLater = { remove(later + original.booking) }, onDismiss = { deleting = false },
             )
         }
     }

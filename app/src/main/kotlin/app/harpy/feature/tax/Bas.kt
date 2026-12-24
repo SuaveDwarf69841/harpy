@@ -61,11 +61,11 @@ data class Bas(val quarter: Quarter, val salesCents: Long, val gstOnSalesCents: 
 }
 
 fun HarpyData.bas(quarter: Quarter): Bas {
-    val received = incomeEntries().filter { it.payment.date in quarter }
+    val received = incomeEntries().filter { it.date in quarter }
     val gearSold = equipment.filter { it.soldDate != null && it.soldDate in quarter }
     return Bas(
         quarter,
-        salesCents = received.sumOf { it.payment.amountCents } + gearSold.sumOf { it.soldCents },
+        salesCents = received.sumOf { it.amountCents } + gearSold.sumOf { it.soldCents },
         gstOnSalesCents = received.sumOf { it.gstCents } + gearSold.sumOf { it.soldGstCents },
         gstOnPurchasesCents = expenses.filter { it.date in quarter }.sumOf { it.gstCents } + purchases().filter { it.boughtDate!! in quarter }.sumOf { it.gstCents },
     )
@@ -78,7 +78,7 @@ fun HarpyData.bas(quarter: Quarter): Bas {
 fun HarpyData.basQuarters(year: FinancialYear, today: Long): List<Bas> {
     val current = Quarter.of(today)
     val firstGstDay = listOfNotNull(
-        incomeEntries().filter { it.gstCents != 0L }.minOfOrNull { it.payment.date },
+        incomeEntries().filter { it.gstCents != 0L }.minOfOrNull { it.date },
         expenses.filter { it.gstCents != 0L }.minOfOrNull { it.date },
         purchases().filter { it.gstCents != 0L }.minOfOrNull { it.boughtDate!! },
     ).minOrNull()

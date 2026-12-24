@@ -84,7 +84,7 @@ private fun HarpyScope.PackageDialog(original: ServicePackage, onClose: () -> Un
             }
         },
         onClose = onClose,
-        onDelete = if (original.id == 0L) null else ({ write { invoices().delete(original) }; onClose() }),
+        onDelete = if (original.id == 0L) null else ({ delete("Package, ${original.name}") { invoices().delete(original) }; onClose() }),
     ) {
         Field("Name", draft.name, { draft = draft.copy(name = it) }, error = if (tried) nameError else "")
         if (original.id == 0L && draft.name.isBlank()) {

@@ -8,6 +8,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import java.time.LocalDate
 
 /*
  * One DAO per feature, so features can grow without touching each other's queries.
@@ -38,7 +39,7 @@ abstract class BookingDao {
      */
     @Transaction
     open suspend fun save(booking: Booking): Long {
-        val row = upsert(booking)
+        val row = upsert(if (booking.id == 0L) booking.copy(addedOn = LocalDate.now().toEpochDay()) else booking)
         if (booking.id != 0L) return booking.id
         if (booking.type == BookingType.LESSON && booking.travelMinutes == 0) return row
         val labels = (packingTemplate() ?: DEFAULT_PACKING).lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -161,6 +162,17 @@ abstract class InvoiceDao {
         }
         insertLines(lines.mapIndexed { i, line -> line.copy(id = 0, invoiceId = id, position = i) })
         return id
+    }
+
+    @Query("SELECT * FROM invoice_bookings") abstract suspend fun bookings(): List<InvoiceBooking>
+    @Insert protected abstract suspend fun insertBookings(bookings: List<InvoiceBooking>)
+    @Query("DELETE FROM invoice_bookings WHERE invoiceId = :invoiceId") protected abstract suspend fun clearBookings(invoiceId: Long)
+
+    /** Says which bookings an invoice for several of them charges for, in place of any it had. */
+    @Transaction
+    open suspend fun cover(invoiceId: Long, bookingIds: List<Long>) {
+        clearBookings(invoiceId)
+        insertBookings(bookingIds.distinct().map { InvoiceBooking(invoiceId, it) })
     }
 
     private suspend fun takeNumber(kind: DocumentKind): String {
@@ -307,6 +319,42 @@ abstract class TaxDao {
 
     @Query("SELECT * FROM tax_years") abstract suspend fun taxYears(): List<TaxYearDetails>
     @Upsert abstract suspend fun save(details: TaxYearDetails)
+
+    @Query("SELECT * FROM other_income ORDER BY date DESC, id DESC") abstract suspend fun otherIncome(): List<OtherIncome>
+    @Upsert abstract suspend fun save(income: OtherIncome)
+    @Delete abstract suspend fun delete(income: OtherIncome)
+
+    @Query("SELECT * FROM home_hours ORDER BY date DESC, id DESC") abstract suspend fun homeHours(): List<HomeHours>
+    @Upsert abstract suspend fun saveHours(hours: List<HomeHours>)
+    @Delete abstract suspend fun delete(hours: HomeHours)
+}
+
+@Dao
+abstract class BankDao {
+    @Query("SELECT * FROM bank_lines ORDER BY date DESC, id DESC") abstract suspend fun lines(): List<BankLine>
+    @Insert abstract suspend fun add(lines: List<BankLine>)
+    @Query("UPDATE bank_lines SET answer = :answer WHERE id IN (:ids)") protected abstract suspend fun answer(ids: List<Long>, answer: BankLineAnswer)
+
+    /** In parts, because older phones only allow 999 values in one question. */
+    @Transaction
+    open suspend fun answerAll(ids: List<Long>, answer: BankLineAnswer) = ids.chunked(500).forEach { answer(it, answer) }
+    @Query("DELETE FROM bank_lines WHERE loadedAt = :loadedAt") abstract suspend fun removeFile(loadedAt: Long)
+    @Query("DELETE FROM bank_lines WHERE date BETWEEN :from AND :to") abstract suspend fun remove(from: Long, to: Long)
+}
+
+/** Only for Undo.kt, which keeps these rows and their files in step. */
+@Dao
+abstract class UndoDao {
+    @Query("SELECT * FROM deleted_records ORDER BY deletedAt DESC, id DESC") abstract suspend fun all(): List<DeletedRecord>
+    @Insert abstract suspend fun add(record: DeletedRecord): Long
+    @Delete abstract suspend fun forget(records: List<DeletedRecord>)
+}
+
+@Dao
+abstract class FollowUpDao {
+    @Query("SELECT * FROM follow_ups") abstract suspend fun all(): List<FollowUp>
+    @Upsert abstract suspend fun save(followUp: FollowUp)
+    @Delete abstract suspend fun delete(followUp: FollowUp)
 }
 
 @Dao

@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.harpy.data.TaxYearDetails
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.ui.FormDialog
@@ -52,7 +51,7 @@ internal fun HarpyScope.SetAsideCard(setAside: SetAside) {
                 Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = { editing = true }, Modifier.align(Alignment.End), colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
-                Text(if (data.detailsFor(setAside.year) == TaxYearDetails(setAside.year.endYear)) "Add wages or instalments" else "Change wages or instalments")
+                Text(if (data.detailsFor(setAside.year).let { it.otherIncomeCents == 0L && it.taxPaidCents == 0L }) "Add wages or instalments" else "Change wages or instalments")
             }
         }
     }
@@ -88,7 +87,7 @@ private fun HeroRow(label: String, value: String) = FlowRow(Modifier.fillMaxWidt
 private fun HarpyScope.TaxDetailsDialog(setAside: SetAside, onDone: () -> Unit) {
     var draft by rememberDraft { data.detailsFor(setAside.year) }
     FormDialog("Your ${setAside.year.label} tax", onSave = { val saved = draft; write { tax().save(saved) }; onDone() }, onClose = onDone) {
-        Text("Other income decides which tax rate your harp income falls into.", style = MaterialTheme.typography.bodyMedium)
+        Text("Income from outside your harp business decides which tax rate your harp income falls into.", style = MaterialTheme.typography.bodyMedium)
         MoneyField("Wages and other income", draft.otherIncomeCents, { draft = draft.copy(otherIncomeCents = it) }, help = "Before tax, for the whole year")
         MoneyField("Tax instalments paid", draft.taxPaidCents, { draft = draft.copy(taxPaidCents = it) }, help = "PAYG instalments for this year, if the ATO asks you for them")
     }

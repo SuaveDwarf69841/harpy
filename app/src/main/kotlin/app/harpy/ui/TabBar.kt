@@ -70,7 +70,7 @@ internal val WIDE = 600.dp
 
 /** Puts the tabs around [content] while it shows one of them: along the bottom, or down the side when there is width to spare. */
 @Composable
-fun TabFrame(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit, content: @Composable (PaddingValues) -> Unit) {
+fun TabFrame(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit, notices: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
     val atTab = tabs.any { it.route == current }
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE
     Row(Modifier.fillMaxSize()) {
@@ -78,7 +78,7 @@ fun TabFrame(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit, conten
         CompositionLocalProvider(LocalRailWidth provides if (wide && atTab) RAIL_WIDTH else 0.dp) {
             Scaffold(
                 Modifier.weight(1f), contentWindowInsets = WindowInsets(0),
-                bottomBar = { if (!wide && atTab) TabBar(tabs, current, onOpen) }, content = content,
+                bottomBar = { if (!wide && atTab) TabBar(tabs, current, onOpen) }, snackbarHost = notices, content = content,
             )
         }
     }

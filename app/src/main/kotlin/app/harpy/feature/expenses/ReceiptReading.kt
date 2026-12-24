@@ -16,6 +16,8 @@ data class ReceiptFacts(
     /** GST printed on the receipt, or 0 when it says there is none. */
     val gstCents: Long? = null,
     val category: ExpenseCategory? = null,
+    /** The seller's, from [abnOn]. */
+    val abn: String? = null,
 ) {
     /** Leaves out whatever the person has filled in, so a receipt never changes their own entry. [typedCents] is null until they enter an amount. */
     fun toFill(typedCents: Long?, supplierTouched: Boolean, dayTouched: Boolean, gstTouched: Boolean, categoryTouched: Boolean) = ReceiptFacts(
@@ -31,6 +33,7 @@ data class ReceiptFacts(
         get() = listOfNotNull(
             "amount".takeIf { amountCents != null }, "date".takeIf { day != null }, "shop".takeIf { supplier != null },
             "GST".takeIf { gstCents != null }, "category".takeIf { category != null },
+            "ABN".takeIf { abn != null },
         )
 }
 

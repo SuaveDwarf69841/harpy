@@ -86,7 +86,7 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         saving = true
         val invoice = form.savedInvoice()
         val lines = form.savedLines()
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }) { invoices().save(invoice, lines) }
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines) }
     }
 
     Screen(

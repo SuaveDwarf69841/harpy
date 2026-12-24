@@ -45,7 +45,7 @@ private data class Sale(val date: Long, val cents: Long)
 /** Null when already registered, because there is nothing left to watch for. */
 fun HarpyData.gstTurnover(today: Long): GstTurnover? {
     if (settings.gstRegistered) return null
-    val sales = invoices.mapNotNull { saleFrom(it, today) }.sortedBy { it.date }
+    val sales = (invoices.mapNotNull { saleFrom(it, today) } + otherIncome.map { Sale(it.date, it.amountCents - it.gstCents) }).sortedBy { it.date }
     fun total(days: LongRange) = sales.filter { it.date in days }.sumOf { it.cents }
 
     val past = monthStart(today, -11)..<monthStart(today, 1)

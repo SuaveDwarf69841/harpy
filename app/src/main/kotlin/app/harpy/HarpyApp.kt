@@ -6,9 +6,11 @@ import app.harpy.data.Settings
 import app.harpy.feature.backup.Backups
 import app.harpy.feature.email.KeystoreLock
 import app.harpy.feature.email.Mailbox
+import app.harpy.feature.lock.AppLock
 import app.harpy.feature.phonecalendar.CalendarCopy
 import app.harpy.feature.phonecalendar.newCalendarKey
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.undo.forgetDeleted
 import app.harpy.platform.clearSharedFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ open class HarpyApp : Application() {
     val backups: Backups by lazy { Backups(this) }
     val calendarCopy: CalendarCopy by lazy { CalendarCopy(this) }
     val mail: Mailbox by lazy { makeMailbox() }
+    val lock: AppLock by lazy { AppLock(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     protected open fun makeMailbox() = Mailbox(this, KeystoreLock(), { db })
@@ -28,6 +31,7 @@ open class HarpyApp : Application() {
         super.onCreate()
         scope.launch {
             clearSharedFiles()
+            db.forgetDeleted(this@HarpyApp)
             db.settings().insertIfMissing(Settings())
             db.settings().setCalendarKey(newCalendarKey())
             Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())

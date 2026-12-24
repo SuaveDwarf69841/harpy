@@ -20,11 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Song
-import app.harpy.platform.SheetFiles
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
@@ -39,7 +37,6 @@ import app.harpy.ui.rememberDraft
 /** [id] 0 is a new song. */
 @Composable
 fun HarpyScope.EditSongScreen(id: Long) {
-    val context = LocalContext.current.applicationContext
     val saved = if (id == 0L) Song() else data.song(id) ?: return
     val original by rememberDraft { saved }
     var draft by rememberDraft { saved }
@@ -100,7 +97,7 @@ fun HarpyScope.EditSongScreen(id: Long) {
                 else -> " The $lists set lists it is on will keep its title."
             },
             confirm = "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> backTwice() }) { music().delete(saved); SheetFiles.delete(context, files) } },
+            onConfirm = { deleting = false; delete("Song, ${saved.title}", files.map { "sheets/$it" }, then = ::backTwice) { music().delete(saved) } },
             onDismiss = { deleting = false },
         )
     }

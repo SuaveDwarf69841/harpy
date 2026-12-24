@@ -103,6 +103,7 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.packages.forEach { invoices().save(it) }
     // An invoice with an id is taken as already saved, so these go in as new ones, which get the same ids in order.
     data.invoices.sortedBy { it.id }.forEach { invoices().save(it.copy(id = 0), data.linesOf(it.id)) }
+    data.invoiceBookings.groupBy { it.invoiceId }.forEach { (invoice, covered) -> invoices().cover(invoice, covered.map { it.bookingId }) }
     data.payments.forEach { invoices().save(it) }
     data.expenses.forEach { expenses().save(it) }
     data.trips.forEach { expenses().save(it) }

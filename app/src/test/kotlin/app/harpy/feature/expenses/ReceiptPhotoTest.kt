@@ -17,6 +17,7 @@ import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
 import app.harpy.data.Expense
+import app.harpy.feature.undo.forgetDeleted
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
@@ -32,7 +33,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -102,18 +102,20 @@ class ReceiptPhotoTest {
         choose(drawn("new.jpg"))
         waitForFiles(2)
         compose.onNodeWithText("Save expense").performClick()
-        waitForFiles(1)
-        assertEquals(folder.list()!!.single(), runBlocking { app.db.load().expenses.single().receiptFile })
-        assertNotEquals("saved.jpg", folder.list()!!.single())
+        compose.waitUntil(10_000) { compose.waitForIdle(); saved().single().receiptFile != "saved.jpg" }
+        assertEquals("the old photo can be put back for a week", setOf("saved.jpg", saved().single().receiptFile), folder.list()!!.toSet())
+        assertEquals("receipts/saved.jpg", runBlocking { app.db.load().deleted.single().files })
     }
 
-    @Test fun deletingAnExpenseDeletesItsPhoto() {
+    @Test fun deletingAnExpenseKeepsItsPhotoForAWeek() {
         val expense = savedWithReceipt()
         compose.openHarpy(Routes.editExpense(expense.id), HarpyData(expenses = listOf(expense)))
         compose.onNodeWithContentDescription("Delete expense").performClick()
         compose.onNodeWithText("Delete").performClick()
-        waitForFiles(0)
-        assertEquals(emptyList<Expense>(), runBlocking { app.db.load().expenses })
+        compose.waitUntil(10_000) { compose.waitForIdle(); saved().isEmpty() }
+        assertEquals(listOf("saved.jpg"), folder.list()!!.toList())
+        runBlocking { app.db.forgetDeleted(app, now = System.currentTimeMillis() + 8 * 86_400_000L) }
+        assertEquals(0, folder.list()!!.size)
     }
 
     /** The real text reader only runs on a phone, so this one is told what it sees. */

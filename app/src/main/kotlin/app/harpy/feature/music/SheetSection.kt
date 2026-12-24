@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Sheet
 import app.harpy.data.Song
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.SheetFiles
 import app.harpy.platform.SheetPages
 import app.harpy.platform.contentUri
@@ -110,9 +111,9 @@ fun HarpyScope.SheetSection(song: Song) {
 
     sheets.firstOrNull { it.id == removing }?.let { sheet ->
         ConfirmDialog(
-            title = "Remove this sheet music?", text = "It will be deleted from Harpy, with anything you pencilled on it. Your original file isn't touched.",
+            title = "Remove this sheet music?", text = "It will be deleted from Harpy, with anything you pencilled on it. Your original file isn't touched. $DELETED_NOTE",
             confirm = "Remove", onDismiss = { removing = null },
-            onConfirm = { removing = null; write { music().delete(sheet); SheetFiles.delete(context, listOf(sheet.file)) } },
+            onConfirm = { removing = null; delete("Sheet music, ${song.title}", listOf("sheets/${sheet.file}")) { music().delete(sheet) } },
         )
     }
 }

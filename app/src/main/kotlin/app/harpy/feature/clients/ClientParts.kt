@@ -1,10 +1,5 @@
 package app.harpy.feature.clients
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,6 +46,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
 import app.harpy.feature.email.emailStarter
 import app.harpy.platform.dial
+import app.harpy.platform.textMessage
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
@@ -89,14 +85,6 @@ fun ActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
         Icon(icon, null, Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(label)
-    }
-}
-
-private fun Context.textMessage(phone: String) {
-    try {
-        startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, "No app on this phone can send texts", Toast.LENGTH_LONG).show()
     }
 }
 

@@ -32,6 +32,7 @@ import app.harpy.feature.backup.backupAttention
 import app.harpy.feature.email.EmailButton
 import app.harpy.feature.email.emailAttention
 import app.harpy.feature.harps.harpsSummary
+import app.harpy.feature.invoices.receivedByMonth
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.Figure
@@ -109,7 +110,7 @@ fun HarpyScope.HomeScreen() = Screen(
         Panel(onClick = { go(Routes.MONEY) }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Figure("Still owed to you", data.unpaidInvoices(today).sumOf { it.owingCents }.asMoney())
-                Figure("Received in ${year.label}", data.payments.filter { it.date in year }.sumOf { it.amountCents }.asMoney())
+                Figure("Received in ${year.label}", data.receivedByMonth(year).sumOf { it.cents }.asMoney())
             }
         }
 

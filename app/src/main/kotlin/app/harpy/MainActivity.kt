@@ -5,7 +5,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,20 +18,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import app.harpy.feature.lock.Locked
 import app.harpy.feature.welcome.Welcome
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
 import app.harpy.ui.LightStatusBarIcons
 import app.harpy.ui.Routes
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: HarpyViewModel by viewModels()
+    private val lock get() = (application as HarpyApp).lock
     private var openRoute by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) openRoute = routeFrom(intent)
+        lifecycleScope.launch { lock.settings.map { it != null }.distinctUntilChanged().collect(::hideFromRecents) }
         setContent {
             val data by viewModel.data.collectAsStateWithLifecycle()
             LaunchedEffect(data != null) {
@@ -39,9 +48,26 @@ class MainActivity : ComponentActivity() {
             HarpyTheme {
                 val loaded = data
                 // Until the records arrive, the opening screen shows through, and it is dark green in both themes.
-                if (loaded == null) LightStatusBarIcons() else HarpyRoot(loaded, viewModel, openRoute, onRouteOpened = { openRoute = null })
+                if (loaded == null) LightStatusBarIcons() else Locked { HarpyRoot(loaded, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lock.returned()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Turning the phone on its side isn't leaving.
+        if (!isChangingConfigurations) lock.left()
+    }
+
+    /** With an app lock, the list of recent apps mustn't show the last screen. Before Android 13 that also stops screenshots. */
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+        else window.setFlags(if (hide) WindowManager.LayoutParams.FLAG_SECURE else 0, WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun onNewIntent(intent: Intent) {

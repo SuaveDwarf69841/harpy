@@ -138,10 +138,7 @@ private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> U
             Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Harp(
-                22, isC = { it % 7 == 0 }, isF = { it % 7 == 3 },
-                Modifier.fillMaxWidth(0.86f).height(250.dp).clearAndSetSemantics {}, onPluck = {},
-            )
+            Harp(Modifier.height(270.dp))
             Text("Welcome to Harpy", Modifier.padding(top = 20.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = strings.onHero, textAlign = TextAlign.Center)
             Text(
                 "Bookings, music, money and tax records for a working harpist. Your records are kept on this phone, and Harpy works without a signal.",

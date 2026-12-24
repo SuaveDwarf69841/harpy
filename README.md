@@ -58,7 +58,7 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 - `headline*`, `titleLarge` and `titleMedium` are the serif, for names, headings and totals. Everything else is the sans. `typography.tempo`, the slanted serif, is only for when something happens.
 - `Figure` is a large amount over its label. `QuickActions` is two to four buttons side by side that turn into a list when they don't fit. `FieldPair` does the same for two short fields. Don't put your own buttons or fields in a fixed row.
 - Use `TextField` with `fieldColors()` when `Field` doesn't fit, not `OutlinedTextField`.
-- `Harp` draws the harp on Home and in the welcome. It belongs on the green cover: `Screen(cover = true)` and `strings.hero`.
+- `Harp` draws the harp on Home and in the welcome, and `HarpShape` is its outline in centimetres, taken from a concert grand. Give it a height and it keeps its proportions. Never stretch it to fit, or use it as a chart. It belongs on the green cover: `Screen(cover = true)` and `strings.hero`. The icon files have the same outline.
 - Widgets can't use the app's fonts and don't redraw at midnight, so `NextUpWidget` uses the phone's serif and names days by date.
 - Red text means overdue or wrong. Always say it in words as well as colour.
 - Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.

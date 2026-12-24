@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.time.LocalDate
@@ -37,28 +40,85 @@ class TaxScreenTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val today = LocalDate.now().toEpochDay()
 
-    @Test fun thisYear() {
-        compose.openHarpy(Routes.TAX, TaxSample.create(today))
-        compose.onNodeWithText("Send to accountant").assertIsDisplayed()
-        compose.screenshot("tax")
-        compose.onNodeWithText("Change rate").performScrollTo()
-        compose.screenshot("tax-middle")
+    /** Pictures of the whole screen, one phone height at a time. */
+    private fun look(name: String, data: HarpyData, dark: Boolean = false) {
+        compose.openHarpy(Routes.TAX, data, dark = dark)
+        compose.screenshot(name)
+        listOf("Running costs", "Harps and equipment", "Car travel").forEachIndexed { i, title ->
+            compose.onAllNodesWithText(title).onLast().performScrollTo()
+            compose.screenshot("$name-${i + 2}")
+        }
         compose.onNodeWithText("Your accountant decides", substring = true).performScrollTo()
-        compose.screenshot("tax-lower")
+        compose.screenshot("$name-end")
     }
 
-    @Test fun dark() {
-        compose.openHarpy(Routes.TAX, TaxSample.create(today), dark = true)
-        compose.screenshot("tax-dark")
-        compose.onNodeWithText("Your accountant decides", substring = true).performScrollTo()
-        compose.screenshot("tax-lower-dark")
-    }
+    @Test fun thisYear() = look("tax", TaxSample.create(today))
+
+    @Test fun dark() = look("tax-dark", TaxSample.create(today, registered = true), dark = true)
 
     @Test fun gstRegistered() {
-        compose.openHarpy(Routes.TAX, TaxSample.create(today, registered = true))
-        compose.onNodeWithText("Your accountant decides", substring = true).performScrollTo()
-        compose.screenshot("tax-gst")
+        look("tax-gst", TaxSample.create(today, registered = true))
         compose.onNodeWithText("GST registration").assertDoesNotExist()
+        compose.onNodeWithText("Activity statements (BAS)").assertExists()
+    }
+
+    @Test fun aStatementOpensAndCloses() {
+        compose.openHarpy(Routes.TAX, TaxSample.create(today, registered = true))
+        val box = compose.onNodeWithText("G1  Total sales", substring = true)
+        val shown = compose.onAllNodesWithText("1B  GST on purchases", substring = true)
+        val open = shown.fetchSemanticsNodes().size
+        assertEquals("the next one to lodge starts open", 1, open)
+        box.assertExists()
+        compose.onNodeWithText(Quarter.of(today).let { now -> TaxSample.create(today, registered = true).basQuarters(now.year, today).last { it.quarter.dueDay >= today }.quarter.label }).performScrollTo().performClick()
+        compose.waitUntil(5_000) { shown.fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun largestText() {
+        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setQualifiers("+w320dp-h640dp-xhdpi")
+        look("tax-large", TaxSample.create(today, registered = true))
+    }
+
+    @Test fun wagesAndInstalmentsAreSaved() {
+        val year = FinancialYear.of(today)
+        val db = (context as HarpyApp).db
+        compose.openHarpy(Routes.TAX, TaxSample.create(today))
+        compose.onNodeWithText("Add wages or instalments").performScrollTo().performClick()
+        compose.onNodeWithText("Wages and other income").performTextInput("30000")
+        compose.onNodeWithText("Tax instalments paid").performTextInput("1500")
+        compose.screenshot("tax-details")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntil(5_000) { runBlocking { db.tax().taxYears() } == listOf(TaxYearDetails(year.endYear, 30_000_00, 1_500_00)) }
+    }
+
+    @Test fun savedWagesAndInstalmentsAreShown() {
+        val year = FinancialYear.of(today).endYear
+        compose.openHarpy(Routes.TAX, TaxSample.create(today).copy(taxYearDetails = listOf(TaxYearDetails(year, 30_000_00, 1_500_00))))
+        compose.onNodeWithText("Change wages or instalments").assertExists()
+        compose.onNodeWithText("Instalments you've paid").assertExists()
+        compose.onNodeWithText("-$1,500").assertExists()
+        compose.screenshot("tax-instalments")
+    }
+
+    @Test fun depreciationRulesAreSavedWithoutTouchingOtherSettings() {
+        val db = (context as HarpyApp).db
+        val data = TaxSample.create(today)
+        runBlocking { db.settings().insertIfMissing(Settings()); db.settings().update(data.settings) }
+        compose.openHarpy(Routes.TAX, data)
+        compose.onNodeWithText("Small business rules").performScrollTo().performClick()
+        compose.onNodeWithText("Effective life, prime cost").performClick()
+        fun saved() = runBlocking { db.settings().get() }
+        // The save reads the row first, and goes on from there once the main thread is free.
+        compose.waitUntil(5_000) { compose.waitForIdle(); saved()?.depreciation == DepreciationRules.PRIME_COST }
+        assertEquals(data.settings.copy(depreciation = DepreciationRules.PRIME_COST), saved())
+    }
+
+    @Test fun effectiveLifeAsksForWhatIsMissing() {
+        val data = TaxSample.create(today)
+        compose.openHarpy(Routes.TAX, data.copy(settings = data.settings.copy(depreciation = DepreciationRules.PRIME_COST)))
+        compose.onNodeWithText("Effective life, prime cost").performScrollTo()
+        compose.screenshot("tax-effective-life")
+        assertEquals(3, compose.onAllNodesWithText("Add effective life").fetchSemanticsNodes().size)
     }
 
     @Test fun empty() {

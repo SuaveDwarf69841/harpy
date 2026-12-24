@@ -3,6 +3,7 @@ package app.harpy
 import android.app.Application
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
+import app.harpy.feature.backup.Backups
 import app.harpy.feature.reminders.Reminders
 import app.harpy.platform.clearSharedFiles
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 
 open class HarpyApp : Application() {
     val db: HarpyDb by lazy { HarpyDb.open(this) }
+    val backups: Backups by lazy { Backups(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -20,6 +22,7 @@ open class HarpyApp : Application() {
             clearSharedFiles()
             db.settings().insertIfMissing(Settings())
             Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())
+            backups.start()
         }
     }
 }

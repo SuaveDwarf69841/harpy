@@ -37,6 +37,8 @@ import app.harpy.HarpyViewModel
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.feature.backup.BackupScreen
+import app.harpy.feature.backup.RestoreScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
 import app.harpy.feature.bookings.EditBookingScreen
@@ -114,6 +116,8 @@ fun HarpyRoot(
         NavHost(nav, Routes.HOME, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             screen(Routes.HOME) { latest.HomeScreen() }
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
+            screen(Routes.BACKUP) { latest.BackupScreen() }
+            screen(Routes.RESTORE) { latest.RestoreScreen() }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }

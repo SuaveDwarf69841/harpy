@@ -13,6 +13,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Settings
+import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.Field
@@ -80,6 +81,9 @@ fun HarpyScope.SettingsScreen() {
                 ReminderPermissionCard()
                 TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
             }
+
+            SectionTitle("Keeping your records safe")
+            ListRow("Backup and restore", detail = backupSummary(), onClick = { go(Routes.BACKUP) })
         }
     }
 }

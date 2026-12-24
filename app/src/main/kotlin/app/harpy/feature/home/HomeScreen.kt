@@ -37,6 +37,7 @@ import app.harpy.domain.blockTime
 import app.harpy.domain.timeBlock
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
+import app.harpy.feature.backup.backupAttention
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.EmptyState
@@ -82,7 +83,7 @@ fun HarpyScope.HomeScreen() = Screen(
             })
         }
 
-        val attention = Reminders.attention(data, today)
+        val attention = Reminders.attention(data, today) + listOfNotNull(backupAttention())
         if (attention.isNotEmpty() || data.settings.businessName.isBlank()) {
             SectionTitle("Needs attention")
             if (data.settings.businessName.isBlank()) {

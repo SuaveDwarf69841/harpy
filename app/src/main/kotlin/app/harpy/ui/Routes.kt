@@ -23,6 +23,8 @@ object Routes {
     const val TAX = "tax"
 
     const val SETTINGS = "settings"
+    const val BACKUP = "backup"
+    const val RESTORE = "restore"
     const val CLIENTS = "clients"
     const val PACKAGES = "packages"
     const val EXPENSES = "expenses"

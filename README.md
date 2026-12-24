@@ -71,6 +71,10 @@ Checked in December 2026; each must be checked again every July.
 - Cents per kilometre: 85c for 2023-24, 88c for 2024-25 and 2025-26, 91c for 2026-27, for at most 5,000 business km per car per year. Fuel, servicing and insurance for the car can't be claimed on top.
 - GST registration is required within 21 days of turnover reaching $75,000, looking at both the last 12 months and the next 12 months.
 - A tax invoice shows the seller and ABN, date, items, and GST. From $1,000 it also names the buyer. A business not registered for GST issues an "Invoice", never a "Tax invoice".
+- A [clear photo of a receipt](https://www.ato.gov.au/api/public/content/0-53cc7a8e-0668-4c9d-95d7-eb841eb09c04) is accepted in place of the paper, and most records are kept for 5 years.
+- A [GST credit](https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/claiming-gst-credits/when-you-can-claim-a-gst-credit) covers only the business share of a purchase, and needs a tax invoice when the purchase was more than $82.50.
+- Cents per kilometre is only for a [car](https://www.ato.gov.au/api/public/content/f11d6a35-8153-4f7a-a84d-4598a15632b5_TaxTimeToolkit_SB_motor_vehicle_pdf), built to carry less than a tonne and fewer than nine passengers. [Parking and tolls](https://www.ato.gov.au/api/public/content/0-27f25397-ff76-467b-9b9a-90c639267d0e) on business trips are claimed separately.
+- [Everyday clothing](https://www.ato.gov.au/api/public/content/0-00a4130f-5942-4417-8517-87cc90fba7bf) worn to perform usually can't be claimed; costumes can.
 
 Harpy organises records; it does not give tax advice.
 

@@ -109,8 +109,8 @@ fun HarpyScope.HomeScreen() = Screen(
         SectionTitle("Money")
         Panel(onClick = { go(Routes.MONEY) }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure("Still owed to you", data.unpaidInvoices(today).sumOf { it.owingCents }.asMoney())
-                Figure("Received in ${year.label}", data.receivedByMonth(year).sumOf { it.cents }.asMoney())
+                Figure("Still owed to you", data.unpaidInvoices(today).sumOf { it.owingCents }.asMoney(), inButton = true)
+                Figure("Received in ${year.label}", data.receivedByMonth(year).sumOf { it.cents }.asMoney(), inButton = true)
             }
         }
 

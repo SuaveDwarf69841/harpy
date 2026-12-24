@@ -44,6 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -150,17 +155,25 @@ fun KmField(label: String, tenths: Long, onChange: (Long) -> Unit, modifier: Mod
     modifier, KeyboardType.Decimal, help, error, suffix = "km",
 )
 
-/** Looks like a text field, acts like a button. Used by everything that opens a picker. */
+/**
+ * Looks like a text field, acts like a button. Used by everything that opens a picker. A screen
+ * reader hears one button with the label and the choice, not a text box that can't be typed in.
+ */
 @Composable
 private fun PickerField(label: String, value: String, modifier: Modifier, error: String = "", icon: ImageVector = Icons.Filled.ArrowDropDown, onClick: () -> Unit) {
     Box(modifier) {
         TextField(
             colors = fieldColors(),
-            value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
+            value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
             singleLine = LocalDensity.current.fontScale <= LARGE_TEXT, isError = error.isNotBlank(), supportingText = if (error.isBlank()) null else ({ Text(error) }),
             trailingIcon = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
-        Box(Modifier.matchParentSize().clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = onClick))
+        Box(
+            Modifier.matchParentSize().clickable(onClickLabel = "Change", role = Role.DropdownList, onClick = onClick).semantics {
+                this[SemanticsProperties.Text] = listOf(label, value).filter { it.isNotBlank() }.map(::AnnotatedString)
+                if (error.isNotBlank()) error(error)
+            },
+        )
     }
 }
 

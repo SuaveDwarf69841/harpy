@@ -1,6 +1,5 @@
 package app.harpy.feature.bookings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +38,7 @@ import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.Field
+import app.harpy.ui.FieldPair
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.KmField
@@ -119,10 +119,10 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
                 Text(booking.date.weekday(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DateField("Date", booking.date, { edit { copy(date = it) } })
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TimeField("Start", booking.startMinute, { edit { withStart(it) } }, Modifier.weight(1f))
-                TimeField("Finish", booking.endMinute, { edit { copy(endMinute = it) } }, Modifier.weight(1f))
-            }
+            FieldPair(
+                { TimeField("Start", booking.startMinute, { edit { withStart(it) } }, it) },
+                { TimeField("Finish", booking.endMinute, { edit { copy(endMinute = it) } }, it) },
+            )
             if (id == 0L) Repeat(form) { form = it }
 
             SectionTitle("Where")
@@ -133,10 +133,10 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 
             SectionTitle("Travel and setup")
             key(refill) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IntField("Travel, one way", booking.travelMinutes, { edit { copy(travelMinutes = it) } }, Modifier.weight(1f), 0..1440, "min")
-                    IntField("Setup", booking.setupMinutes, { edit { copy(setupMinutes = it) } }, Modifier.weight(1f), 0..1440, "min")
-                }
+                FieldPair(
+                    { IntField("Travel, one way", booking.travelMinutes, { edit { copy(travelMinutes = it) } }, it, 0..1440, "min") },
+                    { IntField("Setup", booking.setupMinutes, { edit { copy(setupMinutes = it) } }, it, 0..1440, "min") },
+                )
                 KmField("Return trip", booking.returnKmTenths, { edit { copy(returnKmTenths = it) } }, help = "Used for travel fees and your trip log")
             }
             Panel {

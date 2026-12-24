@@ -13,6 +13,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -39,6 +40,7 @@ data class MailAccount(
     val alerts: MailAlerts = MailAlerts.NEVER,
 )
 
+/** For Microsoft, [password] is the long key that its sign-in page gave Harpy, and never the harpist's own password. */
 @Serializable
 data class MailLogin(val account: MailAccount, val password: String) {
     // Never let a password reach a log or an error report.
@@ -83,13 +85,14 @@ class KeystoreLock : MailLock {
     }
 }
 
-/** The sign-in, in one encrypted file outside everything that a backup or a move to another phone copies. */
-class LoginFile(context: Context, private val lock: MailLock) {
-    private val file = AtomicFile(File(mailFolder(context), "login"))
+/** A secret in one encrypted file, outside everything that a backup or a move to another phone copies. */
+class LockedFile<T : Any>(context: Context, name: String, private val kind: KSerializer<T>, private val lock: MailLock) {
+    private val file = AtomicFile(File(mailFolder(context), name))
 
-    /** Null when no account is connected, or when this phone can no longer open the file. */
-    fun read(): MailLogin? = try {
-        if (file.baseFile.exists()) Json.decodeFromString<MailLogin>(String(lock.unlock(file.readFully()))) else null
+    /** Null when there is nothing in it, or when this phone can no longer open it. */
+    @Synchronized
+    fun read(): T? = try {
+        if (file.baseFile.exists()) Json.decodeFromString(kind, String(lock.unlock(file.readFully()))) else null
     } catch (_: IOException) {
         null
     } catch (_: GeneralSecurityException) {
@@ -99,9 +102,10 @@ class LoginFile(context: Context, private val lock: MailLock) {
     }
 
     /** Throws only [IOException]. */
-    fun write(login: MailLogin) {
+    @Synchronized
+    fun write(secret: T) {
         val locked = try {
-            lock.lock(Json.encodeToString(login).toByteArray())
+            lock.lock(Json.encodeToString(kind, secret).toByteArray())
         } catch (e: GeneralSecurityException) {
             throw IOException(e)
         } catch (e: ProviderException) {
@@ -117,6 +121,7 @@ class LoginFile(context: Context, private val lock: MailLock) {
         }
     }
 
+    @Synchronized
     fun delete() = file.delete()
 }
 

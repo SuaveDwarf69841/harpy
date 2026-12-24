@@ -129,11 +129,12 @@ class ProviderLinkTest {
         deliverEnquiry()
         server.deliver("From: tom@example.com\nTo: $ADDRESS\nSubject: Lesson\nMessage-ID: <two@example.com>\n\nHi")
         server.link().use { link ->
-            val (one, two) = link.arrivals(MailFolder.INBOX, null, monthAgo).messages
+            // As they would be once they are on the phone, with numbers of its own.
+            val (one, two) = link.arrivals(MailFolder.INBOX, null, monthAgo).messages.mapIndexed { i, message -> message.copy(id = 40L + i) }
             link.markSeen(listOf(two), true)
-            assertEquals(mapOf(one.uid to false, two.uid to true), link.seen(MailFolder.INBOX, listOf(one.uid, two.uid, 999)))
+            assertEquals(mapOf(40L to false, 41L to true), link.seen(MailFolder.INBOX, listOf(one, two, one.copy(id = 42, uid = 999))))
             link.markSeen(listOf(two), false)
-            assertEquals(mapOf(two.uid to false), link.seen(MailFolder.INBOX, listOf(two.uid)))
+            assertEquals(mapOf(41L to false), link.seen(MailFolder.INBOX, listOf(two)))
         }
     }
 

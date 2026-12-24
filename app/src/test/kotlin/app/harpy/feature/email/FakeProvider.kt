@@ -34,13 +34,14 @@ class FakeProvider {
         folders.getValue(folder).run { first { it.message.messageId == messageId }.also { remove(it) } }
     }
 
+    fun everything(): List<Kept> = synchronized(this) { folders.values.flatten() }
     fun ids(folder: MailFolder): List<String> = synchronized(this) { folders.getValue(folder).map { it.message.messageId } }
     fun isSeen(messageId: String) = synchronized(this) { folders.values.flatten().first { it.message.messageId == messageId }.message.seen }
     fun markSeen(uids: Collection<Long>, seen: Boolean) = synchronized(this) {
         folders.values.forEach { all -> all.replaceAll { if (it.message.uid in uids) Kept(it.message.copy(seen = seen), it.body) else it } }
     }
 
-    fun mailbox(app: Context, records: () -> HarpyDb) = Mailbox(app, Backwards, records, { servers }, { Link(it) })
+    fun mailbox(app: Context, microsoft: Microsoft = Microsoft(id = ""), records: () -> HarpyDb) = Mailbox(app, Backwards, records, { servers }, microsoft) { Link(it) }
 
     /** Stands in for the Android Keystore. Enough to show that the file isn't plain text. */
     private object Backwards : MailLock {
@@ -66,7 +67,10 @@ class FakeProvider {
             Arrivals(new, FolderMark(folder, validity, nextUid - 1), again)
         }
 
-        override fun seen(folder: MailFolder, uids: List<Long>) = asking { folders.getValue(folder).map { it.message }.filter { it.uid in uids }.associate { it.uid to it.seen } }
+        override fun seen(folder: MailFolder, messages: List<MailMessage>) = asking {
+            val there = folders.getValue(folder).associate { it.message.uid to it.message.seen }
+            messages.mapNotNull { message -> there[message.uid]?.let { message.id to it } }.toMap()
+        }
         override fun isInBin(messageId: String) = asking { messageId in bin }
         override fun allWith(address: String) = asking {
             folders.values.flatten().map { it.message }.filter { it.fromAddress == address || address in it.recipients }.sortedBy { it.date }.map { it.copy(folder = MailFolder.ARCHIVE, uid = 0) }

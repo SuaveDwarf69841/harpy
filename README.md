@@ -116,7 +116,7 @@ Harpy organises records; it does not give tax advice.
 
 `feature/email` connects to the email account the harpist already has. It is off until they connect one, and nothing about it shows on other screens before that.
 
-- `Mailbox` is the only way in for screens: its state, checking, reading, drafts and sending. `MailLink` is what it needs from a provider, and `ProviderLink` is the real one, over IMAP and SMTP. Tests use `FakeProvider`; `ProviderLinkTest` runs the real one against servers on the same computer.
+- `Mailbox` is the only way in for screens: its state, checking, reading, drafts and sending. `MailLink` is what it needs from a provider. `ProviderLink` is the usual one, over IMAP and SMTP, and `GraphLink` is the one for Outlook. Tests use `FakeProvider` and `FakeMicrosoft`; `ProviderLinkTest` and `WebTest` run the real connections against servers on the same computer.
 - Only the Send button sends. `FAILED` means certainly not sent. `UNSURE` means the connection dropped after the email began to leave, and then only the harpist can send it again. The email keeps its Message-ID, so a copy in the Sent folder settles it.
 - Every connection is encrypted and checks the server's certificate and name. Where a server starts plain (port 587), Harpy won't go on unless it can encrypt. Never add a way around that, and never log an address, a password or what an email says.
 - It brings in the last two months, without attached files, and reads ahead only for clients. It never deletes email from the provider.
@@ -129,7 +129,17 @@ What providers allow, checked in December 2026:
 
 - Gmail takes an [app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification and stops working when the Google password changes. Signing in with Google's own page instead would need a Google Cloud project, and stops at 100 people until Google has reviewed Harpy.
 - iCloud and Yahoo take app passwords too. Telstra, Optus and most providers of a business's own address take the usual password.
-- Outlook, Hotmail and Microsoft 365 take neither. Harpy would have to be registered with Microsoft and use its sign-in page, so for now the app says Outlook isn't ready.
+- Outlook, Hotmail and Microsoft 365 take neither. The harpist signs in on Microsoft's own page in the browser, and `Microsoft.kt` gets a key to the mailbox from it. Harpy never sees the password. That needs Harpy to be registered with Microsoft, as below. Until `MicrosoftApp.ID` is filled in, the app says Outlook isn't ready.
+
+Outlook goes through [Microsoft Graph](https://learn.microsoft.com/graph/outlook-mail-concept-overview) and not IMAP and SMTP, because Microsoft turns SMTP off for new personal accounts and gives nobody a way to turn it on. To send, Harpy writes a draft in the Outlook mailbox, adds its files, and then asks for that draft to be sent. A draft can only be sent once.
+
+The registration is made by hand in the [Entra admin center](https://entra.microsoft.com), under Entra ID, App registrations:
+
+- Supported account types: any Entra ID tenant and personal Microsoft accounts.
+- Redirect URI: platform Android, package name `app.harpy.business`, and the signature hash of the release key, which is the last part of `MicrosoftApp.RETURN`. A new release key needs a new hash in both places.
+- Allow public client flows: yes. No client secret and no added permissions. Harpy asks for what it needs when the harpist signs in: read and change mail, send mail, know whose mailbox it is, and stay signed in.
+- The Application (client) ID goes in `MicrosoftApp.ID`. It isn't a secret.
+- The Azure account behind it should have a pay-as-you-go subscription, which costs nothing while it isn't used. People report that Microsoft blocks and then deletes an account whose free trial ended about 200 days before, and Outlook would then stop working in Harpy.
 
 ## Credits
 

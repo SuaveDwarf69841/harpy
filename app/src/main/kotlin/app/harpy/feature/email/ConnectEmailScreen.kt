@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +53,16 @@ fun HarpyScope.EmailSetupScreen() {
     val mail = mailbox()
     val state by mail.state.collectAsState()
     var again by rememberSaveable { mutableStateOf(false) }
-    if (!state.ready) return
+    val signedIn = state.signIn as? SignIn.Done
+    LaunchedEffect(signedIn) {
+        if (signedIn == null) return@LaunchedEffect
+        mail.signInSeen()
+        again = false
+        if (signedIn.first) replaceWith(Routes.EMAIL)
+    }
+    if (!state.ready || signedIn != null) return
     val account = state.account
-    if (account == null || again || state.trouble?.problem == MailProblem.WRONG_PASSWORD) ConnectScreen(account, onConnected = { again = false; if (account == null) replaceWith(Routes.EMAIL) }, onBack = { if (again) again = false else back() })
+    if (account == null || again || state.trouble?.problem?.needsSignIn == true) ConnectScreen(account, onConnected = { again = false; if (account == null) replaceWith(Routes.EMAIL) }, onBack = { if (again) again = false else back() })
     else AccountScreen(account, onAgain = { again = true })
 }
 
@@ -77,6 +85,9 @@ private fun HarpyScope.ConnectScreen(account: MailAccount?, onConnected: () -> U
     var tried by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var trouble by remember { mutableStateOf<MailTrouble?>(null) }
+    val state by mail.state.collectAsState()
+    val context = LocalContext.current
+    val signingIn = state.signIn == SignIn.Working
 
     fun next() {
         tried = true
@@ -86,6 +97,15 @@ private fun HarpyScope.ConnectScreen(account: MailAccount?, onConnected: () -> U
             provider = mail.identify(address)
             step = Step.PASSWORD
             tried = false
+            busy = false
+        }
+    }
+
+    fun openMicrosoft() {
+        if (busy || signingIn) return
+        busy = true
+        scope.launch {
+            mail.startSignIn(address, account?.name ?: data.settings.businessName)?.let(context::openSignInPage)
             busy = false
         }
     }
@@ -109,11 +129,12 @@ private fun HarpyScope.ConnectScreen(account: MailAccount?, onConnected: () -> U
 
     Screen(
         if (account == null) "Connect your email" else "Sign in again",
-        { if (step == Step.PASSWORD && account == null && !busy) { step = Step.ADDRESS; trouble = null; serversShown = false } else onBack() },
+        { if (step == Step.PASSWORD && account == null && !busy) { step = Step.ADDRESS; trouble = null; serversShown = false; mail.signInSeen() } else onBack() },
         bottomBar = {
             when {
                 step == Step.ADDRESS -> SaveBar(if (busy) "Looking up your provider" else "Continue") { next() }
-                provider.works -> SaveBar(if (busy) "Connecting" else "Connect") { connect() }
+                provider == MailProvider.MICROSOFT -> if (mail.offers(provider)) SaveBar(if (signingIn) "Connecting" else "Sign in with Microsoft") { openMicrosoft() }
+                else -> SaveBar(if (busy) "Connecting" else "Connect") { connect() }
             }
         },
     ) { padding ->
@@ -124,14 +145,15 @@ private fun HarpyScope.ConnectScreen(account: MailAccount?, onConnected: () -> U
                 Quiet("Harpy talks straight to your email provider. The password and the email stay on this phone, and aren't in Harpy's backups.")
             } else {
                 Text(address, style = MaterialTheme.typography.titleMedium)
-                trouble?.let { Trouble(it, provider) }
+                (trouble ?: (state.signIn as? SignIn.Failed)?.trouble)?.let { Trouble(it, provider) }
                 when {
-                    !provider.works -> NotYet()
+                    !mail.offers(provider) -> NotYet()
+                    provider == MailProvider.MICROSOFT -> MicrosoftSteps(MailProvider.of(address) == MailProvider.MICROSOFT)
                     provider == MailProvider.GOOGLE -> GoogleSteps(MailProvider.of(address) == MailProvider.GOOGLE)
                     provider.needsAppPassword -> OtherAppPassword(provider)
                     else -> Text("Use the password you use for this address.", style = MaterialTheme.typography.bodyLarge)
                 }
-                if (provider.works) {
+                if (provider != MailProvider.MICROSOFT) {
                     PasswordField(if (provider.needsAppPassword) "App password" else "Password", password, { password = it }, error = if (tried && password.isBlank()) "Add the password." else "")
                     if (provider == MailProvider.OTHER) {
                         if (serversShown) ServerFields(servers, tried) { servers = it }
@@ -152,7 +174,7 @@ private fun Trouble(trouble: MailTrouble, provider: MailProvider) = Panel {
         else -> trouble.problem.text
     }
     Text(words, style = MaterialTheme.typography.bodyLarge)
-    if (trouble.detail.isNotBlank()) Quiet("The provider said: ${trouble.detail}")
+    if (trouble.detail.isNotBlank()) Quiet("${if (provider == MailProvider.MICROSOFT) "Microsoft" else "The provider"} said: ${trouble.detail}")
 }
 
 @Composable
@@ -185,6 +207,19 @@ private fun OtherAppPassword(provider: MailProvider) {
     val context = LocalContext.current
     Text("${provider.label} asks for an app password, which is a separate password only for Harpy. Make one in your account's security settings, then paste it below.", style = MaterialTheme.typography.bodyLarge)
     TextButton(onClick = { context.openWebLink(page) }) { Text("How to make one") }
+}
+
+@Composable
+private fun MicrosoftSteps(personal: Boolean) {
+    Text(
+        (if (personal) "" else "Microsoft runs the email for this address. ") + "You sign in on Microsoft's own page, which opens in your browser. Harpy never sees your password.",
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Text("Microsoft will ask whether Harpy may read and change your mail, and send mail as you. Harpy needs both, but only sends when you press Send.", style = MaterialTheme.typography.bodyLarge)
+    Quiet(
+        "Microsoft may call Harpy unverified, because it's a private app and not a company's." +
+            if (personal) "" else " If it says you need approval, whoever manages this account has to allow Harpy.",
+    )
 }
 
 @Composable

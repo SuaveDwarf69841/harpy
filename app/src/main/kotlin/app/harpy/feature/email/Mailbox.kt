@@ -38,6 +38,8 @@ data class MailState(
     /** What went wrong the last time Harpy looked for email. */
     val trouble: MailTrouble? = null,
     val checkedAt: Long = 0,
+    /** How signing in on Microsoft's page is going. */
+    val signIn: SignIn = SignIn.Idle,
 ) {
     val connected: Boolean get() = account != null
     val own: String get() = account?.address?.lowercase().orEmpty()
@@ -51,6 +53,15 @@ data class MailState(
 
     /** Drafts worth showing. One that was opened and never touched isn't. */
     val waiting: List<MailDraft> get() = drafts.filter { it.changedAt > 0 }
+}
+
+/** Signing in on a page in the browser, which ends some time after the harpist left the screen that started it. */
+sealed interface SignIn {
+    data object Idle : SignIn
+    data object Working : SignIn
+    data class Failed(val trouble: MailTrouble) : SignIn
+    /** [first] when no account was connected before. */
+    data class Done(val first: Boolean) : SignIn
 }
 
 /** What to do when a file won't go in an email. */
@@ -74,15 +85,17 @@ class Mailbox(
     lock: MailLock,
     private val records: () -> HarpyDb,
     private val lookup: MailServerLookup = PhoneLookup(),
+    private val microsoft: Microsoft = Microsoft(),
     private val connect: (MailLogin) -> MailLink = { ProviderLink(it) },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val loginFile = LoginFile(app, lock)
+    private val loginFile = LockedFile(app, "login", MailLogin.serializer(), lock)
+    private val requestFile = LockedFile(app, "sign-in", SignInRequest.serializer(), lock)
     private val db by lazy { MailDb.open(app) }
     private val current = MutableStateFlow(MailState())
     val state: StateFlow<MailState> = current.asStateFlow()
 
-    private var login: MailLogin? = null
+    @Volatile private var login: MailLogin? = null
     private var watching: Job? = null
 
     /** One conversation with the provider at a time. Sending has its own turn, so it never waits for a slow check. */
@@ -119,6 +132,19 @@ class Mailbox(
     }
 
     // The account
+
+    /** Changes the sign-in, unless it has gone or now belongs to another account. Null if it wasn't changed. */
+    private fun changeLogin(address: String, edit: (MailLogin) -> MailLogin): MailLogin? = synchronized(loginFile) {
+        login?.takeIf { it.account.address == address }?.let(edit)?.also { login = it }
+    }
+
+    /** Keeps the sign-in as it is now. If the phone can't, it lasts until Harpy is next opened. */
+    private fun keepLogin() = synchronized(loginFile) {
+        try { login?.let(loginFile::write) } catch (_: IOException) { }
+    }
+
+    /** Whether Harpy can connect to [provider]. Microsoft has to know about Harpy first. */
+    fun offers(provider: MailProvider): Boolean = provider != MailProvider.MICROSOFT || microsoft.registered
 
     /** Who runs the email at [address], and how to reach them when that is known. */
     suspend fun identify(address: String): MailProvider {
@@ -160,13 +186,83 @@ class Mailbox(
         throw if (hosts.size > 1) MailTrouble(MailProblem.NO_SERVER, cause = trouble) else trouble
     }
 
+    // Microsoft's own sign-in page
+
+    /** Starts signing in to [address]. Gives back the page to open, or null if this phone can't keep a secret. */
+    suspend fun startSignIn(address: String, name: String): String? = withContext(Dispatchers.IO) {
+        val request = SignInRequest.to(address.trim(), name.trim())
+        try {
+            requestFile.write(request)
+            current.update { it.copy(signIn = SignIn.Idle) }
+            microsoft.page(request)
+        } catch (e: IOException) {
+            current.update { it.copy(signIn = SignIn.Failed(MailTrouble(MailProblem.NOT_KEPT, cause = e))) }
+            null
+        }
+    }
+
+    /** Microsoft's page sent the harpist back with [answer]. Any app can pretend to be that page, so only the answer to our own question counts, and only once. */
+    fun returned(answer: Uri): Job = scope.launch {
+        ready()
+        val request = requestFile.read() ?: return@launch
+        if (answer.isOpaque || answer.getQueryParameter("state") != request.state) return@launch
+        requestFile.delete()
+        val before = login?.account
+        current.update { it.copy(signIn = SignIn.Working) }
+        val end = try {
+            finishSignIn(request, answer, before)
+            SignIn.Done(first = before == null)
+        } catch (e: MailTrouble) {
+            SignIn.Failed(e)
+        } catch (e: IOException) {
+            SignIn.Failed(MailTrouble(MailProblem.NOT_KEPT, cause = e))
+        }
+        current.update { it.copy(signIn = end) }
+    }
+
+    private suspend fun finishSignIn(request: SignInRequest, answer: Uri, before: MailAccount?) {
+        val code = answer.getQueryParameter("code") ?: throw MailTrouble(MailProblem.NOT_ALLOWED, microsoftWords(answer.getQueryParameter("error_description").orEmpty()))
+        val keys = microsoft.keys(code, request)
+        val host = MailHost("graph.microsoft.com", 443)
+        val account = MailAccount(request.address, MailProvider.MICROSOFT, host, host, name = request.name)
+        val address = microsoft.link(account) { keys.short }.use { link -> link.checkIncoming(); link.whose() }.ifEmpty { request.address }
+        // Signing in again must not swap the account, which would throw away its email and drafts.
+        if (before != null && before.provider == MailProvider.MICROSOFT && before.address.equals(request.address, ignoreCase = true) && !before.address.equals(address, ignoreCase = true)) {
+            throw MailTrouble(MailProblem.OTHER_ACCOUNT, "Sign in as ${before.address}. You signed in as $address.")
+        }
+        synchronized(keyTurn) { opened = address to keys }
+        remember(MailLogin(account.copy(address = address, username = address), keys.long))
+    }
+
+    /** The screen has shown how signing in ended. */
+    fun signInSeen() = current.update { it.copy(signIn = SignIn.Idle) }
+
+    private val keyTurn = Any()
+    /** The short key in use, and whose mailbox it opens. Never written down. */
+    private var opened: Pair<String, MicrosoftKeys>? = null
+
+    private fun keyTo(account: MailAccount, fresh: Boolean): String = synchronized(keyTurn) {
+        opened?.takeIf { (whose, keys) -> !fresh && whose == account.address && keys.until > System.currentTimeMillis() + 60_000 }?.let { return it.second.short }
+        val long = login?.takeIf { it.account.address == account.address }?.password ?: throw MailTrouble(MailProblem.NO_ACCOUNT)
+        val keys = microsoft.renew(long)
+        opened = account.address to keys
+        // The new long key lasts longer than the old one, which goes on working if this one is lost.
+        if (keys.long != long && changeLogin(account.address) { if (it.password == long) it.copy(password = keys.long) else it } != null) keepLogin()
+        return keys.short
+    }
+
+    private fun link(login: MailLogin): MailLink =
+        if (login.account.provider == MailProvider.MICROSOFT) microsoft.link(login.account) { fresh -> keyTo(login.account, fresh) } else connect(login)
+
     private suspend fun remember(works: MailLogin) {
         val before = login?.account?.address
         // Email from another account has no place in this one.
         if (before != null && !before.equals(works.account.address, ignoreCase = true)) forgetEverything()
         val kept = works.copy(account = works.account.copy(alerts = login?.account?.alerts ?: MailAlerts.NEVER))
-        loginFile.write(kept)
-        login = kept
+        synchronized(loginFile) {
+            loginFile.write(kept)
+            login = kept
+        }
         watch()
         current.update { it.copy(ready = true, account = kept.account, trouble = null) }
         MailCheck.sync(app, kept.account)
@@ -174,14 +270,9 @@ class Mailbox(
     }
 
     fun change(edit: (MailAccount) -> MailAccount) {
-        val new = login?.let { it.copy(account = edit(it.account)) } ?: return
-        login = new
+        val new = login?.account?.address?.let { address -> changeLogin(address) { it.copy(account = edit(it.account)) } } ?: return
         current.update { it.copy(account = new.account) }
-        scope.launch {
-            try { loginFile.write(new) } catch (_: IOException) {
-                // The change lasts until Harpy is next opened.
-            }
-        }
+        scope.launch { keepLogin() }
         MailCheck.sync(app, new.account)
     }
 
@@ -189,8 +280,12 @@ class Mailbox(
     suspend fun disconnect() = withContext(Dispatchers.IO) {
         MailCheck.sync(app, null)
         turn.withLock {
-            loginFile.delete()
-            login = null
+            synchronized(loginFile) {
+                loginFile.delete()
+                login = null
+            }
+            requestFile.delete()
+            synchronized(keyTurn) { opened = null }
             watching?.cancel()
             forgetEverything()
             current.value = MailState(ready = true)
@@ -244,9 +339,9 @@ class Mailbox(
     /** Takes a turn with the provider. The sign-in may have changed while waiting for it. */
     private suspend fun talk(login: MailLogin, work: suspend (MailLink) -> Unit): MailTrouble? = turn.withLock {
         val now = this.login
-        if (now == null || now.password != login.password || now.account.address != login.account.address) return@withLock null
+        if (now == null || now.account.address != login.account.address) return@withLock null
         try {
-            connect(login).use { work(it) }
+            link(now).use { work(it) }
             null
         } catch (e: MailTrouble) {
             e
@@ -277,9 +372,9 @@ class Mailbox(
         val theirs = records().clients().all()
         mail.messages().filter { it.uid > 0 && it.folder != MailFolder.ARCHIVE }.groupBy { it.folder }.forEach { (folder, all) ->
             val recent = all.take(MOST_FOLLOWED)
-            val there = link.seen(folder, recent.map { it.uid })
-            listOf(true, false).forEach { seen -> recent.filter { there[it.uid] == seen && it.seen != seen }.map { it.id }.ifEmpty { null }?.let { mail.setSeen(it, seen) } }
-            val (keep, drop) = recent.filter { it.uid !in there }.partition { email ->
+            val there = link.seen(folder, recent)
+            listOf(true, false).forEach { seen -> recent.filter { there[it.id] == seen && it.seen != seen }.map { it.id }.ifEmpty { null }?.let { mail.setSeen(it, seen) } }
+            val (keep, drop) = recent.filter { it.id !in there }.partition { email ->
                 // Tidied away isn't thrown away: a client's email stays here unless it is in the bin.
                 (email.recipients + email.fromAddress + email.writer).any { address -> theirs.any { it.hasAddress(address) } } && !link.isInBin(email.messageId)
             }
@@ -432,7 +527,7 @@ class Mailbox(
             db.mail().filesOf(draftId).map { OutgoingFile(it.name, it.type, File(outbox, it.file)) },
         )
         val trouble = try {
-            connect(login).use { it.send(mail) }
+            link(login).use { it.send(mail) }
             null
         } catch (e: MailTrouble) {
             e

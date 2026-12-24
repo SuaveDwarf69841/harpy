@@ -4,9 +4,13 @@ import java.io.File
 import java.io.OutputStream
 
 /** Why email didn't work, in words for the harpist. */
-enum class MailProblem(val text: String) {
+enum class MailProblem(val text: String, val needsSignIn: Boolean = false) {
     OFFLINE("Harpy couldn't reach your email. Check that you're online, then try again."),
-    WRONG_PASSWORD("Your email provider didn't accept that address and password."),
+    WRONG_PASSWORD("Your email provider didn't accept that address and password.", needsSignIn = true),
+    SIGNED_OUT("Microsoft has signed Harpy out, which it does now and then.", needsSignIn = true),
+    NOT_ALLOWED("Microsoft didn't let Harpy in. If you pressed Cancel or No, try again."),
+    OTHER_ACCOUNT("That was a different Microsoft account, so nothing has changed."),
+    NO_MAILBOX("That Microsoft account doesn't have an Outlook mailbox."),
     NOT_SAFE("Harpy couldn't be sure it was talking to your real email provider, so it stopped before sending your password."),
     NO_SERVER("Harpy couldn't find your email provider's server."),
     BUSY("Your email provider had a problem. Try again in a few minutes."),
@@ -47,8 +51,8 @@ interface MailLink : AutoCloseable {
     /** New email in [folder], or what has come since [since] when it hasn't been read before. Without text or files. */
     fun arrivals(folder: MailFolder, mark: FolderMark?, since: Long): Arrivals
 
-    /** Whether each numbered email has been read. One that is no longer in the folder is left out. */
-    fun seen(folder: MailFolder, uids: List<Long>): Map<Long, Boolean>
+    /** Whether each of [messages] has been read, by its number on this phone. One that is no longer in the folder is left out. */
+    fun seen(folder: MailFolder, messages: List<MailMessage>): Map<Long, Boolean>
 
     fun isInBin(messageId: String): Boolean
 

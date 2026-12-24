@@ -1,6 +1,7 @@
 package app.harpy.feature.email
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -20,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.IdlingPolicies
 import app.harpy.SampleData
 import app.harpy.TestHarpyApp
+import app.harpy.UnregisteredHarpyApp
 import app.harpy.data.DocumentStatus
 import app.harpy.feature.music.LiveApp
 import app.harpy.insert
@@ -110,12 +112,60 @@ class EmailScreensTest {
         compose.onNodeWithContentDescription("Email settings").assertIsDisplayed()
     }
 
+    /** Follows the page that a tap opened in the browser, and comes back from it. */
+    private fun page(): String {
+        compose.waitUntil(10_000) { shadowOf(Looper.getMainLooper()).idle(); shadowOf(app).peekNextStartedActivity() != null }
+        return shadowOf(app).nextStartedActivity.also { assertEquals(Intent.ACTION_VIEW, it.action) }.dataString!!
+    }
+
+    @Test fun connectingAnOutlookAccount() {
+        app.outlook.add(SampleMail.from("Priya Nair", "priya@example.com", "Harp for our wedding", "p1"))
+        app.outlook.whose = "willow@outlook.com"
+        wait { it.ready }
+        LiveApp(compose, Routes.EMAIL_SETUP)
+        field("Email address").performTextReplacement("willow@outlook.com")
+        compose.onNodeWithText("Continue").performClick()
+        shown("You sign in on Microsoft's own page")
+        compose.onNodeWithText("App password").assertDoesNotExist()
+        compose.screenshot("email-outlook")
+        compose.onNodeWithText("Sign in with Microsoft").performClick()
+        val no = Uri.parse(page()).getQueryParameter("state")
+        mail.returned(Uri.parse("${MicrosoftApp.RETURN}?error=access_denied&error_description=The+user+has+denied+access.&state=$no"))
+        shown("Microsoft didn't let Harpy in")
+        compose.screenshot("email-outlook-refused")
+        compose.onNodeWithText("Sign in with Microsoft").performClick()
+        mail.returned(Uri.parse(app.outlook.sayYes(page())))
+        shown("Harp for our wedding")
+        assertEquals("willow@outlook.com", mail.state.value.account?.address)
+        compose.onNodeWithContentDescription("Email settings").assertIsDisplayed()
+    }
+
+    @Test fun signingInToOutlookAgain() {
+        wait { it.ready }
+        runBlocking { mail.returned(Uri.parse(app.outlook.sayYes(mail.startSignIn(SampleMail.OWN, "")!!))).join() }
+        wait { it.checkedAt > 0 && !it.checking }
+        mail.signInSeen()
+        app.outlook.signOutEveryone()
+        runBlocking { mail.checkNow() }
+        compose.openHarpy(Routes.EMAIL, dark = true)
+        shown("Microsoft has signed Harpy out")
+        compose.onNodeWithText("Sign in again").performClick()
+        shown("You sign in on Microsoft's own page")
+        compose.screenshot("email-outlook-again-dark")
+        compose.onNodeWithText("Sign in with Microsoft").performClick()
+        mail.returned(Uri.parse(app.outlook.sayYes(page())))
+        shown("Connected through Outlook")
+        compose.screenshot("email-outlook-settings")
+    }
+
+    @Config(application = UnregisteredHarpyApp::class)
     @Test fun outlookIsExplained() {
         wait { it.ready }
         compose.openHarpy(Routes.EMAIL_SETUP, sample.copy(settings = sample.settings.copy(email = "willow@outlook.com")), dark = true)
         compose.onNodeWithText("Continue").performClick()
         shown("Outlook isn't ready yet")
         compose.onNodeWithText("Connect").assertDoesNotExist()
+        compose.onNodeWithText("Sign in with Microsoft").assertDoesNotExist()
         compose.screenshot("email-outlook-dark")
     }
 
@@ -376,6 +426,17 @@ class EmailScreensTest {
         compose.onNodeWithText("Continue").performClick()
         shown("Open app passwords")
         compose.screenshot("large-email-gmail")
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    @Test fun largeTextOutlook() {
+        RuntimeEnvironment.setFontScale(2f)
+        wait { it.ready }
+        compose.openHarpy(Routes.EMAIL_SETUP, sample.copy(settings = sample.settings.copy(email = "kate@willow.example")))
+        app.provider.servers = listOf("willow-example.mail.protection.outlook.com")
+        compose.onNodeWithText("Continue").performClick()
+        shown("Microsoft runs the email for this address")
+        compose.screenshot("large-email-outlook")
     }
 
     @Config(qualifiers = "w320dp-h640dp-xhdpi")

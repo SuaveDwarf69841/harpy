@@ -251,6 +251,7 @@ class GraphLinkTest {
     // The sign-in page
 
     @Test fun thePageAsksForTheRightThings() {
+        assertTrue(Microsoft().registered && MicrosoftApp.ID.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")))
         val page = outlook.microsoft.page(SignInRequest("the state", "proof", "kate+harp@outlook.com", ""))
         assertTrue(page, "login_hint=kate%2Bharp%40outlook.com" in page && "state=the%20state" in page && "offline_access" in page && "Mail.Send" in page)
         assertTrue(page, "redirect_uri=msauth%3A%2F%2Fapp.harpy.business%2FUgGkEQtStXdIwP6vCf7PAGbnPAI%253D" in page)

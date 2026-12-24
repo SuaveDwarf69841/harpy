@@ -23,8 +23,8 @@ import kotlinx.serialization.json.Json
 
 /** Harpy's registration with Microsoft, made by hand. The README has the settings. Nothing here is a secret. */
 object MicrosoftApp {
-    /** The "Application (client) ID". While it is empty, Harpy says that Outlook isn't ready yet. */
-    const val ID = ""
+    /** The "Application (client) ID". A copy of Harpy without one says that Outlook isn't ready. */
+    const val ID = "93cf7d6a-6623-4a91-8618-e872a249c6b3"
 
     /** Where the sign-in page sends the harpist back to. The last part comes from the key that signs releases. */
     const val RETURN = "msauth://app.harpy.business/UgGkEQtStXdIwP6vCf7PAGbnPAI%3D"

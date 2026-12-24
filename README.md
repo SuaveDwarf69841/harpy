@@ -129,7 +129,7 @@ What providers allow, checked in December 2026:
 
 - Gmail takes an [app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification and stops working when the Google password changes. Signing in with Google's own page instead would need a Google Cloud project, and stops at 100 people until Google has reviewed Harpy.
 - iCloud and Yahoo take app passwords too. Telstra, Optus and most providers of a business's own address take the usual password.
-- Outlook, Hotmail and Microsoft 365 take neither. The harpist signs in on Microsoft's own page in the browser, and `Microsoft.kt` gets a key to the mailbox from it. Harpy never sees the password. That needs Harpy to be registered with Microsoft, as below. Until `MicrosoftApp.ID` is filled in, the app says Outlook isn't ready.
+- Outlook, Hotmail and Microsoft 365 take neither. The harpist signs in on Microsoft's own page in the browser, and `Microsoft.kt` gets a key to the mailbox from it. Harpy never sees the password. That needs Harpy to be registered with Microsoft, as below. Without a `MicrosoftApp.ID`, the app says Outlook isn't ready.
 
 Outlook goes through [Microsoft Graph](https://learn.microsoft.com/graph/outlook-mail-concept-overview) and not IMAP and SMTP, because Microsoft turns SMTP off for new personal accounts and gives nobody a way to turn it on. To send, Harpy writes a draft in the Outlook mailbox, adds its files, and then asks for that draft to be sent. A draft can only be sent once.
 

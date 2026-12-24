@@ -33,7 +33,7 @@ A screen is an extension function on `HarpyScope`:
 
 - `data` is the current `HarpyData`. It reloads after every write, so screens never query.
 - `write(then = { id -> replaceWith(Routes.booking(id)) }) { bookings().save(draft) }` changes the database.
-- `go(Routes.client(5))`, `replaceWith(...)`, `back()` and `backTwice()` move around.
+- `go(Routes.client(5))`, `replaceWith(...)`, `back()`, `backTwice()` and `closeAll()` move around.
 - `today` is an epoch day.
 
 Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back)` for the back button and `SaveBar` for saving. `SettingsScreen.kt` is the example to copy. A record may be missing for a moment after a save or delete, so return early when a lookup is null.
@@ -62,6 +62,19 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 - Widgets can't use the app's fonts and don't redraw at midnight, so `NextUpWidget` uses the phone's serif and names days by date.
 - Red text means overdue or wrong. Always say it in words as well as colour.
 - Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.
+
+## Backups
+
+One file holds the database and every folder inside `filesDir`, so a new table or folder is backed up without any work. `feature/backup` never names a table except to give it a nicer label. To keep it that way:
+
+- Keep attached files in a folder of `filesDir`, such as `receipts`. Loose files there, `cacheDir`, SharedPreferences and `datastore` are left out.
+- Give a changed file a new name instead of writing over it, as `Receipts.newName()` does.
+- Keep anything that only makes sense on one phone, such as an Android calendar id, in SharedPreferences.
+- Register every migration in `HarpyDb.open`, which also opens the database in an older backup, and keep its `TRUNCATE` journal.
+- When a database version ships, add a backup made by it to `src/test/resources/backups`. `BackupsTest` restores every file there, and leaves one from the current version in `build/backups` to copy.
+- If something outside the database has to follow a restore, call it from `afterRestore` in `Backups.kt`.
+
+A backup without a password is a zip. With one, the zip is encrypted with AES-256-GCM under a key made by PBKDF2; the layout is at the top of `Vault.kt`. Restoring replaces everything rather than merging, and keeps what it replaced for 30 days.
 
 ## Quotes, invoices and contracts
 

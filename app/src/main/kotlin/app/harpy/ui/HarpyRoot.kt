@@ -39,6 +39,8 @@ import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.feature.backup.BackupScreen
+import app.harpy.feature.backup.RestoreScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
 import app.harpy.feature.bookings.EditBookingScreen
@@ -125,6 +127,8 @@ fun HarpyRoot(
             screen(Routes.HOME) { latest.HomeScreen() }
             screen(Routes.WELCOME) { latest.WelcomeScreen() }
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
+            screen(Routes.BACKUP) { latest.BackupScreen() }
+            screen(Routes.RESTORE) { latest.RestoreScreen() }
             screen(Routes.PHONE_CALENDAR) { latest.PhoneCalendarScreen() }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }

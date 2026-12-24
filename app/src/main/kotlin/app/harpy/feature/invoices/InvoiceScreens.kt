@@ -39,6 +39,7 @@ import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
 import app.harpy.data.Payment
+import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asLongDate
@@ -54,6 +55,7 @@ import app.harpy.feature.email.emailWriter
 import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
+import app.harpy.feature.tax.isLocked
 import app.harpy.feature.tax.setAsideFrom
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
@@ -350,6 +352,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
         refund && cents > received -> "You've only received ${received.asMoney()}"
         else -> ""
     }
+    val locked = if (data.isLocked(date)) "${FinancialYear.of(date).label} is locked. Unlock it on the Tax tab first, under Year-end checklist." else ""
     val help = if (!refund && summary.invoice.status == DocumentStatus.SENT && cents > owing) "That's ${(cents - maxOf(0, owing)).asMoney()} more than they owe" else ""
     val noun = if (refund) "refund" else "payment"
 
@@ -357,7 +360,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
         if (original == null) "Record a $noun" else "Edit $noun",
         onSave = {
             tried = true
-            if (error.isEmpty()) {
+            if (error.isEmpty() && locked.isEmpty()) {
                 val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, method)
                 write { invoices().save(saved) }
                 onClose()
@@ -368,6 +371,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
     ) {
         MoneyField("Amount", cents, { cents = it }, help = help, error = if (tried) error else "")
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })
+        if (locked.isNotEmpty()) Text(locked, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (date > today) Text("This date hasn't happened yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChoiceChips(method, (METHODS + method).distinct(), { it }, { method = it })
     }

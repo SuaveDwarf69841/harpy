@@ -84,7 +84,7 @@ class PhoneCalendarScreenTest {
         LiveApp(compose, Routes.PHONE_CALENDAR)
         compose.onNodeWithText("Copy bookings to my calendar").performClick()
         compose.onNodeWithText("Save").performClick()
-        compose.onNodeWithText("Choose where your bookings should go.").assertExists()
+        waitFor("Choose where your bookings should go.") // The calendars are read in the background.
         compose.onNodeWithText("Choose a calendar").performScrollTo().performClick()
         compose.onNodeWithText("Personal, harpist@example.com").performClick()
         compose.screenshot("phone-calendar")

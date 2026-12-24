@@ -11,11 +11,14 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import app.harpy.HarpyApp
 import app.harpy.MainActivity
 import app.harpy.R
 import app.harpy.SampleData
 import app.harpy.data.HarpyData
+import app.harpy.insert
 import app.harpy.ui.Routes
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -91,16 +94,20 @@ class NextUpWidgetTest {
 
     @Test fun redrawnWhenRecordsChange() {
         val phone = shadowOf(AppWidgetManager.getInstance(context))
-        NextUpWidget.refresh(context, data)
+        NextUpWidget.refresh(context)
         val id = phone.createWidget(NextUpWidget::class.java, R.layout.widget_loading)
         assertEquals(listOf(id), NextUpWidget.idsOf(context).toList())
-        NextUpWidget.refresh(context, SampleData.create())
-        val shown = (1..200).any {
-            Thread.sleep(20)
-            shadowOf(Looper.getMainLooper()).idle()
-            phone.getViewFor(id).findViewById<TextView>(R.id.title)?.text.toString() == "Wedding, Priya Nair"
-        }
-        assertTrue(shown)
+        fun waitFor(title: String) = assertTrue(
+            (1..200).any {
+                Thread.sleep(20)
+                shadowOf(Looper.getMainLooper()).idle()
+                phone.getViewFor(id).findViewById<TextView>(R.id.title)?.text.toString() == title
+            },
+        )
+        waitFor("No bookings coming up")
+        runBlocking { (context as HarpyApp).db.insert(SampleData.create()) }
+        NextUpWidget.refresh(context)
+        waitFor("Wedding, Priya Nair")
     }
 
     @Test fun tapsOpenOnlyKnownPlaces() {

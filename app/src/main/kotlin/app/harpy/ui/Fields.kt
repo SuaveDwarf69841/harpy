@@ -64,6 +64,16 @@ fun fieldColors(): TextFieldColors {
     )
 }
 
+/** Two short fields side by side, or one under the other when the text is large. Pass each its modifier. */
+@Composable
+fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (LocalDensity.current.fontScale > LARGE_TEXT) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { first(Modifier); second(Modifier) }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
+    }
+}
+
 /** Text input. [error] shows in red under the field; [help] shows there otherwise. */
 @Composable
 fun Field(

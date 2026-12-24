@@ -28,6 +28,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
 
 /** The home screen widget: the next booking and when to leave, then as many more as there is room for. */
@@ -41,7 +43,7 @@ class NextUpWidget : AppWidgetProvider() {
         val waiting = goAsync()
         scope.launch {
             try {
-                show(context, (context.applicationContext as HarpyApp).db.load(), ids)
+                show(context, ids)
             } finally {
                 waiting?.finish()
             }
@@ -50,17 +52,20 @@ class NextUpWidget : AppWidgetProvider() {
 
     companion object {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val oneAtATime = Mutex()
 
         fun idsOf(context: Context): IntArray =
             AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, NextUpWidget::class.java)) ?: IntArray(0)
 
         /** Call when bookings or clients change. Does nothing when the widget isn't on the home screen. */
-        fun refresh(context: Context, data: HarpyData) {
+        fun refresh(context: Context) {
             val ids = idsOf(context)
-            if (ids.isNotEmpty()) scope.launch { show(context, data, ids) }
+            if (ids.isNotEmpty()) scope.launch { show(context, ids) }
         }
 
-        private fun show(context: Context, data: HarpyData, ids: IntArray) {
+        /** Reads and draws in one turn, so an earlier reading can never be drawn over a later one. */
+        private suspend fun show(context: Context, ids: IntArray) = oneAtATime.withLock {
+            val data = (context.applicationContext as HarpyApp).db.load()
             val manager = AppWidgetManager.getInstance(context)
             ids.forEach { manager.updateAppWidget(it, fitted(context, data, manager.getAppWidgetOptions(it))) }
         }

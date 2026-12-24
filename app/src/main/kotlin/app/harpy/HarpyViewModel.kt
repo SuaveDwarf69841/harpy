@@ -21,7 +21,7 @@ class HarpyViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            data.filterNotNull().distinctUntilChanged { a, b -> a.bookings == b.bookings && a.clients == b.clients }.collect { NextUpWidget.refresh(app, it) }
+            data.filterNotNull().distinctUntilChanged { a, b -> a.bookings == b.bookings && a.clients == b.clients }.collect { NextUpWidget.refresh(app) }
         }
     }
 

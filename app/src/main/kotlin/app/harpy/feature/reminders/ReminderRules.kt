@@ -25,6 +25,7 @@ import app.harpy.feature.harps.careJobs
 import app.harpy.feature.harps.text
 import app.harpy.feature.tax.GST_THRESHOLD_CENTS
 import app.harpy.feature.tax.GstLevel
+import app.harpy.feature.tax.basToLodge
 import app.harpy.feature.tax.gstTurnover
 import app.harpy.ui.Routes
 import java.time.DayOfWeek
@@ -119,7 +120,12 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(gstAttention(today))
+    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today))
+}
+
+/** Harpy can't know whether it has been lodged, so this only says when it is due. */
+private fun HarpyData.basAttention(today: Long): Attention? = basToLodge(today)?.let {
+    Attention("Activity statement due ${dayInSentence(it.quarter.dueDay, today)}", "GST for ${it.quarter.label}", Routes.TAX)
 }
 
 private fun HarpyData.gstAttention(today: Long): Attention? {

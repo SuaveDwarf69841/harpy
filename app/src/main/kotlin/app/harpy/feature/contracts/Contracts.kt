@@ -99,7 +99,7 @@ private fun HarpyData.priceFor(booking: Booking, clientId: Long): Invoice? {
         .filter { it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
         .partition { bookingsOn(it.id).size > 1 }
     val newest = compareBy<Invoice>({ it.kind == DocumentKind.INVOICE }, { it.id })
-    return own.maxWithOrNull(newest) ?: shared.takeIf { booking.type != BookingType.LESSON }?.maxWithOrNull(compareBy<Invoice> { bookingsOn(it.id).size }.then(newest))
+    return own.maxWithOrNull(newest) ?: shared.takeIf { booking.type != BookingType.LESSON }?.maxWithOrNull(compareBy<Invoice> { bookingsOn(it.id).count { other -> other.isActive } }.then(newest))
 }
 
 /** The bookings that one agreement is for: this one, and any others with the same price that are going ahead. */
@@ -146,13 +146,14 @@ fun HarpyData.draftClauses(contract: Contract): String = fillIn(wordingFor(contr
 /**
  * [contract] with what Harpy filled in from [before] now filled in from these records, or null if that
  * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date changes.
+ * [was] is the booking it was written from, when that is another one.
  */
-fun HarpyData.refilled(contract: Contract, before: HarpyData): Contract? {
+fun HarpyData.refilled(contract: Contract, before: HarpyData, was: Long? = contract.bookingId): Contract? {
     if (contract.status != ContractStatus.DRAFT) return null
     val lines = wordingFor(contract.kind).flatMap { it.text.lines() }.map { Clause(text = it) }
-    fun HarpyData.fill() = fillIn(lines, contract.clientId, booking(contract.bookingId)).map { it.text }
-    val changes = before.fill().zip(fill()).filter { it.first.isNotBlank() }.toMap()
-    val dates = listOfNotNull(before.booking(contract.bookingId)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }).toMap()
+    fun HarpyData.fill(bookingId: Long?) = fillIn(lines, contract.clientId, booking(bookingId)).map { it.text }
+    val changes = before.fill(was).zip(fill(contract.bookingId)).filter { it.first.isNotBlank() }.toMap()
+    val dates = listOfNotNull(before.booking(was)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }).toMap()
     if (changes.all { (old, new) -> old == new } && dates.all { (old, new) -> old == new }) return null
     // A whole line is tried before a date inside it, so a payment date that isn't moving is left alone.
     val either = Regex((changes.keys.map { "^${Regex.escape(it)}$" } + dates.keys.map { "\\b${Regex.escape(it)}\\b" }).joinToString("|"), RegexOption.MULTILINE)

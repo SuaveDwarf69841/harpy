@@ -289,15 +289,27 @@ data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)
 
 /**
  * The invoice for an accepted quote, dated today. GST follows the settings now, as this is a new
- * document. When it is only for [some] of the quote's bookings, the deposit keeps its share of the total.
+ * document. It can be for only [some] of the quote's bookings.
  */
 fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long, some: List<Booking>? = null): NewDocument {
-    val invoice = quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id)
-    if (some == null) return copyOf(invoice, today, bookingsFor(quote).firstDay())
-    val lines = withBookings(invoiceFormFor(quote), some).savedLines()
-    val before = linesOf(quote.id).totalCents()
-    val deposit = if (before > 0) (quote.depositCents * lines.totalCents().coerceAtLeast(0) * 2 + before) / (before * 2) else 0
-    return copyOf(invoice.copy(depositCents = deposit), today, some.firstDay()).copy(lines = lines)
+    val form = some?.let { onlyFor(quote, it) } ?: return copyOf(quote.asInvoice(), today, bookingsFor(quote).firstDay())
+    return copyOf(form.savedInvoice().asInvoice(), today, some.firstDay()).copy(lines = form.savedLines())
+}
+
+private fun Invoice.asInvoice(): Invoice = copy(kind = DocumentKind.INVOICE, quoteId = id)
+
+/**
+ * An invoice or quote for several bookings, once it is only for [some] of them. A deposit that nobody
+ * has paid keeps its share of the total, and a balance due on the first day goes to the first one left.
+ */
+fun HarpyData.onlyFor(document: Invoice, some: List<Booking>): InvoiceForm {
+    val form = withBookings(invoiceFormFor(document), some)
+    val before = linesOf(document.id).totalCents()
+    val share = if (before <= 0) 0 else (document.depositCents * maxOf(form.totalCents, 0) * 2 + before) / (before * 2)
+    val deposit = if (paymentsOf(document.id).isEmpty()) share else document.depositCents
+    val firstDay = some.firstDay()
+    val dueOnTheDay = document.kind == DocumentKind.INVOICE && document.dueDate == bookingsOn(document.id).minOfOrNull { it.date }
+    return form.copy(asksDeposit = deposit > 0).edit { copy(depositCents = deposit, dueDate = if (dueOnTheDay && firstDay != null) firstDay else dueDate) }
 }
 
 /** The same client and items again, for a repeat performance or another month of lessons. */

@@ -63,6 +63,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import app.harpy.HarpyApp
 import app.harpy.ui.LightStatusBarIcons
 import app.harpy.ui.LimitTextSize
@@ -137,7 +138,8 @@ internal fun LockScreen(lock: AppLock) {
     var asks by remember { mutableStateOf(0) }
     if (fingerprint && activity != null) {
         // Android closes its question when Harpy goes out of sight, so it is asked again each time.
-        LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { asks++ } }
+        // Not each time it resumes: on some phones the question itself pauses Harpy, and it would never stop asking.
+        LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { owner.lifecycle.withResumed { asks++ } } }
         DisposableEffect(asks) {
             val question = if (asks > 0) askForFingerprint(activity, lock::opened) else null
             onDispose { question?.cancel() }

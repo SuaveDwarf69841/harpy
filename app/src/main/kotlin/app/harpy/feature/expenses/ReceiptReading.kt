@@ -188,6 +188,7 @@ private val CATEGORY_WORDS = mapOf(
     ExpenseCategory.TRAVEL to "flights?|airlines?|airways|hotel|motel|boarding",
     ExpenseCategory.ADVERTISING to "advertising|business cards?|flyers?|facebook ads|google ads",
     ExpenseCategory.PHONE to "telstra|optus|vodafone|nbn|broadband|mobile plan|data plan",
+    ExpenseCategory.MUSICIANS to "commission|booking agent|entertainment agency",
     ExpenseCategory.TRAINING to "workshop|masterclass|course|conference",
     ExpenseCategory.ADMIN to "subscription|membership|domain name|hosting",
 ).mapValues { Regex("\\b(${it.value})\\b") }

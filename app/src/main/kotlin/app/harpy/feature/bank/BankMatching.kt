@@ -38,8 +38,8 @@ fun HarpyData.moneyRecords(): List<MoneyRecord> =
         purchases().map { MoneyRecord(it.boughtDate!!, -it.amountCents, it.name.ifBlank { it.kind.label }, Routes.editEquipment(it.id)) } +
         equipment.filter { it.soldDate != null && it.soldCents > 0 }.map { MoneyRecord(it.soldDate!!, it.soldCents, "${it.name.ifBlank { it.kind.label }}, sold", Routes.editEquipment(it.id)) }
 
-/** Lines from the same place, such as every visit to one supermarket. */
-data class LineGroup(val name: String, val lines: List<BankLine>) {
+/** Lines from the same place and in the same direction, such as every visit to one supermarket. */
+data class LineGroup(val key: String, val name: String, val lines: List<BankLine>) {
     val cents: Long get() = lines.sumOf { it.amountCents }
 }
 
@@ -88,7 +88,7 @@ internal fun match(lines: List<BankLine>, records: List<MoneyRecord>): Map<Long,
 
 /** Biggest groups of lines first, with the ones that stand alone after them by date. */
 fun List<BankLine>.byPlace(): List<LineGroup> =
-    groupBy { placeKey(it.description) }.map { (_, lines) -> LineGroup(placeName(lines.first().description), lines) }
+    groupBy { (if (it.amountCents > 0) "in " else "out ") + placeKey(it.description) }.map { (key, lines) -> LineGroup(key, placeName(lines.first().description), lines) }
         .sortedWith(compareByDescending<LineGroup> { it.lines.size }.thenByDescending { it.lines.first().date })
 
 /** Words that say how something was paid rather than who was paid. */

@@ -31,6 +31,10 @@ import java.time.YearMonth
 
 private const val QUOTE_DAYS = 30L
 
+/** Whether a booking that was played still has nothing to charge for it. Lessons are often billed by the term, so they don't count. */
+fun HarpyData.needsInvoice(booking: Booking): Boolean = booking.type != BookingType.LESSON && !booking.noCharge &&
+    invoicesCovering(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
+
 enum class LineKind { ITEM, TRAVEL, DISCOUNT }
 
 /** One line while it is being edited. [cents] is what was typed, so a discount is positive here. */

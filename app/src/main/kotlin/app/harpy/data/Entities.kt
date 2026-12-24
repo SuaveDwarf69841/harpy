@@ -73,6 +73,8 @@ data class Booking(
     val studentId: Long? = null,
     /** There is no car trip to log, such as when someone else drove. Stops the trip log asking. */
     @ColumnInfo(defaultValue = "0") val tripSkipped: Boolean = false,
+    /** Played as a gift or a favour, so nothing should ask for an invoice. */
+    @ColumnInfo(defaultValue = "0") val noCharge: Boolean = false,
     /** The day it was added, which is how Harpy knows that an enquiry has gone quiet. BookingDao.save fills it in. */
     val addedOn: Long? = null,
 )
@@ -255,6 +257,7 @@ enum class ExpenseCategory(val label: String) {
     ADVERTISING("Advertising"),
     PHONE("Phone and internet"),
     TRAINING("Training"),
+    MUSICIANS("Other musicians and agents"),
     ADMIN("Fees and software"),
 
     /** Never stored with an expense: the form saves these purchases as [Equipment] instead. */

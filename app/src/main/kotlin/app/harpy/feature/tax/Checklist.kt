@@ -2,9 +2,6 @@ package app.harpy.feature.tax
 
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
-import app.harpy.data.BookingType
-import app.harpy.data.DocumentKind
-import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asDuration
@@ -19,6 +16,7 @@ import app.harpy.feature.expenses.bookingsWithoutTrip
 import app.harpy.feature.expenses.purchasesWith
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.minutes
+import app.harpy.feature.invoices.needsInvoice
 import app.harpy.ui.Routes
 
 /* Everything worth tidying up before a year goes to the accountant, worked out from the records. */
@@ -59,8 +57,8 @@ private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check
 
 /** Jobs in [year] that were played and never invoiced, oldest first. */
 private fun HarpyData.neverInvoiced(year: FinancialYear, today: Long): List<Booking> = bookings
-    .filter { it.date in year && it.date < today && it.type != BookingType.LESSON && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) }
-    .filter { booking -> invoicesFor(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID } }
+    .filter { it.date in year && it.date < today && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) }
+    .filter { booking -> needsInvoice(booking) }
     .sortedBy { it.date }
 
 private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
@@ -99,7 +97,7 @@ private fun HarpyData.carChecks(tax: TaxYear, today: Long): List<Check> {
 }
 
 private fun HarpyData.homeChecks(tax: TaxYear, today: Long, minute: Int): List<Check> {
-    val lessons = lessonsToCount(tax.year, today, minute)
+    val lessons = if (tax.home.isClaimed) lessonsToCount(tax.year, today, minute) else emptyList()
     return listOfNotNull(
         when {
             lessons.isNotEmpty() -> Check(CheckState.TO_DO, count(lessons.size, "lesson at home isn't counted", "lessons at home aren't counted"), "${lessons.sumOf { it.minutes }.asDuration()} of teaching you may be able to claim for.", Routes.HOME_HOURS)

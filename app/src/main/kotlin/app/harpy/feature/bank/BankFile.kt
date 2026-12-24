@@ -134,13 +134,15 @@ private fun datePattern(values: List<String>, tenths: Int = 8): java.time.format
     return best.first.takeIf { best.second * 10 >= filled.size * tenths }
 }
 
-/** Where everything is. Either [amount], or one or both of [out] and [income]. */
+/** Where everything is. Either [amount], with [direction] when that says which way it went, or one or both of [out] and [income]. */
 private class Columns(
-    val date: Int, val pattern: java.time.format.DateTimeFormatter, val descriptions: List<Int>, val amount: Int?, val out: Int?, val income: Int?,
+    val date: Int, val pattern: java.time.format.DateTimeFormatter, val descriptions: List<Int>, val amount: Int?, val out: Int?, val income: Int?, val direction: Int? = null,
 ) {
     fun read(row: List<String>): FileLine? {
         val day = row.getOrNull(date)?.let { readDate(it, pattern) } ?: return null
-        val cents = if (amount != null) row.cents(amount) else {
+        val cents = if (amount != null) row.cents(amount)?.let { cents ->
+            when (direction?.let { row.getOrNull(it) }?.let(::goesOut)) { true -> -abs(cents); false -> abs(cents); null -> cents }
+        } else {
             val paid = row.cents(out)
             val received = row.cents(income)
             if (paid == null && received == null) null else abs(received ?: 0) - abs(paid ?: 0)
@@ -157,6 +159,16 @@ private class Columns(
             parts.withIndex().none { (j, other) -> j != i && other.contains(part, ignoreCase = true) && (other.length > part.length || j < i) }
         }.joinToString(", ").take(200)
     }
+}
+
+private val OUT_MARK = Regex("dr|debit|out|withdrawal", RegexOption.IGNORE_CASE)
+private val IN_MARK = Regex("cr|credit|in|deposit", RegexOption.IGNORE_CASE)
+
+/** What a cell such as "DR" or "Credit" says on its own. Null for anything else. */
+private fun goesOut(cell: String): Boolean? = when {
+    OUT_MARK.matches(cell.trim()) -> true
+    IN_MARK.matches(cell.trim()) -> false
+    else -> null
 }
 
 private val DATE_WORDS = listOf("date", "time", "posted")
@@ -183,7 +195,10 @@ private fun namedColumns(heading: List<String>, body: List<List<String>>): Colum
     if (out == null && income == null && single == null) return null
     val split = out != null || income != null && single == null
     val descriptions = heading.indices.filter { it != date.first && it !in money && heading[it].isAny(DESCRIPTION_WORDS) && !heading[it].isAny(listOf("account", "category", "bank")) }
-    return Columns(date.first, date.second, descriptions.take(3), single.takeUnless { split }, out.takeIf { split }, income.takeIf { split })
+    // Some banks give every amount without a sign, and a column that says DR or CR.
+    val direction = single?.takeIf { column(it).none { cell -> (parseBankAmount(cell) ?: 0) < 0 } }
+        ?.let { heading.indices.firstOrNull { i -> column(i).filter { it.isNotBlank() }.let { cells -> cells.isNotEmpty() && cells.all { goesOut(it) != null } } } }
+    return Columns(date.first, date.second, descriptions.take(3), single.takeUnless { split }, out.takeIf { split }, income.takeIf { split }, direction)
 }
 
 private fun guessedColumns(rows: List<List<String>>): Columns? {

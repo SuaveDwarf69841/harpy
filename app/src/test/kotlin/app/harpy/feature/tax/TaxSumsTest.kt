@@ -53,17 +53,29 @@ class TaxSumsTest {
             expenses = listOf(
                 Expense(1, day(2026, 9, 1), "Phone", ExpenseCategory.PHONE, 5_500, gstCents = 200, businessPercent = 40),
                 Expense(2, day(2026, 9, 2), "Strings", ExpenseCategory.STRINGS, 18_450, receiptFile = "a.jpg"),
-                Expense(3, day(2026, 9, 3), "Harp", ExpenseCategory.EQUIPMENT, 1_500_000),
                 Expense(4, day(2026, 6, 30), "Last year", ExpenseCategory.STRINGS, 99_900),
             ),
+            equipment = listOf(Equipment(1, name = "Harp", boughtDate = day(2026, 9, 3), amountCents = 1_500_000)),
         )
         val tax = data.taxYear(year)
         assertEquals(listOf(CategoryTotal(ExpenseCategory.STRINGS, 18_450, 1), CategoryTotal(ExpenseCategory.PHONE, 2_000, 1)), tax.categories)
         assertEquals(20_450L, tax.expensesCents)
         assertEquals(1_500_000L, tax.equipmentCents)
-        assertEquals("equipment doesn't lower the result", -20_450L, tax.profitCents)
+        assertEquals(-1_520_450L, tax.profitCents)
         assertEquals(200L, tax.gstPaidCents)
         assertEquals(2, tax.withoutReceipt)
+    }
+
+    @Test fun aRefundTakesItsIncomeAndGstBackOut() {
+        val lessons = Invoice(1, status = DocumentStatus.SENT, incomeType = IncomeType.LESSONS, clientId = 1, issueDate = 0, dueDate = 0, includesGst = true)
+        val data = HarpyData(
+            invoices = listOf(lessons),
+            payments = listOf(Payment(1, 1, day(2026, 6, 20), 110_000), Payment(2, 1, day(2026, 8, 3), -33_000)),
+        )
+        assertEquals(100_000L, data.taxYear(FinancialYear(2026)).incomeCents)
+        val tax = data.taxYear(year)
+        assertEquals("it counts in the year it was refunded", -30_000L, tax.incomeFrom(IncomeType.LESSONS))
+        assertEquals(-3_000L, tax.gstCollectedCents)
     }
 
     @Test fun carClaimIsCappedForEachCar() {

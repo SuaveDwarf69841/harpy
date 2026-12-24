@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.data.BankLine
 import app.harpy.data.BankLineAnswer
@@ -178,7 +179,7 @@ private fun HarpyScope.LineDialog(line: BankLine, matched: Boolean, onClose: () 
                 }
                 else -> {
                     if (line.amountCents > 0) MoneyInChoices(line, onClose)
-                    else LineChoice("Add an expense") { onClose(); go(Routes.editExpense(supplier = data.supplierOn(line), date = line.date, cents = -line.amountCents)) }
+                    else LineChoice("Add an expense") { onClose(); go(Routes.editExpense(category = data.categoryOn(line), supplier = data.supplierOn(line), date = line.date, cents = -line.amountCents)) }
                     LineChoice("It's already in Harpy") { answer(listOf(line), BankLineAnswer.RECORDED); onClose() }
                     LineChoice("Not for the business") { answer(listOf(line), BankLineAnswer.NOT_BUSINESS); onClose() }
                 }
@@ -201,7 +202,7 @@ private fun HarpyScope.MoneyInChoices(line: BankLine, onClose: () -> Unit) {
 }
 
 @Composable
-private fun LineChoice(text: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text) }
+private fun LineChoice(text: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text, textAlign = TextAlign.Center) }
 
 /** Opens a file, shows what was found in it, and adds it once the harpist agrees. */
 @Composable

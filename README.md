@@ -1,6 +1,6 @@
 # Harpy
 
-An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips and Australian tax records. It works offline and keeps its records on the phone. It goes online for one thing only: email, if the harpist connects an account.
+An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips, follow-up messages and Australian tax records. It works offline and keeps its records on the phone. It goes online for one thing only: email, if the harpist connects an account.
 
 ## Build
 
@@ -33,6 +33,7 @@ A screen is an extension function on `HarpyScope`:
 
 - `data` is the current `HarpyData`. It reloads after every write, so screens never query.
 - `write(then = { id -> replaceWith(Routes.booking(id)) }) { bookings().save(draft) }` changes the database.
+- `delete("Expense, $supplier", files) { expenses().delete(it) }` deletes a record in a way that can be put back for a week. Use it for every deletion.
 - `go(Routes.client(5))`, `replaceWith(...)`, `back()`, `backTwice()` and `closeAll()` move around.
 - `today` is an epoch day.
 
@@ -46,9 +47,22 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Put calculations in plain functions of `HarpyData` and test them. Test screens with `compose.openHarpy(route)` and look at `compose.screenshot(name)`.
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Harpy 1.0 is on people's phones with database version 1. Version 2 is being built and can still change until it ships. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 and 2 are on people's phones and never change. Version 3 is being built and can still change until it ships. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
+
+## Undo and locked years
+
+- `feature/undo/Undo.kt` compares every table before and after a deletion, and keeps the rows that went and the links that were cut. A new table needs no work. Give `delete` the record's files, and don't delete them yourself: `forgetDeleted` does, a week later, unless another record uses them. A form that lets go of a file while saving uses `dropFile`.
+- Every `write` runs inside `keepingLockedYears`, which puts everything back if a locked financial year's figures came out different. Pass `refused` when a form has to be saved again afterwards. Anything new that changes a tax figure has to be added to `figures` in `feature/tax/YearLock.kt`.
+
+## App lock
+
+`feature/lock` asks for a PIN when Harpy opens or comes back. It covers the screen and doesn't encrypt anything, and the settings say so. The PIN is kept as a PBKDF2 hash in `noBackupFilesDir`, so it is never in a backup. The phone's own screen lock can take it off. The PIN has a window of its own, because a dialog that was already open would otherwise stay on top of it.
+
+## Bank statements
+
+`feature/bank` reads the CSV that a bank's website gives, and points at lines that match nothing in Harpy. It never counts as income or a cost. Banks change their files, so `BankFile.kt` finds the columns by their names, or by what is in them. When a bank's file isn't understood, add a made-up one in the same layout to `BankTest`. Never add a real statement.
 
 ## Look
 
@@ -104,6 +118,8 @@ Checked in December 2026; each must be checked again every July.
 - A [clear photo of a receipt](https://www.ato.gov.au/api/public/content/0-53cc7a8e-0668-4c9d-95d7-eb841eb09c04) is accepted in place of the paper, and most records are kept for 5 years.
 - A [GST credit](https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/claiming-gst-credits/when-you-can-claim-a-gst-credit) covers only the business share of a purchase, and needs a tax invoice when the purchase was more than $82.50.
 - Cents per kilometre is only for a [car](https://www.ato.gov.au/api/public/content/f11d6a35-8153-4f7a-a84d-4598a15632b5_TaxTimeToolkit_SB_motor_vehicle_pdf), built to carry less than a tonne and fewer than nine passengers. [Parking and tolls](https://www.ato.gov.au/api/public/content/0-27f25397-ff76-467b-9b9a-90c639267d0e) on business trips are claimed separately.
+- [Working from home](https://www.ato.gov.au/individuals-and-families/income-deductions-offsets-and-records/deductions-you-can-claim/work-related-deductions/working-from-home-expenses/fixed-rate-method) at the fixed rate: 67c an hour for 2022-23 and 2023-24, 70c for 2024-25 and 2025-26. No rate for 2026-27 had been found, so the app says that year's is unconfirmed; add it to `ATO_HOME_RATES` in `feature/tax/TaxSums.kt`. It needs the hours really worked, recorded at the time, and one bill of each kind. It [covers power, internet, phone, stationery and ink](https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/income-and-deductions-for-business/deductions/deductions-for-home-based-business-expenses/home-based-business-expenses-sole-trader-or-partnership), so Harpy leaves phone and internet bills out of a year that claims it.
+- "On the tax return" uses the names and letters of [item P8](https://www.ato.gov.au/forms-and-instructions/business-and-professional-items-schedule-2026-instructions/instructions-to-complete-the-bpi-schedule-2026/business-income-and-expenses-p8/expenses-p8) on the 2026 Business and professional items schedule. The ATO doesn't say where home hours, insurance, or parking go, so they are under all other expenses. Check the letters in `feature/tax/ReturnLines.kt` when each year's form comes out.
 - [Everyday clothing](https://www.ato.gov.au/api/public/content/0-00a4130f-5942-4417-8517-87cc90fba7bf) worn to perform usually can't be claimed; costumes can.
 
 Harpy organises records; it does not give tax advice.

@@ -79,7 +79,7 @@ private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
     val unfinished = tax.depreciation.toFillIn
     return gaps + listOfNotNull(
         if (unfinished.isEmpty()) null else Check(
-            CheckState.TO_DO, "${count(unfinished.size, "harp or other gear needs", "harps and other gear need")} more detail",
+            CheckState.TO_DO, count(unfinished.size, "harp or other item needs more detail", "harps and other items need more detail"),
             "${unfinished.first().item.name.ifBlank { unfinished.first().item.kind.label }} can't be claimed until it's filled in.", Routes.editEquipment(unfinished.first().item.id),
         ),
     )

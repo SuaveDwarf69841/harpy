@@ -76,6 +76,10 @@ val ExpenseCategory.hint: String
 /** The latest expense from each supplier used before, newest first. */
 fun HarpyData.suppliers(): List<Expense> = expenses.filter { it.supplier.isNotBlank() }.distinctBy { it.supplier.trim().lowercase() }
 
+/** The business share of the last purchase from [supplier], or all of it. */
+fun HarpyData.usualShare(supplier: String?): Int =
+    if (supplier.isNullOrBlank()) 100 else suppliers().firstOrNull { it.supplier.trim().equals(supplier.trim(), ignoreCase = true) }?.businessPercent ?: 100
+
 /** The latest expense from up to three suppliers that match what is being typed. */
 fun HarpyData.pastSuppliers(typed: String): List<Expense> = suppliers()
     .filter { it.supplier.contains(typed.trim(), ignoreCase = true) }

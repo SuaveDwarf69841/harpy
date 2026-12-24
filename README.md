@@ -69,7 +69,9 @@ Everything else is shared: tables, `domain`, `ui`, `platform`, the manifest, Gra
 Checked in December 2026; each must be checked again every July.
 
 - Cents per kilometre: 85c for 2023-24, 88c for 2024-25 and 2025-26, 91c for 2026-27, for at most 5,000 business km per car per year. Fuel, servicing and insurance for the car can't be claimed on top.
+- The 91c rate was set for 2026-27 only. Add each new rate to `ATO_KM_RATES` in `feature/tax/TaxSums.kt`; until then the app says the rate is unconfirmed.
 - GST registration is required within 21 days of turnover reaching $75,000, looking at both the last 12 months and the next 12 months.
+- For that test, turnover is sales before GST, counted when the work is done rather than when it is paid for. Each 12 months is made of whole months and includes the current one.
 - A tax invoice shows the seller and ABN, date, items, and GST. From $1,000 it also names the buyer. A business not registered for GST issues an "Invoice", never a "Tax invoice".
 
 Harpy organises records; it does not give tax advice.

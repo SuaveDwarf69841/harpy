@@ -92,7 +92,7 @@ fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
     val due = summary.nextDue
     val body = when {
         invoice.kind == DocumentKind.QUOTE ->
-            "Thank you for getting in touch. Here is my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions."
+            "Thank you for getting in touch. Here is my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the date" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
         due == null && summary.paidCents > 0 -> "Thank you for your payment. Here is invoice ${invoice.number}$about, showing what you've paid."
         due == null -> "Here is invoice ${invoice.number}$about."
         due.isDeposit -> "Here is invoice ${invoice.number}$about. A deposit of ${due.cents.asMoney()} is due by ${due.date.asLongDate()}, and the balance by ${invoice.dueDate.asLongDate()}."

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import app.harpy.data.BookingStatus
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
@@ -44,6 +45,7 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.summarise
+import app.harpy.feature.bookings.STILL_OWED
 import app.harpy.feature.contracts.contractFor
 import app.harpy.feature.email.MailDraft
 import app.harpy.feature.email.addresses
@@ -145,6 +147,9 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     "Before you send this", detail = "Add your ${missing.asSentence()} in Settings.",
                     string = MaterialTheme.strings.warning, onClick = { go(Routes.SETTINGS) },
                 )
+            }
+            if (summary.nextDue != null && data.booking(invoice.bookingId)?.status == BookingStatus.CANCELLED) {
+                ListRow("This still counts as owed to you", detail = STILL_OWED, string = MaterialTheme.strings.warning, onClick = { asking = Asking.VOID })
             }
             QuickActions(
                 listOfNotNull(
@@ -363,6 +368,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
     ) {
         MoneyField("Amount", cents, { cents = it }, help = help, error = if (tried) error else "")
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })
+        if (date > today) Text("This date hasn't happened yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChoiceChips(method, (METHODS + method).distinct(), { it }, { method = it })
     }
 }

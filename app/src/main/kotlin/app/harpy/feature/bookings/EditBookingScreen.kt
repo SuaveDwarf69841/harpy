@@ -71,21 +71,36 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
+    // Set while asking whether invoices and contracts should follow: true when the rest of the run is changing too.
+    var matching by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val problem = if (tried) form.problem() else ""
     fun edit(change: Booking.() -> Booking) { form = form.copy(booking = form.booking.change()) }
 
     val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.booking) }
 
-    fun save(wholeRun: Boolean? = null) {
+    fun followOn(wholeRun: Boolean): FollowOn {
+        val before = data.booking(id) ?: return FollowOn()
+        val later = if (wholeRun) data.bookings.laterInRun(before).map { it to it.withSameChange(before, form.booking) } else emptyList()
+        return data.followOn(listOf(before to form.booking) + later, today)
+    }
+
+    fun save(wholeRun: Boolean? = null, match: Boolean? = null) {
         tried = true
         if (form.problem().isNotEmpty() || saving) return
         if (wholeRun == null && runChange().count > 0) {
             asking = true
             return
         }
+        val followOn = followOn(wholeRun == true)
+        if (match == null && !followOn.isEmpty) {
+            matching = wholeRun == true
+            return
+        }
         saving = true
         val finished = form
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.booking(saved)) else back() }) { save(finished, wholeRun == true) }
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.booking(saved)) else back() }) {
+            save(finished, wholeRun == true, if (match == true) followOn else FollowOn())
+        }
     }
 
     Screen(
@@ -165,6 +180,11 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     if (asking) ChangeRunDialog(
         form.booking, runChange(), onOne = { asking = false; save(wholeRun = false) }, onLater = { asking = false; save(wholeRun = true) }, onDismiss = { asking = false },
     )
+    matching?.let { wholeRun ->
+        fun answer(match: Boolean) { matching = null; save(wholeRun, match) }
+        val followOn = followOn(wholeRun)
+        FollowOnDialog(followOn.size, data.describe(followOn), onChange = { answer(true) }, onLeave = { answer(false) }, onDismiss = { matching = null })
+    }
     if (deleting) {
         val later = data.bookings.laterInRun(original.booking)
         val kept = "Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. $DELETED_NOTE"

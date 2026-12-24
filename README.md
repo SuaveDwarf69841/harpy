@@ -95,7 +95,8 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 
 - `feature/paper` prints all three. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows the same pages before sending. Both draw with `PaperPrinter`, so a preview can't differ from the PDF. A new layout is a `PaperStyle` and a header in `PaperPrinter`; `PaperLooksTest` prints every layout.
 - The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
-- A contract's clauses are stored filled in, so changing a booking or the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
+- A contract's clauses are stored filled in, so changing the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
+- Moving a booking leaves its balance due date and its unsigned contract behind, so `followOn` in `feature/bookings/FollowOn.kt` works out what should move too, and the form asks first. Use it for any other way of moving a booking.
 - Signatures are stored as strokes (`Signature`), not pictures.
 - `StartingWording.kt` is a starting point, not legal advice, and the app says so. It was written in December 2026 with [Consumer Affairs Victoria's guidance](https://www.consumer.vic.gov.au/consumers-and-businesses/products-and-services/business-practices/contracts/guidance-for-tourism-businesses) in mind: keep only reasonable costs when someone cancels.
 - A signature on screen needs the person's name, a clear yes to signing that way, and the date ([Electronic Transactions Act 1999](https://www.legislation.gov.au/C2004A00553), section 10).

@@ -33,6 +33,7 @@ import app.harpy.data.BookingType
 import app.harpy.data.Contract
 import app.harpy.data.ContractKind
 import app.harpy.data.ContractStatus
+import app.harpy.domain.asLongDate
 import app.harpy.domain.asShortDate
 import app.harpy.feature.email.canEmail
 import app.harpy.feature.email.paperEmailer
@@ -127,7 +128,12 @@ fun HarpyScope.BookingContractRow(booking: Booking) {
         ListRow("Contract", detail = "Write one for ${client.name} to sign", onClick = { go(Routes.editContract(bookingId = booking.id, clientId = booking.clientId)) })
     } else {
         ListRow(
-            "Contract", detail = if (contract.status == ContractStatus.SIGNED) contract.signedText() else "Ready to be signed",
+            "Contract",
+            detail = when {
+                data.missesDate(contract, today) -> "Doesn't mention ${booking.date.asLongDate()}"
+                contract.status == ContractStatus.SIGNED -> contract.signedText()
+                else -> "Ready to be signed"
+            },
             trailing = contract.status.label, onClick = { go(Routes.contract(contract.id)) },
         )
     }
@@ -191,6 +197,13 @@ fun HarpyScope.ContractScreen(id: Long) {
                 ListRow(
                     data.titleOf(it), detail = listOf(it.date.asShortDate(today), it.venue).filter(String::isNotBlank).joinToString(", "),
                     string = MaterialTheme.strings.of(it.type), onClick = { go(Routes.booking(it.id)) },
+                )
+            }
+            data.booking(contract.bookingId)?.takeIf { data.missesDate(contract, today) }?.let {
+                val missing = "This contract doesn't mention ${it.date.asLongDate()}, the day of the booking."
+                ListRow(
+                    "Check the date", detail = if (isDraft) missing else "$missing To sign a new one, make a copy of it and change the date.",
+                    string = MaterialTheme.strings.warning, onClick = if (isDraft) ({ go(Routes.editContract(id)) }) else null,
                 )
             }
             ClauseText(clauses)

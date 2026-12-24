@@ -156,6 +156,22 @@ fun percentOf(cents: Long, percent: Int): Long = Math.floorDiv(cents * percent +
 
 private fun incomeTypeOf(booking: Booking?): IncomeType = if (booking?.type == BookingType.LESSON) IncomeType.LESSONS else IncomeType.EVENTS
 
+/** What this client pays for when an invoice isn't for one booking, such as a month of lessons. */
+fun HarpyData.usualIncome(clientId: Long?): IncomeType {
+    if (clientId == null) return IncomeType.EVENTS
+    val theirs = bookings.filter { it.clientId == clientId && it.status != BookingStatus.CANCELLED }
+    val onlyLessons = if (theirs.isEmpty()) studentsOf(clientId).isNotEmpty() else theirs.all { it.type == BookingType.LESSON }
+    return if (onlyLessons) IncomeType.LESSONS else IncomeType.EVENTS
+}
+
+/** Makes it out to someone else. A booking that isn't theirs goes, and so does the kind of income, unless the harpist chose it. */
+fun HarpyData.withClient(form: InvoiceForm, clientId: Long): InvoiceForm {
+    val booking = booking(form.invoice.bookingId)
+    val kept = if (booking == null || booking.clientId == null || booking.clientId == clientId) form else withBooking(form, null)
+    val untouched = kept.invoice.bookingId == null && kept.invoice.incomeType == usualIncome(form.invoice.clientId.takeIf { it != 0L })
+    return kept.edit { copy(clientId = clientId, incomeType = if (untouched) usualIncome(clientId) else incomeType) }
+}
+
 private fun HarpyData.travelLineFor(booking: Booking?): LineForm? =
     booking?.takeIf { it.returnKmTenths > 0 && settings.travelFeeCentsPerKm > 0 }?.let { travelLine(it.returnKmTenths, settings.travelFeeCentsPerKm) }
 
@@ -168,6 +184,7 @@ fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, 
             issueDate = today,
             dueDate = if (quote) quoteEnds(today, null) else dueDates(today, settings.paymentTermDays, null, false).balance,
             includesGst = settings.gstRegistered,
+            incomeType = usualIncome(client(clientId)?.id),
         ),
         // With nothing on the price list, the only way to start is to type an item.
         lines = if (packages.isEmpty()) listOf(LineForm(1)) else emptyList(),

@@ -167,11 +167,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     if (data.clients.isNotEmpty()) {
         ChoiceField(
             "Client", invoice.clientId, data.clients.map { it.id }, { data.client(it)?.name.orEmpty() },
-            { chosen ->
-                val keepBooking = data.booking(invoice.bookingId)?.let { it.clientId == null || it.clientId == chosen } ?: true
-                val cleared = if (keepBooking) form else data.withBooking(form, null)
-                onChange(cleared.edit { copy(clientId = chosen) })
-            },
+            { onChange(data.withClient(form, it)) },
             error = error,
         )
     } else {

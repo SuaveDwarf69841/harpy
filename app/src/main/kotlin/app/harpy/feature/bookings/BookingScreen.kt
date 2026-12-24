@@ -149,7 +149,7 @@ private fun HarpyScope.Status(booking: Booking) {
     })
     asked?.let { to ->
         ChangeRunDialog(
-            booking, data.bookings.runChange(booking, booking.copy(status = to)),
+            booking, data.bookings.runChange(booking, booking.copy(status = to)), cancelling = to == BookingStatus.CANCELLED,
             onOne = { asked = null; change(to) }, onLater = { asked = null; change(to, wholeRun = true) }, onDismiss = { asked = null },
         )
     }

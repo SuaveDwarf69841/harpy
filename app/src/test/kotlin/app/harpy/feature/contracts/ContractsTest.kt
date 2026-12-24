@@ -6,10 +6,12 @@ import app.harpy.HarpyApp
 import app.harpy.SampleData
 import app.harpy.ShadowPdf
 import app.harpy.data.*
+import app.harpy.domain.summarise
 import app.harpy.feature.bookings.BookingForm
 import app.harpy.feature.bookings.LooseEnd
 import app.harpy.feature.bookings.followOn
 import app.harpy.feature.bookings.save
+import app.harpy.feature.bookings.takeCancelledOff
 import app.harpy.feature.bookings.toSettle
 import app.harpy.feature.paper.Signature
 import app.harpy.feature.paper.writePdf
@@ -156,6 +158,55 @@ class ContractsTest {
         val later = with.copy(bookings = with.bookings + sixth, invoiceBookings = with.invoiceBookings + InvoiceBooking(9, 60))
         assertEquals(null, later.contractFor(60))
         assertEquals(5, later.bookingsUnder(contract).size)
+    }
+
+    /** The first evening is called off, which is also the one the agreement was written from. */
+    private fun withoutTheFirst(contract: Contract, document: Invoice = quote, payments: List<Payment> = emptyList()): HarpyData {
+        val now = residency.copy(
+            bookings = residency.bookings.map { if (it.id == 50L) it.copy(status = BookingStatus.CANCELLED) else it },
+            invoices = residency.invoices.map { if (it.id == 9L) document else it }, contracts = listOf(contract), payments = residency.payments + payments,
+        )
+        val (form, contracts) = now.takeCancelledOff(document)
+        return now.copy(
+            invoices = now.invoices.map { if (it.id == 9L) form.savedInvoice() else it }, contracts = contracts.ifEmpty { now.contracts },
+            invoiceLines = now.invoiceLines.filter { it.invoiceId != 9L } + form.savedLines().map { it.copy(invoiceId = 9) },
+            invoiceBookings = now.invoiceBookings.filter { it.invoiceId != 9L } + form.covers.map { InvoiceBooking(9, it) },
+        )
+    }
+
+    @Test fun takingAnEveningOffTheQuoteChangesTheAgreementToMatch() {
+        val contract = residency.newContract(50, null, today).copy(id = 8)
+        val after = withoutTheFirst(contract)
+        assertEquals("a quarter up front, as before", 160_000L to 40_000L, after.invoice(9)!!.let { after.summarise(it, today).totalCents to it.depositCents })
+        val changed = after.contract(8)!!
+        assertTrue(changed.clause("The booking"), "Date: 19 and 26 March, 2 and 9 April 2027\n" in changed.clause("The booking"))
+        assertEquals("The fee is $1,600.00. A deposit of $400.00 holds the dates. The balance of $1,200.00 is due by the date on the invoice.", changed.clause("Fee and payment"))
+        assertEquals("it's still found from the others", listOf(null, 8L, 8L, 8L, 8L), evenings.map { after.contractFor(it.id)?.id })
+
+        val signed = contract.copy(status = ContractStatus.SIGNED, signedDate = today)
+        val kept = withoutTheFirst(signed)
+        assertEquals("what was signed is never reworded", signed.clauses, kept.contract(8)!!.clauses)
+        assertEquals(listOf(null, 8L, 8L, 8L, 8L), evenings.map { kept.contractFor(it.id)?.id })
+        assertTrue("and it doesn't look finished with", kept.toSettle(kept.booking(50)!!, today).isEmpty())
+    }
+
+    @Test fun takingTheFirstEveningOffAnInvoiceMovesItsBalance() {
+        val contract = residency.newContract(50, null, today).copy(id = 8)
+        val invoice = quote.copy(kind = DocumentKind.INVOICE, number = "INV-0009", dueDate = first, depositDueDate = today + 14)
+        fun HarpyData.terms() = invoice(9)!!.let { Triple(it.depositCents, it.depositDueDate, it.dueDate) }
+        assertEquals(Triple(40_000L, today + 14, first + 7), withoutTheFirst(contract, invoice).terms())
+        assertEquals("a deposit that's been paid stays", Triple(50_000L, today + 14, first + 7), withoutTheFirst(contract, invoice, listOf(Payment(90, 9, today, 50_000))).terms())
+        assertEquals("a date of the harpist's own choice too", first + 3, withoutTheFirst(contract, invoice.copy(dueDate = first + 3)).invoice(9)!!.dueDate)
+    }
+
+    @Test fun anUnsignedAgreementPointsOutDaysThatAreCancelled() {
+        val contract = residency.newContract(50, null, today).copy(id = 8)
+        assertTrue(residency.cancelledDates(contract, today).isEmpty())
+        val fewer = residency.copy(bookings = residency.bookings.map { if (it.id == 51L || it.id == 53L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertEquals(listOf(first + 7, first + 21), fewer.cancelledDates(contract, today))
+        assertTrue("only while it can still be changed", fewer.cancelledDates(contract.copy(status = ContractStatus.SIGNED), today).isEmpty())
+        val other = fewer.copy(bookings = fewer.bookings + evenings[1].copy(id = 70, title = "Garden party"))
+        assertEquals("something else is on that day for them", listOf(first + 21), other.cancelledDates(contract, today))
     }
 
     @Test fun anAgreementLeavesOutTimesThatDiffer() {

@@ -367,7 +367,8 @@ private val METHODS = listOf("Bank transfer", "Cash", "Card", "Other")
 
 @Composable
 internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onClose: () -> Unit) {
-    val suggested = if (refund) 0 else summary.nextDue?.cents ?: 0
+    // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
+    val suggested = if (refund) Credit(summary.invoice, data.creditOn(summary.invoice)).let { if (it.isOwed) it.cents else 0 } else summary.nextDue?.cents ?: 0
     // A refund is stored as a negative payment, and typed as a plain amount.
     var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: suggested) }
     var date by rememberSaveable { mutableLongStateOf(original?.date ?: today) }

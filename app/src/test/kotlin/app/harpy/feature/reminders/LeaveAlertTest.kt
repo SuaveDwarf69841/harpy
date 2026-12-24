@@ -70,12 +70,22 @@ class LeaveAlertTest {
         assertEquals(1, notifications.allNotifications.size)
     }
 
-    @Test fun aRestartCatchesUpButAClockChangeOnlyMovesTheAlarm() = runBlocking {
+    @Test fun theDailyNoticeLeavesACountdownAlone() {
+        LeaveAlerts.post(app, HarpyData(bookings = listOf(leavingIn(40))), now)
+        Notifications.postDaily(app, listOf(Notice("Gala", listOf("Today"), "booking/1"), Notice("2 lessons", listOf("Tomorrow"), "calendar")))
+        assertEquals(setOf(Notifications.LEAVE, Notifications.DAILY), notifications.allNotifications.map { it.channelId }.toSet())
+        assertEquals(2, notifications.allNotifications.size)
+    }
+
+    @Test fun aRestartOrAnUpdateCatchesUpButAClockChangeOnlyMovesTheAlarm() = runBlocking {
         app.db.settings().insertIfMissing(Settings())
         app.db.bookings().save(leavingIn(40).copy(id = 0))
         LeaveAlertReceiver().handle(app, Intent.ACTION_TIMEZONE_CHANGED)
         assertEquals(0, notifications.allNotifications.size)
-        LeaveAlertReceiver().handle(app, Intent.ACTION_BOOT_COMPLETED)
-        assertEquals(1, notifications.allNotifications.size)
+        listOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED).forEach { action ->
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            LeaveAlertReceiver().handle(app, action)
+            assertEquals(action, 1, notifications.allNotifications.size)
+        }
     }
 }

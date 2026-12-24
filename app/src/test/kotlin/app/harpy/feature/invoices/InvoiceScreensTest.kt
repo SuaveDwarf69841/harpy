@@ -2,6 +2,7 @@ package app.harpy.feature.invoices
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -137,6 +138,14 @@ class InvoiceScreensTest {
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("You've only received $300.00").assertIsDisplayed()
         popup("refund")
+    }
+
+    @Test fun aRefundStartsAsWhatWasPaidTooMuch() {
+        val payment = sample.payments.first { it.invoiceId == 1L }.copy(id = 90, amountCents = 100_000) // 893 is owed
+        compose.openHarpy(Routes.invoice(1), sample.copy(payments = sample.payments + payment))
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Record a refund").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Amount")).assertTextContains("107.00")
     }
 
     @Test fun draftWarnsAboutMissingDetails() {

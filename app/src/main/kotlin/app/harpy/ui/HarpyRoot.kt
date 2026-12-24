@@ -35,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.harpy.HarpyViewModel
+import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -44,6 +45,12 @@ import app.harpy.feature.bookings.EditBookingScreen
 import app.harpy.feature.clients.ClientScreen
 import app.harpy.feature.clients.ClientsScreen
 import app.harpy.feature.clients.EditClientScreen
+import app.harpy.feature.contracts.ContractPaperScreen
+import app.harpy.feature.contracts.ContractScreen
+import app.harpy.feature.contracts.ContractsScreen
+import app.harpy.feature.contracts.EditContractScreen
+import app.harpy.feature.contracts.SignContractScreen
+import app.harpy.feature.contracts.WordingScreen
 import app.harpy.feature.expenses.EditEquipmentScreen
 import app.harpy.feature.expenses.EditExpenseScreen
 import app.harpy.feature.expenses.EditTripScreen
@@ -52,12 +59,14 @@ import app.harpy.feature.expenses.ExpensesScreen
 import app.harpy.feature.expenses.TripsScreen
 import app.harpy.feature.home.HomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
+import app.harpy.feature.invoices.InvoicePaperScreen
 import app.harpy.feature.invoices.InvoiceScreen
 import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
 import app.harpy.feature.music.EditSongScreen
 import app.harpy.feature.music.MusicScreen
 import app.harpy.feature.music.SetListScreen
+import app.harpy.feature.paper.BrandingScreen
 import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
@@ -119,6 +128,15 @@ fun HarpyRoot(
             screen("editInvoice/{id}?quote={quote}&booking={booking}&client={client}") {
                 latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"])
             }
+
+            screen("invoicePaper/{id}") { latest.InvoicePaperScreen(it.id) }
+            screen(Routes.BRANDING) { latest.BrandingScreen() }
+            screen(Routes.CONTRACTS) { latest.ContractsScreen() }
+            screen("contract/{id}") { latest.ContractScreen(it.id) }
+            screen("editContract/{id}?booking={booking}&client={client}") { latest.EditContractScreen(it.id, it["booking"], it["client"]) }
+            screen("signContract/{id}") { latest.SignContractScreen(it.id) }
+            screen("contractPaper/{id}") { latest.ContractPaperScreen(it.id) }
+            screen("wording/{id}") { args -> latest.WordingScreen(ContractKind.entries[args.id.toInt()]) }
 
             screen(Routes.MUSIC) { latest.MusicScreen() }
             screen("editSong/{id}") { latest.EditSongScreen(it.id) }

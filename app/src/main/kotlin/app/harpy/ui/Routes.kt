@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import app.harpy.HarpyViewModel
+import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -39,6 +40,16 @@ object Routes {
     fun invoice(id: Long) = "invoice/$id"
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
+
+    fun invoicePaper(id: Long) = "invoicePaper/$id"
+
+    const val BRANDING = "branding"
+    const val CONTRACTS = "contracts"
+    fun contract(id: Long) = "contract/$id"
+    fun editContract(id: Long = 0, bookingId: Long? = null, clientId: Long? = null) = "editContract/$id" + query("booking" to bookingId, "client" to clientId)
+    fun signContract(id: Long) = "signContract/$id"
+    fun contractPaper(id: Long) = "contractPaper/$id"
+    fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     fun editSong(id: Long = 0) = "editSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"

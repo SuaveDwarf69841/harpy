@@ -14,12 +14,15 @@ import app.harpy.data.InvoiceLine
 import app.harpy.data.ServicePackage
 import app.harpy.data.Settings
 import app.harpy.domain.AmountDue
+import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asKm
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
+import app.harpy.domain.toDate
 import kotlinx.serialization.Serializable
+import java.time.YearMonth
 
 /*
  * The thinking behind quotes and invoices, with no screens in it. Totals, GST and payment status
@@ -288,4 +291,24 @@ fun HarpyData.reminderMessage(summary: InvoiceSummary, today: Long): String {
         "If you've already paid, please ignore this message.",
         "Thank you,\n${settings.businessName}".trim(),
     ).filter { it.isNotBlank() }.joinToString("\n\n")
+}
+
+/** What came in during one month, less refunds. */
+data class MonthReceived(val month: YearMonth, val cents: Long)
+
+/** All twelve months of [year], July first, including those still to come. */
+fun HarpyData.receivedByMonth(year: FinancialYear): List<MonthReceived> {
+    val byMonth = payments.filter { it.date in year }.groupBy { YearMonth.from(it.date.toDate()) }
+    val july = YearMonth.from(year.firstDay.toDate())
+    return (0L..11).map { july.plusMonths(it) }.map { month -> MonthReceived(month, byMonth[month].orEmpty().sumOf { it.amountCents }) }
+}
+
+/** Finds documents by client, number, occasion or amount. */
+fun HarpyData.matches(summary: InvoiceSummary, search: String): Boolean {
+    val invoice = summary.invoice
+    val text = listOf(
+        client(invoice.clientId)?.name, invoice.number, booking(invoice.bookingId)?.let { "${titleOf(it)} ${it.venue}" },
+        summary.totalCents.asMoney(), summary.totalCents.asMoney().replace(",", ""), summary.state.label,
+    ).joinToString(" ")
+    return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }
 }

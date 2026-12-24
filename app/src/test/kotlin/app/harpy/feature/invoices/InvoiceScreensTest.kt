@@ -3,6 +3,7 @@ package app.harpy.feature.invoices
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,11 +16,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.IdlingPolicies
 import app.harpy.SampleData
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.Payment
 import app.harpy.data.Settings
+import app.harpy.domain.FinancialYear
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
 import app.harpy.ui.screenshot
@@ -29,6 +34,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
@@ -46,6 +52,7 @@ class InvoiceScreensTest {
     @Test fun moneyShowsWhoOwesWhat() {
         compose.openHarpy(Routes.MONEY)
         compose.onNodeWithText("$1,373.00").assertIsDisplayed() // 893 left of INV-0001 and 480 of INV-0002
+        compose.onNodeWithText("$480.00 is overdue").assertIsDisplayed()
         compose.onNodeWithText("6 days late").assertIsDisplayed()
         compose.screenshot("money")
     }
@@ -53,8 +60,32 @@ class InvoiceScreensTest {
     @Test fun moneyDark() {
         compose.openHarpy(Routes.MONEY, dark = true)
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Drafts"))
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { swipeUp() } // Out from under the New button.
         compose.onNodeWithText("Drafts").performClick()
         compose.screenshot("money-dark")
+    }
+
+    @Test fun moneyChartShowsTheMonthYouTouch() {
+        val year = FinancialYear.of(LocalDate.now().toEpochDay())
+        val september = LocalDate.of(year.endYear - 1, 9, 10).toEpochDay()
+        compose.openHarpy(Routes.MONEY, sample.copy(payments = sample.payments + Payment(9, 3, september, 123_450)))
+        compose.onNodeWithContentDescription("September", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("$1,234.50").assertIsDisplayed()
+        compose.screenshot("money-chart")
+    }
+
+    @Test fun manyDocumentsCanBeSearched() {
+        val copies = (10L..30).map { sample.invoices[4].copy(id = it, number = "Q-00$it", issueDate = sample.invoices[4].issueDate - it * 3) }
+        compose.openHarpy(Routes.MONEY, sample.copy(invoices = sample.invoices + copies), dark = true)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Search names, numbers, amounts"))
+        compose.screenshot("money-many-dark")
+        compose.onNodeWithText("Search names, numbers, amounts").performTextInput("q-0017")
+        compose.screenshot("money-search")
+        compose.onNodeWithText("Q-0017", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Q-0018", substring = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("zzz")
+        compose.onNodeWithText("Nothing matches “zzz”.").assertIsDisplayed()
     }
 
     @Test fun moneyEmpty() {
@@ -144,6 +175,15 @@ class InvoiceScreensTest {
         popup("travel")
         compose.onNodeWithText("Add").performClick()
         compose.onNodeWithText("Travel, 40.5 km").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun newPackageStartsFromAnIdea() {
+        compose.openHarpy(Routes.PACKAGES)
+        compose.onNodeWithContentDescription("Add package").performClick()
+        popup("price-list-new")
+        compose.onAllNodesWithText("Ceremony").assertCountEquals(1) // Only the one already on the list.
+        compose.onNodeWithText("Funeral service").performClick()
+        compose.onAllNodesWithText("Reception").assertCountEquals(0)
     }
 
     @Test fun priceList() {

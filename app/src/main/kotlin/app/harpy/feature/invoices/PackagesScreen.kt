@@ -19,12 +19,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.harpy.data.ServicePackage
 import app.harpy.domain.asMoney
+import app.harpy.feature.expenses.Suggestions
 import app.harpy.ui.EmptyState
 import app.harpy.ui.Field
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
+import app.harpy.ui.ROW_GAP
 import app.harpy.ui.Screen
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDraft
@@ -43,7 +45,7 @@ fun HarpyScope.PackagesScreen() {
             }
         },
     ) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
             if (data.packages.isEmpty()) {
                 item {
                     EmptyState(
@@ -62,6 +64,8 @@ fun HarpyScope.PackagesScreen() {
         PackageDialog(data.packages.firstOrNull { it.id == id } ?: ServicePackage()) { editing = null }
     }
 }
+
+private val IDEAS = listOf("Ceremony", "Ceremony and drinks", "Reception", "Funeral service", "45 minute lesson")
 
 @Composable
 private fun HarpyScope.PackageDialog(original: ServicePackage, onClose: () -> Unit) {
@@ -83,6 +87,9 @@ private fun HarpyScope.PackageDialog(original: ServicePackage, onClose: () -> Un
         onDelete = if (original.id == 0L) null else ({ write { invoices().delete(original) }; onClose() }),
     ) {
         Field("Name", draft.name, { draft = draft.copy(name = it) }, error = if (tried) nameError else "")
+        if (original.id == 0L && draft.name.isBlank()) {
+            Suggestions(IDEAS.filter { idea -> data.packages.none { it.name.equals(idea, ignoreCase = true) } }, { it }) { draft = draft.copy(name = it) }
+        }
         Field("What's included", draft.description, { draft = draft.copy(description = it) }, lines = 2)
         MoneyField(
             "Price", draft.priceCents, { draft = draft.copy(priceCents = it) },

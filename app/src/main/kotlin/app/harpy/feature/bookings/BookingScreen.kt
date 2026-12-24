@@ -25,6 +25,7 @@ import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
+import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.phonecalendar.PhoneEventRow
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
@@ -105,6 +106,7 @@ fun HarpyScope.BookingScreen(id: Long) {
             val invoices = data.invoicesFor(id)
             invoices.forEach { InvoiceRow(it) }
             if (invoices.isEmpty()) Text("No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BookingContractRow(booking)
             Trip(booking)
         }
     }

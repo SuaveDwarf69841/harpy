@@ -3,27 +3,23 @@ package app.harpy.feature.invoices
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,26 +32,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
 import app.harpy.data.Payment
-import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.summarise
-import app.harpy.domain.unpaidInvoices
-import app.harpy.platform.newShareFile
-import app.harpy.platform.shareFile
+import app.harpy.feature.contracts.contractFor
+import app.harpy.feature.paper.PaperScreen
+import app.harpy.feature.paper.sendPaper
 import app.harpy.platform.shareText
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
-import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
@@ -63,123 +58,20 @@ import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
+import app.harpy.ui.QuickAction
+import app.harpy.ui.QuickActions
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
-import app.harpy.ui.listPadding
 import app.harpy.ui.strings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private enum class Show(val label: String) { ALL("All"), INVOICES("Invoices"), QUOTES("Quotes"), DRAFTS("Drafts") }
-
-@Composable
-private fun InvoiceState.color(): Color = when (this) {
-    InvoiceState.OVERDUE -> MaterialTheme.colorScheme.error
-    InvoiceState.UNPAID, InvoiceState.PART_PAID, InvoiceState.EXPIRED -> MaterialTheme.strings.warning
-    InvoiceState.PAID, InvoiceState.ACCEPTED -> MaterialTheme.strings.good
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-/** Who owes what, then all quotes and invoices. Links to expenses, trips and the price list. */
-@Composable
-fun HarpyScope.MoneyScreen() {
-    var show by rememberSaveable { mutableStateOf(Show.ALL) }
-    val summaries = remember(data, today) { data.invoices.map { data.summarise(it, today) } }
-    val unpaid = remember(data, today) { data.unpaidInvoices(today) }
-    val listed = summaries.filter {
-        when (show) {
-            Show.ALL -> true
-            Show.INVOICES -> it.invoice.kind == DocumentKind.INVOICE
-            Show.QUOTES -> it.invoice.kind == DocumentKind.QUOTE
-            Show.DRAFTS -> it.invoice.status == DocumentStatus.DRAFT
-        }
-    }
-
-    Screen("Money", floatingAction = { NewButton() }) { padding ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                val year = FinancialYear.of(today)
-                val overdue = unpaid.filter { it.state == InvoiceState.OVERDUE }.sumOf { it.nextDue!!.cents }
-                Panel {
-                    FactRow("Still owed to you", unpaid.sumOf { it.owingCents }.asMoney(), strong = true)
-                    if (overdue > 0) FactRow("Overdue now", overdue.asMoney(), valueColor = MaterialTheme.colorScheme.error)
-                    FactRow("Received in ${year.label}", data.payments.filter { it.date in year }.sumOf { it.amountCents }.asMoney())
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Link("Expenses", Modifier.weight(1f)) { go(Routes.EXPENSES) }
-                    Link("Trips", Modifier.weight(1f)) { go(Routes.TRIPS) }
-                    Link("Price list", Modifier.weight(1f)) { go(Routes.PACKAGES) }
-                }
-            }
-            if (data.invoices.isEmpty()) {
-                item {
-                    EmptyState("No quotes or invoices yet", "Make a quote for a new client, or go straight to an invoice.", "New invoice") { go(Routes.editInvoice()) }
-                }
-                return@LazyColumn
-            }
-            item { SectionTitle("Who owes you") }
-            if (unpaid.isEmpty()) item { Text("Everyone has paid.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(unpaid, key = { "due${it.invoice.id}" }) { UnpaidRow(it) }
-
-            item { SectionTitle("Quotes and invoices") }
-            item { ChoiceChips(show, Show.entries, { it.label }, { show = it }) }
-            if (listed.isEmpty()) item { Text("None to show.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(listed, key = { it.invoice.id }) { summary ->
-                val invoice = summary.invoice
-                ListRow(
-                    data.client(invoice.clientId)?.name.orEmpty(), detail = "${invoice.number}, ${invoice.issueDate.asShortDate(today)}",
-                    trailing = summary.totalCents.asMoney(), trailingDetail = summary.state.label, trailingDetailColor = summary.state.color(),
-                    onClick = { go(Routes.invoice(invoice.id)) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Link(label: String, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) { Text(label, maxLines = 1) }
-}
-
-@Composable
-private fun HarpyScope.NewButton() {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        ExtendedFloatingActionButton(text = { Text("New") }, icon = { Icon(Icons.Filled.Add, "New") }, onClick = { open = true })
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            DropdownMenuItem({ Text("Invoice", style = MaterialTheme.typography.bodyLarge) }, onClick = { open = false; go(Routes.editInvoice()) })
-            DropdownMenuItem({ Text("Quote", style = MaterialTheme.typography.bodyLarge) }, onClick = { open = false; go(Routes.editInvoice(quote = true)) })
-        }
-    }
-}
-
-@Composable
-private fun HarpyScope.UnpaidRow(summary: InvoiceSummary) {
-    val due = summary.nextDue ?: return
-    val number = summary.invoice.number
-    val detail = when {
-        due.isDeposit -> "Deposit for $number, then ${(summary.owingCents - due.cents).asMoney()} by ${summary.invoice.dueDate.asShortDate(today)}"
-        summary.paidCents > 0 -> "Balance of $number"
-        else -> number
-    }
-    ListRow(
-        data.client(summary.invoice.clientId)?.name.orEmpty(), detail = detail,
-        trailing = due.cents.asMoney(), trailingDetail = due.whenText(today), trailingDetailColor = summary.state.color(),
-        string = summary.state.color(), onClick = { go(Routes.invoice(summary.invoice.id)) },
-    )
-}
 
 /** What is open over the invoice screen. */
 private enum class Asking { NOTHING, SENT, ACCEPT, VOID, DELETE }
 
 /** One quote or invoice: lines, payments, share as PDF, turn a quote into an invoice. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HarpyScope.InvoiceScreen(id: Long) {
     val invoice = data.invoice(id) ?: return
@@ -197,17 +89,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     fun setStatus(status: DocumentStatus) = write { invoices().update(invoice.copy(status = status)) }
 
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    fun sharePdf() {
-        val paper = data.paperFor(invoice)
-        val email = data.client(invoice.clientId)?.email.orEmpty()
-        scope.launch {
-            val file = withContext(Dispatchers.IO) { context.newShareFile(paper.fileName()).also { context.writePdf(paper, it) } }
-            context.shareFile(file, "application/pdf", paper.subject(), email)
-            // Android doesn't say whether it was really sent, so ask.
-            if (isDraft) asking = Asking.SENT
-        }
-    }
+    val sharePdf = invoiceSender(invoice) { asking = Asking.SENT }
 
     Screen(
         invoice.number, ::back,
@@ -217,12 +99,14 @@ fun HarpyScope.InvoiceScreen(id: Long) {
             }
             MoreMenu(
                 listOfNotNull(
-                    if (isDraft) "Mark as sent" to { setStatus(DocumentStatus.SENT) } else null,
                     if (invoice.status == DocumentStatus.SENT && data.paymentsOf(id).isEmpty()) "Mark as not sent" to { setStatus(DocumentStatus.DRAFT) } else null,
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
                     "Make a copy" to {
                         val copy = data.repeatOf(invoice, today)
                         write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines) }
+                    },
+                    data.booking(invoice.bookingId)?.takeIf { data.contractFor(it.id) == null && invoice.status != DocumentStatus.VOID }?.let {
+                        "Write a contract" to { go(Routes.editContract(bookingId = it.id, clientId = invoice.clientId)) }
                     },
                     if (summary.paidCents > 0) "Record a refund" to { refunding = true; payment = 0 } else null,
                     if (!isQuote && invoice.status == DocumentStatus.SENT) "Void invoice" to { asking = Asking.VOID } else null,
@@ -233,7 +117,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
         },
         bottomBar = {
             when {
-                isDraft -> SaveBar("Send as PDF") { sharePdf() }
+                isDraft -> SaveBar("Send as PDF", sharePdf)
                 isQuote && invoice.status == DocumentStatus.SENT -> SaveBar("Accepted: make the invoice") { asking = Asking.ACCEPT }
                 isQuote && invoice.status == DocumentStatus.ACCEPTED && made == null -> SaveBar("Make the invoice") { asking = Asking.ACCEPT }
                 summary.nextDue != null -> SaveBar("Record a payment") { refunding = false; payment = 0 }
@@ -250,21 +134,21 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     string = MaterialTheme.strings.warning, onClick = { go(Routes.SETTINGS) },
                 )
             }
-            if (!isDraft) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { sharePdf() }, Modifier.heightIn(min = 48.dp)) { Text("Send PDF") }
-                    if (summary.nextDue != null) {
-                        OutlinedButton(
-                            onClick = { context.shareText(data.reminderMessage(summary, today), "Payment reminder for ${invoice.number}") },
-                            Modifier.heightIn(min = 48.dp),
-                        ) { Text("Send a reminder") }
-                    }
-                    if (isQuote && invoice.status == DocumentStatus.SENT) {
-                        OutlinedButton(onClick = { setStatus(DocumentStatus.DECLINED) }, Modifier.heightIn(min = 48.dp)) { Text("Declined") }
-                    }
-                }
-            }
+            QuickActions(
+                listOfNotNull(
+                    QuickAction("Preview", Icons.Outlined.Visibility) { go(Routes.invoicePaper(id)) },
+                    if (isDraft) QuickAction("Mark as sent", Icons.Outlined.Check) { setStatus(DocumentStatus.SENT) }
+                    else QuickAction(if (summary.state == InvoiceState.PAID) "Send receipt" else "Send", Icons.AutoMirrored.Outlined.Send, sharePdf),
+                    if (summary.nextDue == null) null else QuickAction("Remind", Icons.Outlined.Notifications) {
+                        context.shareText(data.reminderMessage(summary, today), "Payment reminder for ${invoice.number}")
+                    },
+                    if (isQuote && invoice.status == DocumentStatus.SENT) QuickAction("Declined", Icons.Outlined.Close) { setStatus(DocumentStatus.DECLINED) } else null,
+                ),
+            )
 
+            data.client(invoice.clientId)?.let { client ->
+                ListRow(client.name, detail = listOf(client.phone, client.email).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
+            }
             made?.let { ListRow("Invoice ${it.number}", detail = "Made from this quote", onClick = { go(Routes.invoice(it.id)) }) }
             data.invoice(invoice.quoteId)?.let { ListRow("Quote ${it.number}", detail = "This invoice was made from it", onClick = { go(Routes.invoice(it.id)) }) }
             data.booking(invoice.bookingId)?.let {
@@ -297,11 +181,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     val close = { asking = Asking.NOTHING }
     when (asking) {
         Asking.NOTHING -> {}
-        Asking.SENT -> ConfirmDialog(
-            "Did you send it?",
-            if (isQuote) "Harpy will track this quote until it's accepted or it ends." else "Harpy will track this invoice until it's paid.",
-            "Yes, it's sent", { close(); setStatus(DocumentStatus.SENT) }, close, "Not yet",
-        )
+        Asking.SENT -> SentDialog(invoice, close)
         Asking.ACCEPT -> ConfirmDialog(
             "Make an invoice from this quote?",
             "The quote will be marked as accepted" + (if (data.booking(invoice.bookingId) != null) " and its booking as confirmed" else "") +
@@ -321,8 +201,37 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     }
 }
 
+/** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
 @Composable
-private fun MoreMenu(actions: List<Pair<String, () -> Unit>>) {
+private fun HarpyScope.invoiceSender(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    return {
+        scope.launch {
+            context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.client(invoice.clientId)?.email.orEmpty(), data.coverMessage(invoice, today))
+            if (invoice.status == DocumentStatus.DRAFT) onDraftShared()
+        }
+    }
+}
+
+@Composable
+private fun HarpyScope.SentDialog(invoice: Invoice, onClose: () -> Unit) = ConfirmDialog(
+    "Did you send it?",
+    if (invoice.kind == DocumentKind.QUOTE) "Harpy will track this quote until it's accepted or it ends." else "Harpy will track this invoice until it's paid.",
+    "Yes, it's sent", { onClose(); write { invoices().update(invoice.copy(status = DocumentStatus.SENT)) } }, onClose, "Not yet",
+)
+
+/** The quote or invoice as the client will see it. */
+@Composable
+fun HarpyScope.InvoicePaperScreen(id: Long) {
+    val invoice = data.invoice(id) ?: return
+    var asking by rememberSaveable { mutableStateOf(false) }
+    PaperScreen(invoice.number, remember(data, invoice) { data.paperFor(invoice) }, "Send as PDF", invoiceSender(invoice) { asking = true })
+    if (asking) SentDialog(invoice) { asking = false }
+}
+
+@Composable
+fun MoreMenu(actions: List<Pair<String, () -> Unit>>) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, "More") }
@@ -334,7 +243,7 @@ private fun MoreMenu(actions: List<Pair<String, () -> Unit>>) {
     }
 }
 
-/** Who it is for, where it is up to, and what happens next. */
+/** How much it is, where it is up to, and what happens next. */
 @Composable
 private fun HarpyScope.Heading(summary: InvoiceSummary) {
     val invoice = summary.invoice
@@ -350,9 +259,16 @@ private fun HarpyScope.Heading(summary: InvoiceSummary) {
             else -> ""
         }
         if (next.isNotBlank()) Text(next, style = MaterialTheme.typography.bodyLarge)
-    }
-    data.client(invoice.clientId)?.let { client ->
-        ListRow(client.name, detail = listOf(client.phone, client.email).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
+        if (summary.paidCents > 0 && summary.owingCents > 0 && invoice.status == DocumentStatus.SENT) {
+            LinearProgressIndicator(
+                { summary.paidCents / summary.totalCents.toFloat() }, Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp).height(8.dp).clearAndSetSemantics {},
+                color = MaterialTheme.strings.good, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, drawStopIndicator = {},
+            )
+            Text(
+                "${summary.paidCents.asMoney()} of ${summary.totalCents.asMoney()} paid",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

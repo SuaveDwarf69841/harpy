@@ -57,6 +57,8 @@ fun HarpyScope.SettingsScreen() {
             Field("Email", draft.email, { draft = draft.copy(email = it) }, keyboard = KeyboardType.Email)
             Field("Address", draft.address, { draft = draft.copy(address = it) }, lines = 2, capitals = KeyboardCapitalization.Words)
 
+            ListRow("Look of your paperwork", detail = "Logo, colour and layout for quotes, invoices and contracts", onClick = { go(Routes.BRANDING) })
+
             SectionTitle("Getting paid")
             Field("Payment details", draft.paymentDetails, { draft = draft.copy(paymentDetails = it) }, lines = 3, help = "Account name, BSB and account number")
             IntField("Payment due after", draft.paymentTermDays, { draft = draft.copy(paymentTermDays = it) }, range = 0..365, suffix = "days")

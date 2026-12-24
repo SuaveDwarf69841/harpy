@@ -86,4 +86,7 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.expenses.forEach { expenses().save(it) }
     data.trips.forEach { expenses().save(it) }
     data.equipment.forEach { expenses().save(it) }
+    contracts().save(data.branding)
+    data.contracts.forEach { contracts().save(it) }
+    data.contractWordings.forEach { contracts().save(it) }
 }

@@ -32,6 +32,7 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -260,6 +261,27 @@ class BackupScreensTest {
         waitFor("This phone has things the backup doesn't")
         compose.onNodeWithText("Quotes and invoices").performScrollTo()
         compose.screenshot("restore-large-text")
+    }
+
+    @Test fun aNewPhoneCanStartFromABackup() {
+        fill()
+        backUp()
+        runBlocking(Dispatchers.IO) { app.db.clearAllTables() }
+        File(app.filesDir, "receipts").deleteRecursively()
+        open(Routes.WELCOME)
+        waitFor("Welcome to Harpy")
+        press("Restore from a backup")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("Welcome to Harpy")
+        press("Restore from a backup")
+        press("Choose backup file")
+        pick(uri)
+        waitFor("There are no records on this phone yet")
+        press("Restore this backup")
+        waitFor("Your records are back")
+        press("Go to Home")
+        compose.onNodeWithText("Needs attention").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Welcome to Harpy").assertDoesNotExist()
     }
 
     @Test fun homeAsksForABackup() {

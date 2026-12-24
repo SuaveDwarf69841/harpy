@@ -46,6 +46,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.LightStatusBarIcons
 import app.harpy.ui.SaveBar
+import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SwitchRow
@@ -96,7 +97,7 @@ fun HarpyScope.WelcomeScreen() {
 
     BackHandler { if (step > 0) step-- else finish() }
     when (step) {
-        0 -> Greeting(onStart = { step = 1 }, onSkip = ::finish)
+        0 -> Greeting(onStart = { step = 1 }, onRestore = { go(Routes.RESTORE) }, onSkip = ::finish)
         1 -> Page(step, "Your business", "Printed at the top of your quotes and invoices.", { step-- }, { step++ }, ::finish) {
             Field("Business or trading name", draft.businessName, { draft = draft.copy(businessName = it) }, capitals = KeyboardCapitalization.Words)
             Field(
@@ -127,7 +128,7 @@ fun HarpyScope.WelcomeScreen() {
 }
 
 @Composable
-private fun Greeting(onStart: () -> Unit, onSkip: () -> Unit) {
+private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> Unit) {
     val strings = MaterialTheme.strings
     LightStatusBarIcons()
     Box(Modifier.fillMaxSize().background(strings.hero).safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -148,7 +149,11 @@ private fun Greeting(onStart: () -> Unit, onSkip: () -> Unit) {
                 onStart, Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = strings.onHero, contentColor = strings.hero),
             ) { Text("Set up in three steps") }
-            TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = strings.onHero)) { Text("Skip for now") }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val quiet = ButtonDefaults.textButtonColors(contentColor = strings.onHero)
+                TextButton(onRestore, Modifier.heightIn(min = 48.dp), colors = quiet) { Text("Restore from a backup") }
+                TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = quiet) { Text("Skip for now") }
+            }
         }
     }
 }

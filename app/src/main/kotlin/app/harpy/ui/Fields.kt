@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -145,7 +146,7 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
         TextField(
             colors = fieldColors(),
             value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
-            singleLine = true, isError = error.isNotBlank(), supportingText = if (error.isBlank()) null else ({ Text(error) }),
+            singleLine = LocalDensity.current.fontScale <= LARGE_TEXT, isError = error.isNotBlank(), supportingText = if (error.isBlank()) null else ({ Text(error) }),
             trailingIcon = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
         Box(Modifier.matchParentSize().clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = onClick))

@@ -198,11 +198,16 @@ fun SaveBar(label: String = "Save", onSave: () -> Unit) {
     }
 }
 
+/** A heading, with an [action] such as a text button beside it, or under it when the text is large. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        action()
+    val heading: @Composable (Modifier) -> Unit = {
+        Text(text, it.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    }
+    if (LocalDensity.current.fontScale > LARGE_TEXT) {
+        Column(modifier.fillMaxWidth().padding(top = 16.dp)) { heading(Modifier); action() }
+    } else {
+        Row(modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) { heading(Modifier.weight(1f)); action() }
     }
 }
 

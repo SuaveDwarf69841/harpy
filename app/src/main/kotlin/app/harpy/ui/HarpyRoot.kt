@@ -1,30 +1,31 @@
 package app.harpy.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Density
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -66,14 +67,12 @@ import app.harpy.feature.tax.TaxScreen
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
 const val BOTTOM_BAR = "bottomBar"
 
-private class Tab(val route: String, val label: String, val icon: ImageVector)
-
 private val TABS = listOf(
-    Tab(Routes.HOME, "Home", Icons.Outlined.Home),
-    Tab(Routes.CALENDAR, "Calendar", Icons.Outlined.CalendarMonth),
-    Tab(Routes.MONEY, "Money", Icons.Outlined.Payments),
-    Tab(Routes.MUSIC, "Music", Icons.Outlined.MusicNote),
-    Tab(Routes.TAX, "Tax", Icons.Outlined.AccountBalance),
+    Tab(Routes.HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
+    Tab(Routes.CALENDAR, "Calendar", Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
+    Tab(Routes.MONEY, "Money", Icons.Outlined.Payments, Icons.Filled.Payments),
+    Tab(Routes.MUSIC, "Music", Icons.Outlined.MusicNote, Icons.Filled.MusicNote),
+    Tab(Routes.TAX, "Tax", Icons.Outlined.AccountBalance, Icons.Filled.AccountBalance),
 )
 
 @Composable
@@ -96,24 +95,12 @@ fun HarpyRoot(
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            if (currentRoute in Routes.TABS) {
-                NavigationBar(Modifier.testTag(BOTTOM_BAR)) {
-                    TABS.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab.route == currentRoute,
-                            onClick = { nav.open(tab.route) },
-                            icon = { Icon(tab.icon, null) },
-                            label = { TabLabel(tab.label) },
-                        )
-                    }
-                }
-            }
-        },
-    ) { padding ->
-        NavHost(nav, Routes.HOME, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+    TabFrame(TABS, currentRoute, nav::open) { padding ->
+        NavHost(
+            nav, Routes.HOME, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            enterTransition = { arrive(initialState, targetState, forward = true) }, exitTransition = { fadeOut(tween(90)) },
+            popEnterTransition = { arrive(initialState, targetState, forward = false) }, popExitTransition = { fadeOut(tween(90)) },
+        ) {
             screen(Routes.HOME) { latest.HomeScreen() }
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
             screen(Routes.BACKUP) { latest.BackupScreen() }
@@ -153,13 +140,11 @@ fun HarpyRoot(
     }
 }
 
-/** Grows with the phone's text size only as far as five labels still fit side by side. */
-@Composable
-private fun TabLabel(text: String) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.15f))) {
-        Text(text, maxLines = 1, softWrap = false)
-    }
+/** Changing tab fades; going into something slides in a little from the side, and back again. */
+private fun arrive(from: NavBackStackEntry, to: NavBackStackEntry, forward: Boolean): EnterTransition {
+    val fade = fadeIn(tween(200, delayMillis = 60))
+    if (from.destination.route in Routes.TABS && to.destination.route in Routes.TABS) return fade
+    return fade + slideInHorizontally(tween(260, easing = LinearOutSlowInEasing)) { if (forward) it / 12 else -it / 12 }
 }
 
 /** What a route carries. Nearly always numbers; anything missing is null. */

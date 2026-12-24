@@ -34,6 +34,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.harpy.HarpyViewModel
+import app.harpy.data.EquipmentKind
+import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
@@ -41,8 +43,10 @@ import app.harpy.feature.bookings.EditBookingScreen
 import app.harpy.feature.clients.ClientScreen
 import app.harpy.feature.clients.ClientsScreen
 import app.harpy.feature.clients.EditClientScreen
+import app.harpy.feature.expenses.EditEquipmentScreen
 import app.harpy.feature.expenses.EditExpenseScreen
 import app.harpy.feature.expenses.EditTripScreen
+import app.harpy.feature.expenses.EquipmentScreen
 import app.harpy.feature.expenses.ExpensesScreen
 import app.harpy.feature.expenses.TripsScreen
 import app.harpy.feature.home.HomeScreen
@@ -132,9 +136,13 @@ fun HarpyRoot(
             screen("packing/{id}") { latest.PackingScreen(it.id) }
 
             screen(Routes.EXPENSES) { latest.ExpensesScreen() }
-            screen("editExpense/{id}") { latest.EditExpenseScreen(it.id) }
+            screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}") {
+                latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"])
+            }
             screen(Routes.TRIPS) { latest.TripsScreen() }
             screen("editTrip/{id}?booking={booking}") { latest.EditTripScreen(it.id, it["booking"]) }
+            screen(Routes.EQUIPMENT) { latest.EquipmentScreen() }
+            screen("editEquipment/{id}?kind={kind}") { latest.EditEquipmentScreen(it.id, it["kind"]?.let { i -> EquipmentKind.entries[i.toInt()] }) }
 
             screen(Routes.TAX) { latest.TaxScreen() }
         }
@@ -150,10 +158,11 @@ private fun TabLabel(text: String) {
     }
 }
 
-/** Numbers taken from a route. A missing one is null. */
-private class Args(private val values: Map<String, Long?>) {
-    val id: Long get() = values.getValue("id")!!
-    operator fun get(name: String): Long? = values[name]
+/** What a route carries. Nearly always numbers; anything missing is null. */
+private class Args(private val values: Map<String, String?>) {
+    val id: Long get() = get("id")!!
+    operator fun get(name: String): Long? = values[name]?.toLongOrNull()
+    fun text(name: String): String? = values[name]
 }
 
 private fun NavGraphBuilder.screen(route: String, content: @Composable (Args) -> Unit) {
@@ -166,5 +175,5 @@ private fun NavGraphBuilder.screen(route: String, content: @Composable (Args) ->
                 if (name != "id") nullable = true
             }
         },
-    ) { entry -> content(Args(names.associateWith { entry.arguments?.getString(it)?.toLongOrNull() })) }
+    ) { entry -> content(Args(names.associateWith { entry.arguments?.getString(it) })) }
 }

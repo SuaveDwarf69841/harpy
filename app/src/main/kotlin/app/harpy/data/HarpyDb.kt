@@ -17,9 +17,9 @@ import kotlinx.coroutines.flow.map
     entities = [
         Client::class, Booking::class, PackingItem::class, Song::class, SetListItem::class,
         ServicePackage::class, Invoice::class, InvoiceLine::class, Payment::class,
-        Expense::class, Trip::class, KmRate::class, Settings::class,
+        Expense::class, Trip::class, Equipment::class, KmRate::class, Settings::class,
     ],
-    version = 1,
+    version = 2,
 )
 abstract class HarpyDb : RoomDatabase() {
     abstract fun clients(): ClientDao
@@ -45,6 +45,7 @@ abstract class HarpyDb : RoomDatabase() {
             payments = invoices().payments(),
             expenses = expenses().expenses(),
             trips = expenses().trips(),
+            equipment = expenses().equipment(),
             kmRates = tax().kmRates(),
             settings = settings().get() ?: Settings(),
         )
@@ -57,13 +58,14 @@ abstract class HarpyDb : RoomDatabase() {
 
         private val TABLES = arrayOf(
             "clients", "bookings", "packing_items", "songs", "set_list_items", "packages", "invoices",
-            "invoice_lines", "payments", "expenses", "trips", "km_rates", "settings",
+            "invoice_lines", "payments", "expenses", "trips", "equipment", "km_rates", "settings",
         )
 
         fun open(context: Context): HarpyDb =
             Room.databaseBuilder(context, HarpyDb::class.java, FILE)
                 // Keeps the database in a single file, which makes a future backup a simple copy.
                 .setJournalMode(JournalMode.TRUNCATE)
+                .addMigrations(*MIGRATIONS)
                 .build()
     }
 }

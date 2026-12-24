@@ -63,6 +63,8 @@ data class Booking(
     /** Stairs, lifts, parking, shade for the harp. */
     val accessNotes: String = "",
     val notes: String = "",
+    /** There is no car trip to log, such as when someone else drove. Stops the trip log asking. */
+    val tripSkipped: Boolean = false,
 )
 
 @Serializable
@@ -210,7 +212,7 @@ enum class ExpenseCategory(val label: String) {
     TRAINING("Training"),
     ADMIN("Fees and software"),
 
-    /** Reported apart from the other categories, because it may have to be depreciated. */
+    /** Never stored with an expense: the form saves these purchases as [Equipment] instead. */
     EQUIPMENT("Harps and equipment"),
     OTHER("Other"),
 }
@@ -228,6 +230,45 @@ data class Expense(
     val businessPercent: Int = 100,
     /** File name inside Receipts.dir, or null. */
     val receiptFile: String? = null,
+    val notes: String = "",
+)
+
+enum class EquipmentKind(val label: String) {
+    HARP("Harp"), SOUND("Amp or microphone"), COMPUTER("Computer or tablet"), ACCESSORY("Stool, stand or trolley"), OTHER("Other")
+}
+
+/**
+ * Something the business owns and keeps using, and the only record of buying it. The price, GST and
+ * business share mean what they do on [Expense]. Care entries for a harp point here too, so a harp
+ * may have no price or date.
+ */
+@Serializable
+@Entity(tableName = "equipment")
+data class Equipment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: EquipmentKind = EquipmentKind.HARP,
+    val name: String = "",
+    val serial: String = "",
+    val supplier: String = "",
+    /** Null when it isn't known. */
+    val boughtDate: Long? = null,
+    val amountCents: Long = 0,
+    val gstCents: Long = 0,
+    val businessPercent: Int = 100,
+    /** File name inside Receipts.dir, or null. */
+    val receiptFile: String? = null,
+    /** First day used for the business, when that is later than [boughtDate]. */
+    val businessFrom: Long? = null,
+    /** The business part still to be claimed on 30 June [lastValueYear], if an accountant was already depreciating it. */
+    val lastValueCents: Long? = null,
+    val lastValueYear: Int? = null,
+    /** Effective life. Only needed by a business that doesn't use the small business depreciation rules. */
+    val lifeYears: Int? = null,
+    /** The day it was sold, lost or scrapped. Null while it is still owned. */
+    val soldDate: Long? = null,
+    val soldCents: Long = 0,
+    /** GST inside [soldCents], owed to the ATO. */
+    val soldGstCents: Long = 0,
     val notes: String = "",
 )
 

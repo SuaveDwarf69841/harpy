@@ -171,6 +171,11 @@ abstract class ExpenseDao {
     @Upsert abstract suspend fun save(trip: Trip)
     @Upsert abstract suspend fun saveTrips(trips: List<Trip>)
     @Delete abstract suspend fun delete(trip: Trip)
+
+    @Query("SELECT * FROM equipment ORDER BY name COLLATE NOCASE, id") abstract suspend fun equipment(): List<Equipment>
+    @Upsert protected abstract suspend fun upsert(equipment: Equipment): Long
+    suspend fun save(equipment: Equipment): Long = upsert(equipment).let { if (equipment.id == 0L) it else equipment.id }
+    @Delete abstract suspend fun delete(equipment: Equipment)
 }
 
 @Dao

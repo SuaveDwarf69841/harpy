@@ -17,6 +17,7 @@ data class HarpyData(
     val payments: List<Payment> = emptyList(),
     val expenses: List<Expense> = emptyList(),
     val trips: List<Trip> = emptyList(),
+    val equipment: List<Equipment> = emptyList(),
     val kmRates: List<KmRate> = emptyList(),
     val settings: Settings = Settings(),
 ) {
@@ -35,6 +36,11 @@ data class HarpyData(
     fun invoicesFor(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId }
     fun packingFor(bookingId: Long): List<PackingItem> = packing.filter { it.bookingId == bookingId }
     fun setListFor(bookingId: Long): List<SetListItem> = setListItems.filter { it.bookingId == bookingId }
+
+    fun equipment(id: Long?): Equipment? = equipment.firstOrNull { it.id == id }
+
+    /** The harps still owned, by name. */
+    fun harps(): List<Equipment> = equipment.filter { it.kind == EquipmentKind.HARP && it.soldDate == null }
 
     /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair". */
     fun titleOf(booking: Booking): String =

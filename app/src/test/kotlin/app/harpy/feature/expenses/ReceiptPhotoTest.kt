@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
+import app.harpy.ShadowPdf
 import app.harpy.data.Expense
 import app.harpy.data.HarpyData
 import app.harpy.platform.Receipts
@@ -25,6 +26,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +45,9 @@ class ReceiptPhotoTest {
     private val folder = Receipts.dir(app)
 
     @Before fun empty() = folder.listFiles()!!.forEach { it.delete() }
+
+    /** Robolectric only runs this by itself in a test that also draws a PDF. */
+    @After fun forget() = ShadowPdf.forgetFileProviderFolders()
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test fun cameraPhotoIsSavedWithTheExpense() {

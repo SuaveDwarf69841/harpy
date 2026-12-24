@@ -17,6 +17,7 @@ header button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid #ffb1a8;outline-offset:2px}
 #phone{position:relative;flex:1;min-height:0;width:100%;overflow:hidden;background:light-dark(#f4f6f8,#10161d)}
 #scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+#scroll>p{margin:40px 16px;text-align:center;color:light-dark(#4b5865,#b6c1cc)}
 .pic{position:relative;overflow:hidden}.pic img{position:absolute;left:0;width:100%;display:block;user-select:none;-webkit-user-drag:none}
 #top,#bar{position:absolute;left:0;right:0;z-index:1}#top{top:0}#bar{bottom:0}
 .spot{position:absolute;border:0;background:none;padding:0;border-radius:12px;-webkit-tap-highlight-color:rgba(44,105,176,.22)}
@@ -31,11 +32,16 @@ dialog button{display:flex;width:100%;min-height:44px;align-items:center;justify
 <button id="back">Back</button><button id="all">Screens</button></header>
 <main id="phone"><div id="scroll"></div><div id="top"></div><div id="bar"></div></main>
 <dialog id="list"><h2>All screens</h2><div id="names"></div></dialog>
-<script src="light.js"></script><script src="dark.js"></script>
 <script>{
 const S=/*SCREENS*/{};
 const W=411,TOP=64,$=i=>document.getElementById(i),phone=$('phone'),scroll=$('scroll');
 const names={home:'Home',calendar:'Calendar',money:'Money',music:'Music',tax:'Tax',settings:'Settings',clients:'Clients',packages:'Packages and prices',expenses:'Expenses',trips:'Trip log',booking:'Booking',editBooking:'Booking form',client:'Client',editClient:'Client form',invoice:'Quote or invoice',editInvoice:'Quote or invoice form',editSong:'Song form',setList:'Set list',packing:'Packing checklist',editExpense:'Expense form',editTrip:'Trip form'};
+// Only the pictures for the theme in use are fetched.
+const asked={};
+function pictures(theme){
+  if(window[theme])return window[theme];
+  if(!asked[theme]){asked[theme]=1;const e=document.createElement('script');e.src=theme+'.js';e.onload=()=>draw();e.onerror=()=>{scroll.firstChild.textContent="The pictures didn't load. Reload the page to try again."};document.head.append(e)}
+}
 const kind=r=>r.split(/[/?]/)[0];
 let trail=['home'];
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
@@ -48,6 +54,7 @@ function slice(host,s,from,to,k,first=from,last=to){
   host.append(d);
 }
 function draw(keep){
+  if(!pictures(dark()?'dark':'light')){scroll.innerHTML='<p>Loading the screens…</p>';return}
   const s=S[trail.at(-1)],k=phone.clientWidth/W,at=keep?scroll.scrollTop:0;
   slice($('top'),s,0,TOP,k);slice($('bar'),s,s.height-s.bar,s.height,k);slice(scroll,s,0,s.height,k,TOP,s.height-s.bar);
   scroll.scrollTop=at;$('back').disabled=trail.length<2;

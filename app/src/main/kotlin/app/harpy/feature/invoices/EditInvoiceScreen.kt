@@ -1,0 +1,294 @@
+package app.harpy.feature.invoices
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.DocumentStatus
+import app.harpy.data.IncomeType
+import app.harpy.domain.asMoney
+import app.harpy.domain.asShortDate
+import app.harpy.domain.gstIn
+import app.harpy.ui.ChoiceChips
+import app.harpy.ui.ChoiceField
+import app.harpy.ui.DateField
+import app.harpy.ui.FactRow
+import app.harpy.ui.Field
+import app.harpy.ui.FormDialog
+import app.harpy.ui.HarpyScope
+import app.harpy.ui.IntField
+import app.harpy.ui.KmField
+import app.harpy.ui.MoneyField
+import app.harpy.ui.Panel
+import app.harpy.ui.Routes
+import app.harpy.ui.SaveBar
+import app.harpy.ui.Screen
+import app.harpy.ui.ScrollBody
+import app.harpy.ui.SectionTitle
+import app.harpy.ui.SwitchRow
+import app.harpy.ui.rememberDiscardGuard
+import app.harpy.ui.rememberDraft
+
+/** [id] 0 is a new document, filled in from the booking when there is one. */
+@Composable
+fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, clientId: Long?) {
+    val stored = data.invoice(id)
+    if (id != 0L && stored == null) return
+
+    val original by rememberDraft { if (stored == null) data.newInvoiceForm(quote, bookingId, clientId, today) else data.invoiceFormFor(stored) }
+    var form by rememberDraft { original }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val problems = form.problems()
+    val shown = if (tried) problems else FormProblems()
+    val noun = if (form.isQuote) "quote" else "invoice"
+
+    fun save() {
+        tried = true
+        if (problems.first != null || saving) return
+        saving = true
+        val invoice = form.savedInvoice()
+        val lines = form.savedLines()
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }) { invoices().save(invoice, lines) }
+    }
+
+    Screen(
+        if (stored == null) "New $noun" else "Edit ${stored.number}",
+        rememberDiscardGuard(form != original && !saving, ::back),
+        bottomBar = {
+            Column {
+                shown.first?.let { Problem(it) }
+                SaveBar(if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save") { save() }
+            }
+        },
+    ) { padding ->
+        ScrollBody(padding) {
+            if (form.invoice.status == DocumentStatus.SENT) {
+                Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
+            }
+            ClientAndBooking(form, shown.client) { form = it }
+
+            SectionTitle("What it's for")
+            form.lines.forEach { line ->
+                key(line.key) {
+                    LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
+                        form = form.copy(lines = form.lines.filterNot { it.key == line.key })
+                    }
+                }
+            }
+            AddLineButtons(form) { form = it }
+            Panel {
+                FactRow("Total", form.totalCents.asMoney(), strong = true)
+                if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
+            }
+            if (data.settings.gstRegistered || form.invoice.includesGst) {
+                SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
+            }
+
+            Dates(form, shown) { form = it }
+
+            Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
+
+            SectionTitle("For your tax records")
+            ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
+        }
+    }
+}
+
+@Composable
+private fun Problem(text: String) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
+}
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun ErrorText(text: String) {
+    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+}
+
+@Composable
+private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChange: (InvoiceForm) -> Unit) {
+    val invoice = form.invoice
+    // Newest client when "Add a new client" was tapped, so the one just added can be picked on return.
+    var newestBefore by rememberSaveable { mutableLongStateOf(-1) }
+    LaunchedEffect(data.clients) {
+        val added = data.clients.maxOfOrNull { it.id } ?: return@LaunchedEffect
+        if (newestBefore >= 0 && added > newestBefore) {
+            newestBefore = -1
+            onChange(form.edit { copy(clientId = added) })
+        }
+    }
+    val addClient = {
+        newestBefore = data.clients.maxOfOrNull { it.id } ?: 0
+        go(Routes.editClient())
+    }
+
+    if (data.clients.isNotEmpty()) {
+        ChoiceField(
+            "Client", invoice.clientId, data.clients.map { it.id }, { data.client(it)?.name.orEmpty() },
+            { chosen ->
+                val keepBooking = data.booking(invoice.bookingId)?.let { it.clientId == null || it.clientId == chosen } ?: true
+                val cleared = if (keepBooking) form else data.withBooking(form, null)
+                onChange(cleared.edit { copy(clientId = chosen) })
+            },
+            error = error,
+        )
+    } else {
+        ErrorText(error)
+    }
+    TextButton(onClick = addClient, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Add a new client") }
+
+    val bookings = data.bookings
+        .filter { it.id == invoice.bookingId || it.status != BookingStatus.CANCELLED && (it.clientId == null || invoice.clientId == 0L || it.clientId == invoice.clientId) }
+        .sortedByDescending { it.date }
+    if (bookings.isNotEmpty()) {
+        ChoiceField(
+            "Booking", data.booking(invoice.bookingId), listOf<Booking?>(null) + bookings,
+            { if (it == null) "Not for a booking" else "${data.titleOf(it)}, ${it.date.asShortDate(today)}" },
+            { onChange(data.withBooking(form, it)) },
+        )
+    }
+}
+
+@Composable
+private fun LineEditor(line: LineForm, error: String, onChange: (LineForm) -> Unit, onRemove: () -> Unit) = Panel {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Field(
+            if (line.kind == LineKind.DISCOUNT) "Discount" else "Item", line.description, { onChange(line.copy(description = it)) },
+            Modifier.weight(1f), lines = 2, error = error,
+        )
+        IconButton(onClick = onRemove, Modifier.padding(top = 8.dp)) { Icon(Icons.Outlined.Close, "Remove item") }
+    }
+    if (line.kind == LineKind.DISCOUNT) {
+        MoneyField("Amount off", line.cents, { onChange(line.copy(cents = it)) })
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IntField("Quantity", line.quantity, { onChange(line.copy(quantity = it)) }, Modifier.weight(0.4f), range = 1..999)
+            MoneyField(if (line.quantity > 1) "Price each" else "Price", line.cents, { onChange(line.copy(cents = it)) }, Modifier.weight(0.6f))
+        }
+        if (line.quantity > 1) FactRow("${line.quantity} × ${line.cents.asMoney()}", line.totalCents.asMoney())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var travel by rememberSaveable { mutableStateOf(false) }
+
+    @Composable
+    fun Add(label: String, onClick: () -> Unit) =
+        FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+ $label") }
+
+    // An untouched first line is only a starting point, so choosing a package takes its place.
+    fun add(line: LineForm) = onChange(form.copy(lines = form.lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line))
+
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box {
+            Add("From price list") { choosing = true }
+            DropdownMenu(choosing, onDismissRequest = { choosing = false }, Modifier.heightIn(max = 420.dp)) {
+                data.packages.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.name, style = MaterialTheme.typography.bodyLarge) }, trailingIcon = { Text(item.priceCents.asMoney()) },
+                        onClick = { add(packageLine(item)); choosing = false },
+                    )
+                }
+                if (data.packages.isNotEmpty()) HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(if (data.packages.isEmpty()) "Set up your price list" else "Change your price list", color = MaterialTheme.colorScheme.primary) },
+                    onClick = { choosing = false; go(Routes.PACKAGES) },
+                )
+            }
+        }
+        Add("Item") { onChange(form.add(LineForm(0))) }
+        Add("Travel") { travel = true }
+        if (form.lines.none { it.kind == LineKind.DISCOUNT }) Add("Discount") { onChange(form.add(LineForm(0, LineKind.DISCOUNT, "Discount"))) }
+    }
+
+    if (travel) TravelDialog(form, { add(it) }) { travel = false }
+}
+
+@Composable
+private fun HarpyScope.TravelDialog(form: InvoiceForm, onAdd: (LineForm) -> Unit, onClose: () -> Unit) {
+    var tenths by rememberSaveable { mutableLongStateOf(data.booking(form.invoice.bookingId)?.returnKmTenths ?: 0) }
+    var rate by rememberSaveable { mutableLongStateOf(data.settings.travelFeeCentsPerKm) }
+    val fee = travelCents(tenths, rate)
+    FormDialog("Add travel", onSave = { onAdd(travelLine(tenths, rate)); onClose() }, onClose = onClose, save = "Add", canSave = fee > 0) {
+        KmField("Distance, there and back", tenths, { tenths = it })
+        MoneyField("Fee per km", rate, { rate = it }, help = if (data.settings.travelFeeCentsPerKm == 0L) "Set your usual fee in Settings" else "")
+        FactRow("Travel fee", fee.asMoney(), strong = true)
+    }
+}
+
+@Composable
+private fun HarpyScope.Dates(form: InvoiceForm, shown: FormProblems, onChange: (InvoiceForm) -> Unit) {
+    val invoice = form.invoice
+    // Bumped when a percentage is tapped, so the amount field shows the new value.
+    var depositSet by rememberSaveable { mutableIntStateOf(0) }
+
+    SectionTitle(if (form.isQuote) "Dates and deposit" else "Getting paid")
+    DateField(if (form.isQuote) "Quote date" else "Invoice date", invoice.issueDate, { onChange(form.edit { copy(issueDate = it) }) })
+    SwitchRow(
+        "Ask for a deposit", form.asksDeposit, { onChange(data.withDeposit(form, it)) },
+        help = if (form.isQuote) "To hold the date once they accept" else "Paid before the balance",
+    )
+    if (form.asksDeposit) {
+        key(depositSet) {
+            MoneyField("Deposit", invoice.depositCents, { onChange(form.edit { copy(depositCents = it) }) }, error = shown.deposit)
+        }
+        if (form.totalCents > 0) {
+            val choices = listOf(20, 25, 30, 50)
+            ChoiceChips(
+                choices.firstOrNull { percentOf(form.totalCents, it) == invoice.depositCents } ?: 0, choices, { "$it%" },
+                { onChange(form.edit { copy(depositCents = percentOf(form.totalCents, it)) }); depositSet++ },
+            )
+        }
+        if (!form.isQuote) {
+            DateField("Deposit due", invoice.depositDueDate ?: invoice.issueDate, { onChange(form.edit { copy(depositDueDate = it) }) })
+            ErrorText(shown.depositDate)
+        }
+    }
+    val dueLabel = when { form.isQuote -> "Quote ends"; form.asksDeposit -> "Balance due"; else -> "Payment due" }
+    DateField(dueLabel, invoice.dueDate, { onChange(form.edit { copy(dueDate = it) }) })
+    ErrorText(shown.dueDate)
+}

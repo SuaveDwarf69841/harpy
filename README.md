@@ -1,6 +1,6 @@
 # Harpy
 
-An Android app for running a harpist's business: bookings, clients, quotes and invoices, repertoire and set lists, packing and reminders, expenses, trips and Australian tax records. It works offline and keeps everything on the phone.
+An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips and Australian tax records. It works offline and keeps everything on the phone.
 
 ## Build
 

@@ -43,6 +43,12 @@ fun HarpyData.earlierSetLists(today: Long): List<Booking> {
     return bookings.filter { it.isActive && it.id !in ahead && setListFor(it.id).isNotEmpty() }.sortedByDescending { it.timeBlock().start }
 }
 
+/** Bookings with this song on their set list, latest first. */
+fun HarpyData.bookingsWith(songId: Long): List<Booking> {
+    val ids = setListItems.filter { it.songId == songId }.map { it.bookingId }.toSet()
+    return bookings.filter { it.id in ids && it.isActive }.sortedByDescending { it.timeBlock().start }
+}
+
 /** Set lists that can be copied to [bookingId], latest first. */
 fun HarpyData.setListsToCopy(bookingId: Long): List<Booking> =
     bookings.filter { it.id != bookingId && setListFor(it.id).isNotEmpty() }.sortedByDescending { it.timeBlock().start }

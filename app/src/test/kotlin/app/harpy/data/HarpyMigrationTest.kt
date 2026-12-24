@@ -20,11 +20,19 @@ import java.io.File
 class HarpyMigrationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    private companion object { /** Not the app's own file, which the app opens by itself. */ const val OLD = "old.db" }
+    private companion object {
+        /** Not the app's own file, which the app opens by itself. */
+        const val OLD = "old.db"
+
+        /** The schemas people have on their phones, which must never change. */
+        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896")
+    }
 
     /** Builds the tables from the schema Room exported for [version]. */
     private fun oldDatabase(version: Int, fill: SQLiteDatabase.() -> Unit) {
         val schema = Json.parseToJsonElement(File("schemas/app.harpy.data.HarpyDb/$version.json").readText()).jsonObject.getValue("database").jsonObject
+        // The old database is built from this file, so a change to it would hide a broken update.
+        RELEASED[version]?.let { assertEquals(it, schema.getValue("identityHash").jsonPrimitive.content) }
         val file = context.getDatabasePath(OLD).apply { parentFile!!.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
             schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { table ->

@@ -53,24 +53,38 @@ import app.harpy.ui.TimeField
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
-/** [id] 0 is a new booking, optionally with the day or client already chosen. */
+/** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. */
 @Composable
-fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?) {
+fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, studentId: Long? = null, again: Long? = null) {
     if (id != 0L && data.booking(id) == null) return
-    val original by rememberDraft { BookingForm(data.booking(id) ?: newBooking(data.settings, date ?: today, clientId)) }
+    val original by rememberDraft {
+        val copied = data.booking(again)
+        when {
+            id != 0L -> BookingForm(data.booking(id)!!)
+            copied != null -> data.bookings.again(copied, today)
+            else -> BookingForm(newBooking(data.settings, date ?: today, clientId).let { if (studentId == null) it else it.withType(BookingType.LESSON, data.settings).copy(studentId = studentId) })
+        }
+    }
     var form by rememberDraft { original }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var asking by rememberSaveable { mutableStateOf(false) }
     val problem = if (tried) form.problem() else ""
     fun edit(change: Booking.() -> Booking) { form = form.copy(booking = form.booking.change()) }
 
-    fun save() {
+    val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.booking) }
+
+    fun save(wholeRun: Boolean? = null) {
         tried = true
         if (form.problem().isNotEmpty() || saving) return
+        if (wholeRun == null && runChange().count > 0) {
+            asking = true
+            return
+        }
         saving = true
         val finished = form
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.booking(saved)) else back() }) { save(finished) }
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.booking(saved)) else back() }) { save(finished, wholeRun == true) }
     }
 
     Screen(
@@ -94,6 +108,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?) {
                 refill++
             })
             ClientSection(form, tried) { form = it }
+            if (booking.type == BookingType.LESSON) StudentChoice(form, tried) { form = it }
             Field(
                 "Name for this booking (optional)", booking.title, { edit { copy(title = it) } },
                 help = if (booking.title.isBlank()) "Leave empty to call it “${defaultTitle(form)}”" else "",
@@ -146,19 +161,51 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?) {
             if (id != 0L) TextButton(onClick = { deleting = true }) { Text("Delete booking", color = MaterialTheme.colorScheme.error) }
         }
     }
+    if (asking) ChangeRunDialog(
+        form.booking, runChange(), onOne = { asking = false; save(wholeRun = false) }, onLater = { asking = false; save(wholeRun = true) }, onDismiss = { asking = false },
+    )
     if (deleting) {
-        ConfirmDialog(
-            "Delete this booking?",
-            "Its packing list and set list go too. Quotes, invoices and logged trips are kept. If it was called off, you can mark it as cancelled instead.",
-            "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> backTwice() }) { bookings().delete(original.booking) } },
-            onDismiss = { deleting = false },
-        )
+        val later = data.bookings.laterInRun(original.booking)
+        val kept = "Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead."
+        fun delete(gone: List<Booking>) {
+            deleting = false
+            write(then = { _: Unit -> backTwice() }) { deleteBookings(gone) }
+        }
+        if (later.isEmpty()) {
+            ConfirmDialog("Delete this booking?", kept, "Delete", onConfirm = { delete(listOf(original.booking)) }, onDismiss = { deleting = false })
+        } else {
+            RunDialog(
+                "Delete which ${original.booking.things()}?", kept, later.size,
+                onOne = { delete(listOf(original.booking)) }, onLater = { delete(later + original.booking) }, onDismiss = { deleting = false },
+            )
+        }
     }
 }
 
-private fun HarpyScope.defaultTitle(form: BookingForm): String =
-    form.newClient?.name?.trim()?.ifBlank { null }?.let { "${form.booking.type.label}, $it" } ?: data.titleOf(form.booking.copy(title = ""))
+private fun HarpyScope.defaultTitle(form: BookingForm): String {
+    val lesson = form.booking.type == BookingType.LESSON
+    val new = form.newStudent.takeIf { lesson }?.trim()?.ifBlank { null } ?: form.newClient?.name?.trim()?.ifBlank { null }
+    return if (new != null) "${form.booking.type.label}, $new" else data.titleOf(form.booking.copy(title = "", studentId = form.booking.studentId.takeIf { lesson }))
+}
+
+private const val NEW_STUDENT = 0L
+
+/** Whose lesson it is. They belong to a client, who may be a parent or the student themselves. */
+@Composable
+private fun HarpyScope.StudentChoice(form: BookingForm, tried: Boolean, onChange: (BookingForm) -> Unit) {
+    val clientId = form.booking.clientId
+    if (clientId == null && form.newClient == null) return
+    val students = clientId?.let { data.studentsOf(it) }.orEmpty()
+    ChoiceField(
+        "Student", if (form.newStudent != null) NEW_STUDENT else form.booking.studentId, listOf(null) + students.map { it.id } + NEW_STUDENT,
+        { id -> when (id) { null -> "No student chosen"; NEW_STUDENT -> "Add a student"; else -> data.student(id)?.name.orEmpty() } },
+        { id -> onChange(form.copy(booking = form.booking.copy(studentId = id.takeIf { it != NEW_STUDENT }), newStudent = if (id == NEW_STUDENT) "" else null)) },
+    )
+    if (form.newStudent != null) Field(
+        "Student's name", form.newStudent, { onChange(form.copy(newStudent = it)) }, capitals = KeyboardCapitalization.Words,
+        help = "Use the client's own name if the lessons are for them", error = if (tried && form.newStudent.isBlank()) "Add the student's name." else "",
+    )
+}
 
 @Composable
 private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange: (BookingForm) -> Unit) {
@@ -175,9 +222,9 @@ private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange
     if (picking) {
         ClientPicker(
             data.clients,
-            onPick = { onChange(form.copy(booking = form.booking.copy(clientId = it?.id), newClient = null)); picking = false },
-            onNew = { onChange(form.copy(booking = form.booking.copy(clientId = null), newClient = Client(name = it))); picking = false },
-            onDismiss = { picking = false },
+            onPick = { onChange(form.withClient(it?.id, data.students)); picking = false },
+            onNew = { onChange(form.withClient(null, emptyList()).copy(newClient = Client(name = it))); picking = false },
+            onDismiss = { picking = false }, students = data.students,
         )
     }
 }
@@ -191,7 +238,7 @@ private fun HarpyScope.Repeat(form: BookingForm, onChange: (BookingForm) -> Unit
     if (form.everyWeeks == 0) return
     IntField("How many bookings", form.times, { onChange(form.copy(times = it)) }, range = 2..52)
     Text(
-        "The last one is on ${form.bookings().last().date.asShortDate(today)}. Each is its own booking, so you can move or cancel one without changing the rest.",
+        "The last one is on ${form.bookings().last().date.asShortDate(today)}. You can change or cancel one on its own, or all the later ones together.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

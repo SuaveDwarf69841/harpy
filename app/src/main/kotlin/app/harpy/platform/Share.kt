@@ -21,13 +21,15 @@ fun Context.clearSharedFiles() {
 
 fun Context.contentUri(file: File): Uri = FileProvider.getUriForFile(this, "$packageName.files", file)
 
-fun Context.shareFile(file: File, mimeType: String, subject: String, emailTo: String = "") {
+/** [text] is a message to go with the file, for apps that can use one. */
+fun Context.shareFile(file: File, mimeType: String, subject: String, emailTo: String = "", text: String = "") {
     val uri = contentUri(file)
     val send = Intent(Intent.ACTION_SEND).apply {
         type = mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
         putExtra(Intent.EXTRA_SUBJECT, subject)
         if (emailTo.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(emailTo))
+        if (text.isNotBlank()) putExtra(Intent.EXTRA_TEXT, text)
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

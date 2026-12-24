@@ -23,10 +23,15 @@ object SampleData {
                 "3210 West Swan Road, Caversham WA", 620, "3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks",
                 "Black formal", "Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.", "Ask for Jo at the gate.",
             ),
-            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005),
+            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005, studentId = 1),
             Booking(3, "Christmas in the atrium", BookingType.EVENT, clientId = 3, date = today + 9, startMinute = 1110, endMinute = 1260, travelMinutes = 25, setupMinutes = 40, venue = "Harbour View Hotel", returnKmTenths = 384),
             Booking(4, "", BookingType.FUNERAL, BookingStatus.ENQUIRY, null, today + 9, 660, 720, 30, 30, "Karrakatta Chapel"),
             Booking(5, "", BookingType.EVENT, BookingStatus.COMPLETED, 3, today - 12, 1080, 1260, 25, 40, "Harbour View Hotel", returnKmTenths = 384),
+        ),
+        students = listOf(Student(1, 2, "Isla", "Grade 2", "Play at the school concert in June")),
+        lessonNotes = listOf(
+            LessonNote(1, 1, null, today - 4, "Bars 1 to 16 of Greensleeves, both hands", "Greensleeves to bar 24, slowly\nC major scale, two octaves"),
+            LessonNote(2, 1, null, today - 11, "Placing both hands before playing", "Greensleeves bars 1 to 16, hands apart"),
         ),
         packing = listOf("Harp and cover", "Tuning key", "Spare strings", "Stool").mapIndexed { i, s -> PackingItem(i + 1L, 1, s, i < 2, i) },
         songs = listOf(
@@ -68,6 +73,20 @@ object SampleData {
             Equipment(2, EquipmentKind.HARP, "Celtic harp", "", "Lever and Pedal Harps", today - 60, 389_000, businessPercent = 80),
             Equipment(3, EquipmentKind.SOUND, "Battery amp", "", "Fremantle Music", today - 200, 64_900),
         ),
+        harpProfiles = listOf(HarpProfile(1, toBuy = "3C,4F"), HarpProfile(2, HarpType.LEVER, topString = 4, bottomString = 41)),
+        careJobs = listOf(
+            CareJob(1, 1, "Regulation", CareKind.REGULATION, 12, countFrom = today - 400),
+            CareJob(2, 1, "New bass wires", CareKind.STRINGS, 24, countFrom = today - 900, strings = "5G,5F,6E,6D,6C,6B,6A,6G,6F,7E,7D,7C"),
+            CareJob(3, 2, "Lever regulation", CareKind.REGULATION, 36, countFrom = today - 60),
+        ),
+        careEntries = listOf(
+            CareEntry(6, 1, null, today - 6, CareKind.STRINGS, strings = "3C,4F", notes = "Gut, medium gauge"),
+            CareEntry(5, 1, null, today - 75, CareKind.STRINGS, strings = "2A,2G"),
+            CareEntry(4, 1, null, today - 160, CareKind.REPAIR, "Buzz on 5th octave A", doneBy = "Rosa Keller", notes = "New felt on the A pedal"),
+            CareEntry(3, 1, 1, today - 350, CareKind.REGULATION, "Regulation", doneBy = "Rosa Keller"),
+            CareEntry(2, 1, 2, today - 350, CareKind.STRINGS, "New bass wires", "5G,5F,6E,6D,6C,6B,6A,6G,6F,7E,7D,7C", "Rosa Keller"),
+            CareEntry(1, 1, null, today - 700, CareKind.STRINGS, strings = "0G,0F,1E,1D,1C,1B,1A,1G,1F", notes = "Nylon"),
+        ),
     )
 }
 
@@ -75,7 +94,9 @@ object SampleData {
 suspend fun HarpyDb.insert(data: HarpyData) {
     settings().insertIfMissing(data.settings)
     data.clients.forEach { clients().save(it) }
+    data.students.forEach { students().save(it) }
     data.bookings.forEach { bookings().save(it) }
+    data.lessonNotes.forEach { students().save(it) }
     data.packing.forEach { packing().save(it) }
     data.songs.forEach { music().save(it) }
     music().saveItems(data.setListItems)
@@ -86,4 +107,10 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.expenses.forEach { expenses().save(it) }
     data.trips.forEach { expenses().save(it) }
     data.equipment.forEach { expenses().save(it) }
+    contracts().save(data.branding)
+    data.contracts.forEach { contracts().save(it) }
+    data.contractWordings.forEach { contracts().save(it) }
+    data.harpProfiles.forEach { harps().save(it) }
+    data.careJobs.forEach { harps().save(it) }
+    data.careEntries.forEach { harps().save(it) }
 }

@@ -3,9 +3,13 @@ package app.harpy.feature.reminders
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.Settings
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
+import app.harpy.domain.asDuration
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
@@ -15,20 +19,26 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.harps.CARE_NOTICE_DAYS
+import app.harpy.feature.harps.CareState
+import app.harpy.feature.harps.careJobs
+import app.harpy.feature.harps.text
 import app.harpy.feature.tax.GST_THRESHOLD_CENTS
 import app.harpy.feature.tax.GstLevel
+import app.harpy.feature.tax.basToLodge
 import app.harpy.feature.tax.gstTurnover
 import app.harpy.ui.Routes
 import java.time.DayOfWeek
 
 /*
  * What to remind the harpist about, and when. No Android code, so all of it can be tested.
- * [today] is an epoch day and [minute] is the time now, in minutes after midnight.
+ * today is an epoch day and minute is the time now, in minutes after midnight.
  */
 
 private const val DAY = 24 * 60L
 private const val DUE_SOON_DAYS = 3
 private const val MOST_PAYMENTS = 4
+private const val NOT_INVOICED_DAYS = 14
 
 data class PackingProgress(val packed: Int, val total: Int) {
     val isDone: Boolean get() = total > 0 && packed == total
@@ -45,8 +55,10 @@ fun HarpyData.packingProgress(bookingId: Long): PackingProgress = packingFor(boo
 /** Things on the usual list that this booking's list doesn't have, for a list that was cut down or made before the usual one changed. */
 fun HarpyData.usualItemsMissing(bookingId: Long): List<String> {
     val have = packingFor(bookingId).map { it.label.trim().lowercase() }.toSet()
-    return settings.packingTemplate.lines().map { it.trim() }.filter { it.isNotEmpty() && it.lowercase() !in have }
+    return usualItems(settings).filter { it.lowercase() !in have }
 }
+
+fun usualItems(settings: Settings): List<String> = settings.packingTemplate.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
 /** Bookings to leave for later today or tomorrow, soonest first. */
 fun HarpyData.leavingSoon(today: Long, minute: Int): List<Booking> = bookings
@@ -65,12 +77,15 @@ private fun HarpyData.stillToPack(booking: Booking): Boolean {
 fun Booking.departure(today: Long): String {
     val block = timeBlock()
     val day = Math.floorDiv(block.leave, DAY)
-    val word = when (day - today) { 0L -> "today"; 1L -> "tomorrow"; else -> day.asShortDate(today) }
-    return "${if (block.leave == block.start) "Starts" else "Leave"} $word at ${block.leave.blockTime()}"
+    return "${if (block.leave == block.start) "Starts" else "Leave"} ${dayInSentence(day, today)} at ${block.leave.blockTime()}"
 }
 
+private fun HarpyData.nameOf(clientId: Long): String = client(clientId)?.name.orEmpty().ifBlank { "A client" }
+
+private fun dayInSentence(day: Long, today: Long): String = when (day - today) { 0L -> "today"; 1L -> "tomorrow"; -1L -> "yesterday"; else -> day.asShortDate(today) }
+
 private fun HarpyData.owes(summary: InvoiceSummary): String {
-    val who = client(summary.invoice.clientId)?.name.orEmpty().ifBlank { "A client" }
+    val who = nameOf(summary.invoice.clientId)
     val due = summary.nextDue!!
     return if (due.isDeposit) "$who owes a ${due.cents.asMoney()} deposit" else "$who owes ${due.cents.asMoney()}"
 }
@@ -85,7 +100,7 @@ private fun dueText(summary: InvoiceSummary, today: Long): String {
     }
 }
 
-/** The "Needs attention" list on Home, most pressing first: packing for today, late payments, packing for tomorrow, payments due soon, GST. */
+/** The "Needs attention" list on Home, most pressing first. */
 fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
     val (packToday, packTomorrow) = leavingSoon(today, minute).filter(::stillToPack).map { booking ->
         Attention(
@@ -105,7 +120,12 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more + listOfNotNull(gstAttention(today))
+    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today))
+}
+
+/** Harpy can't know whether it has been lodged, so this only says when it is due. */
+private fun HarpyData.basAttention(today: Long): Attention? = basToLodge(today)?.let {
+    Attention("Activity statement due ${dayInSentence(it.quarter.dueDay, today)}", "GST for ${it.quarter.label}", Routes.TAX)
 }
 
 private fun HarpyData.gstAttention(today: Long): Attention? {
@@ -119,18 +139,56 @@ private fun HarpyData.gstAttention(today: Long): Attention? {
     }
 }
 
+/** A quote the client can still accept, but not for much longer. */
+private fun HarpyData.endingQuotes(today: Long): List<Attention> = invoices
+    .filter { it.kind == DocumentKind.QUOTE && it.status == DocumentStatus.SENT && it.dueDate in today..today + DUE_SOON_DAYS }
+    .sortedBy { it.dueDate }
+    .map { Attention("${it.number} for ${nameOf(it.clientId)} is about to expire", "Last day is ${dayInSentence(it.dueDate, today)}", Routes.invoice(it.id)) }
+
+/** Bookings from the last fortnight that were never invoiced. Lessons are often billed by the term, so they don't count. */
+private fun HarpyData.notInvoiced(today: Long): List<Attention> = bookings
+    .filter { it.isActive && it.status != BookingStatus.ENQUIRY && it.type != BookingType.LESSON && it.date in today - NOT_INVOICED_DAYS until today }
+    .filter { booking -> invoicesFor(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID } }
+    .sortedBy { it.date }
+    .map { Attention("No invoice yet for ${titleOf(it)}", "Played ${dayInSentence(it.date, today)}", Routes.editInvoice(bookingId = it.id, clientId = it.clientId)) }
+
+/** Never urgent: a harp that is overdue for regulation still plays tonight. */
+private fun HarpyData.careAttention(today: Long): List<Attention> = harps().flatMap { harp ->
+    careJobs(harp.id, today).filter { it.needsAttention }.map { status ->
+        if (status.state == CareState.VISIT_PASSED) Attention("Did the visit for ${harp.name} go ahead?", "${status.job.title} ${status.text(today).replaceFirstChar { it.lowercase() }}", Routes.harp(harp.id))
+        else Attention("${status.job.title} for ${harp.name}", status.text(today), Routes.harp(harp.id))
+    }
+}
+
 /** One notification. The first line shows when it is collapsed. */
-data class Notice(val title: String, val lines: List<String>, val route: String, val packingRoute: String? = null)
+data class Notice(val title: String, val lines: List<String>, val route: String, val packingRoute: String? = null, val directionsTo: String? = null)
 
 /** What the daily check should say, if anything. */
-fun HarpyData.dailyNotices(today: Long, minute: Int): List<Notice> =
-    leavingSoon(today, minute).map { bookingNotice(it, today) } + listOfNotNull(latePaymentsNotice(today))
+fun HarpyData.dailyNotices(today: Long, minute: Int): List<Notice> {
+    // A teaching day is one notification, however many students there are.
+    val (teaching, away) = leavingSoon(today, minute).partition { it.type == BookingType.LESSON && it.travelMinutes == 0 }
+    val lessons = teaching.groupBy { it.date }.values.map { if (it.size == 1) bookingNotice(it.single(), today) else lessonsNotice(it, today) }
+    return away.map { bookingNotice(it, today) } + lessons + listOfNotNull(latePaymentsNotice(today)) + careNotices(today)
+}
 
 /** Gives the date as well as "Tomorrow", because it might not be read until the next morning. */
+private fun fullDay(day: Long, today: Long): String {
+    val date = day.asShortDate(today)
+    return day.asRelativeDate(today).let { if (it == date) date else "$it, $date" }
+}
+
+private fun HarpyData.lessonsNotice(lessons: List<Booking>, today: Long): Notice {
+    val blocks = lessons.map { it.timeBlock() }
+    return Notice(
+        "${lessons.size} lessons",
+        listOf("${fullDay(lessons.first().date, today)}. From ${blocks.minOf { it.start }.blockTime()} to ${blocks.maxOf { it.end }.blockTime()}.") +
+            lessons.map { "${it.timeBlock().start.blockTime()}  ${titleOf(it)}" },
+        Routes.CALENDAR,
+    )
+}
+
 private fun HarpyData.bookingNotice(booking: Booking, today: Long): Notice {
     val block = booking.timeBlock()
-    val date = booking.date.asShortDate(today)
-    val day = booking.date.asRelativeDate(today).let { if (it == date) date else "$it, $date" }
     val times = when {
         block.leave == block.start -> "Starts at ${block.start.blockTime()}"
         Math.floorDiv(block.leave, DAY) == booking.date -> "Leave at ${block.leave.blockTime()}, starts at ${block.start.blockTime()}"
@@ -141,7 +199,7 @@ private fun HarpyData.bookingNotice(booking: Booking, today: Long): Notice {
     return Notice(
         titleOf(booking),
         listOfNotNull(
-            "$day. $times.",
+            "${fullDay(booking.date, today)}. $times.",
             booking.venue.ifBlank { null },
             "Still an enquiry, not confirmed.".takeIf { booking.status == BookingStatus.ENQUIRY },
             "${packingProgress(booking.id).text}.".takeIf { pack },
@@ -159,4 +217,50 @@ private fun HarpyData.latePaymentsNotice(today: Long): Notice? {
     val only = late.singleOrNull()
     return if (only != null) Notice(owes(only), listOf("${dueText(only, today)}."), Routes.invoice(only.invoice.id))
     else Notice("${late.size} payments are late", listOf("${late.sumOf { it.nextDue!!.cents }.asMoney()} altogether") + late.map { owes(it) }, Routes.MONEY)
+}
+
+/** The day before a visit; otherwise four weeks ahead, on the day, and then on the first Monday of each month. */
+private fun HarpyData.careNotices(today: Long): List<Notice> = harps().flatMap { harp ->
+    careJobs(harp.id, today).mapNotNull { status ->
+        val firstMonday = today.toDate().let { it.dayOfWeek == DayOfWeek.MONDAY && it.dayOfMonth <= 7 }
+        val line = when (status.state) {
+            CareState.BOOKED -> "The visit is ${fullDay(status.job.bookedFor!!, today).replaceFirstChar { it.lowercase() }}.".takeIf { status.job.bookedFor == today + 1 }
+            CareState.SOON -> when (status.due - today) {
+                0L -> "Due today."
+                CARE_NOTICE_DAYS.toLong() -> "${status.text(today)}. A good time to book it in."
+                else -> null
+            }
+            CareState.OVERDUE -> "${status.text(today)}.".takeIf { firstMonday }
+            CareState.VISIT_PASSED -> "${status.text(today)}. Add it to the log if it's done.".takeIf { firstMonday }
+            CareState.FINE -> null
+        }
+        line?.let { Notice("${status.job.title} for ${harp.name}", listOf(it), Routes.harp(harp.id)) }
+    }
+}
+
+/** Confirmed bookings away from home, which are the ones there is a right time to leave for. */
+private val HarpyData.drives: List<Booking> get() = bookings.filter { it.status == BookingStatus.CONFIRMED && it.travelMinutes > 0 }
+
+/** When the next "time to leave" alert is due. [now] and the result are in minutes since the epoch, local time, like a TimeBlock. */
+fun HarpyData.nextLeaveAlert(now: Long): Long? {
+    val lead = settings.leaveAlertMinutes
+    return if (lead <= 0) null else drives.map { it.timeBlock().leave - lead }.filter { it > now }.minOrNull()
+}
+
+/** Bookings to leave for within the alert time chosen in Settings, with when to leave. A late alert is still worth having until then. */
+fun HarpyData.leaveNotices(now: Long): List<Pair<Long, Notice>> = drives.filter { now in it.timeBlock().leave - settings.leaveAlertMinutes until it.timeBlock().leave }.map { booking ->
+    val block = booking.timeBlock()
+    val pack = stillToPack(booking)
+    block.leave to Notice(
+        "Leave at ${block.leave.blockTime()}",
+        listOfNotNull(
+            listOf(titleOf(booking), booking.venue).filter { it.isNotBlank() }.joinToString(", "),
+            "Starts at ${block.start.blockTime()}, ${booking.travelMinutes.asDuration()} away.",
+            booking.accessNotes.trim().ifBlank { null },
+            "${packingProgress(booking.id).text}.".takeIf { pack },
+        ),
+        Routes.booking(booking.id),
+        Routes.packing(booking.id).takeIf { pack },
+        listOf(booking.venue, booking.address).filter { it.isNotBlank() }.joinToString(", ").ifBlank { null },
+    )
 }

@@ -150,6 +150,89 @@ class ReminderRulesTest {
         assertEquals("money", notice.route)
     }
 
+    @Test fun aTeachingDayIsOneNotice() {
+        fun lesson(id: Long, start: Int, date: Long = today + 1) = gig(id, date, start, 0, 0, type = BookingType.LESSON).copy(endMinute = start + 45)
+        val notice = data(listOf(lesson(1, 960), lesson(2, 1020), lesson(3, 930))).dailyNotices(today, fivePm).single()
+        assertEquals("3 lessons", notice.title)
+        assertEquals("Tomorrow, Fri 25 Dec. From 3:30 pm to 5:45 pm.", notice.lines.first())
+        assertEquals(listOf("3:30 pm  Gig 3", "4:00 pm  Gig 1", "5:00 pm  Gig 2"), notice.lines.drop(1))
+        assertEquals("calendar", notice.route)
+        assertEquals(2, data(listOf(lesson(1, 960), gig(2, today + 1))).dailyNotices(today, fivePm).size)
+    }
+
+    // Harps
+
+    private val harp = Equipment(1, EquipmentKind.HARP, "Celtic harp")
+    private val job = CareJob(1, 1, "Regulation", everyMonths = 12, countFrom = today - 365)
+    private fun care(job: CareJob) = HarpyData(equipment = listOf(harp), careJobs = listOf(job))
+
+    @Test fun dueCareIsRaisedButNeverUrgent() {
+        assertEquals(Attention("Regulation for Celtic harp", "Due today", "harp/1"), care(job).needsAttention(today, fivePm).single())
+        assertEquals("Was due yesterday", care(job).needsAttention(today + 1, fivePm).single().detail)
+        assertEquals(emptyList<Attention>(), care(job).needsAttention(today - 29, fivePm))
+        assertEquals(emptyList<Attention>(), care(job.copy(bookedFor = today + 40)).needsAttention(today, fivePm))
+        assertEquals(
+            Attention("Did the visit for Celtic harp go ahead?", "Regulation was booked for yesterday", "harp/1"),
+            care(job.copy(bookedFor = today - 1)).needsAttention(today, fivePm).single(),
+        )
+        assertEquals("a sold harp", emptyList<Attention>(), care(job).copy(equipment = listOf(harp.copy(soldDate = today))).needsAttention(today, fivePm))
+    }
+
+    @Test fun careIsMentionedInTimeToBookAndThenMonthly() {
+        val days = (-60L..60L).filter { care(job).dailyNotices(today + it, fivePm).isNotEmpty() }.map { LocalDate.ofEpochDay(today + it).toString() }
+        assertEquals(listOf("2026-11-26", "2026-12-24", "2027-01-04", "2027-02-01"), days)
+        val visit = care(job.copy(bookedFor = today + 1)).dailyNotices(today, fivePm).single()
+        assertEquals(listOf("The visit is tomorrow, Fri 25 Dec."), visit.lines)
+    }
+
+    // Loose ends
+
+    @Test fun finishedGigsWithoutAnInvoiceAreRaisedForAFortnight() {
+        fun raised(booking: Booking, vararg invoices: Invoice) = data(listOf(booking), invoices = invoices.toList()).needsAttention(today, fivePm).filter { it.title.startsWith("No invoice") }
+        assertEquals(listOf(Attention("No invoice yet for Gig 1", "Played yesterday", "editInvoice/0?quote=0&booking=1&client=1")), raised(gig(1, today - 1)))
+        assertEquals(1, raised(gig(1, today - 14)).size)
+        assertEquals(0, raised(gig(1, today - 15)).size)
+        assertEquals(0, raised(gig(1, today)).size)
+        assertEquals(0, raised(gig(1, today - 1, type = BookingType.LESSON)).size)
+        assertEquals(0, raised(gig(1, today - 1, status = BookingStatus.CANCELLED)).size)
+        assertEquals(0, raised(gig(1, today - 1), invoice(1, today + 9, DocumentStatus.DRAFT, bookingId = 1)).size)
+        assertEquals("a quote or a void invoice isn't enough", 1, raised(gig(1, today - 1), invoice(1, today + 9, DocumentStatus.VOID, bookingId = 1), invoice(2, today + 9, kind = DocumentKind.QUOTE, bookingId = 1)).size)
+    }
+
+    @Test fun quotesAboutToExpireAreRaised() {
+        fun raised(due: Long, status: DocumentStatus = DocumentStatus.SENT) = data(invoices = listOf(invoice(1, due, status, DocumentKind.QUOTE))).needsAttention(today, fivePm)
+        assertEquals(Attention("INV-0001 for Priya Nair is about to expire", "Last day is tomorrow", "invoice/1"), raised(today + 1).single())
+        assertEquals(0, raised(today + 4).size + raised(today - 1).size + raised(today, DocumentStatus.ACCEPTED).size)
+    }
+
+    // Time to leave
+
+    private fun at(day: Long, hour: Int, minute: Int = 0) = day * 1440 + hour * 60 + minute
+
+    @Test fun theNextLeaveAlertIsAnHourBeforeLeaving() {
+        val data = data(listOf(gig(1, today + 1), gig(2, today + 3), gig(3, today, status = BookingStatus.ENQUIRY), gig(4, today, travel = 0, type = BookingType.LESSON)))
+        assertEquals(at(today + 1, 12, 30), data.nextLeaveAlert(at(today, 9)))
+        assertEquals("once it has gone off, the one after", at(today + 3, 12, 30), data.nextLeaveAlert(at(today + 1, 12, 30)))
+        assertNull(data.nextLeaveAlert(at(today + 3, 12, 30)))
+        assertNull(data.copy(settings = Settings(leaveAlertMinutes = 0)).nextLeaveAlert(at(today, 9)))
+        assertEquals(at(today + 1, 11, 30), data.copy(settings = Settings(leaveAlertMinutes = 120)).nextLeaveAlert(at(today, 9)))
+    }
+
+    @Test fun aLeaveAlertSaysWhereAndWhen() {
+        val data = data(listOf(gig(1, today).copy(address = "1 Example Street", accessNotes = "Ramp at the back.")), list(1, 1, 4))
+        val (leave, notice) = data.leaveNotices(at(today, 12, 30)).single()
+        assertEquals(at(today, 13, 30), leave)
+        assertEquals(
+            Notice(
+                "Leave at 1:30 pm", listOf("Gig 1, Hall", "Starts at 3:00 pm, 45 min away.", "Ramp at the back.", "1 of 4 packed."),
+                "booking/1", "packing/1", "Hall, 1 Example Street",
+            ),
+            notice,
+        )
+        assertEquals("too early", 0, data.leaveNotices(at(today, 12, 29)).size)
+        assertEquals("too late", 0, data.leaveNotices(at(today, 13, 30)).size)
+    }
+
     // When it runs
 
     @Test fun nextReminderIsLaterTodayOrTomorrow() {
@@ -176,5 +259,18 @@ class ReminderRulesTest {
         assertEquals(listOf(false), rows(6_000_000).map { it.urgent })
         assertEquals(listOf(true), rows(7_500_000).map { it.urgent })
         assertEquals(0, rows(7_500_000, registered = true).size)
+    }
+
+    @Test fun activityStatementIsRaisedUntilItIsDue() {
+        fun rows(month: Int, day: Int, registered: Boolean = true) =
+            data().copy(
+                settings = Settings(gstRegistered = registered),
+                expenses = listOf(Expense(date = LocalDate.of(2026, 8, 3).toEpochDay(), supplier = "Strings", amountCents = 11_000, gstCents = 1_000)),
+            ).needsAttention(LocalDate.of(2026, month, day).toEpochDay(), 0)
+        assertEquals(listOf(Attention("Activity statement due today", "GST for July to September 2026", Routes.TAX)), rows(10, 28))
+        assertEquals(1, rows(10, 1).size)
+        assertEquals(0, rows(9, 30).size)
+        assertEquals(0, rows(10, 29).size)
+        assertEquals(0, rows(10, 28, registered = false).size)
     }
 }

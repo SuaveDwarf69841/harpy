@@ -193,7 +193,7 @@ fun SaveBar(label: String = "Save", onSave: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Button(onClick = onSave, Modifier.align(Alignment.Center).widthIn(max = READING_WIDTH - 32.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(label) }
+            Button(onClick = onSave, Modifier.align(Alignment.Center).widthIn(max = READING_WIDTH - 32.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(label, textAlign = TextAlign.Center) }
         }
     }
 }

@@ -64,11 +64,11 @@ fun HarpyScope.HomeScreen() = Screen(
             Modifier.padding(top = 12.dp),
         )
 
-        if (data.settings.remindersOn && upcoming.isNotEmpty()) {
+        if ((data.settings.remindersOn || data.settings.leaveAlertMinutes > 0) && upcoming.isNotEmpty()) {
             val context = LocalContext.current.applicationContext
             ReminderPermissionCard(onTurnOff = {
                 write(then = { Reminders.sync(context, it) }) {
-                    (settings().get() ?: Settings()).copy(remindersOn = false).also { settings().update(it) }
+                    (settings().get() ?: Settings()).copy(remindersOn = false, leaveAlertMinutes = 0).also { settings().update(it) }
                 }
             })
         }

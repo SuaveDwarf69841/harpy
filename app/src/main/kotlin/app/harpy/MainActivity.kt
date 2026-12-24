@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ROUTE = "route"
 
         /** Other apps can start this activity, so only the routes our notifications and widget use are accepted. */
-        internal fun accepts(route: String) = route.matches(Regex("money|editBooking/0|(booking|invoice|packing)/\\d{1,18}"))
+        internal fun accepts(route: String) = route.matches(Regex("money|calendar|editBooking/0|(booking|invoice|packing|harp)/\\d{1,18}"))
 
         /** For taps outside the app. The route is also the action, because Android treats intents that differ only in their extras as the same one. */
         fun openAt(context: Context, route: String): PendingIntent = PendingIntent.getActivity(

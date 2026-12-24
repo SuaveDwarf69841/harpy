@@ -50,6 +50,7 @@ import app.harpy.ui.ChoiceField
 import app.harpy.ui.DateField
 import app.harpy.ui.FactRow
 import app.harpy.ui.Field
+import app.harpy.ui.FieldPair
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
@@ -202,10 +203,10 @@ private fun LineEditor(line: LineForm, error: String, onChange: (LineForm) -> Un
     if (line.kind == LineKind.DISCOUNT) {
         MoneyField("Amount off", line.cents, { onChange(line.copy(cents = it)) })
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IntField("Quantity", line.quantity, { onChange(line.copy(quantity = it)) }, Modifier.weight(0.4f), range = 1..999)
-            MoneyField(if (line.quantity > 1) "Price each" else "Price", line.cents, { onChange(line.copy(cents = it)) }, Modifier.weight(0.6f))
-        }
+        FieldPair(
+            { modifier -> IntField("Quantity", line.quantity, { onChange(line.copy(quantity = it)) }, modifier, range = 1..999) },
+            { modifier -> MoneyField(if (line.quantity > 1) "Price each" else "Price", line.cents, { onChange(line.copy(cents = it)) }, modifier) },
+        )
         if (line.quantity > 1) FactRow("${line.quantity} × ${line.cents.asMoney()}", line.totalCents.asMoney())
     }
 }

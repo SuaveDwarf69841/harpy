@@ -1,9 +1,7 @@
 package app.harpy.feature.bookings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,18 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -36,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,11 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
@@ -63,12 +51,10 @@ import app.harpy.domain.toDate
 import app.harpy.domain.upcoming
 import app.harpy.feature.phonecalendar.PhoneEvent
 import app.harpy.feature.phonecalendar.PhoneEventRow
-import app.harpy.feature.phonecalendar.onDay
 import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.EmptyState
 import app.harpy.ui.HarpyScope
-import app.harpy.ui.LimitTextSize
 import app.harpy.ui.ListRow
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
@@ -81,38 +67,54 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private enum class CalendarView(val label: String) { MONTH("Month"), COMING_UP("Coming up"), PAST("Past") }
+private enum class CalendarView(val label: String) { WEEK("Week"), COMING_UP("Coming up"), PAST("Past") }
 
 private val MONTH_NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
-
-private const val PAGES = 2200 * 12
 private val Long.month: YearMonth get() = YearMonth.from(toDate())
-private val YearMonth.page: Int get() = year * 12 + monthValue - 1
-private fun monthOf(page: Int): YearMonth = YearMonth.of(page / 12, page % 12 + 1)
 
-/** Month calendar and the bookings on the chosen day, or every booking as a list. */
+/** One week drawn hour by hour with everything in it listed below, or every booking as a list. */
 @Composable
 fun HarpyScope.CalendarScreen() {
-    var view by rememberSaveable { mutableStateOf(CalendarView.MONTH) }
+    var view by rememberSaveable { mutableStateOf(CalendarView.WEEK) }
     var selected by rememberSaveable { mutableLongStateOf(today) }
-    val month = selected.month
-    // The months either side too, so a swipe has its marks ready.
-    val phoneEvents = phoneEvents(daysShown(month.minusMonths(1)).first(), daysShown(month.plusMonths(1)).last())
+    val pager = rememberPagerState(initialPage = selected.week) { WEEKS }
+    val scope = rememberCoroutineScope()
+    val monday = selected.monday
+    // The weeks either side too, so a swipe has its events ready.
+    val phoneEvents = phoneEvents(monday - 7, monday + 13)
+
+    // Turning to another week moves the chosen day there too, so the list below always matches.
+    LaunchedEffect(pager.settledPage) {
+        val shown = mondayOf(pager.settledPage)
+        if (monday != shown) selected = if (today.monday == shown) today else shown
+    }
+    fun jump(day: Long) {
+        selected = day
+        scope.launch { if (kotlin.math.abs(day.week - pager.currentPage) > 3) pager.scrollToPage(day.week) else pager.animateScrollToPage(day.week) }
+    }
+
     Screen(
         "Calendar",
-        actions = { IconButton(onClick = { go(Routes.PHONE_CALENDAR) }) { Icon(Icons.Outlined.Sync, "Phone calendar") } },
+        actions = {
+            if (view == CalendarView.WEEK && mondayOf(pager.currentPage) != today.monday) TextButton(onClick = { jump(today) }) { Text("Today") }
+            IconButton(onClick = { go(Routes.PHONE_CALENDAR) }) { Icon(Icons.Outlined.Sync, "Phone calendar") }
+        },
         floatingAction = {
             ExtendedFloatingActionButton(
-                onClick = { go(Routes.editBooking(date = if (view == CalendarView.MONTH) selected else null)) },
+                onClick = { go(Routes.editBooking(date = if (view == CalendarView.WEEK) selected else null)) },
                 icon = { Icon(Icons.Filled.Add, "Add booking") }, text = { Text("Add booking") },
             )
         },
     ) { padding ->
-        if (view == CalendarView.MONTH) {
+        if (view == CalendarView.WEEK) {
+            var goTo by remember { mutableStateOf<Long?>(null) }
             ScrollBody(padding) {
                 ViewChips(view) { view = it }
-                MonthView(selected, phoneEvents) { selected = it }
-                Day(selected, phoneEvents)
+                Column {
+                    WeekTitle(pager, ::jump)
+                    Weeks(pager, selected, phoneEvents) { selected = it; goTo = it }
+                }
+                WeekList(selected, phoneEvents, goTo) { goTo = null }
                 Spacer(Modifier.height(64.dp))
             }
         } else {
@@ -124,102 +126,51 @@ fun HarpyScope.CalendarScreen() {
 @Composable
 private fun ViewChips(view: CalendarView, onChange: (CalendarView) -> Unit) = ChoiceChips(view, CalendarView.entries, { it.label }, onChange)
 
+/** The week day by day. This week starts from today, unless an earlier day is asked for. Scrolls to [goTo] when a day is touched. */
 @Composable
-private fun HarpyScope.MonthView(selected: Long, phoneEvents: List<PhoneEvent>, onSelect: (Long) -> Unit) {
-    val pager = rememberPagerState(initialPage = selected.month.page) { PAGES }
-    val scope = rememberCoroutineScope()
-    val marks = remember(data.bookings) { data.bookings.filter { it.isActive }.groupBy { it.date } }
-    val busy = remember(phoneEvents) { phoneEvents.filter { it.busy }.map { Math.floorDiv(it.start, DAY.toLong()) }.toSet() }
-
-    // Swiping to another month moves the chosen day there too, so the list below always matches.
-    LaunchedEffect(pager.settledPage) {
-        val month = monthOf(pager.settledPage)
-        if (selected.month != month) onSelect(if (today.month == month) today else month.atDay(1).toEpochDay())
-    }
-    fun show(day: Long) {
-        onSelect(day)
-        scope.launch { pager.animateScrollToPage(day.month.page) }
-    }
-
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                monthOf(pager.currentPage).format(MONTH_NAME), Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (selected != today) TextButton(onClick = { show(today) }) { Text("Today") }
-            IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month")
-            }
-            IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month")
-            }
-        }
-        LimitTextSize(1.2f) {
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach {
-                    Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                }
-            }
-        }
-        HorizontalPager(pager) { page ->
-            val month = monthOf(page)
-            Column {
-                daysShown(month).chunked(7).forEach { week ->
-                    Row {
-                        week.forEach { day ->
-                            DayCell(day, marks[day].orEmpty(), day in busy, day == selected, day.month == month, Modifier.weight(1f)) { show(day) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** A day with one short string for each booking, in the booking's colour, and a dot for anything in the phone's other calendars. */
-@Composable
-private fun HarpyScope.DayCell(day: Long, bookings: List<Booking>, busy: Boolean, selected: Boolean, inMonth: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(10.dp)
-    val count = when (bookings.size) { 0 -> ""; 1 -> ", 1 booking"; else -> ", ${bookings.size} bookings" }
-    Column(
-        modifier.padding(1.dp).heightIn(min = 48.dp).clip(shape)
-            .background(if (selected) colors.primary else Color.Transparent)
-            .then(if (day == today && !selected) Modifier.border(1.5.dp, colors.primary, shape) else Modifier)
-            .selectable(selected, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = day.asFullDate(today) + count + if (busy) ", other events" else "" }
-            .padding(vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Text(
-            day.toDate().dayOfMonth.toString(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyLarge,
-            color = when { selected -> colors.onPrimary; inMonth -> colors.onSurface; else -> colors.outline },
-        )
-        Row(Modifier.height(11.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            bookings.take(5).forEach { booking ->
-                val color = if (selected) colors.onPrimary else MaterialTheme.strings.of(booking.type)
-                // An enquiry is only an outline until it is confirmed.
-                val mark = if (booking.status == BookingStatus.ENQUIRY) Modifier.border(1.dp, color, RoundedCornerShape(2.dp)) else Modifier.background(color, RoundedCornerShape(2.dp))
-                Box(Modifier.width(4.dp).height(11.dp).then(mark))
-            }
-            if (busy) Box(Modifier.size(4.dp).background(if (selected) colors.onPrimary else colors.outline, CircleShape))
-        }
-    }
-}
-
-@Composable
-private fun HarpyScope.Day(day: Long, phoneEvents: List<PhoneEvent>) {
-    val bookings = remember(data.bookings, day) { data.bookings.onDay(day) }
-    SectionTitle(day.asFullDate(today))
-    val others = phoneEvents.onDay(day)
-    if (bookings.isEmpty() && others.isEmpty()) {
-        Text("Nothing booked.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun HarpyScope.WeekList(selected: Long, phoneEvents: List<PhoneEvent>, goTo: Long?, onThere: () -> Unit) {
+    val monday = selected.monday
+    var all by rememberSaveable(monday) { mutableStateOf(false) }
+    fun isEmpty(day: Long, first: Long) = data.bookings.listedOn(day, first).isEmpty() && phoneEvents.listedOn(day, first).isEmpty()
+    val first = if (today.monday == monday && selected >= today && !all) today else monday
+    val before = (monday until first).any { !isEmpty(it, monday) }
+    if (before) TextButton(onClick = { all = true }) { Text("Show earlier this week") }
+    if ((first..monday + 6).all { isEmpty(it, first) }) {
+        EmptyState(if (before) "Nothing more this week" else "Nothing on this week", "Touch a day above to choose it, then add a booking.")
         return
     }
+    for (day in first..monday + 6) key(day) {
+        val place = remember { BringIntoViewRequester() }
+        LaunchedEffect(goTo) {
+            if (goTo == day) {
+                place.bringIntoView()
+                onThere()
+            }
+        }
+        Column(Modifier.bringIntoViewRequester(place), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (isEmpty(day, first)) FreeDay(day) else Day(day, first, phoneEvents)
+        }
+    }
+}
+
+@Composable
+private fun HarpyScope.FreeDay(day: Long) = Row(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Add a booking", role = Role.Button) { go(Routes.editBooking(date = day)) }
+        .heightIn(min = 48.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Text(day.asFullDate(today), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = quiet)
+    Text("Nothing on", style = MaterialTheme.typography.bodyMedium, color = quiet)
+}
+
+@Composable
+private fun HarpyScope.Day(day: Long, first: Long, phoneEvents: List<PhoneEvent>) {
+    val bookings = data.bookings.listedOn(day, first)
+    SectionTitle(day.asFullDate(today))
     val blocks = bookings.filter { it.isActive }.map { it.timeBlock() }
     val span = if (blocks.isEmpty()) 0L..1L else blocks.minOf { it.leave }..blocks.maxOf { it.home }
-    val (allDay, timed) = others.partition { it.allDay }
+    val (allDay, timed) = phoneEvents.listedOn(day, first).partition { it.allDay }
     allDay.forEach { PhoneEventRow(it, day) }
     // Bookings and other events in the order the day runs, with cancelled bookings last.
     val (active, cancelled) = bookings.partition { it.isActive }

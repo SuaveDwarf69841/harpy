@@ -49,8 +49,8 @@ import app.harpy.data.Student
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
+import app.harpy.feature.email.emailStarter
 import app.harpy.platform.dial
-import app.harpy.platform.email
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
@@ -61,14 +61,15 @@ import app.harpy.ui.strings
 
 /** Call, text and email, for whichever of those details the client has. */
 @Composable
-fun ContactButtons(client: Client) {
+fun HarpyScope.ContactButtons(client: Client) {
     val context = LocalContext.current
+    val startEmail = emailStarter()
     val ways = buildList {
         if (client.phone.isNotBlank()) {
             add(QuickAction("Call", Icons.Outlined.Call) { context.dial(client.phone) })
             add(QuickAction("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(client.phone) })
         }
-        if (client.email.isNotBlank()) add(QuickAction("Email", Icons.Outlined.Email) { context.email(client.email) })
+        if (client.email.isNotBlank()) add(QuickAction("Email", Icons.Outlined.Email) { startEmail(client) })
     }
     if (ways.isNotEmpty()) QuickActions(ways)
 }

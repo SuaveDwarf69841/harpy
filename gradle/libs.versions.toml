@@ -12,6 +12,11 @@ core = "1.20.0"
 icons = "1.7.8"
 serialization = "1.9.0"
 mlkitText = "16.0.1"
+mail = "2.0.5"
+activation = "2.0.3"
+jsoup = "1.24.1"
+greenmail = "2.1.18"
+conscrypt = "2.8.0"
 robolectric = "4.18.1"
 roborazzi = "1.83.0"
 junit = "4.13.2"
@@ -34,6 +39,11 @@ room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
+mail = { module = "org.eclipse.angus:jakarta.mail", version.ref = "mail" }
+mail-activation = { module = "org.eclipse.angus:angus-activation", version.ref = "activation" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+conscrypt = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }
+greenmail = { module = "com.icegreen:greenmail", version.ref = "greenmail" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

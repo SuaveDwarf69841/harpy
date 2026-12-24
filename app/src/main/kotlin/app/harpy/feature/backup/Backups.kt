@@ -409,6 +409,7 @@ class Backups(private val app: HarpyApp) {
         LeaveAlerts.schedule(app, data)
         NextUpWidget.refresh(app)
         app.calendarCopy.afterRestore()
+        app.mail.afterRestore()
     }
 
     private suspend fun hasAnythingToLose(): Boolean {

@@ -10,8 +10,9 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Harpy never goes online. The library that reads receipts asks for this to send usage statistics. -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <!-- Only for email, and only once the harpist connects an account. The parts of the receipt reader that
+         would use it to send statistics are taken out below. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".HarpyApp"
@@ -21,6 +22,9 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Harpy">
+
+        <!-- Shows an email the way its sender laid it out, and reports nothing about it to Google. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <activity
             android:name=".MainActivity"

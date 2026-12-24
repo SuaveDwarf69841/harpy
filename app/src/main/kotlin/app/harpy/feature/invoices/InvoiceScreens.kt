@@ -45,6 +45,11 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.summarise
 import app.harpy.feature.contracts.contractFor
+import app.harpy.feature.email.MailDraft
+import app.harpy.feature.email.addresses
+import app.harpy.feature.email.canEmail
+import app.harpy.feature.email.emailWriter
+import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
 import app.harpy.feature.tax.setAsideFrom
@@ -91,6 +96,10 @@ fun HarpyScope.InvoiceScreen(id: Long) {
 
     val context = LocalContext.current
     val sharePdf = invoiceSender(invoice) { asking = Asking.SENT }
+    val client = data.client(invoice.clientId)
+    val emailed = canEmail(client)
+    val shareElsewhere = invoiceSharer(invoice) { asking = Asking.SENT }
+    val writeEmail = emailWriter()
 
     Screen(
         invoice.number, ::back,
@@ -102,6 +111,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 listOfNotNull(
                     if (invoice.status == DocumentStatus.SENT && data.paymentsOf(id).isEmpty()) "Mark as not sent" to { setStatus(DocumentStatus.DRAFT) } else null,
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
+                    if (emailed) "Send with another app" to shareElsewhere else null,
                     "Make a copy" to {
                         val copy = data.repeatOf(invoice, today)
                         write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines) }
@@ -141,13 +151,16 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     if (isDraft) QuickAction("Mark as sent", Icons.Outlined.Check) { setStatus(DocumentStatus.SENT) }
                     else QuickAction(if (summary.state == InvoiceState.PAID) "Send receipt" else "Send", Icons.AutoMirrored.Outlined.Send, sharePdf),
                     if (summary.nextDue == null) null else QuickAction("Remind", Icons.Outlined.Notifications) {
-                        context.shareText(data.reminderMessage(summary, today), "Payment reminder for ${invoice.number}")
+                        val subject = "Payment reminder for ${invoice.number}"
+                        val message = data.reminderMessage(summary, today)
+                        if (emailed && writeEmail != null) writeEmail(MailDraft(sendTo = client!!.email.addresses().joinToString(", "), subject = subject, text = message), emptyList())
+                        else context.shareText(message, subject)
                     },
                     if (isQuote && invoice.status == DocumentStatus.SENT) QuickAction("Declined", Icons.Outlined.Close) { setStatus(DocumentStatus.DECLINED) } else null,
                 ),
             )
 
-            data.client(invoice.clientId)?.let { client ->
+            if (client != null) {
                 ListRow(client.name, detail = listOf(client.phone, client.email).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
             }
             made?.let { ListRow("Invoice ${it.number}", detail = "Made from this quote", onClick = { go(Routes.invoice(it.id)) }) }
@@ -209,9 +222,18 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     }
 }
 
-/** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
+/** Makes the PDF and opens an email with it in Harpy, or the person's choice of app when Harpy can't email this client. */
 @Composable
 private fun HarpyScope.invoiceSender(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
+    val client = data.client(invoice.clientId)
+    val email = paperEmailer(client, invoice.id)
+    val share = invoiceSharer(invoice, onDraftShared)
+    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today)) }) else share
+}
+
+/** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
+@Composable
+private fun HarpyScope.invoiceSharer(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return {

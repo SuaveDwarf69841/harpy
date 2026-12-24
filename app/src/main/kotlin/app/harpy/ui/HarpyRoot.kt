@@ -53,6 +53,11 @@ import app.harpy.feature.contracts.ContractsScreen
 import app.harpy.feature.contracts.EditContractScreen
 import app.harpy.feature.contracts.SignContractScreen
 import app.harpy.feature.contracts.WordingScreen
+import app.harpy.feature.email.ConversationScreen
+import app.harpy.feature.email.EmailPageScreen
+import app.harpy.feature.email.EmailScreen
+import app.harpy.feature.email.EmailSetupScreen
+import app.harpy.feature.email.WriteEmailScreen
 import app.harpy.feature.expenses.EditEquipmentScreen
 import app.harpy.feature.expenses.EditExpenseScreen
 import app.harpy.feature.expenses.EditTripScreen
@@ -75,8 +80,8 @@ import app.harpy.feature.music.MusicScreen
 import app.harpy.feature.music.PlaySetListScreen
 import app.harpy.feature.music.PlaySongScreen
 import app.harpy.feature.music.SetListScreen
-import app.harpy.feature.paper.BrandingScreen
 import app.harpy.feature.music.SongScreen
+import app.harpy.feature.paper.BrandingScreen
 import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
@@ -130,6 +135,12 @@ fun HarpyRoot(
             screen(Routes.BACKUP) { latest.BackupScreen() }
             screen(Routes.RESTORE) { latest.RestoreScreen() }
             screen(Routes.PHONE_CALENDAR) { latest.PhoneCalendarScreen() }
+
+            screen(Routes.EMAIL) { latest.EmailScreen() }
+            screen(Routes.EMAIL_SETUP) { latest.EmailSetupScreen() }
+            screen("conversation/{id}") { latest.ConversationScreen(it.id) }
+            screen("writeEmail/{id}") { latest.WriteEmailScreen(it.id) }
+            screen("emailPage/{id}") { latest.EmailPageScreen(it.id) }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }

@@ -1,6 +1,6 @@
 # Harpy
 
-An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips and Australian tax records. It works offline and keeps everything on the phone.
+An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips and Australian tax records. It works offline and keeps its records on the phone. It goes online for one thing only: email, if the harpist connects an account.
 
 ## Build
 
@@ -73,6 +73,7 @@ One file holds the database and every folder inside `filesDir`, so a new table o
 - Register every migration in `HarpyDb.open`, which also opens the database in an older backup, and keep its `TRUNCATE` journal.
 - When a database version ships, add a backup made by it to `src/test/resources/backups`. `BackupsTest` restores every file there, and leaves one from the current version in `build/backups` to copy.
 - If something outside the database has to follow a restore, call it from `afterRestore` in `Backups.kt`.
+- Keep what must never be in a backup, such as a password, in `noBackupFilesDir`. Android's own copy leaves that out too.
 
 A backup without a password is a zip. With one, the zip is encrypted with AES-256-GCM under a key made by PBKDF2; the layout is at the top of `Vault.kt`. Restoring replaces everything rather than merging, and keeps what it replaced for 30 days.
 
@@ -109,9 +110,30 @@ Harpy organises records; it does not give tax advice.
 
 ## Receipts
 
-`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). The manifest takes out the internet permission that its library asks for, along with the parts that send usage statistics, so nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for email, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+
+## Email
+
+`feature/email` connects to the email account the harpist already has. It is off until they connect one, and nothing about it shows on other screens before that.
+
+- `Mailbox` is the only way in for screens: its state, checking, reading, drafts and sending. `MailLink` is what it needs from a provider, and `ProviderLink` is the real one, over IMAP and SMTP. Tests use `FakeProvider`; `ProviderLinkTest` runs the real one against servers on the same computer.
+- Only the Send button sends. `FAILED` means certainly not sent. `UNSURE` means the connection dropped after the email began to leave, and then only the harpist can send it again. The email keeps its Message-ID, so a copy in the Sent folder settles it.
+- Every connection is encrypted and checks the server's certificate and name. Where a server starts plain (port 587), Harpy won't go on unless it can encrypt. Never add a way around that, and never log an address, a password or what an email says.
+- It brings in the last two months, without attached files, and reads ahead only for clients. It never deletes email from the provider.
+- `MailDb` is a separate database in `noBackupFilesDir/mail`, along with files waiting to be sent and the sign-in, which is encrypted by a key in the Android Keystore. None of it is in a backup, so a restore on a new phone loses unsent drafts, and the settings screen says so. Its version is frozen once released: add a migration, and keep `MailDbTest` passing.
+- An email's HTML is untrusted. Screens show its words. `MailPage.kt` shows the original with no scripts, and with pictures from the internet only after a tap. Links and attached files open only on a tap, and `safeFileName` cleans the names.
+- A client is matched by address. A conversation belongs to the client's next booking after it, unless the harpist chose another.
+- The mail library finds parts of itself by name, so `proguard-rules.pro` keeps them. Try sending with a release build after changing its version.
+
+What providers allow, checked in December 2026:
+
+- Gmail takes an [app password](https://support.google.com/accounts/answer/185833), which needs 2-Step Verification and stops working when the Google password changes. Signing in with Google's own page instead would need a Google Cloud project, and stops at 100 people until Google has reviewed Harpy.
+- iCloud and Yahoo take app passwords too. Telstra, Optus and most providers of a business's own address take the usual password.
+- Outlook, Hotmail and Microsoft 365 take neither. Harpy would have to be registered with Microsoft and use its sign-in page, so for now the app says Outlook isn't ready.
 
 ## Credits
+
+Email by [Angus Mail](https://github.com/eclipse-ee4j/angus-mail), under the Eclipse Public License 2.0, with its activation library under the Eclipse Distribution License 1.0, and [jsoup](https://jsoup.org/license), under the MIT License. Their licences go inside the app, in `META-INF`.
 
 Text recognition by [ML Kit](https://developers.google.com/ml-kit/terms), under Google's own terms.
 

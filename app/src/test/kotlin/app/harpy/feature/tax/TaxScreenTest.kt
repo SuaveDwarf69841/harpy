@@ -102,7 +102,8 @@ class TaxScreenTest {
 
     @Test fun depreciationRulesAreSavedWithoutTouchingOtherSettings() {
         val db = (context as HarpyApp).db
-        val data = TaxSample.create(today)
+        // Harpy makes a calendar key by itself when there isn't one, which could land in the middle of this.
+        val data = TaxSample.create(today).run { copy(settings = settings.copy(calendarKey = "a1b2c3d4")) }
         runBlocking { db.settings().insertIfMissing(Settings()); db.settings().update(data.settings) }
         compose.openHarpy(Routes.TAX, data)
         compose.onNodeWithText("Small business rules").performScrollTo().performClick()

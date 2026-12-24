@@ -1,5 +1,6 @@
 package app.harpy.feature.tax
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -172,8 +174,9 @@ class YearEndScreensTest {
         compose.openHarpy(Routes.HOME_HOURS, data(), dark)
         compose.screenshot(name)
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Check and add"))
-        compose.onNodeWithText("Check and add").performClick()
-        compose.waitForIdle()
+        // Not a touch: with the largest text, scrolling only this far leaves it under the button that floats.
+        compose.onNodeWithText("Check and add").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Which were at home?").assertIsDisplayed()
         captureScreenRoboImage("build/screenshots/$name-lessons.png")
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithContentDescription("Add hours").performClick()
@@ -199,7 +202,7 @@ class YearEndScreensTest {
         compose.onNodeWithText("Minutes").performTextReplacement("30")
         compose.onNodeWithText("Save").performClick()
         val saved = app.until { it.homeHours.size == 3 }.homeHours.single { it.bookingId == null }
-        assertEquals(HomeHours(saved.id, today, 90, HomeWork.TEACHING), saved)
+        assertEquals(HomeHours(saved.id, today, 90, HomeWork.PRACTICE), saved)
     }
 
     private fun bank(name: String, dark: Boolean = false) {

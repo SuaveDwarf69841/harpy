@@ -75,7 +75,7 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 - `Harp` draws the harp on Home and in the welcome, and `HarpShape` is its outline in centimetres, taken from a concert grand. Give it a height and it keeps its proportions. Never stretch it to fit, or use it as a chart. It belongs on the green cover: `Screen(cover = true)` and `strings.hero`. The icon files have the same outline.
 - Widgets can't use the app's fonts and don't redraw at midnight, so `NextUpWidget` uses the phone's serif and names days by date.
 - Red text means overdue or wrong. Always say it in words as well as colour.
-- Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.
+- Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. Add a new screen's route to `EveryScreenTest`, which looks for words cut off, buttons a screen reader can't name and buttons too small to hit. `LimitTextSize` is only for places that can't grow.
 
 ## Backups
 

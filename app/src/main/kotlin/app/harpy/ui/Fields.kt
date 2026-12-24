@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -170,8 +169,7 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
         )
         Box(
             Modifier.matchParentSize().clickable(onClickLabel = "Change", role = Role.DropdownList, onClick = onClick).semantics {
-                this[SemanticsProperties.Text] = listOf(label, value).filter { it.isNotBlank() }.map(::AnnotatedString)
-                if (error.isNotBlank()) error(error)
+                this[SemanticsProperties.Text] = listOf(label, value, error).filter { it.isNotBlank() }.map(::AnnotatedString)
             },
         )
     }

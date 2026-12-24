@@ -230,6 +230,7 @@ class YearEndScreensTest {
             compose.onNodeWithText(text).performClick()
         }
         open("Harbour View Events")
+        app.untilShown("Harbour View Events paid INV-0002")
         compose.onNodeWithText("Harbour View Events paid INV-0002").performClick()
         assertTrue(app.until { it.payments.any { p -> p.invoiceId == 2L } }.payments.any { it.amountCents == 48_000L && it.date == today - 2 })
         open("Wattle Grocer Perth")

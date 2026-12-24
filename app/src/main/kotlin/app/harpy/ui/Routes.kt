@@ -62,7 +62,8 @@ object Routes {
     fun editLessonNote(id: Long = 0, studentId: Long? = null, bookingId: Long? = null) = "editLessonNote/$id" + query("student" to studentId, "booking" to bookingId)
 
     const val LESSONS_TO_BILL = "lessonsToBill"
-    fun invoice(id: Long) = "invoice/$id"
+    /** [changed] is for one that the client has an older copy of. */
+    fun invoice(id: Long, changed: Boolean = false) = "invoice/$id" + query("changed" to if (changed) 1L else null)
     /** [toBill] fills in the lessons and other bookings that the client hasn't been invoiced for. */
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null, toBill: Boolean = false) =
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId, "toBill" to if (toBill) 1L else null)

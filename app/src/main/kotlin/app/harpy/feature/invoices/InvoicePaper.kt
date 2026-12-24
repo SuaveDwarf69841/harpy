@@ -85,23 +85,25 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
     )
 }
 
-/** What goes in the email with the PDF. The person can change it before sending. */
-fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
+/** What goes in the email with the PDF. The person can change it before sending. [again] is for one that takes the place of an older copy. */
+fun HarpyData.coverMessage(invoice: Invoice, today: Long, again: Boolean = false): String {
     val summary = summarise(if (invoice.status == DocumentStatus.DRAFT) invoice.copy(status = DocumentStatus.SENT) else invoice, today)
     val about = forWhat(invoice)
     val due = summary.nextDue
     val credit = paymentsOf(invoice.id).filter { it.creditInvoiceId != null }.sumOf { it.amountCents }.takeIf { it > 0 }
+    val here = "Here is ${if (again) "an updated copy of " else ""}invoice ${invoice.number}$about"
     val body = when {
         invoice.kind == DocumentKind.QUOTE ->
-            "Thank you for getting in touch. Here is my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the date" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
+            "${if (again) "Here is an updated copy of" else "Thank you for getting in touch. Here is"} my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the date" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
         // Whatever else was paid came from another invoice, and saying thank you for it again would puzzle them.
-        due == null && summary.paidCents > 0 && paymentsOf(invoice.id).all { it.creditInvoiceId != null } -> "Here is invoice ${invoice.number}$about. Your credit covers it, so there's nothing to pay."
-        due == null && summary.paidCents > 0 -> "Thank you for your payment. Here is invoice ${invoice.number}$about, showing what you've paid."
-        due == null -> "Here is invoice ${invoice.number}$about."
-        due.isDeposit -> "Here is invoice ${invoice.number}$about. A deposit of ${due.cents.asMoney()} is due by ${due.date.asLongDate()}, and the balance by ${invoice.dueDate.asLongDate()}."
-        else -> "Here is invoice ${invoice.number}$about. ${due.cents.asMoney()} is due by ${due.date.asLongDate()}${credit?.let { ", after your credit of ${it.asMoney()}" }.orEmpty()}."
+        due == null && summary.paidCents > 0 && paymentsOf(invoice.id).all { it.creditInvoiceId != null } -> "$here. Your credit covers it, so there's nothing to pay."
+        due == null && summary.paidCents > 0 -> "Thank you for your payment. $here, showing what you've paid."
+        due == null -> "$here."
+        due.isDeposit -> "$here. A deposit of ${due.cents.asMoney()} is due by ${due.date.asLongDate()}, and the balance by ${invoice.dueDate.asLongDate()}."
+        else -> "$here. ${due.cents.asMoney()} is due by ${due.date.asLongDate()}${credit?.let { ", after your credit of ${it.asMoney()}" }.orEmpty()}."
     }
-    return greeting(client(invoice.clientId)) + "\n\n" + body + "\n\n" + signOff()
+    val replaces = if (again && invoice.kind == DocumentKind.INVOICE) " Please use it in place of the one I sent before." else ""
+    return greeting(client(invoice.clientId)) + "\n\n" + body + replaces + "\n\n" + signOff()
 }
 
 /** "Hi Mia,", with the name the harpist calls them by, or their whole name if that was never filled in. */

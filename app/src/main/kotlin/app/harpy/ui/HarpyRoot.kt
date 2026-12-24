@@ -174,7 +174,7 @@ fun HarpyRoot(
             screen(Routes.MONEY) { latest.MoneyScreen() }
             screen(Routes.PACKAGES) { latest.PackagesScreen() }
             screen(Routes.LESSONS_TO_BILL) { latest.LessonsToBillScreen() }
-            screen("invoice/{id}") { latest.InvoiceScreen(it.id) }
+            screen("invoice/{id}?changed={changed}") { latest.InvoiceScreen(it.id, it["changed"] == 1L) }
             screen("editInvoice/{id}?quote={quote}&booking={booking}&client={client}&toBill={toBill}") {
                 latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"], it["toBill"] == 1L)
             }

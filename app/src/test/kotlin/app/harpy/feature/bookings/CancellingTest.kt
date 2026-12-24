@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -127,6 +128,8 @@ class CancellingTest {
         assertEquals("still sent, with the same number", DocumentStatus.SENT to "INV-0005", after.invoice(6)!!.let { it.status to it.number })
         // On to the invoice, ready to send again.
         app.untilShown("$120.00")
+        compose.onNodeWithText("Your client has the old one").assertIsDisplayed()
+        compose.screenshot("changed-since-sent")
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
     }
 
@@ -149,6 +152,22 @@ class CancellingTest {
         assertEquals(listOf(LooseEnd.PAID), paid.steps(12))
     }
 
+    @Test fun changingASentInvoiceOffersToSendItAgain() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        app.write { invoices().save(Payment(invoiceId = 1, date = today, amountCents = 5_000)) }
+        app.untilShown("Payments")
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("Edit invoice").performClick()
+        app.untilShown("Edit INV-0001")
+        compose.onNodeWithText("Note to client").performScrollTo().performTextInput("See you there")
+        compose.onNodeWithText("Save").performClick()
+        app.untilShown("Your client has the old one")
+        compose.onNodeWithText("Your client has the old one").performClick()
+        app.settle()
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+    }
+
     @Test fun aLineWrittenByHandIsLeftForTheHarpistToChange() {
         val data = lessons(DocumentStatus.SENT).let { d -> d.copy(invoiceLines = d.invoiceLines.map { if (it.invoiceId == 6L) it.copy(description = "Isla's lessons", quantity = 1, unitCents = 12_000) else it } + InvoiceLine(8, 6, "Sheet music", 1, 1_500)) }
         val app = LiveApp(compose, Routes.booking(12), data)
@@ -156,6 +175,8 @@ class CancellingTest {
         val after = app.until { it.bookingsOn(6).size == 2 }
         assertEquals(listOf("Isla's lessons" to 12_000L, "Sheet music" to 1_500L), after.linesOf(6).map { it.description to it.unitCents })
         app.untilShown("Edit INV-0005")
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.untilShown("Your client has the old one")
     }
 
     @Test fun anUnsentInvoiceCanBeDeletedAndPutBack() {

@@ -82,13 +82,16 @@ internal fun HarpyScope.Settling(booking: Booking) {
                 Step(
                     "${invoice.number} charges for this one too",
                     "It covers ${off.size + on.size} bookings" + (if (off.size > 1) ", and ${off.size} are cancelled. You can take those off and leave the rest." else ". You can take this one off and leave the rest.") +
-                        if (invoice.status == DocumentStatus.SENT) " You've already sent it, so send your client the new PDF." else "",
+                        if (invoice.status == DocumentStatus.SENT) " You've already sent it, so your client then needs the new one." else "",
                     if (off.size > 1) "Take the ${off.size} off" else "Take it off", { go(Routes.invoice(invoice.id)) },
                 ) {
                     val form = data.withBookings(data.invoiceFormFor(invoice), on)
                     // With lines the harpist wrote by hand, only they can say what comes off.
                     val byHand = form.totalCents == document.totalCents
-                    write(then = { _: Long -> if (byHand) go(Routes.editInvoice(invoice.id)) else if (invoice.status == DocumentStatus.SENT) go(Routes.invoice(invoice.id)) }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
+                    write(then = { _: Long ->
+                        if (invoice.status == DocumentStatus.SENT) go(Routes.invoice(invoice.id, changed = true))
+                        if (byHand) go(Routes.editInvoice(invoice.id))
+                    }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
                 }
             }
             LooseEnd.DRAFT -> Step("${invoice!!.number} was never sent", "Delete it, unless you're charging them for cancelling.", "Delete it", { go(Routes.invoice(invoice.id)) }) {

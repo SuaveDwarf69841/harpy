@@ -101,6 +101,11 @@ class PaperTest {
         assertTrue(data.coverMessage(data.invoice(5)!!, today).contains("Here is my quote, for $1,600.00."))
         assertTrue("deposit" !in data.coverMessage(data.invoice(5)!!, today))
         assertTrue(data.coverMessage(data.invoice(5)!!.copy(depositCents = 40_000), today).contains("It's valid until 29 December 2026, and a deposit of $400.00 holds the date."))
+        assertEquals(
+            "Hi Priya Nair,\n\nHere is an updated copy of invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026. Please use it in place of the one I sent before.\n\nKind regards,\nWillow Harp",
+            data.coverMessage(data.invoice(1)!!, today, again = true),
+        )
+        assertTrue(data.coverMessage(data.invoice(5)!!, today, again = true).contains("Here is an updated copy of my quote, for $1,600.00. It's valid until"))
         // Nothing about money that is no longer owed.
         assertTrue("due" !in data.coverMessage(data.invoice(1)!!.copy(status = DocumentStatus.VOID), today))
     }

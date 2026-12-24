@@ -63,7 +63,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 
 ## Bank statements
 
-`feature/bank` reads the CSV that a bank's website gives, and points at lines that match nothing in Harpy. It never counts as income or a cost. `BankGroups.kt` adds several lines from one place as expenses at once, such as a monthly subscription. Banks change their files, so `BankFile.kt` finds the columns by their names, or by what is in them. When a bank's file isn't understood, add a made-up one in the same layout to `BankTest`. Never add a real statement.
+`feature/bank` reads the CSV that a bank's website gives, and points at lines that match nothing in Harpy. It never counts as income or a cost. `BankGroups.kt` adds several lines from one place as expenses at once, such as a monthly subscription. Banks change their files, so `BankFile.kt` finds the columns by their names, or by what is in them. `ChooseStatementTest` goes from the button to the saved lines. When a bank's file isn't understood, add a made-up one in the same layout to `BankTest`. Never add a real statement.
 
 ## Look
 

@@ -92,6 +92,14 @@ class YearEndTest {
         assertEquals("a year that isn't over needs no backup yet", listOf("Check your bank statement"), HarpyData().checks(today = may).filter { it.state == CheckState.TO_DO }.map { it.title })
     }
 
+    @Test fun theRulesForPerformersArePointedOut() {
+        fun notes(earned: Long, spent: Long) = HarpyData(otherIncome = listOf(OtherIncome(1, may, amountCents = earned)), expenses = listOf(Expense(1, may, "Strings Direct", amountCents = spent)))
+            .checks().filter { it.route == Routes.TAX }.map { it.state to it.title }
+        assertEquals(listOf(CheckState.NOTE to "Ask about income averaging"), notes(300_000, 49_999))
+        assertEquals("$2,500 isn't more than $2,500", emptyList<Any>(), notes(300_000, 50_000))
+        assertEquals(listOf(CheckState.NOTE to "This year made a loss"), notes(10_000, 10_001))
+    }
+
     @Test fun eachLineSaysWhatIsLeft() {
         val data = HarpyData(
             clients = listOf(Client(1, "Ana")),

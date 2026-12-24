@@ -58,11 +58,19 @@ fun HarpyScope.EmailSetupScreen() {
         if (signedIn == null) return@LaunchedEffect
         mail.signInSeen()
         again = false
-        if (signedIn.first) replaceWith(Routes.EMAIL)
+    }
+    // Followed here because the screen that asked for the sign-in is gone as soon as there is an account.
+    var waiting by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.ready, state.account == null) {
+        if (!state.ready) return@LaunchedEffect
+        if (state.account == null) waiting = true else if (waiting) {
+            waiting = false
+            replaceWith(Routes.EMAIL)
+        }
     }
     if (!state.ready || signedIn != null) return
     val account = state.account
-    if (account == null || again || state.trouble?.problem?.needsSignIn == true) ConnectScreen(account, onConnected = { again = false; if (account == null) replaceWith(Routes.EMAIL) }, onBack = { if (again) again = false else back() })
+    if (account == null || again || state.trouble?.problem?.needsSignIn == true) ConnectScreen(account, onConnected = { again = false }, onBack = { if (again) again = false else back() })
     else AccountScreen(account, onAgain = { again = true })
 }
 

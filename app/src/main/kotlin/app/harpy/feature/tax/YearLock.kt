@@ -3,6 +3,7 @@ package app.harpy.feature.tax
 import androidx.room.withTransaction
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
+import app.harpy.data.KmRate
 import app.harpy.domain.FinancialYear
 
 /*
@@ -16,6 +17,18 @@ class YearLocked(val year: FinancialYear) : Exception("${year.label} is locked")
 
 fun HarpyData.isLocked(year: FinancialYear): Boolean = taxYearDetails.any { it.locked && it.financialYear == year.endYear }
 fun HarpyData.isLocked(day: Long): Boolean = isLocked(FinancialYear.of(day))
+
+/** Locks [year]. A rate that Harpy only guessed is kept with it, or an update that knows the real one would change the figures. */
+suspend fun HarpyDb.lock(year: FinancialYear) = withTransaction {
+    val data = load()
+    val car = data.carRate(year)
+    if (!car.confirmed) tax().save(KmRate(year.endYear, car.cents))
+    val home = data.homeRate(year)
+    val details = data.detailsFor(year)
+    tax().save(details.copy(locked = true, homeRateCents = if (home.confirmed) details.homeRateCents else home.cents))
+}
+
+suspend fun HarpyDb.unlock(year: FinancialYear) = tax().save(load().detailsFor(year).copy(locked = false))
 
 /**
  * Runs [block] and keeps what it did, unless that changed the figures of a locked year.

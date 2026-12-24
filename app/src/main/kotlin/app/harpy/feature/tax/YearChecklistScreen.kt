@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.HarpyApp
-import app.harpy.data.TaxYearDetails
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asLongDate
 import app.harpy.ui.ConfirmDialog
@@ -110,10 +109,7 @@ fun HarpyScope.YearChecklistScreen(year: FinancialYear) {
     }
 }
 
-private fun HarpyScope.setLocked(year: FinancialYear, locked: Boolean) = write {
-    val details = tax().taxYears().firstOrNull { it.financialYear == year.endYear } ?: TaxYearDetails(year.endYear)
-    tax().save(details.copy(locked = locked))
-}
+private fun HarpyScope.setLocked(year: FinancialYear, locked: Boolean) = write { if (locked) lock(year) else unlock(year) }
 
 @Composable
 private fun CheckRow(check: Check, onClick: () -> Unit) = Row(

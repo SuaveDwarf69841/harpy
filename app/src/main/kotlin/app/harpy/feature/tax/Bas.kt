@@ -81,6 +81,7 @@ fun HarpyData.basQuarters(year: FinancialYear, today: Long): List<Bas> {
         incomeEntries().filter { it.gstCents != 0L }.minOfOrNull { it.date },
         expenses.filter { it.gstCents != 0L }.minOfOrNull { it.date },
         purchases().filter { it.gstCents != 0L }.minOfOrNull { it.boughtDate!! },
+        equipment.filter { it.soldGstCents != 0L }.mapNotNull { it.soldDate }.minOrNull(),
     ).minOrNull()
     val first = firstGstDay ?: if (settings.gstRegistered) current.firstDay else return emptyList()
     return (4 downTo 1).map { Quarter(year, it) }.filter { it.lastDay >= first && it.firstDay <= today }.map(::bas)

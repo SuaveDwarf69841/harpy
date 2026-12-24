@@ -50,6 +50,7 @@ import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.strings
 import app.harpy.ui.tempo
 
 /** One booking: times, venue, client, notes, and links to its set list, packing list and invoices. */
@@ -72,6 +73,9 @@ fun HarpyScope.BookingScreen(id: Long) {
                 )
             }
             Status(booking)
+            data.owedAfterCancelling(booking, today).forEach { owed ->
+                ListRow(owed.stillOwed(), detail = STILL_OWED, string = MaterialTheme.strings.warning, onClick = { go(Routes.invoice(owed.invoice.id)) })
+            }
 
             clashes.forEach { other ->
                 ListRow(

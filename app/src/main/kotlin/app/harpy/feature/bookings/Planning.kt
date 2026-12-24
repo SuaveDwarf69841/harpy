@@ -129,8 +129,13 @@ data class BookingForm(val booking: Booking, val newClient: Client? = null, val 
         copy(booking = booking.copy(clientId = id, studentId = students.filter { it.clientId == id }.singleOrNull()?.id), newClient = null, newStudent = null)
 }
 
-/** Saves the form in one go, and returns the first booking's id. With [wholeRun], the same change is made to the later bookings in its run. */
-suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false): Long = withTransaction {
+/**
+ * Saves the form in one go, and returns the first booking's id. With [wholeRun], the same change is
+ * made to the later bookings in its run. [followOn] is anything written for them that changes as well.
+ */
+suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn: FollowOn = FollowOn()): Long = withTransaction {
+    followOn.invoices.forEach { invoices().update(it) }
+    followOn.contracts.forEach { contracts().save(it) }
     val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
     val lesson = form.booking.type == BookingType.LESSON
     val studentId = when {

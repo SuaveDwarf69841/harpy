@@ -1,0 +1,133 @@
+package app.harpy.feature.tax
+
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.domain.FinancialYear
+import app.harpy.domain.asDuration
+import app.harpy.domain.asKm
+import app.harpy.domain.asLongDate
+import app.harpy.domain.asMoney
+import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.bank.bankCheck
+import app.harpy.feature.bank.summary
+import app.harpy.feature.expenses.PurchaseGap
+import app.harpy.feature.expenses.bookingsWithoutTrip
+import app.harpy.feature.expenses.purchasesWith
+import app.harpy.feature.homehours.lessonsToCount
+import app.harpy.feature.homehours.minutes
+import app.harpy.ui.Routes
+
+/* Everything worth tidying up before a year goes to the accountant, worked out from the records. */
+
+enum class CheckState { DONE, TO_DO, NOTE }
+
+/** One line of the checklist. [route] is where to look at it or fix it. */
+data class Check(val state: CheckState, val title: String, val detail: String, val route: String)
+
+private const val SHORT_GAP_DAYS = 31
+
+/**
+ * @param minute the time now, in minutes after midnight
+ * @param backedUpOn the day of the last backup, or null if there has never been one
+ */
+fun HarpyData.yearChecks(year: FinancialYear, today: Long, minute: Int, backedUpOn: Long?): List<Check> {
+    val tax = taxYear(year)
+    return incomeChecks(year, today) + purchaseChecks(tax) + carChecks(tax, today) + homeChecks(tax, today, minute) + bankChecks(year, today) + listOfNotNull(backupCheck(year, today, backedUpOn))
+}
+
+fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
+
+private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check> {
+    val played = neverInvoiced(year, today)
+    val unpaid = unpaidInvoices(today).filter { it.invoice.issueDate in year }
+    return listOfNotNull(
+        when (played.size) {
+            0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "Lessons aren't checked, because they're often billed by the term.", Routes.MONEY) else null
+            1 -> Check(CheckState.TO_DO, "1 job has no invoice", titleOf(played.single()), Routes.booking(played.single().id))
+            else -> Check(CheckState.TO_DO, "${played.size} jobs have no invoice", played.take(3).joinToString("; ") { titleOf(it) } + if (played.size > 3) " and more" else "", Routes.booking(played.first().id))
+        },
+        if (unpaid.isEmpty()) null else Check(
+            CheckState.NOTE, count(unpaid.size, "invoice isn't paid yet", "invoices aren't paid yet"),
+            "${unpaid.sumOf { it.owingCents }.asMoney()} altogether. It counts in the year you're paid.", Routes.MONEY,
+        ),
+    )
+}
+
+/** Jobs in [year] that were played and never invoiced, oldest first. */
+private fun HarpyData.neverInvoiced(year: FinancialYear, today: Long): List<Booking> = bookings
+    .filter { it.date in year && it.date < today && it.type != BookingType.LESSON && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) }
+    .filter { booking -> invoicesFor(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID } }
+    .sortedBy { it.date }
+
+private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
+    val bought = tax.expenses.size + tax.bought.size
+    if (bought == 0) return listOf(Check(CheckState.NOTE, "Nothing bought", "Add strings, repairs, insurance and anything else you paid for.", Routes.EXPENSES))
+    val gaps = PurchaseGap.entries.mapNotNull { gap ->
+        val items = purchasesWith(gap, tax.year)
+        if (items.isEmpty()) return@mapNotNull null
+        val (title, detail) = when (gap) {
+            PurchaseGap.RECEIPT -> count(items.size, "purchase has no receipt photo", "purchases have no receipt photo") to "The ATO wants proof of each one for 5 years."
+            PurchaseGap.SUPPLIER -> count(items.size, "purchase doesn't say who sold it", "purchases don't say who sold it") to "A record needs the supplier's name."
+            PurchaseGap.ABN -> count(items.size, "purchase needs the supplier's ABN", "purchases need the supplier's ABN") to "You've claimed GST on more than $82.50, which needs a tax invoice."
+        }
+        Check(CheckState.TO_DO, title, detail, items.first().route(gap))
+    }.ifEmpty { listOf(Check(CheckState.DONE, "Every purchase has its receipt", count(bought, "purchase", "purchases"), Routes.EXPENSES)) }
+    val unfinished = tax.depreciation.toFillIn
+    return gaps + listOfNotNull(
+        if (unfinished.isEmpty()) null else Check(
+            CheckState.TO_DO, "${count(unfinished.size, "harp or other gear needs", "harps and other gear need")} more detail",
+            "${unfinished.first().item.name.ifBlank { unfinished.first().item.kind.label }} can't be claimed until it's filled in.", Routes.editEquipment(unfinished.first().item.id),
+        ),
+    )
+}
+
+private fun HarpyData.carChecks(tax: TaxYear, today: Long): List<Check> {
+    val missing = bookingsWithoutTrip(today).filter { it.date in tax.year }
+    return listOfNotNull(
+        when {
+            missing.isNotEmpty() -> Check(CheckState.TO_DO, count(missing.size, "booking has no trip", "bookings have no trip"), "Log the drive, or say you didn't drive there.", Routes.TRIPS)
+            tax.trips.isNotEmpty() -> Check(CheckState.DONE, "Trips are logged", tax.trips.sumOf { it.kmTenths }.asKm(), Routes.TRIPS)
+            else -> Check(CheckState.NOTE, "No trips", "If you drove to anything, each trip adds to what you can claim.", Routes.TRIPS)
+        },
+        if (tax.cars.isEmpty() || tax.carRate.confirmed) null
+        else Check(CheckState.TO_DO, "Check the ATO's car rate", "Harpy doesn't have the ${tax.year.label} rate yet. You can type it in on the Tax tab.", Routes.TAX),
+    )
+}
+
+private fun HarpyData.homeChecks(tax: TaxYear, today: Long, minute: Int): List<Check> {
+    val lessons = lessonsToCount(tax.year, today, minute)
+    return listOfNotNull(
+        when {
+            lessons.isNotEmpty() -> Check(CheckState.TO_DO, count(lessons.size, "lesson at home isn't counted", "lessons at home aren't counted"), "${lessons.sumOf { it.minutes }.asDuration()} of teaching you may be able to claim for.", Routes.HOME_HOURS)
+            tax.home.minutes > 0 -> Check(CheckState.DONE, "Hours at home are written down", tax.home.minutes.asDuration(), Routes.HOME_HOURS)
+            else -> Check(CheckState.NOTE, "No hours at home", "If you teach, practise or do paperwork at home, you can claim a rate for each hour.", Routes.HOME_HOURS)
+        },
+        if (tax.homeCents == 0L || tax.home.rate.confirmed) null
+        else Check(CheckState.TO_DO, "Check the ATO's rate for working at home", "Harpy doesn't have the ${tax.year.label} rate yet. You can type it in on the Tax tab.", Routes.TAX),
+    )
+}
+
+private fun HarpyData.bankChecks(year: FinancialYear, today: Long): List<Check> {
+    val check = bankCheck(year)
+    val route = Routes.bankCheck(year.endYear)
+    val until = minOf(year.lastDay, today)
+    return listOf(
+        when {
+            check.lines.isEmpty() -> Check(CheckState.TO_DO, "Check your bank statement", "It finds payments and costs that you forgot to write down.", route)
+            check.toCheck.isNotEmpty() -> Check(CheckState.TO_DO, "Look at your bank statement", "${check.summary()}.", route)
+            check.lastDay!! < until - SHORT_GAP_DAYS -> Check(CheckState.TO_DO, "Add the rest of your bank statement", "It's checked up to ${check.lastDay!!.asLongDate()}.", route)
+            else -> Check(CheckState.DONE, "Your bank statement is checked", "Up to ${check.lastDay!!.asLongDate()}.", route)
+        },
+    )
+}
+
+/** Only once the year is over, because a copy made before then leaves some of it out. */
+private fun backupCheck(year: FinancialYear, today: Long, backedUpOn: Long?): Check? = when {
+    today <= year.lastDay -> null
+    backedUpOn != null && backedUpOn > year.lastDay -> Check(CheckState.DONE, "Backed up", "Last on ${backedUpOn.asLongDate()}.", Routes.BACKUP)
+    else -> Check(CheckState.TO_DO, "Make a backup", "The ATO wants these records kept for 5 years, so don't leave them only on this phone.", Routes.BACKUP)
+}

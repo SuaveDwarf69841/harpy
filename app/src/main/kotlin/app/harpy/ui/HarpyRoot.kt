@@ -39,8 +39,10 @@ import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.BackupScreen
 import app.harpy.feature.backup.RestoreScreen
+import app.harpy.feature.bank.BankCheckScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
 import app.harpy.feature.bookings.EditBookingScreen
@@ -63,18 +65,24 @@ import app.harpy.feature.expenses.EditExpenseScreen
 import app.harpy.feature.expenses.EditTripScreen
 import app.harpy.feature.expenses.EquipmentScreen
 import app.harpy.feature.expenses.ExpensesScreen
+import app.harpy.feature.expenses.PurchaseGap
 import app.harpy.feature.expenses.TripsScreen
+import app.harpy.feature.followups.FollowUpsScreen
 import app.harpy.feature.harps.EditCareJobScreen
 import app.harpy.feature.harps.EditCareScreen
 import app.harpy.feature.harps.HarpScreen
 import app.harpy.feature.harps.HarpSetupScreen
 import app.harpy.feature.harps.HarpsScreen
 import app.harpy.feature.home.HomeScreen
+import app.harpy.feature.homehours.HomeHoursScreen
+import app.harpy.feature.income.EditOtherIncomeScreen
+import app.harpy.feature.income.OtherIncomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
 import app.harpy.feature.invoices.InvoicePaperScreen
 import app.harpy.feature.invoices.InvoiceScreen
 import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
+import app.harpy.feature.lock.AppLockScreen
 import app.harpy.feature.music.EditSongScreen
 import app.harpy.feature.music.MusicScreen
 import app.harpy.feature.music.PlaySetListScreen
@@ -89,6 +97,8 @@ import app.harpy.feature.students.EditLessonNoteScreen
 import app.harpy.feature.students.EditStudentScreen
 import app.harpy.feature.students.StudentScreen
 import app.harpy.feature.tax.TaxScreen
+import app.harpy.feature.tax.YearChecklistScreen
+import app.harpy.feature.undo.DeletedScreen
 import app.harpy.feature.welcome.WelcomeScreen
 
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
@@ -123,7 +133,7 @@ fun HarpyRoot(
         }
     }
 
-    TabFrame(TABS, currentRoute, nav::open) { padding ->
+    TabFrame(TABS, currentRoute, nav::open, notices = { Notices(viewModel) }) { padding ->
         NavHost(
             nav, Routes.HOME, Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
             enterTransition = { arrive(initialState, targetState, forward = true) }, exitTransition = { fadeOut(tween(90)) },
@@ -134,6 +144,9 @@ fun HarpyRoot(
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
             screen(Routes.BACKUP) { latest.BackupScreen() }
             screen(Routes.RESTORE) { latest.RestoreScreen() }
+            screen(Routes.APP_LOCK) { latest.AppLockScreen() }
+            screen(Routes.FOLLOW_UPS) { latest.FollowUpsScreen() }
+            screen(Routes.DELETED) { latest.DeletedScreen() }
             screen(Routes.PHONE_CALENDAR) { latest.PhoneCalendarScreen() }
 
             screen(Routes.EMAIL) { latest.EmailScreen() }
@@ -186,15 +199,23 @@ fun HarpyRoot(
             screen("editCareJob/{id}?harp={harp}") { latest.EditCareJobScreen(it.id, it["harp"]) }
 
             screen(Routes.EXPENSES) { latest.ExpensesScreen() }
-            screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}&like={like}&shared={shared}") {
-                latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"], it["like"], it.text("shared"))
+            screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}&like={like}&shared={shared}&cents={cents}&fix={fix}") {
+                latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"], it["like"], it.text("shared"), it["cents"], it.text("fix")?.let(PurchaseGap::valueOf))
             }
             screen(Routes.TRIPS) { latest.TripsScreen() }
             screen("editTrip/{id}?booking={booking}") { latest.EditTripScreen(it.id, it["booking"]) }
             screen(Routes.EQUIPMENT) { latest.EquipmentScreen() }
-            screen("editEquipment/{id}?kind={kind}") { latest.EditEquipmentScreen(it.id, it["kind"]?.let { i -> EquipmentKind.entries[i.toInt()] }) }
+            screen("editEquipment/{id}?kind={kind}&fix={fix}") {
+                latest.EditEquipmentScreen(it.id, it["kind"]?.let { i -> EquipmentKind.entries[i.toInt()] }, it.text("fix")?.let(PurchaseGap::valueOf))
+            }
+
+            screen(Routes.OTHER_INCOME) { latest.OtherIncomeScreen() }
+            screen("editOtherIncome/{id}?date={date}&cents={cents}") { latest.EditOtherIncomeScreen(it.id, it["date"], it["cents"]) }
 
             screen(Routes.TAX) { latest.TaxScreen() }
+            screen(Routes.HOME_HOURS) { latest.HomeHoursScreen() }
+            screen("bankCheck/{id}") { latest.BankCheckScreen(it.id.toInt()) }
+            screen("yearChecklist/{id}") { latest.YearChecklistScreen(FinancialYear(it.id.toInt())) }
         }
     }
 }

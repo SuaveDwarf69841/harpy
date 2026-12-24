@@ -35,6 +35,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.asKm
 import app.harpy.domain.asShortDate
 import app.harpy.domain.byCar
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -193,7 +194,7 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
         if (saving || draft.purpose.isBlank() || draft.kmTenths == 0L) return
         saving = true
         val edited = draft.copy(purpose = draft.purpose.trim(), fromPlace = draft.fromPlace.trim(), toPlace = draft.toPlace.trim(), car = draft.car.trim())
-        write(then = { _: Unit -> back() }) { expenses().save(edited) }
+        write(then = { _: Unit -> back() }, refused = { saving = false }) { expenses().save(edited) }
     }
 
     Screen(
@@ -246,9 +247,9 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
 
     if (asking) {
         ConfirmDialog(
-            "Delete this trip?", "The ATO asks you to keep records for 5 years, so only delete a mistake.",
+            "Delete this trip?", "The ATO asks you to keep records for 5 years, so only delete a mistake. $DELETED_NOTE",
             confirm = "Delete", onDismiss = { asking = false },
-            onConfirm = { asking = false; write(then = { _: Unit -> back() }) { expenses().delete(original) } },
+            onConfirm = { asking = false; delete("Trip, ${original.purpose}", then = ::back) { expenses().delete(original) } },
         )
     }
 }

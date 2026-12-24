@@ -241,7 +241,7 @@ class PlayScreensTest {
         compose.onNodeWithText("Remove").performClick()
         app.until { data -> data.sheetsFor(1).isEmpty() }
         app.untilShown("Add a PDF or photos of the pages, then play from this phone or tablet. No internet needed.")
-        compose.waitUntil(5_000) { SheetFiles.dir(context).list()!!.size == 1 }
+        assertEquals("the file waits a week, in case it's wanted back", 2, SheetFiles.dir(context).list()!!.size)
         assertEquals(0, compose.onAllNodesWithContentDescription("Move or remove").fetchSemanticsNodes().size)
     }
 

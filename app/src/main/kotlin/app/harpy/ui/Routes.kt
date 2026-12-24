@@ -6,6 +6,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import app.harpy.HarpyViewModel
 import app.harpy.data.ContractKind
+import app.harpy.data.DeletedRecord
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -36,6 +37,15 @@ object Routes {
     const val HARPS = "harps"
     const val EMAIL = "email"
     const val EMAIL_SETUP = "emailSetup"
+    const val DELETED = "deleted"
+    const val APP_LOCK = "appLock"
+    const val FOLLOW_UPS = "followUps"
+    const val OTHER_INCOME = "otherIncome"
+    const val HOME_HOURS = "homeHours"
+
+    /** These go by the year a financial year ends in. */
+    fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"
+    fun bankCheck(endYear: Int) = "bankCheck/$endYear"
 
     fun booking(id: Long) = "booking/$id"
 
@@ -75,12 +85,14 @@ object Routes {
     fun playSetList(bookingId: Long, itemId: Long? = null) = "playSetList/$bookingId" + query("item" to itemId)
     fun packing(bookingId: Long) = "packing/$bookingId"
 
-    /** [likeId] is an earlier expense to copy. [shared] is the address of a receipt that another app sent to Harpy. */
-    fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null, likeId: Long? = null, shared: Uri? = null) =
-        "editExpense/$id" + query("category" to category?.ordinal?.toLong(), "date" to date, "supplier" to supplier?.let(Uri::encode), "like" to likeId, "shared" to shared?.let { Uri.encode("$it") })
+    /** [cents] is an amount found on a bank statement. [fix] is a PurchaseGap to go through one purchase after another. [likeId] is an earlier expense to copy. [shared] is the address of a receipt that another app sent to Harpy. */
+    fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null, likeId: Long? = null, shared: Uri? = null, cents: Long? = null, fix: String? = null) =
+        "editExpense/$id" + query("category" to category?.ordinal?.toLong(), "date" to date, "cents" to cents, "fix" to fix, "supplier" to supplier?.let(Uri::encode), "like" to likeId, "shared" to shared?.let { Uri.encode("$it") })
+    /** [cents] is an amount found on a bank statement. */
+    fun editOtherIncome(id: Long = 0, date: Long? = null, cents: Long? = null) = "editOtherIncome/$id" + query("date" to date, "cents" to cents)
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
-    fun editEquipment(id: Long = 0, kind: EquipmentKind? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong())
+    fun editEquipment(id: Long = 0, kind: EquipmentKind? = null, fix: String? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong(), "fix" to fix)
 
     fun harp(id: Long) = "harp/$id"
     fun harpSetup(harpId: Long) = "harpSetup/$harpId"
@@ -111,7 +123,23 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
     /** Epoch day in the phone's time zone. */
     val today: Long get() = LocalDate.now().toEpochDay()
 
-    fun <T> write(then: (T) -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.write(then, block)
+    /**
+     * Changes the records, then calls [then] with the result. If that would alter a locked financial
+     * year, nothing changes, Harpy says why, and [refused] is called instead: use it to let a form be saved again.
+     */
+    fun <T> write(then: (T) -> Unit = {}, refused: () -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.write(then, refused, block)
+
+    /**
+     * Deletes a record so that it can be put back for a week. [title] names it, such as "Expense, Strings Direct".
+     * Pass its [files], as paths inside filesDir, and don't delete them: Harpy does once the week is over.
+     */
+    fun delete(title: String, files: List<String> = emptyList(), then: () -> Unit = {}, block: suspend HarpyDb.() -> Unit) = viewModel.delete(title, files, then, block)
+
+    /** Saves a record that has let go of [file], which is kept for a week like anything deleted. A null [file] makes it a plain write. */
+    fun dropFile(title: String, file: String?, then: () -> Unit = {}, refused: () -> Unit = {}, block: suspend HarpyDb.() -> Unit) = viewModel.dropFile(title, file, then, refused, block)
+
+    fun putBack(record: DeletedRecord) = viewModel.putBack(record)
+    fun forget(records: List<DeletedRecord>) = viewModel.forget(records)
 
     fun go(route: String) = nav.open(route)
 

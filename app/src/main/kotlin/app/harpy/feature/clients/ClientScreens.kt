@@ -38,6 +38,7 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.upcoming
 import app.harpy.feature.email.EmailSection
 import app.harpy.feature.students.nextLesson
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
@@ -220,8 +221,8 @@ fun HarpyScope.EditClientScreen(id: Long) {
     }
     if (deleting) {
         ConfirmDialog(
-            "Delete ${original.name}?", "Their contact details and notes will be removed. This can't be undone.", "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> backTwice() }) { clients().delete(original) } },
+            "Delete ${original.name}?", "Their contact details and notes will be removed. $DELETED_NOTE", "Delete",
+            onConfirm = { deleting = false; delete("Client, ${original.name}", then = ::backTwice) { clients().delete(original) } },
             onDismiss = { deleting = false },
         )
     }

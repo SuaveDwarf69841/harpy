@@ -386,6 +386,11 @@ fun LabelledText(label: String, text: String) {
     }
 }
 
+/** The text of a dialog that may be longer than the screen. */
+@Composable
+fun ScrollColumn(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+
 /** Shown when a list has nothing in it: say what belongs here and offer the way to add it. */
 @Composable
 fun EmptyState(title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {

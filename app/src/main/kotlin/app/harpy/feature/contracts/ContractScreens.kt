@@ -39,6 +39,7 @@ import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.invoices.MoreMenu
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.EmptyState
@@ -206,8 +207,8 @@ fun HarpyScope.ContractScreen(id: Long) {
             "Cancel contract", { close(); write<Long> { contracts().save(contract.copy(status = ContractStatus.CANCELLED)) } }, close, "Keep it",
         )
         ContractAsk.DELETE -> ConfirmDialog(
-            "Delete this contract?", "Nobody has signed it yet. This can't be undone.",
-            "Delete", { close(); write(then = { _: Unit -> back() }) { contracts().delete(contract) } }, close,
+            "Delete this contract?", "Nobody has signed it yet. $DELETED_NOTE",
+            "Delete", { close(); delete("Contract, ${data.client(contract.clientId)?.name.orEmpty()}", then = ::back) { contracts().delete(contract) } }, close,
         )
     }
 }

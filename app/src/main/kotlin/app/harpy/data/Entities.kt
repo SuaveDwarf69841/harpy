@@ -71,6 +71,8 @@ data class Booking(
     val studentId: Long? = null,
     /** There is no car trip to log, such as when someone else drove. Stops the trip log asking. */
     @ColumnInfo(defaultValue = "0") val tripSkipped: Boolean = false,
+    /** The day it was added, which is how Harpy knows that an enquiry has gone quiet. BookingDao.save fills it in. */
+    val addedOn: Long? = null,
 )
 
 @Serializable
@@ -190,7 +192,7 @@ data class InvoiceLine(
     val position: Int = 0,
 )
 
-/** Money received. These dates decide which financial year the income falls in (cash basis). */
+/** Money received for an invoice. These dates decide which financial year the income falls in (cash basis). */
 @Serializable
 @Entity(
     tableName = "payments",
@@ -203,6 +205,25 @@ data class Payment(
     val date: Long,
     val amountCents: Long = 0,
     val method: String = "Bank transfer",
+)
+
+enum class OtherIncomeKind(val label: String) {
+    TIPS("Tips"), ROYALTIES("Royalties"), RECORDINGS("Recordings and downloads"), GRANTS("Grants and prizes"), HIRE("Hiring out a harp"), OTHER("Other income")
+}
+
+/** Business income with no invoice behind it. */
+@Serializable
+@Entity(tableName = "other_income", indices = [Index("date")])
+data class OtherIncome(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** The day it was received. */
+    val date: Long,
+    val kind: OtherIncomeKind = OtherIncomeKind.TIPS,
+    val payer: String = "",
+    val amountCents: Long = 0,
+    /** GST inside [amountCents], owed to the ATO. */
+    val gstCents: Long = 0,
+    val notes: String = "",
 )
 
 enum class ExpenseCategory(val label: String) {
@@ -237,6 +258,7 @@ data class Expense(
     /** File name inside Receipts.dir, or null. */
     val receiptFile: String? = null,
     val notes: String = "",
+    @ColumnInfo(defaultValue = "") val supplierAbn: String = "",
 )
 
 @Serializable
@@ -262,6 +284,66 @@ data class Trip(
 @Serializable
 @Entity(tableName = "km_rates")
 data class KmRate(@PrimaryKey val financialYear: Int, val cents: Int)
+
+enum class HomeWork(val label: String) { TEACHING("Teaching"), PRACTICE("Practice"), ADMIN("Paperwork and email"), OTHER("Other work") }
+
+/** Time worked at home on one day. The ATO wants the hours really worked, written down at the time. */
+@Serializable
+@Entity(
+    tableName = "home_hours",
+    foreignKeys = [ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("bookingId"), Index("date")],
+)
+data class HomeHours(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val minutes: Int = 0,
+    val work: HomeWork = HomeWork.PRACTICE,
+    val notes: String = "",
+    /** The lesson it came from, so that it is only offered once. */
+    val bookingId: Long? = null,
+)
+
+/** NONE means nobody has said, and Harpy looks for a matching record. */
+enum class BankLineAnswer { NONE, NOT_BUSINESS, RECORDED }
+
+/** One line of a bank statement, kept to find what was never written down. It is never counted as income or a cost itself. */
+@Serializable
+@Entity(tableName = "bank_lines", indices = [Index("date")])
+data class BankLine(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val description: String = "",
+    /** Negative for money going out. */
+    val amountCents: Long = 0,
+    val answer: BankLineAnswer = BankLineAnswer.NONE,
+    /** When its file was loaded, in milliseconds. The same for every line of the file. */
+    val loadedAt: Long = 0,
+)
+
+/** Something deleted in the last few days, kept so that it can be put back. See Undo.kt. */
+@Entity(tableName = "deleted_records")
+data class DeletedRecord(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** In milliseconds. */
+    val deletedAt: Long,
+    val title: String,
+    /** The rows that went, as JSON. */
+    val rows: String,
+    /** Files that go for good along with this, one path inside filesDir to a line. */
+    val files: String = "",
+)
+
+enum class FollowUpKind { ENQUIRY, QUOTE, THANKS, ANNIVERSARY }
+
+/** When to bring something up again, once it has been dealt with. [recordId] is a booking, or an invoice for QUOTE. */
+@Entity(tableName = "follow_ups", primaryKeys = ["kind", "recordId"])
+data class FollowUp(
+    val kind: FollowUpKind,
+    val recordId: Long,
+    /** Null means never again. */
+    val nextOn: Long? = null,
+)
 
 /** Someone who has lessons. The client is whoever books and pays, often a parent. */
 @Serializable
@@ -400,6 +482,7 @@ data class Equipment(
     /** GST inside [soldCents], owed to the ATO. */
     val soldGstCents: Long = 0,
     val notes: String = "",
+    @ColumnInfo(defaultValue = "") val supplierAbn: String = "",
 )
 
 enum class HarpType(val label: String) { PEDAL("Pedal harp"), LEVER("Lever harp"), OTHER("Other harp") }
@@ -474,6 +557,12 @@ data class TaxYearDetails(
     val otherIncomeCents: Long = 0,
     /** PAYG instalments paid so far. */
     val taxPaidCents: Long = 0,
+    /** The year is finished. Nothing may change its figures: see YearLock.kt. */
+    @ColumnInfo(defaultValue = "0") val locked: Boolean = false,
+    /** Working from home rate that replaces the built-in one, in cents an hour. */
+    val homeRateCents: Int? = null,
+    /** False when home costs are claimed some other way, so the hours are only kept as a record. */
+    @ColumnInfo(defaultValue = "1") val claimHomeHours: Boolean = true,
 )
 
 /** Always exactly one row, with id 1. */
@@ -505,6 +594,13 @@ data class Settings(
     /** How long before leaving to be told. 0 is off. */
     @ColumnInfo(defaultValue = "60") val leaveAlertMinutes: Int = 60,
     @ColumnInfo(defaultValue = "SMALL_BUSINESS") val depreciation: DepreciationRules = DepreciationRules.SMALL_BUSINESS,
+    /** Remind about enquiries and quotes that have gone quiet. */
+    @ColumnInfo(defaultValue = "1") val followQuiet: Boolean = true,
+    /** Suggest a thank-you message after an event. */
+    @ColumnInfo(defaultValue = "1") val followThanks: Boolean = true,
+    @ColumnInfo(defaultValue = "1") val followAnniversaries: Boolean = true,
+    /** Where clients can leave a review, for the thank-you message. */
+    @ColumnInfo(defaultValue = "") val reviewLink: String = "",
 )
 
 const val DEFAULT_PACKING = """Harp and cover

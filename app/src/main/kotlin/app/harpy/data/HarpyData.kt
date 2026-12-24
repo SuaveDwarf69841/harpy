@@ -30,6 +30,11 @@ data class HarpyData(
     val careJobs: List<CareJob> = emptyList(),
     val careEntries: List<CareEntry> = emptyList(),
     val taxYearDetails: List<TaxYearDetails> = emptyList(),
+    val otherIncome: List<OtherIncome> = emptyList(),
+    val homeHours: List<HomeHours> = emptyList(),
+    val bankLines: List<BankLine> = emptyList(),
+    val deleted: List<DeletedRecord> = emptyList(),
+    val followUps: List<FollowUp> = emptyList(),
 ) {
     private val clientsById by lazy { clients.associateBy { it.id } }
     private val bookingsById by lazy { bookings.associateBy { it.id } }

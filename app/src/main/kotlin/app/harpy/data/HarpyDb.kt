@@ -11,9 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 /**
- * Version 1 shipped in Harpy 1.0. Raising the version needs a migration, because people's tax records
+ * Version 1 shipped in Harpy 1.0 and version 2 in 1.1. Raising the version needs a migration, because people's tax records
  * live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */
@@ -24,9 +25,10 @@ import kotlinx.coroutines.flow.map
         Expense::class, Trip::class, KmRate::class, Settings::class,
         Student::class, LessonNote::class, Sheet::class, Branding::class, Contract::class, ContractWording::class,
         Equipment::class, HarpProfile::class, CareJob::class, CareEntry::class, TaxYearDetails::class,
+        OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = To2::class)],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class)],
 )
 abstract class HarpyDb : RoomDatabase() {
     abstract fun clients(): ClientDao
@@ -40,6 +42,9 @@ abstract class HarpyDb : RoomDatabase() {
     abstract fun students(): StudentDao
     abstract fun contracts(): ContractDao
     abstract fun harps(): HarpDao
+    abstract fun bank(): BankDao
+    abstract fun undo(): UndoDao
+    abstract fun followUps(): FollowUpDao
 
     /** Everything, read in one transaction so the tables always agree with each other. */
     suspend fun load(): HarpyData = withTransaction {
@@ -68,6 +73,11 @@ abstract class HarpyDb : RoomDatabase() {
             careJobs = harps().jobs(),
             careEntries = harps().entries(),
             taxYearDetails = tax().taxYears(),
+            otherIncome = tax().otherIncome(),
+            homeHours = tax().homeHours(),
+            bankLines = bank().lines(),
+            deleted = undo().all(),
+            followUps = followUps().all(),
         )
     }
 
@@ -81,6 +91,7 @@ abstract class HarpyDb : RoomDatabase() {
             "invoice_lines", "payments", "expenses", "trips", "km_rates", "settings",
             "students", "lesson_notes", "sheets", "branding", "contracts", "contract_wordings",
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",
+            "other_income", "home_hours", "bank_lines", "deleted_records", "follow_ups",
         )
 
         fun open(context: Context, file: String = FILE): HarpyDb =
@@ -101,5 +112,12 @@ internal class To2 : AutoMigrationSpec {
                FROM expenses WHERE category = 'EQUIPMENT' ORDER BY id""",
         )
         db.execSQL("DELETE FROM expenses WHERE category = 'EQUIPMENT'")
+    }
+}
+
+/** Nobody knows when an old enquiry came in, so its week of quiet starts now. */
+internal class To3 : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE bookings SET addedOn = ${LocalDate.now().toEpochDay()} WHERE status = 'ENQUIRY'")
     }
 }

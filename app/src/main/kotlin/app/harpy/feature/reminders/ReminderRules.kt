@@ -5,7 +5,9 @@ import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
+import app.harpy.data.FollowUpKind
 import app.harpy.data.HarpyData
+import app.harpy.data.Invoice
 import app.harpy.data.Settings
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
@@ -19,6 +21,7 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.followups.toFollowUp
 import app.harpy.feature.harps.CARE_NOTICE_DAYS
 import app.harpy.feature.harps.CareState
 import app.harpy.feature.harps.careJobs
@@ -120,7 +123,15 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today))
+    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today), followUpAttention(today))
+}
+
+/** One line however many there are, because none of them is urgent. A quote about to expire is already listed. */
+private fun HarpyData.followUpAttention(today: Long): Attention? {
+    val ending = quotesEnding(today).map { it.id }.toSet()
+    val items = toFollowUp(today).filterNot { it.kind == FollowUpKind.QUOTE && it.recordId in ending }
+    val only = items.singleOrNull() ?: return if (items.isEmpty()) null else Attention("${items.size} clients to follow up", "Messages are ready for you to check and send", Routes.FOLLOW_UPS)
+    return Attention(only.title, only.detail, Routes.FOLLOW_UPS)
 }
 
 /** Harpy can't know whether it has been lodged, so this only says when it is due. */
@@ -140,8 +151,10 @@ private fun HarpyData.gstAttention(today: Long): Attention? {
 }
 
 /** A quote the client can still accept, but not for much longer. */
-private fun HarpyData.endingQuotes(today: Long): List<Attention> = invoices
+private fun HarpyData.quotesEnding(today: Long): List<Invoice> = invoices
     .filter { it.kind == DocumentKind.QUOTE && it.status == DocumentStatus.SENT && it.dueDate in today..today + DUE_SOON_DAYS }
+
+private fun HarpyData.endingQuotes(today: Long): List<Attention> = quotesEnding(today)
     .sortedBy { it.dueDate }
     .map { Attention("${it.number} for ${nameOf(it.clientId)} is about to expire", "Last day is ${dayInSentence(it.dueDate, today)}", Routes.invoice(it.id)) }
 

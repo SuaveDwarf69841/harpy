@@ -23,7 +23,7 @@ data class TableComparison(
     val onlyThere: Int,
 )
 
-private fun SupportSQLiteDatabase.texts(sql: String, column: Int = 0): List<String> =
+internal fun SupportSQLiteDatabase.texts(sql: String, column: Int = 0): List<String> =
     query(sql).use { row -> buildList { while (row.moveToNext()) add(row.getString(column)) } }
 
 private fun SupportSQLiteDatabase.number(sql: String): Int = query(sql).use { it.moveToFirst(); it.getInt(0) }
@@ -66,7 +66,7 @@ private fun <T> reading(file: File, work: (SQLiteDatabase) -> T): T =
     SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) { /* Leave a damaged file alone. The read still fails. */ }.use(work)
 
 /** Whole rows, with each value as a Long, Double, String, ByteBuffer or null, so that equal rows are equal here too. */
-private fun Cursor.rows(): List<List<Any?>> = use {
+internal fun Cursor.rows(): List<List<Any?>> = use {
     buildList {
         while (moveToNext()) add(
             List(columnCount) { i ->

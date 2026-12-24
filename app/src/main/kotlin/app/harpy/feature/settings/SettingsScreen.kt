@@ -18,6 +18,8 @@ import app.harpy.feature.reminders.Reminders
 import app.harpy.feature.reminders.leaveAlertLabel
 import app.harpy.feature.widget.WidgetOffer
 import app.harpy.ui.ChoiceField
+import app.harpy.feature.lock.appLockSummary
+import app.harpy.feature.undo.deletedSummary
 import app.harpy.ui.Field
 import app.harpy.ui.FieldPair
 import app.harpy.ui.HarpyScope
@@ -91,10 +93,13 @@ fun HarpyScope.SettingsScreen() {
             if (draft.remindersOn) TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
             ChoiceField("Time to leave alert", draft.leaveAlertMinutes, LEAVE_ALERT_CHOICES, ::leaveAlertLabel, { draft = draft.copy(leaveAlertMinutes = it) })
             if (draft.remindersOn || draft.leaveAlertMinutes > 0) ReminderPermissionCard()
+            ListRow("Follow-ups with clients", detail = "Quiet enquiries, thank-you messages and anniversaries", onClick = { go(Routes.FOLLOW_UPS) })
             WidgetOffer()
 
             SectionTitle("Keeping your records safe")
             ListRow("Backup and restore", detail = backupSummary(), onClick = { go(Routes.BACKUP) })
+            ListRow("App lock", detail = appLockSummary(), onClick = { go(Routes.APP_LOCK) })
+            ListRow("Recently deleted", detail = deletedSummary(data.deleted.size), onClick = { go(Routes.DELETED) })
         }
     }
 }

@@ -100,7 +100,7 @@ class TaxSumsTest {
         assertEquals(listOf(85, 88, 88, 91), (2024..2027).map { atoCarRate(FinancialYear(it)).cents })
         assertTrue(atoCarRate(year).confirmed)
         assertFalse("the 2027-28 rate has not been set", atoCarRate(FinancialYear(2028)).confirmed)
-        assertEquals(CarRate(93, isOwn = true, confirmed = true), HarpyData(kmRates = listOf(KmRate(2028, 93))).carRate(FinancialYear(2028)))
+        assertEquals(YearRate(93, isOwn = true, confirmed = true), HarpyData(kmRates = listOf(KmRate(2028, 93))).carRate(FinancialYear(2028)))
     }
 
     @Test fun taxTimeOpensOnTheYearJustEnded() {

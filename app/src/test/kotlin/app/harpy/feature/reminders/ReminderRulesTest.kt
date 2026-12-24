@@ -202,7 +202,7 @@ class ReminderRulesTest {
     @Test fun quotesAboutToExpireAreRaised() {
         fun raised(due: Long, status: DocumentStatus = DocumentStatus.SENT) = data(invoices = listOf(invoice(1, due, status, DocumentKind.QUOTE))).needsAttention(today, fivePm)
         assertEquals(Attention("INV-0001 for Priya Nair is about to expire", "Last day is tomorrow", "invoice/1"), raised(today + 1).single())
-        assertEquals(0, raised(today + 4).size + raised(today - 1).size + raised(today, DocumentStatus.ACCEPTED).size)
+        assertEquals(0, (raised(today + 4) + raised(today - 1) + raised(today, DocumentStatus.ACCEPTED)).count { "expire" in it.title })
     }
 
     // Time to leave

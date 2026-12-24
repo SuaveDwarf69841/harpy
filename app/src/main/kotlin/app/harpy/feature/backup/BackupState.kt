@@ -70,7 +70,7 @@ fun BackupState.attention(records: Int, now: Long): Attention? {
 }
 
 /** Records someone typed in, for deciding whether there is anything to lose. */
-fun HarpyData.recordCount(): Int = clients.size + bookings.size + invoices.size + expenses.size + trips.size + songs.size + equipment.size
+fun HarpyData.recordCount(): Int = clients.size + bookings.size + invoices.size + expenses.size + trips.size + songs.size + equipment.size + otherIncome.size + homeHours.size
 
 /** "today at 2:15 pm" or "Sat 3 Jan at 2:15 pm". */
 fun Long.asMoment(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String {
@@ -82,11 +82,12 @@ fun Long.asMoment(now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.
 /** Tables whose own name would puzzle people. */
 private val LABELS = mapOf(
     "invoices" to "Quotes and invoices", "packages" to "Price list", "sheets" to "Sheet music",
-    "care_jobs" to "Harp care jobs", "care_entries" to "Harp care history",
+    "care_jobs" to "Harp care jobs", "care_entries" to "Harp care history", "other_income" to "Tips, royalties and other income", "home_hours" to "Hours worked at home",
+    "bank_lines" to "Bank statement lines",
 )
 
 /** Rows that are part of something else, or not worth a line of their own. */
-private val DETAILS = setOf("packing_items", "set_list_items", "invoice_lines", "km_rates", "settings", "branding", "contract_wordings", "harp_profiles", "tax_years")
+private val DETAILS = setOf("packing_items", "set_list_items", "invoice_lines", "km_rates", "settings", "branding", "contract_wordings", "harp_profiles", "tax_years", "deleted_records", "follow_ups")
 
 /** One line of the comparison shown before a restore. */
 data class ComparisonLine(val label: String, val here: Int, val there: Int, val onlyHere: Int)

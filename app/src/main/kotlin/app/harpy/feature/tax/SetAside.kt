@@ -61,7 +61,7 @@ data class PaymentShare(val taxCents: Long, val gstCents: Long) {
 fun HarpyData.setAsideFrom(payment: Payment, today: Long): PaymentShare? {
     val year = FinancialYear.of(today)
     if (payment.amountCents <= 0 || payment.date !in year) return null
-    val entry = incomeEntries().firstOrNull { it.payment.id == payment.id } ?: return null
+    val entry = incomeEntries().firstOrNull { it.payment?.id == payment.id } ?: return null
     val profit = maxOf(0, taxYear(year).profitCents)
     return PaymentShare(taxOnProfit(year, profit) - taxOnProfit(year, maxOf(0, profit - entry.netCents)), entry.gstCents)
 }

@@ -16,13 +16,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
 import app.harpy.platform.Receipts
 import app.harpy.platform.TextReader
+import app.harpy.feature.settings.isValidAbn
 import app.harpy.ui.ChoiceChips
+import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.MoneyField
@@ -110,10 +113,8 @@ class ReceiptEditor(
         return error.isEmpty()
     }
 
-    /** Call once the record is saved with [kept], or with null once it is deleted. */
-    suspend fun finish(kept: String?) {
-        if (saved != null && saved != kept) Receipts.delete(context, saved)
-    }
+    /** The photo that the record no longer has once it is saved with [kept], or deleted. For [HarpyScope.dropFile] or [HarpyScope.delete], which look after the file. */
+    fun leftBehind(kept: String?): String? = saved?.takeIf { it != kept }?.let { "receipts/$it" }
 }
 
 /** Bigger pictures take longer to read and aren't read any better. */
@@ -133,9 +134,6 @@ internal fun BusinessShareField(amountCents: Long, percent: Int, error: String, 
     help = if (percent in 1..99 && amountCents > 0) "${percentOf(amountCents, percent).asMoney()} of this is for the business" else "Lower this if you also use it privately",
 )
 
-/** Purchases above this need a tax invoice before the GST can be claimed back. Checked December 2026. */
-private const val TAX_INVOICE_OVER_CENTS = 8_250L
-
 @Composable
 internal fun GstSection(gst: GstDraft, amountCents: Long, percent: Int, onChange: (GstDraft) -> Unit) {
     SectionTitle("GST")
@@ -150,6 +148,28 @@ internal fun GstSection(gst: GstDraft, amountCents: Long, percent: Int, onChange
         SmallNote("You can claim back ${gst.claimable(amountCents, percent).asMoney()}." + if (amountCents > TAX_INVOICE_OVER_CENTS) " Over $82.50, you need a tax invoice to claim it." else "")
     }
 }
+
+/** Only shown to a business registered for GST, because nobody else needs it. */
+@Composable
+internal fun SupplierAbnField(abn: String, amountCents: Long, claimsGst: Boolean, onChange: (String) -> Unit) = Field(
+    "Supplier's ABN", abn, onChange, keyboard = KeyboardType.Number,
+    error = if (abn.isBlank() || isValidAbn(abn)) "" else "Check this ABN. It should have 11 digits.",
+    help = if (claimsGst && amountCents > TAX_INVOICE_OVER_CENTS) "Needed to claim the GST. It's on the tax invoice." else "On their receipt or invoice",
+)
+
+/** Says how far through the gaps in the year-end checklist this is. [after] is how many come after this one. */
+@Composable
+internal fun FixingNote(gap: PurchaseGap, after: Int) = SmallNote(
+    when (gap) {
+        PurchaseGap.RECEIPT -> "This one has no receipt photo."
+        PurchaseGap.SUPPLIER -> "This one doesn't say who it was bought from."
+        PurchaseGap.ABN -> "This one needs the supplier's ABN."
+    } + when (after) {
+        0 -> " It's the last one."
+        1 -> " There's 1 more after it."
+        else -> " There are $after more after it."
+    },
+)
 
 @Composable
 internal fun SmallNote(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

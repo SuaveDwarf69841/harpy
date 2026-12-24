@@ -53,6 +53,7 @@ import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
 import app.harpy.feature.tax.setAsideFrom
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
@@ -216,8 +217,8 @@ fun HarpyScope.InvoiceScreen(id: Long) {
             "Void", { close(); setStatus(DocumentStatus.VOID) }, close,
         )
         Asking.DELETE -> ConfirmDialog(
-            "Delete ${invoice.number}?", "This can't be undone.",
-            "Delete", { close(); write(then = { _: Unit -> back() }) { invoices().delete(invoice) } }, close,
+            "Delete ${invoice.number}?", DELETED_NOTE,
+            "Delete", { close(); delete("${invoice.kind.label} ${invoice.number}, ${data.client(invoice.clientId)?.name.orEmpty()}", then = ::back) { invoices().delete(invoice) } }, close,
         )
     }
 }
@@ -358,7 +359,7 @@ private fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?
             }
         },
         onClose = onClose,
-        onDelete = if (original == null) null else ({ write { invoices().delete(original) }; onClose() }),
+        onDelete = if (original == null) null else ({ delete("${if (refund) "Refund" else "Payment"} of ${kotlin.math.abs(original.amountCents).asMoney()} for ${summary.invoice.number}") { invoices().delete(original) }; onClose() }),
     ) {
         MoneyField("Amount", cents, { cents = it }, help = help, error = if (tried) error else "")
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })

@@ -181,7 +181,7 @@ fun HarpyScope.EditCareScreen(id: Long, harpId: Long?, jobId: Long?, stringPlace
         ConfirmDialog(
             "Delete this entry?", "It will be removed from this harp's log." + if (draft.jobId == null) "" else " When the job is next due will be worked out again.",
             confirm = "Delete", onDismiss = { deleting = false },
-            onConfirm = { deleting = false; write(then = { _: Unit -> back() }) { harps().delete(original) } },
+            onConfirm = { deleting = false; delete("Harp care, ${original.title.ifBlank { original.kind.label }}", then = ::back) { harps().delete(original) } },
         )
     }
 }
@@ -237,7 +237,7 @@ fun HarpyScope.EditCareJobScreen(id: Long, harpId: Long?) {
         ConfirmDialog(
             "Delete this reminder?", "You won't be told when it's due. What you've already logged stays.",
             confirm = "Delete", onDismiss = { deleting = false },
-            onConfirm = { deleting = false; write(then = { _: Unit -> back() }) { harps().delete(original) } },
+            onConfirm = { deleting = false; delete("Harp reminder, ${original.title}", then = ::back) { harps().delete(original) } },
         )
     }
 }

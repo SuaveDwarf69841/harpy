@@ -57,7 +57,7 @@ class NextUpWidget : AppWidgetProvider() {
         fun idsOf(context: Context): IntArray =
             AppWidgetManager.getInstance(context)?.getAppWidgetIds(ComponentName(context, NextUpWidget::class.java)) ?: IntArray(0)
 
-        /** Call when bookings or clients change. Does nothing when the widget isn't on the home screen. */
+        /** Call when records change. Does nothing when the widget isn't on the home screen. */
         fun refresh(context: Context) {
             val ids = idsOf(context)
             if (ids.isNotEmpty()) scope.launch { show(context, ids) }

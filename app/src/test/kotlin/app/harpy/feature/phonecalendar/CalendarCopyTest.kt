@@ -9,6 +9,7 @@ import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
+import app.harpy.data.TimeOff
 import app.harpy.domain.timeBlock
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -77,6 +78,36 @@ class CalendarCopyTest {
 
         copy(wedding.copy(status = BookingStatus.CANCELLED))
         assertTrue("a cancelled booking and a deleted one both go", phone.titles(1).isEmpty())
+    }
+
+    @Test fun timeOffIsCopiedAsWholeDaysOnceAskedFor() {
+        // Its number is the same as the wedding's, which must not mix them up.
+        fun run(vararg off: TimeOff) = copyBookings(business(wedding).copy(timeOff = off.toList()), store, calendars, today)
+        val holidays = TimeOff(1, day.toEpochDay() - 5, day.toEpochDay() - 2, "Autumn holidays")
+        turnOn()
+        run(holidays)
+        assertEquals("not unless it's wanted", listOf("Wedding, Priya Nair (3:00 pm)"), phone.titles(1))
+
+        turnOn(CalendarLink(copying = true, target = mine, timeOff = true))
+        run(holidays)
+        assertEquals(listOf("Autumn holidays", "Wedding, Priya Nair (3:00 pm)"), phone.titles(1))
+        // From 1 to 4 March, both included, and midnight in UTC although the phone is in Perth.
+        val midnight = { date: LocalDate -> "${date.atStartOfDay().toEpochSecond(ZoneOffset.UTC) * 1000}" }
+        assertEquals(midnight(day.minusDays(5)), phone.column("SELECT dtstart FROM events WHERE allDay = 1 AND eventTimezone = 'UTC'").single())
+        assertEquals(midnight(day.minusDays(1)), phone.column("SELECT dtend FROM events WHERE allDay = 1").single())
+        assertTrue("Harpy doesn't show its own back", calendars.events(day.toEpochDay() - 9, day.toEpochDay(), emptySet(), "k1").isEmpty())
+
+        phone.writes = 0
+        run(holidays)
+        assertEquals(0, phone.writes)
+        run(holidays.copy(lastDay = day.toEpochDay() - 1))
+        assertEquals(1, phone.writes)
+        assertEquals(midnight(day), phone.column("SELECT dtend FROM events WHERE allDay = 1").single())
+
+        turnOn(CalendarLink(copying = true, target = mine))
+        run(holidays)
+        assertEquals("switching it off takes it out again", listOf("Wedding, Priya Nair (3:00 pm)"), phone.titles(1))
+        assertEquals("Time off", business().eventFor(holidays, CalendarLink(names = false)).title)
     }
 
     @Test fun otherEventsAreNeverTouched() {
@@ -212,9 +243,9 @@ class CalendarCopyTest {
 
         val all = data.eventFor(wedding, CalendarLink(phone = true, notes = true)).description
         listOf("Priya Nair: 0400 000 001", "Running order: 3:30 pm processional", "Getting the harp in: Two steps").forEach { assertTrue(it, it in all) }
-        assertEquals(1L, bookingIdIn(all, "k1"))
-        assertNull(bookingIdIn(all, "k"))
-        assertNull(bookingIdIn(all, ""))
+        assertEquals(1L, sourceIn(all, "k1"))
+        assertNull(sourceIn(all, "k"))
+        assertNull(sourceIn(all, ""))
     }
 
     @Test fun otherEventsAreReadInLocalTime() {

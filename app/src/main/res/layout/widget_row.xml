@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <FrameLayout
+        android:layout_width="11dp"
+        android:layout_height="match_parent">
+
+        <!-- An ImageView because older phones refuse a plain View in a widget. -->
+        <ImageView
+            android:layout_width="1.5dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="center_horizontal"
+            android:background="@color/ivory_faint"
+            android:contentDescription="@null" />
+
+        <ImageView
+            android:id="@+id/bead"
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:background="@drawable/bead_ground"
+            android:src="@drawable/bead" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingVertical="4dp">
+
+        <TextView
+            android:id="@+id/row_title"
+            style="@style/Widget.Harpy.Line"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/row_detail"
+            style="@style/Widget.Harpy.Line"
+            android:textColor="@color/ivory_quiet"
+            android:textSize="13sp" />
+    </LinearLayout>
+</LinearLayout>

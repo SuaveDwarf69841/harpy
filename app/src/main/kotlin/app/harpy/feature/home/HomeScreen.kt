@@ -25,6 +25,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asTime
+import app.harpy.domain.notOver
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
 import app.harpy.feature.reminders.ReminderPermissionCard
@@ -40,6 +41,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.strings
+import java.time.LocalTime
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -51,7 +53,7 @@ fun HarpyScope.HomeScreen() = Screen(
         IconButton(onClick = { go(Routes.SETTINGS) }) { Icon(Icons.Outlined.Settings, "Settings") }
     },
 ) { padding ->
-    val upcoming = data.bookings.upcoming(today)
+    val upcoming = data.bookings.upcoming(today).notOver(today, LocalTime.now().toSecondOfDay() / 60)
     ScrollBody(padding, top = { Cover(upcoming) }) {
         QuickActions(
             listOf(

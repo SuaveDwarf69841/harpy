@@ -48,10 +48,10 @@ import app.harpy.platform.directionsTo
 import app.harpy.ui.Harp
 import app.harpy.ui.HarpBead
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.HeroTypes
 import app.harpy.ui.LimitTextSize
 import app.harpy.ui.Routes
 import app.harpy.ui.WIDE
-import app.harpy.ui.onHeroTypes
 import app.harpy.ui.stringShare
 import app.harpy.ui.strings
 import app.harpy.ui.tempo
@@ -154,9 +154,8 @@ private fun Shortcut(label: String, onClick: () -> Unit) = AssistChip(
 private fun HarpyScope.Weeks(upcoming: List<Booking>, modifier: Modifier) {
     val first = today
     val byDay = remember(upcoming, first) { upcoming.filter { it.date < first + DAYS }.groupBy { (it.date - first).toInt() } }
-    val types = MaterialTheme.strings.onHeroTypes
-    val beads = remember(byDay, types) {
-        List(DAYS) { day -> byDay[day].orEmpty().map { HarpBead(types.of(it.type), (it.startMinute - 7 * 60) / (15f * 60), it.status == BookingStatus.ENQUIRY) } }
+    val beads = remember(byDay) {
+        List(DAYS) { day -> byDay[day].orEmpty().map { HarpBead(HeroTypes.of(it.type), (it.startMinute - 7 * 60) / (15f * 60), it.status == BookingStatus.ENQUIRY) } }
     }
     var chosen by rememberSaveable(first) { mutableStateOf<Int?>(null) }
     val count = byDay.values.sumOf { it.size }

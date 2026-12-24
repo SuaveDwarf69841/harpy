@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Harpy</string>
+    <string name="widget_name">Next booking</string>
+    <string name="widget_description">What\'s next, when to leave, and the bookings after that</string>
 </resources>

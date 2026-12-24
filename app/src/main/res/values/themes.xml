@@ -1,6 +1,18 @@
 <resources>
     <color name="case_green">#123B33</color>
+    <color name="ivory">#F6F1E4</color>
+    <color name="ivory_quiet">#BFD0C8</color>
+    <color name="ivory_faint">#66F6F1E4</color>
+    <color name="gilt">#E2B75E</color>
+    <dimen name="widget_corner">22dp</dimen>
     <style name="Theme.Harpy" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/launch</item>
+    </style>
+    <style name="Widget.Harpy.Line" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/ivory</item>
     </style>
 </resources>

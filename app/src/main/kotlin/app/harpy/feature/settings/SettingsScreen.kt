@@ -1,22 +1,20 @@
 package app.harpy.feature.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import app.harpy.data.Settings
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.phonecalendar.calendarLinkSummary
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.widget.WidgetOffer
 import app.harpy.ui.Field
+import app.harpy.ui.FieldPair
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.ListRow
@@ -70,10 +68,10 @@ fun HarpyScope.SettingsScreen() {
             ListRow("Packages and prices", detail = "What you offer, ready to add to a quote", onClick = { go(Routes.PACKAGES) })
 
             SectionTitle("New bookings start with")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IntField("Travel", draft.defaultTravelMinutes, { draft = draft.copy(defaultTravelMinutes = it) }, Modifier.weight(1f), 0..1440, "min")
-                IntField("Setup", draft.defaultSetupMinutes, { draft = draft.copy(defaultSetupMinutes = it) }, Modifier.weight(1f), 0..1440, "min")
-            }
+            FieldPair(
+                { IntField("Travel", draft.defaultTravelMinutes, { draft = draft.copy(defaultTravelMinutes = it) }, it, 0..1440, "min") },
+                { IntField("Setup", draft.defaultSetupMinutes, { draft = draft.copy(defaultSetupMinutes = it) }, it, 0..1440, "min") },
+            )
             Field("Car", draft.defaultCar, { draft = draft.copy(defaultCar = it) }, help = "Used in the trip log, such as the make or number plate")
             Field("Packing checklist", draft.packingTemplate, { draft = draft.copy(packingTemplate = it) }, lines = 6, help = "One item per line")
 
@@ -86,6 +84,7 @@ fun HarpyScope.SettingsScreen() {
                 ReminderPermissionCard()
                 TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
             }
+            WidgetOffer()
         }
     }
 }

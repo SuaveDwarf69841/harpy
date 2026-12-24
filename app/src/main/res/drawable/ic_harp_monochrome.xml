@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- For phones that tint icons to match the wallpaper. -->
+    <group android:pivotX="55.4" android:pivotY="55.5" android:scaleX="0.9" android:scaleY="0.9" android:translateX="0.6" android:translateY="-1.5">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:pathData="M43.6,40.59 V77.01" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.0" android:pathData="M48.4,42.54 V73.43" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:pathData="M53.2,41.37 V69.27" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:pathData="M58,37.52 V64.38" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="2.0" android:pathData="M62.8,33.96 V58.49" />
+        <path android:pathData="M74.5,35 C75.6,51.5 60,71 45.5,80.6 L37.5,80.6 L37.5,76.2 C53.4,66.4 68,50.6 69.5,35 Z" android:fillColor="#FFFFFF" />
+        <path android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M37.5,31.5 C41,41 48,45.5 54.5,40.5 C59.5,36.5 66.5,28.5 72,35" android:strokeColor="#FFFFFF" />
+        <path android:strokeWidth="4.6" android:strokeLineCap="butt" android:strokeLineJoin="round" android:pathData="M37.5,31.5 V79" android:strokeColor="#FFFFFF" />
+        <path android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M34,80.6 H46" android:strokeColor="#FFFFFF" />
+        <path android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M34.6,30.4 H40.4" android:strokeColor="#FFFFFF" />
+    </group>
+</vector>

@@ -1,0 +1,260 @@
+package app.harpy.feature.phonecalendar
+
+import android.app.Application
+import android.content.ContentValues
+import androidx.test.core.app.ApplicationProvider
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.data.Client
+import app.harpy.data.HarpyData
+import app.harpy.data.Settings
+import app.harpy.domain.timeBlock
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.TimeZone
+
+/** Runs without HarpyApp, whose own copying would carry on into the next test's calendar. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
+class CalendarCopyTest {
+    private val zoneBefore = TimeZone.getDefault()
+    private val day = LocalDate.of(2027, 3, 6)
+    private val today = day.toEpochDay() - 10
+    private val phone = FakeCalendars.install()
+    private val calendars = PhoneCalendars(ApplicationProvider.getApplicationContext())
+    private val store = LinkStore(ApplicationProvider.getApplicationContext())
+    private val mine = phone.addCalendar(1, "Personal", "harpist@example.com")
+    private val work = phone.addCalendar(2, "Work", "harpist@example.com")
+
+    private val wedding = Booking(
+        1, "", BookingType.WEDDING, BookingStatus.CONFIRMED, 1, day.toEpochDay(), 15 * 60, 17 * 60, 45, 30, "Rose Garden", "1 Example Road",
+        runningOrder = "3:30 pm processional", accessNotes = "Two steps",
+    )
+    private val lesson = Booking(2, "Isla's lesson", BookingType.LESSON, date = day.toEpochDay() + 1, startMinute = 960, endMinute = 1005)
+
+    @Before fun zone() = TimeZone.setDefault(TimeZone.getTimeZone("Australia/Perth"))
+    @After fun restoreZone() = TimeZone.setDefault(zoneBefore)
+
+    private fun business(vararg bookings: Booking, key: String = "k1") =
+        HarpyData(clients = listOf(Client(1, "Priya Nair", "0400 000 001")), bookings = bookings.toList(), settings = Settings(calendarKey = key))
+
+    private fun copy(vararg bookings: Booking, key: String = "k1") = copyBookings(business(*bookings, key = key), store, calendars, today)
+    private fun turnOn(link: CalendarLink = CalendarLink(copying = true, target = mine)) = store.update { it.changedTo(link) }
+
+    @Test fun nothingHappensUntilTurnedOn() {
+        assertEquals(CopyState.OFF, copy(wedding))
+        assertEquals(0, phone.writes)
+    }
+
+    @Test fun bookingsAreAddedChangedAndRemoved() {
+        turnOn()
+        assertEquals(CopyState.UP_TO_DATE, copy(wedding, lesson))
+        assertEquals(listOf("Wedding, Priya Nair (3:00 pm)", "Isla's lesson"), phone.titles(1))
+        // 1:45 pm in Perth, which is 5:45 am UTC.
+        assertEquals("${LocalDateTime.of(2027, 3, 6, 5, 45).toEpochSecond(ZoneOffset.UTC) * 1000}", phone.column("SELECT dtstart FROM events ORDER BY _id").first())
+
+        phone.writes = 0
+        copy(wedding, lesson)
+        assertEquals("nothing changed, so nothing is written", 0, phone.writes)
+
+        copy(wedding.copy(startMinute = 16 * 60, endMinute = 18 * 60), lesson)
+        assertEquals(listOf("Wedding, Priya Nair (4:00 pm)", "Isla's lesson"), phone.titles(1))
+        assertEquals(1, phone.writes)
+
+        copy(wedding.copy(status = BookingStatus.CANCELLED))
+        assertTrue("a cancelled booking and a deleted one both go", phone.titles(1).isEmpty())
+    }
+
+    @Test fun otherEventsAreNeverTouched() {
+        phone.addEvent(1, "Dentist", day.atTime(9, 0), day.atTime(10, 0))
+        // Another harpist's Harpy, and a note that only looks like one of ours.
+        phone.addEvent(1, "Shared", day.atTime(11, 0), day.atTime(12, 0)) { put("description", "[Harpy k2-1]") }
+        phone.addEvent(1, "Lookalike", day.atTime(13, 0), day.atTime(14, 0)) { put("description", "[Harpy k1-x]") }
+        val before = phone.column("SELECT title || dtstart || ifnull(description, '') FROM events")
+        turnOn()
+        copy(wedding)
+        copy()
+        turnOn(CalendarLink())
+        copy()
+        assertEquals(before, phone.column("SELECT title || dtstart || ifnull(description, '') FROM events WHERE deleted = 0"))
+    }
+
+    @Test fun anEventMovedInTheCalendarIsPutBack() {
+        turnOn()
+        copy(wedding)
+        phone.db.update("events", ContentValues().apply { put("dtstart", 0L); put("allDay", 1) }, null, null)
+        copy(wedding)
+        assertEquals(listOf("0"), phone.column("SELECT allDay FROM events"))
+        assertTrue(phone.column("SELECT dtstart FROM events").single().toLong() > 0)
+    }
+
+    /** Google can throw away the phone's rows and download them again under new numbers, without the app's own columns. */
+    @Test fun copiesAreRecognisedAfterTheAccountIsSyncedAfresh() {
+        turnOn()
+        copy(wedding)
+        phone.db.execSQL("UPDATE events SET _id = 900, customAppPackage = NULL")
+        phone.writes = 0
+        copy(wedding)
+        assertEquals(0, phone.writes)
+        assertEquals(1, phone.titles(1).size)
+    }
+
+    @Test fun aCopyDuplicatedByHandIsLeftAlone() {
+        turnOn()
+        copy(wedding)
+        phone.db.execSQL("INSERT INTO events (calendar_id, title, description, dtstart, dtend) SELECT calendar_id, 'My own version', description, dtstart, dtend FROM events")
+        copy(wedding.copy(startMinute = 14 * 60))
+        copy()
+        assertEquals(listOf("My own version"), phone.titles(1).filter { it == "My own version" })
+    }
+
+    @Test fun changingCalendarMovesTheCopies() {
+        turnOn()
+        copy(wedding)
+        turnOn(CalendarLink(copying = true, target = work))
+        copy(wedding)
+        assertTrue(phone.titles(1).isEmpty())
+        assertEquals(1, phone.titles(2).size)
+        assertTrue(store.link.value.leaving.isEmpty())
+    }
+
+    @Test fun stoppingCanLeaveTheCopiesOrTakeThemOut() {
+        turnOn()
+        copy(wedding)
+        store.update { it.changedTo(it.copy(copying = false), keepCopies = true) }
+        copy(wedding)
+        assertEquals(1, phone.titles(1).size)
+        turnOn()
+        copy(wedding)
+        assertEquals("starting again takes over the copy already there", 1, phone.titles(1).size)
+        store.update { it.changedTo(it.copy(copying = false)) }
+        copy(wedding)
+        assertTrue(phone.titles(1).isEmpty())
+    }
+
+    @Test fun harpyCanKeepItsOwnCalendarOnThePhone() {
+        turnOn(CalendarLink(copying = true, ownCalendar = true))
+        copy(wedding)
+        val own = store.link.value.target!!
+        assertTrue(own.isOwnCalendar)
+        assertEquals(1, phone.titles(own.id).size)
+        store.update { it.changedTo(CalendarLink()) }
+        copy(wedding)
+        assertFalse(calendars.all().any { it.ref.isOwnCalendar })
+
+        turnOn(CalendarLink(copying = true, ownCalendar = true))
+        copy(wedding)
+        phone.addEvent(store.link.value.target!!.id, "Added by hand", day.atTime(8, 0), day.atTime(9, 0))
+        store.update { it.changedTo(CalendarLink()) }
+        copy(wedding)
+        assertEquals(listOf("Added by hand"), phone.titles(calendars.all().single { it.ref.isOwnCalendar }.id))
+    }
+
+    @Test fun onlyBookingsStillToComeAreAddedButOldCopiesStay() {
+        val past = lesson.copy(id = 3, date = today - 1)
+        turnOn()
+        copy(past)
+        assertTrue(phone.titles(1).isEmpty())
+        copyBookings(business(past), store, calendars, past.date)
+        copy(past)
+        assertEquals("yesterday's copy stays as a record", 1, phone.titles(1).size)
+        phone.db.execSQL("UPDATE events SET deleted = 1")
+        copy(past)
+        assertTrue("and doesn't come back once cleared out", phone.titles(1).isEmpty())
+    }
+
+    @Test fun aRestoredBackupReplacesWhatWasThere() {
+        turnOn()
+        copy(wedding, key = "k1")
+        assertEquals(CopyState.UP_TO_DATE, copy(lesson.copy(id = 1), key = "k2"))
+        assertEquals(listOf("Isla's lesson"), phone.titles(1))
+    }
+
+    @Test fun aMissingCalendarOrPermissionStopsTheCopying() {
+        turnOn()
+        phone.db.execSQL("DELETE FROM calendars WHERE _id = 1")
+        assertEquals(CopyState.CALENDAR_GONE, copy(wedding))
+        phone.addCalendar(1, "Someone else", "other@example.com")
+        assertEquals("the same number on another account is not the calendar chosen", CopyState.CALENDAR_GONE, copy(wedding))
+        assertEquals(0, phone.writes)
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>()).denyPermissions(android.Manifest.permission.WRITE_CALENDAR)
+        assertEquals(CopyState.NOT_ALLOWED, copy(wedding))
+    }
+
+    @Test fun onlyWhatWasAgreedToIsCopied() {
+        val data = business(wedding)
+        val plain = data.eventFor(wedding, CalendarLink(names = false, venue = false, wholeBlock = false))
+        assertEquals("Wedding", plain.title)
+        assertEquals("", plain.location)
+        assertEquals(wedding.date * 1440 + 15 * 60, plain.start)
+        listOf("Priya", "0400", "Rose", "processional", "steps").forEach { assertFalse(it, it in plain.description) }
+
+        val usual = data.eventFor(wedding.copy(status = BookingStatus.ENQUIRY), CalendarLink())
+        assertEquals("Enquiry: Wedding, Priya Nair (3:00 pm)", usual.title)
+        assertTrue(usual.tentative)
+        assertEquals("Rose Garden, 1 Example Road", usual.location)
+        assertTrue("1:45 pm  Leave" in usual.description)
+        listOf("0400", "processional").forEach { assertFalse(it, it in usual.description) }
+
+        val all = data.eventFor(wedding, CalendarLink(phone = true, notes = true)).description
+        listOf("Priya Nair: 0400 000 001", "Running order: 3:30 pm processional", "Getting the harp in: Two steps").forEach { assertTrue(it, it in all) }
+        assertEquals(1L, bookingIdIn(all, "k1"))
+        assertNull(bookingIdIn(all, "k"))
+        assertNull(bookingIdIn(all, ""))
+    }
+
+    @Test fun otherEventsAreReadInLocalTime() {
+        turnOn()
+        copy(wedding)
+        val date = day.toEpochDay()
+        phone.addEvent(2, "Dentist", day.atTime(16, 0), day.atTime(17, 0))
+        phone.addEvent(2, "Birthday", day.atStartOfDay(), day.plusDays(1).atStartOfDay(), ZoneOffset.UTC) { put("allDay", 1) }
+        phone.addEvent(2, "Reminder to self", day.atTime(16, 0), day.atTime(17, 0)) { put("availability", 1) }
+        phone.addEvent(2, "Declined", day.atTime(16, 0), day.atTime(17, 0)) { put("selfAttendeeStatus", 2) }
+        phone.addEvent(2, "The day before", day.minusDays(1).atTime(16, 0), day.minusDays(1).atTime(17, 0))
+        val hidden = phone.addCalendar(3, "Holidays", "harpist@example.com")
+        phone.addEvent(3, "Labour Day", day.atTime(16, 0), day.atTime(17, 0))
+        for (zone in listOf("Australia/Perth", "America/Los_Angeles")) {
+            val events = calendars.events(date, date, setOf(hidden.id), "k1")
+            if (zone == "Australia/Perth") {
+                assertEquals(listOf("Birthday", "Dentist", "Reminder to self"), events.map { it.title })
+                assertEquals("From leaving to home, the dentist is in the way", listOf("Dentist"), events.clashingWith(wedding.timeBlock()).map { it.title })
+                assertEquals("4:00 pm to 5:00 pm", events[1].timesOn(date))
+            }
+            assertNotNull("an all-day event stays on its own day everywhere", events.singleOrNull { it.title == "Birthday" && it.start == date * 1440 && it.end == (date + 1) * 1440 })
+            TimeZone.setDefault(TimeZone.getTimeZone("America/Los_Angeles"))
+        }
+    }
+
+    @Test fun timesSurviveDaylightSaving() {
+        val sydney = ZoneId.of("Australia/Sydney")
+        for (date in listOf(LocalDate.of(2027, 4, 4), LocalDate.of(2027, 10, 3))) {
+            val minutes = date.toEpochDay() * 1440 + 15 * 60
+            assertEquals(date.atTime(15, 0).atZone(sydney).toInstant().toEpochMilli(), PhoneCalendars.millis(minutes, sydney))
+            assertEquals(minutes, PhoneCalendars.localMinutes(PhoneCalendars.millis(minutes, sydney), sydney))
+        }
+    }
+
+    @Test fun eventsThatRunOvernight() {
+        val event = PhoneEvent(1, "Night shift", 100 * 1440L + 22 * 60, 101 * 1440L + 6 * 60, false, true, "Work", 0, 0)
+        assertEquals("From 10:00 pm", event.timesOn(100))
+        assertEquals("Until 6:00 am", event.timesOn(101))
+        assertEquals("All day", event.copy(end = 103 * 1440L).timesOn(101))
+        assertEquals(listOf(event), listOf(event).onDay(101))
+        assertTrue(listOf(event).onDay(102).isEmpty())
+    }
+}

@@ -21,10 +21,14 @@ import app.harpy.data.BookingType
 import app.harpy.domain.asKm
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
+import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
+import app.harpy.feature.phonecalendar.PhoneEventRow
+import app.harpy.feature.phonecalendar.clashingWith
+import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.platform.directionsTo
 import app.harpy.feature.music.setListSummary
 import app.harpy.ui.ChoiceField
@@ -37,6 +41,7 @@ import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.tempo
 
 /** One booking: times, venue, client, notes, and links to its set list, packing list and invoices. */
 @Composable
@@ -50,7 +55,7 @@ fun HarpyScope.BookingScreen(id: Long) {
         ScrollBody(padding) {
             Column {
                 Text(data.titleOf(booking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                Text(booking.date.asFullDate(today), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(booking.date.asFullDate(today), style = MaterialTheme.typography.tempo, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { status -> write<Long> { bookings().save(booking.copy(status = status)) } })
 
@@ -59,6 +64,10 @@ fun HarpyScope.BookingScreen(id: Long) {
                     "Overlaps with ${data.titleOf(other)}", detail = "Counting travel and setup, ${other.clock(other.daySteps().first().at)} to ${other.clock(other.daySteps().last().at)}",
                     string = MaterialTheme.colorScheme.error, onClick = { go(Routes.booking(other.id)) },
                 )
+            }
+            if (booking.isActive) {
+                val block = booking.timeBlock()
+                phoneEvents(Math.floorDiv(block.leave, DAY.toLong()), Math.floorDiv(block.home, DAY.toLong())).clashingWith(block).forEach { PhoneEventRow(it, booking.date, clash = true) }
             }
             Panel { DayPlan(booking) }
             Venue(booking)

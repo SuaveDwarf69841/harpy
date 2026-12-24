@@ -95,7 +95,7 @@ class ClientsTest {
 
     @Test fun editClient() {
         compose.openHarpy(Routes.editClient(1))
-        compose.onNodeWithText("This client can't be deleted while they have bookings or invoices.").assertExists()
+        compose.onNodeWithText("This client can't be deleted while they have bookings, invoices, contracts or students.").assertExists()
         compose.screenshot("client-edit")
     }
 

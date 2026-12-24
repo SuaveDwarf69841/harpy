@@ -173,7 +173,7 @@ fun HarpyScope.EditClientScreen(id: Long) {
                     TextButton(onClick = { deleting = true }) { Text("Delete client", color = MaterialTheme.colorScheme.error) }
                 } else {
                     Text(
-                        "This client can't be deleted while they have bookings or invoices.",
+                        "This client can't be deleted while they have bookings, invoices, contracts or students.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

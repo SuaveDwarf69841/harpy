@@ -67,7 +67,7 @@ private fun HarpyData.studentIn(booking: Booking): String? = student(booking.stu
     ?.takeIf { it.isNotEmpty() && it != client(booking.clientId)?.name?.trim()?.substringBefore(' ') }
 
 /** "Isla's harp lesson" or "my booking for your wedding". */
-private fun HarpyData.what(booking: Booking): String {
+internal fun HarpyData.what(booking: Booking): String {
     if (booking.type == BookingType.LESSON) return "${studentIn(booking)?.let { "$it's" } ?: "your"} harp lesson"
     val event = booking.kindOfEvent()
     return "my booking for ${if (event == booking.title.trim()) event else "your ${event.lowercase()}"}"

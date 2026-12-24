@@ -33,6 +33,7 @@ import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
+import app.harpy.feature.followups.ReadyMessages
 import app.harpy.feature.followups.TellPanel
 import app.harpy.feature.invoices.isUnbilled
 import app.harpy.feature.music.setListSummary
@@ -201,6 +202,7 @@ private fun HarpyScope.ClientPanel(booking: Booking) {
     } else {
         ListRow(client.name, detail = listOf(client.phone, client.email).filter { it.isNotBlank() }.joinToString("\n"), onClick = { go(Routes.client(client.id)) })
         ContactButtons(client)
+        ReadyMessages(booking)
     }
 }
 

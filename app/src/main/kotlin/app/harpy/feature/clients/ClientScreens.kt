@@ -139,8 +139,10 @@ fun HarpyScope.ClientScreen(id: Long) {
             if (bookings.isEmpty()) Text("No bookings yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FirstFew(ahead, "Show all ${ahead.size} coming up") { ClientBooking(it) }
             if (past.isNotEmpty()) {
-                if (ahead.isNotEmpty()) SectionTitle("Past bookings")
-                FirstFew(past, "Show all ${past.size} past bookings") { ClientBooking(it) }
+                // A cancelled one is in here even when its day is still to come.
+                val which = if (past.any { !it.isActive }) "past and cancelled" else "past"
+                if (ahead.isNotEmpty()) SectionTitle("${which.replaceFirstChar(Char::uppercase)} bookings")
+                FirstFew(past, "Show all ${past.size} $which bookings") { ClientBooking(it) }
             }
 
             EmailSection(client)

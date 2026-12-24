@@ -47,10 +47,8 @@ class SharedReceiptTest {
         runBlocking { app.db.clients().save(Client(name = "Priya Nair")) }
         listOf("content://${app.packageName}.files/receipts/a.jpg", "content://0@${app.packageName}.files/receipts/a.jpg", "file:///data/data/${app.packageName}/databases/harpy.db").forEach { address ->
             ActivityScenario.launch<MainActivity>(share(address, "image/jpeg")).use {
-                compose.waitForIdle(); Thread.sleep(1500); compose.waitForIdle()
-                println("SEEN " + runBlocking { app.db.load().let { d -> listOf(d.clients.size, d.settings.businessName, app.db.openHelper.writableDatabase.path) } } + compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("all") { true }).fetchSemanticsNodes().map { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null } })
-                shows("Home")
-                shows("New expense", count = 0)
+                shows("No bookings coming up")
+                shows("Save expense", count = 0)
             }
         }
     }

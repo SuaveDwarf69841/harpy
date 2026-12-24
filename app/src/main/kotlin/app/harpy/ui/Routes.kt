@@ -34,9 +34,15 @@ object Routes {
     const val HARPS = "harps"
 
     fun booking(id: Long) = "booking/$id"
-    fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null) = "editBooking/$id" + query("date" to date, "client" to clientId)
+
+    /** [again] is a booking to copy: the same thing on another day, or more of the same run. */
+    fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null, studentId: Long? = null, again: Long? = null) =
+        "editBooking/$id" + query("date" to date, "client" to clientId, "student" to studentId, "again" to again)
     fun client(id: Long) = "client/$id"
     fun editClient(id: Long = 0) = "editClient/$id"
+    fun student(id: Long) = "student/$id"
+    fun editStudent(id: Long = 0, clientId: Long? = null) = "editStudent/$id" + query("client" to clientId)
+    fun editLessonNote(id: Long = 0, studentId: Long? = null, bookingId: Long? = null) = "editLessonNote/$id" + query("student" to studentId, "booking" to bookingId)
 
     fun invoice(id: Long) = "invoice/$id"
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
@@ -53,7 +59,11 @@ object Routes {
     fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     fun editSong(id: Long = 0) = "editSong/$id"
+    fun song(id: Long) = "song/$id"
+    fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"
+    /** Starts at [itemId], or at the beginning. */
+    fun playSetList(bookingId: Long, itemId: Long? = null) = "playSetList/$bookingId" + query("item" to itemId)
     fun packing(bookingId: Long) = "packing/$bookingId"
 
     /** [likeId] is an earlier expense to copy. [shared] is the address of a receipt that another app sent to Harpy. */

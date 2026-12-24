@@ -70,11 +70,17 @@ import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
 import app.harpy.feature.music.EditSongScreen
 import app.harpy.feature.music.MusicScreen
+import app.harpy.feature.music.PlaySetListScreen
+import app.harpy.feature.music.PlaySongScreen
 import app.harpy.feature.music.SetListScreen
 import app.harpy.feature.paper.BrandingScreen
+import app.harpy.feature.music.SongScreen
 import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
+import app.harpy.feature.students.EditLessonNoteScreen
+import app.harpy.feature.students.EditStudentScreen
+import app.harpy.feature.students.StudentScreen
 import app.harpy.feature.tax.TaxScreen
 import app.harpy.feature.welcome.WelcomeScreen
 
@@ -123,10 +129,15 @@ fun HarpyRoot(
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
-            screen("editBooking/{id}?date={date}&client={client}") { latest.EditBookingScreen(it.id, it["date"], it["client"]) }
+            screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
+                latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])
+            }
             screen(Routes.CLIENTS) { latest.ClientsScreen() }
             screen("client/{id}") { latest.ClientScreen(it.id) }
             screen("editClient/{id}") { latest.EditClientScreen(it.id) }
+            screen("student/{id}") { latest.StudentScreen(it.id) }
+            screen("editStudent/{id}?client={client}") { latest.EditStudentScreen(it.id, it["client"]) }
+            screen("editLessonNote/{id}?student={student}&booking={booking}") { latest.EditLessonNoteScreen(it.id, it["student"], it["booking"]) }
 
             screen(Routes.MONEY) { latest.MoneyScreen() }
             screen(Routes.PACKAGES) { latest.PackagesScreen() }
@@ -146,6 +157,9 @@ fun HarpyRoot(
 
             screen(Routes.MUSIC) { latest.MusicScreen() }
             screen("editSong/{id}") { latest.EditSongScreen(it.id) }
+            screen("song/{id}") { latest.SongScreen(it.id) }
+            screen("playSong/{id}") { latest.PlaySongScreen(it.id) }
+            screen("playSetList/{id}?item={item}") { latest.PlaySetListScreen(it.id, it["item"]) }
             screen("setList/{id}") { latest.SetListScreen(it.id) }
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }

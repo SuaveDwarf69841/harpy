@@ -102,6 +102,14 @@ class InvoiceScreensTest {
         popup("payment")
     }
 
+    @Test fun aPaymentSaysWhatToKeepForTax() {
+        // No other profit this year, so the $20 of GST inside $220 is all there is to keep.
+        compose.openHarpy(Routes.invoice(3), gst.copy(payments = gst.payments.filter { it.invoiceId == 3L }))
+        compose.onNodeWithText("Set aside about $20 of the last payment for tax and GST.").performScrollTo().assertIsDisplayed()
+        compose.screenshot("invoice-paid")
+        compose.onNodeWithText("Send receipt").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun invoiceDark() {
         compose.openHarpy(Routes.invoice(2), dark = true)
         compose.onNodeWithText("6 days late").assertIsDisplayed()

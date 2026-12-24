@@ -1,7 +1,6 @@
 package app.harpy.feature.clients
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,7 +27,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.Student
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asTime
@@ -37,6 +38,8 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.upcoming
 import app.harpy.platform.directionsTo
 import app.harpy.ui.ConfirmDialog
+import app.harpy.feature.students.nextLesson
+import app.harpy.ui.ChoiceChips
 import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
 import app.harpy.ui.Field
@@ -57,21 +60,27 @@ import app.harpy.ui.strings
 @Composable
 fun HarpyScope.ClientsScreen() {
     var search by rememberSaveable { mutableStateOf("") }
+    var studentsChosen by rememberSaveable { mutableStateOf(false) }
+    val teaching = studentsChosen && data.students.isNotEmpty()
     Screen(
         "Clients", ::back,
         floatingAction = {
             ExtendedFloatingActionButton(onClick = { go(Routes.editClient()) }, icon = { Icon(Icons.Filled.Add, "Add client") }, text = { Text("Add client") })
         },
     ) { padding ->
-        val shown = remember(data.clients, search) { data.clients.matching(search) }
+        val shown = remember(data.clients, data.students, search) { data.clients.matching(search, data.students) }
+        val students = remember(data.students, search) { data.students.filter { it.name.contains(search.trim(), ignoreCase = true) } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (data.clients.isEmpty()) {
                 item { EmptyState("No clients yet", "Add the people who book you, and their bookings and invoices will be kept together here.") }
             } else {
-                item { Field("Search by name, phone or email", search, { search = it }, capitals = KeyboardCapitalization.Words) }
-                if (shown.isEmpty()) item { EmptyState("No match", "No client has “${search.trim()}” in their name, phone or email.") }
+                if (data.students.isNotEmpty()) item { ChoiceChips(teaching, listOf(false, true), { if (it) "Students" else "Clients" }, { studentsChosen = it }) }
+                item { Field(if (teaching) "Search by name" else "Search by name, phone or email", search, { search = it }, capitals = KeyboardCapitalization.Words) }
+                if (teaching && students.isEmpty()) item { EmptyState("No match", "No student has “${search.trim()}” in their name.") }
+                if (!teaching && shown.isEmpty()) item { EmptyState("No match", "No client has “${search.trim()}” in their name, phone or email.") }
             }
-            items(shown, key = { it.id }) { client ->
+            if (teaching) items(students, key = { "student ${it.id}" }) { StudentRow(it) }
+            else items(shown, key = { it.id }) { client ->
                 val next = data.nextBookingFor(client.id, today)
                 val owed = data.owedBy(client.id, today)
                 ListRow(
@@ -110,32 +119,58 @@ fun HarpyScope.ClientScreen(id: Long) {
                 if (client.address.isNotBlank()) ActionButton("Directions", Icons.Outlined.Directions) { context.directionsTo(client.address) }
             }
 
-            SectionTitle("Bookings") { TextButton(onClick = { go(Routes.editBooking(clientId = id)) }) { Text("Add booking") } }
-            if (bookings.isEmpty()) Text("No bookings yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ahead.forEach { ClientBooking(it) }
-            if (past.isNotEmpty()) {
-                if (ahead.isNotEmpty()) SectionTitle("Past bookings")
-                past.forEach { ClientBooking(it) }
+            val students = data.studentsOf(id)
+            // Most clients never have lessons, so this only shows for the ones who might.
+            if (students.isNotEmpty() || bookings.isEmpty() || bookings.any { it.type == BookingType.LESSON }) {
+                SectionTitle("Students") { TextButton(onClick = { go(Routes.editStudent(clientId = id)) }) { Text("Add student") } }
+                if (students.isEmpty()) Text("Add one to keep notes on their lessons.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                students.forEach { StudentRow(it) }
             }
 
-            SectionTitle("Quotes and invoices") {
-                Row {
-                    TextButton(onClick = { go(Routes.editInvoice(quote = true, clientId = id)) }) { Text("Add quote") }
-                    TextButton(onClick = { go(Routes.editInvoice(clientId = id)) }) { Text("Add invoice") }
-                }
+            SectionTitle("Bookings") { TextButton(onClick = { go(Routes.editBooking(clientId = id)) }) { Text("Add booking") } }
+            if (bookings.isEmpty()) Text("No bookings yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FirstFew(ahead, "Show all ${ahead.size} coming up") { ClientBooking(it) }
+            if (past.isNotEmpty()) {
+                if (ahead.isNotEmpty()) SectionTitle("Past bookings")
+                FirstFew(past, "Show all ${past.size} past bookings") { ClientBooking(it) }
             }
+
+            SectionTitle("Quotes and invoices")
             val owed = data.owedBy(id, today)
             if (owed > 0) Panel { FactRow("Still owed to you", owed.asMoney(), strong = true) }
             if (invoices.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            invoices.forEach { InvoiceRow(it) }
+            FirstFew(invoices, "Show older ones") { InvoiceRow(it) }
+            BillingButtons(id)
         }
     }
+}
+
+private const val FEW = 5
+
+/** A year of weekly lessons would push everything else off the screen, so long lists start short. */
+@Composable
+private fun <T> FirstFew(items: List<T>, more: String, row: @Composable (T) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    // Hiding only one or two would be more trouble than showing them.
+    val short = !all && items.size > FEW + 2
+    (if (short) items.take(FEW) else items).forEach { row(it) }
+    if (short) TextButton(onClick = { all = true }) { Text(more) }
+}
+
+/** A student, with their level and next lesson. */
+@Composable
+private fun HarpyScope.StudentRow(student: Student) {
+    val next = data.nextLesson(student.id, today)
+    ListRow(
+        student.name, detail = student.level.ifBlank { data.client(student.clientId)?.name.orEmpty() },
+        trailing = next?.date?.asRelativeDate(today).orEmpty(), trailingDetail = next?.startMinute?.asTime().orEmpty(), onClick = { go(Routes.student(student.id)) },
+    )
 }
 
 @Composable
 private fun HarpyScope.ClientBooking(booking: Booking) = ListRow(
     // The client's own name is already at the top of the screen.
-    booking.title.ifBlank { booking.type.label }, detail = booking.venue,
+    booking.title.ifBlank { listOfNotNull(booking.type.label, data.student(booking.studentId)?.name).joinToString(", ") }, detail = booking.venue,
     trailing = booking.date.asRelativeDate(today),
     trailingDetail = if (booking.status == BookingStatus.CONFIRMED) booking.startMinute.asTime() else booking.status.label,
     trailingDetailColor = if (booking.status == BookingStatus.ENQUIRY) MaterialTheme.strings.warning else Color.Unspecified,

@@ -164,22 +164,26 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     PickerField(label, day.asLongDate(), modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
-    if (open) {
-        // The picker works in UTC midnights, which is exactly an epoch day.
-        val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MILLIS)
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = { state.selectedDateMillis?.let { onChange(Math.floorDiv(it, DAY_MILLIS)) }; open = false }) { Text("OK") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
-        ) { DatePicker(state) }
-    }
+    if (open) DayDialog(day, onPick = { onChange(it); open = false }, onDismiss = { open = false })
+}
+
+/** A month to choose a day from. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DayDialog(day: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+    // The picker works in UTC midnights, which is exactly an epoch day.
+    val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MILLIS)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { state.selectedDateMillis?.let { onPick(Math.floorDiv(it, DAY_MILLIS)) } ?: onDismiss() }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) { DatePicker(state) }
 }
 
 private const val DAY_MILLIS = 86_400_000L

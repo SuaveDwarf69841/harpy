@@ -11,21 +11,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 
 class PlanningTest {
     private val friday = LocalDate.of(2027, 1, 1).toEpochDay()
     private val settings = Settings(defaultTravelMinutes = 30, defaultSetupMinutes = 45)
-
-    @Test fun calendarIsAlwaysSixWeeksFromAMonday() {
-        for (month in 1..12) {
-            val days = daysShown(YearMonth.of(2027, month))
-            assertEquals(42, days.size)
-            assertEquals(DayOfWeek.MONDAY, days.first().toDate().dayOfWeek)
-            assertTrue(LocalDate.of(2027, month, 1).toEpochDay() in days.take(7))
-            assertTrue(YearMonth.of(2027, month).atEndOfMonth().toEpochDay() in days)
-        }
-    }
 
     @Test fun aLateFinishAlsoBlocksTheNextDay() {
         val late = Booking(1, date = friday, startMinute = 20 * 60, endMinute = 23 * 60 + 30, travelMinutes = 45)

@@ -49,7 +49,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - What an invoice or quote is for is `bookingsFor(invoice)`: one booking through `Invoice.bookingId`, or several through `invoice_bookings`. `SentCopies.kt` notices when a sent one has changed, however that came about, so nothing else has to say so.
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 to 3 are on people's phones and never change. Version 4 goes out in 1.7 and is final, so the next change to a table needs version 5. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 to 4 are on people's phones and never change, so the next change to a table needs version 5. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 

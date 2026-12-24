@@ -371,10 +371,15 @@ fun HarpyData.receivedByMonth(year: FinancialYear): List<MonthReceived> {
 
 /** Finds documents by client, number, occasion or amount. */
 fun HarpyData.matches(summary: InvoiceSummary, search: String): Boolean {
+    val text = searchText(summary)
+    return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }
+}
+
+/** Everything about a quote or invoice that someone might search for. */
+internal fun HarpyData.searchText(summary: InvoiceSummary): String {
     val invoice = summary.invoice
-    val text = listOf(
-        client(invoice.clientId)?.name, invoice.number, (listOfNotNull(booking(invoice.bookingId)) + bookingsOn(invoice.id)).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
+    return listOf(
+        client(invoice.clientId)?.name, invoice.number, bookingsFor(invoice).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
         summary.totalCents.asMoney(), summary.totalCents.asMoney().replace(",", ""), summary.state.label,
     ).joinToString(" ")
-    return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }
 }

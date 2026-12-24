@@ -159,7 +159,7 @@ fun HarpyScope.ClientScreen(id: Long) {
 
 /** A student, with their level and next lesson. */
 @Composable
-private fun HarpyScope.StudentRow(student: Student) {
+internal fun HarpyScope.StudentRow(student: Student) {
     val next = data.nextLesson(student.id, today, minuteNow())
     ListRow(
         student.name, detail = student.level.ifBlank { data.client(student.clientId)?.name.orEmpty() },

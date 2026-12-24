@@ -26,6 +26,7 @@ object Routes {
     const val TAX = "tax"
 
     const val WELCOME = "welcome"
+    const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val BACKUP = "backup"
     const val RESTORE = "restore"

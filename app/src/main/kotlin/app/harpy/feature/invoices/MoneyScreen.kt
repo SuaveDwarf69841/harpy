@@ -251,7 +251,7 @@ private fun HarpyScope.NewButton() {
 }
 
 @Composable
-private fun HarpyScope.DocumentRow(summary: InvoiceSummary) {
+internal fun HarpyScope.DocumentRow(summary: InvoiceSummary) {
     val invoice = summary.invoice
     ListRow(
         data.client(invoice.clientId)?.name.orEmpty(), detail = "${invoice.number}, ${invoice.issueDate.asShortDate(today)}",

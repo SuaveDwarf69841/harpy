@@ -95,6 +95,7 @@ import app.harpy.feature.music.SongScreen
 import app.harpy.feature.paper.BrandingScreen
 import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
+import app.harpy.feature.search.SearchScreen
 import app.harpy.feature.settings.SettingsScreen
 import app.harpy.feature.students.EditLessonNoteScreen
 import app.harpy.feature.students.EditStudentScreen
@@ -164,6 +165,7 @@ fun HarpyRoot(
             screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
                 latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])
             }
+            screen(Routes.SEARCH) { latest.SearchScreen() }
             screen(Routes.CLIENTS) { latest.ClientsScreen() }
             screen("client/{id}") { latest.ClientScreen(it.id) }
             screen("editClient/{id}") { latest.EditClientScreen(it.id) }

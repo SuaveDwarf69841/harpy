@@ -136,16 +136,16 @@ private fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
     onClick = { go(Routes.editExpense(expense.id)) },
 )
 
-/** Includes the receipt photo and business-use percentage. */
+/** Includes the receipt photo and business-use percentage. The other values start off a new expense. */
 @Composable
-fun HarpyScope.EditExpenseScreen(id: Long) {
+fun HarpyScope.EditExpenseScreen(id: Long, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null) {
     val stored = data.expenses.firstOrNull { it.id == id }
     if (id != 0L && stored == null) return
 
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val registered = data.settings.gstRegistered
-    val original by rememberDraft { stored ?: Expense(date = today) }
+    val original by rememberDraft { stored ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty()) }
     var draft by rememberDraft { original }
     val originalGst = if (id == 0L && registered) GstOnReceipt.ALL else original.gstOnReceipt()
     var gst by rememberSaveable { mutableStateOf(originalGst) }

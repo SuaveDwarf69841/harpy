@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class HarpyApp : Application() {
+open class HarpyApp : Application() {
     val db: HarpyDb by lazy { HarpyDb.open(this) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 

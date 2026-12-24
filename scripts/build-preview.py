@@ -20,7 +20,7 @@ for theme in ("light", "dark"):
     for shot in json.loads((source / "tour.json").read_text()):
         name = shot["image"].replace(".png", ".webp")
         packed = io.BytesIO()
-        Image.open(source / shot["image"]).convert("RGB").save(packed, "WEBP", quality=82, method=4)
+        Image.open(source / shot["image"]).convert("RGB").save(packed, "WEBP", quality=70, method=4)
         pictures[name] = "data:image/webp;base64," + base64.b64encode(packed.getvalue()).decode()
         if theme == "light":
             screens[shot["route"]] = {"image": name, "height": round(shot["height"], 1), "bar": round(shot["bar"], 1), "spots": [

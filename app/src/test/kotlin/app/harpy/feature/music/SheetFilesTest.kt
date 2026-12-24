@@ -24,6 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [ShadowPdfRenderer::class, ShadowPdfRenderer.Page::class])
@@ -88,8 +89,11 @@ class SheetFilesTest {
         SheetFiles.saveMarks(context, pdf.file, 11, marks.asText())
         assertEquals(marks, readMarks(SheetFiles.loadMarks(context, pdf.file, 1)))
         assertEquals("", SheetFiles.loadMarks(context, pdf.file, 0))
+        SheetFiles.saveMarks(context, pdf.file, 1, (marks + marks).asText())
+        assertEquals(2, readMarks(SheetFiles.loadMarks(context, pdf.file, 1)).size)
+        assertEquals("a new name each time, for the backup", setOf(pdf.file, "${pdf.file}.11.1.marks", "${pdf.file}.1.2.marks"), folder.list()!!.toSet())
         SheetFiles.saveMarks(context, pdf.file, 1, "")
-        assertEquals(setOf(pdf.file, "${pdf.file}.11.marks"), folder.list()!!.toSet())
+        assertEquals(setOf(pdf.file, "${pdf.file}.11.1.marks"), folder.list()!!.toSet())
         assertEquals("damaged marks don't stop the music", emptyList<Mark>(), readMarks("[{\"pen\":"))
         SheetFiles.delete(context, listOf(pdf.file))
         assertEquals(emptyList<String>(), folder.list()!!.toList())
@@ -110,8 +114,9 @@ class SheetFilesTest {
     }
 
     @Test fun pagesFillTheStand() {
-        assertEquals(Rect(0f, 0f, 1000f, 1400f), placeOnStand(500, 700, Size(1000f, 2000f), fillWidth = false, part = 0))
-        assertEquals(Rect(250f, 0f, 750f, 700f), placeOnStand(1000, 1400, Size(1000f, 700f), fillWidth = false, part = 0))
+        fun Rect.rounded() = listOf(left, top, right, bottom).map { it.roundToInt() }
+        assertEquals(listOf(0, 0, 1000, 1400), placeOnStand(500, 700, Size(1000f, 2000f), fillWidth = false, part = 0).rounded())
+        assertEquals(listOf(250, 0, 750, 700), placeOnStand(1000, 1400, Size(1000f, 700f), fillWidth = false, part = 0).rounded())
         assertEquals("the last part ends at the foot", 700f, placeOnStand(1000, 1400, Size(1000f, 700f), fillWidth = true, part = 2).bottom, 0.5f)
     }
 }

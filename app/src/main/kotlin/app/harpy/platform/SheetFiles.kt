@@ -85,24 +85,32 @@ object SheetFiles {
         dir(context).listFiles().orEmpty().filter { file -> names.any { file.name == it || file.name.startsWith("$it.") } }.forEach { it.delete() }
     }
 
-    private fun marksFile(context: Context, name: String, page: Int) = file(context, "$name.$page.marks")
+    /**
+     * Marks are kept in files like "sheet.pdf.0.7.marks", for page 0. Each save takes the next number
+     * and then removes the one before, because a backup may be reading the folder: no file here ever
+     * changes once it has its name.
+     */
+    private fun marksFiles(context: Context, name: String, page: Int): List<Pair<Int, File>> =
+        dir(context).listFiles().orEmpty().mapNotNull { file ->
+            val number = file.name.removeSurrounding("$name.$page.", ".marks").takeIf { it != file.name }?.toIntOrNull()
+            number?.let { it to file }
+        }.sortedByDescending { it.first }
 
     /** What was pencilled on a page, as the text given to [saveMarks]. Empty if nothing was. */
     suspend fun loadMarks(context: Context, name: String, page: Int): String = withContext(Dispatchers.IO) {
-        try { marksFile(context, name, page).readText() } catch (_: IOException) { "" }
+        try { marksFiles(context, name, page).firstOrNull()?.second?.readText().orEmpty() } catch (_: IOException) { "" }
     }
 
     suspend fun saveMarks(context: Context, name: String, page: Int, marks: String): Unit = savingMarks.withLock {
         withContext(Dispatchers.IO) {
-            val target = marksFile(context, name, page)
-            if (marks.isEmpty()) {
-                target.delete()
-            } else {
-                // Written beside the old one and then swapped, so a flat battery can't leave half a file.
-                val fresh = file(context, "$name.$page.marks.new")
+            val old = marksFiles(context, name, page)
+            if (marks.isNotEmpty()) {
+                // Given its real name only once it is whole, so a flat battery can't leave half a file.
+                val fresh = file(context, "$name.$page.new")
                 fresh.writeText(marks)
-                fresh.renameTo(target)
+                fresh.renameTo(file(context, "$name.$page.${(old.firstOrNull()?.first ?: 0) + 1}.marks"))
             }
+            old.forEach { (_, file) -> file.delete() }
         }
     }
 

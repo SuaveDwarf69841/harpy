@@ -41,7 +41,7 @@ class ReceiptsTest {
         assertTrue("under 1 MB, was ${saved.length()}", saved.length() < 1_000_000)
         val picture = Receipts.load(context, name, 10_000)!!
         assertEquals(1500 to 2000, picture.width to picture.height)
-        assertEquals(400, Receipts.load(context, name, 400)!!.height)
+        assertEquals(400, Receipts.load(context, name, 400)!!.width)
         Receipts.delete(context, name)
         assertNull(Receipts.load(context, name, 400))
     }

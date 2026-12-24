@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,7 +116,18 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
     var draft by rememberDraft { original }
     val originalGst = remember { if (id == 0L && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }
     var gst by rememberDraft { originalGst }
-    val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) })
+    var filledIn by rememberSaveable { mutableIntStateOf(0) }
+
+    fun fill(rows: List<ReceiptRow>): ReceiptFacts {
+        val new = readReceipt(rows, today, data.equipment.map { it.supplier } + data.suppliers().map { it.supplier }).toFill(
+            draft.amountCents.takeIf { it > 0 }, supplierTouched = draft.supplier.isNotBlank(), dayTouched = draft.boughtDate != null, gstTouched = !registered || gst != originalGst, categoryTouched = true,
+        )
+        draft = draft.copy(amountCents = new.amountCents ?: draft.amountCents, boughtDate = new.day ?: draft.boughtDate, supplier = new.supplier ?: draft.supplier)
+        new.gstCents?.let { gst = GstDraft.printed(draft.amountCents, it) }
+        filledIn++
+        return new
+    }
+    val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) }, ::fill)
 
     var checked by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -155,17 +168,23 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
             )
             Field("Serial number", draft.serial, { draft = draft.copy(serial = it) }, capitals = KeyboardCapitalization.Characters, help = "Handy for insurance")
 
+            if (id != 0L && original.kind == EquipmentKind.HARP && original.soldDate == null) {
+                ListRow("Care log", detail = "String changes, servicing and reminders", onClick = { go(Routes.harp(id)) })
+            }
+
             SectionTitle("Buying it")
             ReceiptPhotoField(draft.receiptFile, receipt)
-            MoneyField(
-                "Amount paid", draft.amountCents, { draft = draft.copy(amountCents = it) },
-                help = if (registered) "Including GST. Leave empty if you don't own it." else "Leave empty if you don't own it",
-            )
+            key(filledIn) {
+                MoneyField(
+                    "Amount paid", draft.amountCents, { draft = draft.copy(amountCents = it) },
+                    help = if (registered) "Including GST. Leave empty if you don't own it." else "Leave empty if you don't own it",
+                )
+            }
             Field("Bought from", draft.supplier, { draft = draft.copy(supplier = it) }, capitals = KeyboardCapitalization.Words)
             OptionalDate("Date bought", draft.boughtDate, today) { draft = draft.copy(boughtDate = it, businessFrom = draft.businessFrom.takeIf { _ -> it != null }) }
             if (draft.amountCents > 0 && draft.boughtDate == null) SmallNote("Depreciation can't be worked out without this date.")
             BusinessShareField(draft.amountCents, draft.businessPercent, shareError) { draft = draft.copy(businessPercent = it) }
-            if (draft.amountCents > 0 && (registered || original.gstCents > 0)) GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it }
+            if (draft.amountCents > 0 && (registered || original.gstCents > 0)) key(filledIn) { GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it } }
 
             if (draft.amountCents > 0) {
                 SectionTitle("Tax history")
@@ -188,7 +207,8 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
                 }
                 IntField(
                     "Effective life", draft.lifeYears ?: 0, { draft = draft.copy(lifeYears = it.takeIf { years -> years > 0 }) }, range = 0..100, suffix = "years",
-                    help = "Only needed if your accountant uses effective life. Otherwise leave it at 0.",
+                    help = if (draft.businessFrom != null) "Needed to work out what was left to claim when you began using it for the business. The ATO publishes a life for each kind of gear."
+                    else "Only needed if your accountant uses effective life. Otherwise leave it at 0.",
                 )
             }
 

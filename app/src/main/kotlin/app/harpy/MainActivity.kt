@@ -1,8 +1,10 @@
 package app.harpy
 
 import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.feature.welcome.Welcome
 import app.harpy.ui.HarpyRoot
@@ -43,7 +46,15 @@ class MainActivity : ComponentActivity() {
         openRoute = routeFrom(intent)
     }
 
-    private fun routeFrom(intent: Intent): String? = intent.getStringExtra(EXTRA_ROUTE)?.takeIf(::accepts)
+    private fun routeFrom(intent: Intent): String? =
+        sharedReceipt(intent)?.let { Routes.editExpense(shared = it) } ?: intent.getStringExtra(EXTRA_ROUTE)?.takeIf(::accepts)
+
+    /** A photo or PDF from another app. Harpy's own files are refused, so nobody can use this to pull them out of place. */
+    private fun sharedReceipt(intent: Intent): Uri? {
+        if (intent.action != Intent.ACTION_SEND) return null
+        return IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.substringAfterLast('@')?.startsWith(packageName) == false }
+    }
 
     companion object {
         const val EXTRA_ROUTE = "route"

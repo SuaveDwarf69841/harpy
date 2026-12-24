@@ -71,12 +71,44 @@ abstract class PackingDao {
 abstract class MusicDao {
     @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE") abstract suspend fun songs(): List<Song>
     @Upsert protected abstract suspend fun upsert(song: Song): Long
-    suspend fun save(song: Song): Long = upsert(song).let { if (song.id == 0L) it else song.id }
+    @Query("UPDATE set_list_items SET title = :title WHERE songId = :songId") protected abstract suspend fun retitleItems(songId: Long, title: String)
+
+    /** Saves the song. A corrected title also shows on the set lists it is already on. */
+    @Transaction
+    open suspend fun save(song: Song): Long {
+        val row = upsert(song)
+        if (song.id == 0L) return row
+        retitleItems(song.id, song.title)
+        return song.id
+    }
+
+    /** Set lists keep the title, without the link. */
     @Delete abstract suspend fun delete(song: Song)
 
     @Query("SELECT * FROM set_list_items ORDER BY position, id") abstract suspend fun setListItems(): List<SetListItem>
     @Upsert abstract suspend fun saveItems(items: List<SetListItem>)
     @Delete abstract suspend fun delete(item: SetListItem)
+
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM set_list_items WHERE bookingId = :bookingId")
+    protected abstract suspend fun nextPosition(bookingId: Long): Int
+
+    /** Puts new [items] at the end of a booking's set list, in the order given. */
+    @Transaction
+    open suspend fun addItems(bookingId: Long, items: List<SetListItem>) {
+        val first = nextPosition(bookingId)
+        saveItems(items.mapIndexed { i, item -> item.copy(id = 0, bookingId = bookingId, position = first + i) })
+    }
+
+    @Query("UPDATE set_list_items SET position = :position WHERE id = :id") protected abstract suspend fun setPosition(id: Long, position: Int)
+
+    /** Changes the order only, so it can't bring back an item removed in the meantime. */
+    @Transaction
+    open suspend fun reorder(itemIds: List<Long>) = itemIds.forEachIndexed { i, id -> setPosition(id, i) }
+
+    /** Makes a new song from a request, links the two, and returns the song's id. */
+    @Transaction
+    open suspend fun addToRepertoire(item: SetListItem): Long =
+        upsert(Song(title = item.title)).also { saveItems(listOf(item.copy(songId = it))) }
 }
 
 @Dao

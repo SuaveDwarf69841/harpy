@@ -1,0 +1,291 @@
+package app.harpy.feature.invoices
+
+import androidx.room.withTransaction
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.HarpyDb
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceLine
+import app.harpy.data.ServicePackage
+import app.harpy.data.Settings
+import app.harpy.domain.AmountDue
+import app.harpy.domain.InvoiceSummary
+import app.harpy.domain.asKm
+import app.harpy.domain.asLongDate
+import app.harpy.domain.asMoney
+import app.harpy.domain.asShortDate
+import kotlinx.serialization.Serializable
+
+/*
+ * The thinking behind quotes and invoices, with no screens in it. Totals, GST and payment status
+ * come from domain/Invoicing.kt.
+ */
+
+private const val QUOTE_DAYS = 30L
+
+enum class LineKind { ITEM, TRAVEL, DISCOUNT }
+
+/** One line while it is being edited. [cents] is what was typed, so a discount is positive here. */
+@Serializable
+data class LineForm(
+    val key: Long,
+    val kind: LineKind = LineKind.ITEM,
+    val description: String = "",
+    val quantity: Int = 1,
+    val cents: Long = 0,
+) {
+    val isBlank: Boolean get() = cents == 0L && (description.isBlank() || kind == LineKind.DISCOUNT)
+    val totalCents: Long get() = if (kind == LineKind.DISCOUNT) -cents else quantity * cents
+}
+
+/** A quote or invoice while it is being edited. */
+@Serializable
+data class InvoiceForm(val invoice: Invoice, val lines: List<LineForm>, val asksDeposit: Boolean = invoice.depositCents > 0) {
+    val isQuote: Boolean get() = invoice.kind == DocumentKind.QUOTE
+    val totalCents: Long get() = lines.sumOf { it.totalCents }
+
+    fun edit(change: Invoice.() -> Invoice): InvoiceForm = copy(invoice = invoice.change())
+
+    fun editLine(key: Long, change: LineForm.() -> LineForm): InvoiceForm = copy(lines = lines.map { if (it.key == key) it.change() else it })
+
+    /** Travel stays under what was played, and discounts stay last. */
+    fun add(line: LineForm): InvoiceForm {
+        val keyed = line.copy(key = (lines.maxOfOrNull { it.key } ?: 0) + 1)
+        val at = lines.indexOfFirst { it.kind > line.kind }.let { if (it < 0) lines.size else it }
+        return copy(lines = lines.take(at) + keyed + lines.drop(at))
+    }
+
+    /** What to store, once [problems] is empty. */
+    fun savedInvoice(): Invoice = invoice.copy(
+        depositCents = if (asksDeposit) invoice.depositCents else 0,
+        depositDueDate = if (asksDeposit && !isQuote) invoice.depositDueDate else null,
+        notes = invoice.notes.trim(),
+    )
+
+    fun savedLines(): List<InvoiceLine> = lines.filterNot { it.isBlank }.map {
+        InvoiceLine(description = it.description.trim(), quantity = it.quantity, unitCents = if (it.kind == LineKind.DISCOUNT) -it.cents else it.cents)
+    }
+}
+
+data class FormProblems(
+    val client: String = "",
+    val lines: Map<Long, String> = emptyMap(),
+    val total: String = "",
+    val dueDate: String = "",
+    val deposit: String = "",
+    val depositDate: String = "",
+) {
+    /** The first thing to fix, reading down the form. Null when it can be saved. */
+    val first: String? get() = (listOf(client) + lines.values + listOf(total, dueDate, deposit, depositDate)).firstOrNull { it.isNotBlank() }
+}
+
+fun InvoiceForm.problems(): FormProblems {
+    val filled = lines.filterNot { it.isBlank }
+    val deposit = invoice.depositDueDate
+    return FormProblems(
+        client = if (invoice.clientId == 0L) "Choose a client" else "",
+        lines = filled.filter { it.description.isBlank() }.associate { it.key to "Say what this is for" },
+        total = when {
+            filled.isEmpty() -> "Add at least one item"
+            totalCents <= 0 -> "The total has to be more than $0"
+            else -> ""
+        },
+        dueDate = when {
+            invoice.dueDate >= invoice.issueDate -> ""
+            isQuote -> "A quote can't end before its date"
+            else -> "Payment can't be due before the invoice date"
+        },
+        deposit = when {
+            !asksDeposit -> ""
+            invoice.depositCents <= 0 -> "Enter the deposit, or turn it off"
+            totalCents > 0 && invoice.depositCents >= totalCents -> "The deposit has to be less than the total"
+            else -> ""
+        },
+        depositDate = when {
+            !asksDeposit || isQuote || deposit == null -> ""
+            deposit < invoice.issueDate -> "The deposit can't be due before the invoice date"
+            deposit >= invoice.dueDate -> "The deposit has to be due before the balance"
+            else -> ""
+        },
+    )
+}
+
+/** [balance] is when everything has to be paid; [deposit] always falls before it. */
+data class DueDates(val balance: Long, val deposit: Long?)
+
+/**
+ * Without a deposit, payment is due after the usual number of days. With one, the deposit is due
+ * then and the balance on the day of the booking, or the deposit is due at once if the booking is
+ * too soon for that.
+ */
+fun dueDates(issued: Long, termDays: Int, bookingDate: Long?, hasDeposit: Boolean): DueDates {
+    val usual = issued + termDays
+    if (!hasDeposit) return DueDates(usual, null)
+    val balance = when {
+        bookingDate != null && bookingDate > issued -> bookingDate
+        usual > issued -> usual
+        else -> issued + 14
+    }
+    return DueDates(balance, if (usual < balance) usual else issued)
+}
+
+private fun quoteEnds(issued: Long, bookingDate: Long?): Long =
+    if (bookingDate != null && bookingDate > issued) minOf(issued + QUOTE_DAYS, bookingDate) else issued + QUOTE_DAYS
+
+fun travelCents(kmTenths: Long, centsPerKm: Long): Long = (kmTenths * centsPerKm + 5) / 10
+
+fun travelLine(kmTenths: Long, centsPerKm: Long): LineForm =
+    LineForm(0, LineKind.TRAVEL, "Travel, ${kmTenths.asKm()}", cents = travelCents(kmTenths, centsPerKm))
+
+fun packageLine(item: ServicePackage): LineForm =
+    LineForm(0, description = listOf(item.name, item.description).filter { it.isNotBlank() }.joinToString("\n"), cents = item.priceCents)
+
+fun percentOf(cents: Long, percent: Int): Long = Math.floorDiv(cents * percent + 50, 100L)
+
+private fun incomeTypeOf(booking: Booking?): IncomeType = if (booking?.type == BookingType.LESSON) IncomeType.LESSONS else IncomeType.EVENTS
+
+private fun HarpyData.travelLineFor(booking: Booking?): LineForm? =
+    booking?.takeIf { it.returnKmTenths > 0 && settings.travelFeeCentsPerKm > 0 }?.let { travelLine(it.returnKmTenths, settings.travelFeeCentsPerKm) }
+
+fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, today: Long): InvoiceForm {
+    val booking = booking(bookingId)
+    val blank = InvoiceForm(
+        Invoice(
+            kind = if (quote) DocumentKind.QUOTE else DocumentKind.INVOICE,
+            clientId = booking?.clientId ?: client(clientId)?.id ?: 0,
+            issueDate = today,
+            dueDate = if (quote) quoteEnds(today, null) else dueDates(today, settings.paymentTermDays, null, false).balance,
+            includesGst = settings.gstRegistered,
+        ),
+        // With nothing on the price list, the only way to start is to type an item.
+        lines = if (packages.isEmpty()) listOf(LineForm(1)) else emptyList(),
+    )
+    return if (booking == null) blank else withBooking(blank, booking)
+}
+
+fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm = InvoiceForm(
+    invoice,
+    linesOf(invoice.id).mapIndexed { i, line ->
+        LineForm(
+            key = i + 1L,
+            kind = when {
+                line.unitCents < 0 -> LineKind.DISCOUNT
+                line.description.startsWith("Travel") -> LineKind.TRAVEL
+                else -> LineKind.ITEM
+            },
+            description = line.description,
+            quantity = if (line.unitCents < 0) 1 else line.quantity,
+            cents = if (line.unitCents < 0) -line.unitCents * line.quantity else line.unitCents,
+        )
+    },
+)
+
+/** Links the form to [booking], swapping the travel fee unless the harpist has changed it. */
+fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
+    val oldTravel = travelLineFor(booking(form.invoice.bookingId))
+    val kept = form.lines.filterNot { oldTravel != null && it.copy(key = 0) == oldTravel }
+    val linked = form.copy(lines = kept).edit {
+        copy(
+            bookingId = booking?.id,
+            clientId = if (clientId == 0L) booking?.clientId ?: 0 else clientId,
+            incomeType = if (booking == null) incomeType else incomeTypeOf(booking),
+        )
+    }
+    val travel = travelLineFor(booking)
+    val withTravel = if (travel == null || kept.any { it.kind == LineKind.TRAVEL }) linked else linked.add(travel)
+    return when {
+        // The dates of something already saved are the harpist's own choice.
+        form.invoice.id != 0L -> withTravel
+        form.isQuote -> withTravel.edit { copy(dueDate = quoteEnds(issueDate, booking?.date)) }
+        form.asksDeposit -> withDeposit(withTravel, true)
+        else -> withTravel
+    }
+}
+
+fun HarpyData.withDeposit(form: InvoiceForm, wanted: Boolean): InvoiceForm {
+    if (form.isQuote) return form.copy(asksDeposit = wanted)
+    val invoice = form.invoice
+    val dates = dueDates(invoice.issueDate, settings.paymentTermDays, booking(invoice.bookingId)?.date, wanted)
+    return form.copy(asksDeposit = wanted).edit { copy(dueDate = dates.balance, depositDueDate = dates.deposit) }
+}
+
+data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)
+
+/** The invoice for an accepted quote, dated today. GST follows the settings now, as this is a new document. */
+fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long): NewDocument =
+    copyOf(quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id), today, booking(quote.bookingId))
+
+/** The same client and items again, for a repeat performance or another month of lessons. */
+fun HarpyData.repeatOf(invoice: Invoice, today: Long): NewDocument = copyOf(invoice.copy(bookingId = null, quoteId = null), today, null)
+
+private fun HarpyData.copyOf(source: Invoice, today: Long, booking: Booking?): NewDocument {
+    val isQuote = source.kind == DocumentKind.QUOTE
+    val dates = dueDates(today, settings.paymentTermDays, booking?.date, source.depositCents > 0)
+    val copy = source.copy(
+        id = 0, number = "", status = DocumentStatus.DRAFT, issueDate = today,
+        dueDate = if (isQuote) quoteEnds(today, booking?.date) else dates.balance,
+        depositDueDate = if (isQuote) null else dates.deposit,
+        includesGst = settings.gstRegistered,
+    )
+    // The lines still belong to the document being copied, whose id the changed source keeps.
+    return NewDocument(copy, linesOf(source.id))
+}
+
+fun HarpyData.invoiceMadeFrom(quote: Invoice): Invoice? = invoices.firstOrNull { it.quoteId == quote.id }
+
+/** Marks the quote accepted, confirms its booking and drafts the invoice. Doing it twice gives the same invoice. */
+suspend fun HarpyDb.acceptQuote(quoteId: Long, today: Long): Long = withTransaction {
+    val now = load()
+    val quote = checkNotNull(now.invoice(quoteId))
+    now.invoiceMadeFrom(quote)?.let { return@withTransaction it.id }
+    invoices().update(quote.copy(status = DocumentStatus.ACCEPTED))
+    now.booking(quote.bookingId)?.takeIf { it.status == BookingStatus.ENQUIRY }?.let { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
+    val (invoice, lines) = now.invoiceFromQuote(quote, today)
+    invoices().save(invoice, lines)
+}
+
+/** Details from Settings that a client will expect to see, for a warning before sending. */
+fun missingDetails(settings: Settings, invoice: Invoice): List<String> = listOfNotNull(
+    "business name".takeIf { settings.businessName.isBlank() },
+    "ABN".takeIf { settings.abn.isBlank() },
+    "bank details".takeIf { settings.paymentDetails.isBlank() && invoice.kind == DocumentKind.INVOICE },
+)
+
+/** "business name, ABN and bank details" */
+fun List<String>.asSentence(): String = if (size < 2) joinToString() else dropLast(1).joinToString() + " and " + last()
+
+/** "Due tomorrow", "6 days late". */
+fun AmountDue.whenText(today: Long): String = when (val days = date - today) {
+    0L -> "Due today"
+    1L -> "Due tomorrow"
+    -1L -> "1 day late"
+    in 2L..14L -> "Due in $days days"
+    else -> if (days < 0) "${-days} days late" else "Due ${date.asShortDate(today)}"
+}
+
+/** "$300.00 deposit due tomorrow", or just "Due tomorrow" when that is the whole amount. */
+fun InvoiceSummary.nextText(today: Long): String {
+    val due = nextDue ?: return ""
+    val part = if (due.isDeposit) "deposit" else if (paidCents > 0) "balance" else return due.whenText(today)
+    return "${due.cents.asMoney()} $part ${due.whenText(today).replaceFirstChar { it.lowercase() }}"
+}
+
+/** A polite message to the client about money that is due. */
+fun HarpyData.reminderMessage(summary: InvoiceSummary, today: Long): String {
+    val due = summary.nextDue ?: return ""
+    val name = client(summary.invoice.clientId)?.name?.trim().orEmpty()
+    val what = if (due.isDeposit) "deposit of ${due.cents.asMoney()}" else if (summary.paidCents > 0) "balance of ${due.cents.asMoney()}" else due.cents.asMoney()
+    val verb = when { due.date < today -> "was due on"; due.date == today -> "is due today,"; else -> "is due on" }
+    return listOf(
+        "Hi${if (name.isEmpty()) "" else " $name"},",
+        "This is a friendly reminder that ${if (due.isDeposit || summary.paidCents > 0) "the " else ""}$what for invoice ${summary.invoice.number} $verb ${due.date.asLongDate()}.",
+        settings.paymentDetails.trim().let { if (it.isEmpty()) "" else "You can pay to:\n$it\nReference: ${summary.invoice.number}" },
+        "If you've already paid, please ignore this message.",
+        "Thank you,\n${settings.businessName}".trim(),
+    ).filter { it.isNotBlank() }.joinToString("\n\n")
+}

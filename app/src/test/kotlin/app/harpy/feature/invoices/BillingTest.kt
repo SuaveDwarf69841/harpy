@@ -1,0 +1,149 @@
+package app.harpy.feature.invoices
+
+import app.harpy.data.*
+import app.harpy.domain.AmountDue
+import app.harpy.domain.summarise
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class BillingTest {
+    private val today = LocalDate.of(2026, 12, 1).toEpochDay()
+    private val wedding = Booking(7, "", BookingType.WEDDING, BookingStatus.ENQUIRY, 1, today + 60, venue = "Old Mill", returnKmTenths = 624)
+    private val lesson = Booking(8, "", BookingType.LESSON, clientId = 2, date = today + 3)
+    private val data = HarpyData(
+        settings = Settings(businessName = "Willow Harp", abn = "51 824 753 556", paymentDetails = "BSB 000-000", travelFeeCentsPerKm = 150, paymentTermDays = 14),
+        clients = listOf(Client(1, "Priya", email = "priya@example.com"), Client(2, "Tom")),
+        bookings = listOf(wedding, lesson),
+        packages = listOf(ServicePackage(1, "Ceremony", "Up to 1 hour", 65_000)),
+    )
+    private val travel = LineForm(0, LineKind.TRAVEL, "Travel, 62.4 km", 1, 9_360)
+
+    @Test fun travelRoundsToTheNearestCent() {
+        assertEquals(9_360L, travelCents(624, 150))
+        assertEquals(1L, travelCents(1, 5)) // half a cent
+        assertEquals(0L, travelCents(1, 4))
+        assertEquals(29_825L, percentOf(119_300, 25))
+    }
+
+    @Test fun aNewInvoiceStartsFromItsBooking() {
+        val form = data.newInvoiceForm(false, 7, null, today)
+        assertEquals(1L, form.invoice.clientId)
+        assertEquals(today + 14, form.invoice.dueDate)
+        assertEquals(listOf(travel), form.lines.map { it.copy(key = 0) })
+        assertEquals(IncomeType.LESSONS, data.newInvoiceForm(false, 8, null, today).invoice.incomeType)
+        assertFalse(form.invoice.includesGst)
+        assertTrue(data.copy(settings = data.settings.copy(gstRegistered = true)).newInvoiceForm(false, 7, null, today).invoice.includesGst)
+        assertEquals("an unknown client is not kept", 0L, data.newInvoiceForm(false, null, 99, today).invoice.clientId)
+    }
+
+    @Test fun anEmptyPriceListStartsWithALineToFillIn() {
+        assertTrue(data.newInvoiceForm(false, null, 1, today).lines.isEmpty())
+        assertEquals(1, data.copy(packages = emptyList()).newInvoiceForm(false, null, 1, today).lines.size)
+    }
+
+    @Test fun aQuoteEndsAfterThirtyDaysOrOnTheDay() {
+        assertEquals(today + 30, data.newInvoiceForm(true, 7, null, today).invoice.dueDate)
+        assertEquals(today + 3, data.newInvoiceForm(true, 8, null, today).invoice.dueDate)
+    }
+
+    @Test fun travelFollowsTheBookingUnlessItWasChanged() {
+        val form = data.newInvoiceForm(false, 7, null, today)
+        assertTrue(data.withBooking(form, lesson).lines.isEmpty())
+        val changed = form.editLine(form.lines.single().key) { copy(cents = 5_000) }
+        assertEquals(5_000L, data.withBooking(changed, lesson).lines.single().cents)
+        assertEquals("no second travel fee", 1, data.withBooking(data.withBooking(changed, null), wedding).lines.size)
+    }
+
+    @Test fun linesKeepTheirOrderAndUniqueKeys() {
+        val form = data.newInvoiceForm(false, 7, null, today).add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 1_000)).add(packageLine(data.packages[0]))
+        assertEquals(listOf(LineKind.ITEM, LineKind.TRAVEL, LineKind.DISCOUNT), form.lines.map { it.kind })
+        assertEquals(3, form.lines.map { it.key }.toSet().size)
+        assertEquals("Ceremony\nUp to 1 hour", form.lines[0].description)
+        assertEquals(65_000L + 9_360 - 1_000, form.totalCents)
+    }
+
+    @Test fun savingAndOpeningAgainGivesTheSameLines() {
+        val form = data.newInvoiceForm(false, 7, null, today)
+            .add(LineForm(0, description = " Extra set ", quantity = 2, cents = 5_000)).add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 1_000)).add(LineForm(0))
+        val lines = form.savedLines().map { it.copy(invoiceId = 9) }
+        assertEquals("blank lines are dropped", listOf("Extra set", "Travel, 62.4 km", "Discount"), lines.map { it.description })
+        assertEquals(-1_000L, lines.last().unitCents)
+        val invoice = form.savedInvoice().copy(id = 9)
+        val reopened = data.copy(invoices = listOf(invoice), invoiceLines = lines).invoiceFormFor(invoice)
+        assertEquals(lines, reopened.savedLines().map { it.copy(invoiceId = 9) })
+        assertEquals(form.totalCents, reopened.totalCents)
+    }
+
+    @Test fun depositDatesAlwaysComeBeforeTheBalance() {
+        assertEquals(DueDates(114, null), dueDates(100, 14, 160, false))
+        assertEquals(DueDates(160, 114), dueDates(100, 14, 160, true))
+        assertEquals("booking too soon", DueDates(105, 100), dueDates(100, 14, 105, true))
+        assertEquals("past booking", DueDates(114, 100), dueDates(100, 14, 90, true))
+        assertEquals("no terms", DueDates(114, 100), dueDates(100, 0, null, true))
+        assertEquals("on the last day", DueDates(114, 100), dueDates(100, 14, 114, true))
+    }
+
+    @Test fun problemsAreFoundBeforeSaving() {
+        val good = data.withDeposit(data.newInvoiceForm(false, 7, null, today).add(packageLine(data.packages[0])), true).edit { copy(depositCents = 20_000) }
+        assertNull(good.problems().first)
+        assertEquals("Choose a client", good.edit { copy(clientId = 0) }.problems().first)
+        assertEquals("Add at least one item", good.copy(lines = listOf(LineForm(1))).problems().first)
+        assertEquals("Say what this is for", good.add(LineForm(0, cents = 500)).problems().first)
+        assertEquals("The total has to be more than $0", good.add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 90_000)).problems().first)
+        assertEquals("The deposit has to be less than the total", good.edit { copy(depositCents = 80_000) }.problems().first)
+        assertEquals("The deposit has to be due before the balance", good.edit { copy(depositDueDate = dueDate) }.problems().first)
+        assertEquals("Payment can't be due before the invoice date", good.edit { copy(dueDate = issueDate - 1) }.problems().dueDate)
+        val off = good.copy(asksDeposit = false).savedInvoice()
+        assertEquals(0L to null, off.depositCents to off.depositDueDate)
+    }
+
+    private val quote = Invoice(5, DocumentKind.QUOTE, "Q-0005", DocumentStatus.SENT, clientId = 1, bookingId = 7, issueDate = today - 10, dueDate = today + 20, depositCents = 20_000)
+    private val quoted = data.copy(invoices = listOf(quote), invoiceLines = listOf(InvoiceLine(1, 5, "Ceremony", 1, 65_000)))
+
+    @Test fun anAcceptedQuoteBecomesADraftInvoice() {
+        val (invoice, lines) = quoted.copy(settings = data.settings.copy(gstRegistered = true)).invoiceFromQuote(quote, today)
+        assertEquals(
+            Invoice(0, DocumentKind.INVOICE, "", DocumentStatus.DRAFT, IncomeType.EVENTS, 1, 7, today, today + 60, 20_000, today + 14, true, "", 5), invoice,
+        )
+        assertEquals(listOf("Ceremony"), lines.map { it.description })
+        val repeat = quoted.repeatOf(quote, today).invoice
+        assertEquals(DocumentKind.QUOTE to null, repeat.kind to repeat.bookingId)
+        assertNull(repeat.depositDueDate)
+    }
+
+    @Test fun dueDatesReadNaturally() {
+        fun say(days: Long) = AmountDue(1, today + days, false).whenText(today)
+        assertEquals(listOf("6 days late", "1 day late", "Due today", "Due tomorrow", "Due in 5 days"), listOf(-6L, -1, 0, 1, 5).map(::say))
+        assertEquals("Due Sat 30 Jan 2027", say(60))
+        val sent = Invoice(1, status = DocumentStatus.SENT, clientId = 1, issueDate = today, dueDate = today + 60, depositCents = 300, depositDueDate = today + 20)
+        fun next(invoice: Invoice, paid: Long) = HarpyData(invoiceLines = listOf(InvoiceLine(1, 1, "a", 1, 1_000)), payments = listOf(Payment(1, 1, today, paid)))
+            .summarise(invoice, today).nextText(today)
+        assertEquals("$3.00 deposit due Mon 21 Dec", next(sent, 0))
+        assertEquals("$7.00 balance due Sat 30 Jan 2027", next(sent, 300))
+        assertEquals("Due Sat 30 Jan 2027", next(sent.copy(depositCents = 0), 0))
+        assertEquals("", next(sent, 1_000))
+    }
+
+    @Test fun reminderSaysWhatIsOwedAndHowToPay() {
+        val sent = quoted.invoiceFromQuote(quote, today - 20).invoice.copy(id = 6, number = "INV-0001", status = DocumentStatus.SENT)
+        val withInvoice = quoted.copy(invoices = listOf(quote, sent), invoiceLines = listOf(InvoiceLine(1, 6, "Ceremony", 1, 65_000)))
+        val message = withInvoice.reminderMessage(withInvoice.summarise(sent, today), today)
+        assertTrue(message, message.contains("the deposit of $200.00 for invoice INV-0001 was due on 25 November 2026."))
+        assertTrue(message, message.contains("BSB 000-000\nReference: INV-0001"))
+        val paid = withInvoice.copy(payments = listOf(Payment(1, 6, today, 65_000)))
+        assertEquals("", paid.reminderMessage(paid.summarise(sent, today), today))
+    }
+
+    @Test fun missingDetailsDependOnTheDocument() {
+        val invoice = quote.copy(kind = DocumentKind.INVOICE)
+        assertEquals(listOf("business name", "ABN", "bank details"), missingDetails(Settings(), invoice))
+        assertEquals(listOf("business name", "ABN"), missingDetails(Settings(), quote))
+        assertTrue(missingDetails(data.settings, invoice).isEmpty())
+        assertEquals("business name, ABN and bank details", missingDetails(Settings(), invoice).asSentence())
+        assertEquals("ABN", listOf("ABN").asSentence())
+    }
+}

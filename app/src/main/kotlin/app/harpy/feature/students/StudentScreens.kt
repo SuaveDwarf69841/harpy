@@ -36,6 +36,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.feature.bookings.asFullDate
 import app.harpy.feature.clients.ActionButton
+import app.harpy.feature.invoices.LessonsToBillRow
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
 import app.harpy.ui.ConfirmDialog
@@ -93,6 +94,7 @@ fun HarpyScope.StudentScreen(id: Long) {
                 ListRow("Book a lesson", detail = "Nothing coming up", onClick = { go(Routes.editBooking(clientId = student.clientId, studentId = id)) })
             }
             data.client(student.clientId)?.let { ListRow(it.name, detail = "Client", onClick = { go(Routes.client(it.id)) }) }
+            LessonsToBillRow(student.clientId)
             val taken = data.lessonsSoFar(id, today)
             if (student.level.isNotBlank() || student.goals.isNotBlank() || taken > 0) Panel {
                 LabelledText("Level", student.level)

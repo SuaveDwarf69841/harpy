@@ -13,7 +13,7 @@ fun List<Client>.matching(text: String, students: List<Student> = emptyList()): 
     if (wanted.isEmpty()) return this
     val digits = if (wanted.any { it.isLetter() }) "" else wanted.filter { it.isDigit() }
     return filter { client ->
-        client.name.contains(wanted, ignoreCase = true) || client.email.contains(wanted, ignoreCase = true) ||
+        client.name.contains(wanted, ignoreCase = true) || client.greetingName.contains(wanted, ignoreCase = true) || client.email.contains(wanted, ignoreCase = true) ||
             students.any { it.clientId == client.id && it.name.contains(wanted, ignoreCase = true) } ||
             (digits.isNotEmpty() && client.phone.filter { it.isDigit() }.contains(digits))
     }
@@ -33,4 +33,4 @@ fun HarpyData.canDeleteClient(clientId: Long): Boolean =
 fun HarpyData.sameName(client: Client): Client? =
     clients.firstOrNull { it.id != client.id && client.name.isNotBlank() && it.name.trim().equals(client.name.trim(), ignoreCase = true) }
 
-fun Client.trimmed() = copy(name = name.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim())
+fun Client.trimmed() = copy(name = name.trim(), greetingName = greetingName.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim())

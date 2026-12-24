@@ -41,6 +41,8 @@ data class LineForm(
     val description: String = "",
     val quantity: Int = 1,
     val cents: Long = 0,
+    /** The [lineName] of the bookings this line charges for. Empty when it wasn't made from bookings. */
+    val group: String = "",
 ) {
     val isBlank: Boolean get() = cents == 0L && (description.isBlank() || kind == LineKind.DISCOUNT)
     val totalCents: Long get() = if (kind == LineKind.DISCOUNT) -cents else quantity * cents
@@ -48,7 +50,13 @@ data class LineForm(
 
 /** A quote or invoice while it is being edited. */
 @Serializable
-data class InvoiceForm(val invoice: Invoice, val lines: List<LineForm>, val asksDeposit: Boolean = invoice.depositCents > 0) {
+data class InvoiceForm(
+    val invoice: Invoice,
+    val lines: List<LineForm>,
+    val asksDeposit: Boolean = invoice.depositCents > 0,
+    /** The bookings it charges for, when they were chosen together. [Invoice.bookingId] is then empty. */
+    val covers: List<Long> = emptyList(),
+) {
     val isQuote: Boolean get() = invoice.kind == DocumentKind.QUOTE
     val totalCents: Long get() = lines.sumOf { it.totalCents }
 
@@ -162,16 +170,23 @@ fun HarpyData.usualIncome(clientId: Long?): IncomeType {
 
 /** Makes it out to someone else. A booking that isn't theirs goes, and so does the kind of income, unless the harpist chose it. */
 fun HarpyData.withClient(form: InvoiceForm, clientId: Long): InvoiceForm {
-    val booking = booking(form.invoice.bookingId)
-    val kept = if (booking == null || booking.clientId == null || booking.clientId == clientId) form else withBooking(form, null)
+    fun isTheirs(bookingId: Long?) = booking(bookingId)?.clientId.let { it == null || it == clientId }
+    val kept = when {
+        !form.covers.all(::isTheirs) -> withBookings(form, emptyList())
+        !isTheirs(form.invoice.bookingId) -> withBooking(form, null)
+        else -> form
+    }
     val untouched = kept.invoice.bookingId == null && kept.invoice.incomeType == usualIncome(form.invoice.clientId.takeIf { it != 0L })
     return kept.edit { copy(clientId = clientId, incomeType = if (untouched) usualIncome(clientId) else incomeType) }
 }
 
-private fun HarpyData.travelLineFor(booking: Booking?): LineForm? =
-    booking?.takeIf { it.returnKmTenths > 0 && settings.travelFeeCentsPerKm > 0 }?.let { travelLine(it.returnKmTenths, settings.travelFeeCentsPerKm) }
+private fun HarpyData.travelLineFor(booking: Booking?): LineForm? = travelLineFor(listOfNotNull(booking))
 
-fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, today: Long): InvoiceForm {
+internal fun HarpyData.travelLineFor(bookings: List<Booking>): LineForm? =
+    bookings.sumOf { it.returnKmTenths }.takeIf { it > 0 && settings.travelFeeCentsPerKm > 0 }?.let { travelLine(it, settings.travelFeeCentsPerKm) }
+
+/** [toBill] starts it with whatever this client has had and not been invoiced for. */
+fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, today: Long, toBill: Boolean = false): InvoiceForm {
     val booking = booking(bookingId)
     val blank = InvoiceForm(
         Invoice(
@@ -185,12 +200,18 @@ fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, 
         // With nothing on the price list, the only way to start is to type an item.
         lines = if (packages.isEmpty()) listOf(LineForm(1)) else emptyList(),
     )
-    return if (booking == null) blank else withBooking(blank, booking)
+    val several = if (toBill && clientId != null) toBillNow(clientId, today) else emptyList()
+    return when {
+        several.isNotEmpty() -> withBookings(blank, several)
+        booking == null -> blank
+        // A lesson says all that its line needs, and more of them can join it.
+        booking.type == BookingType.LESSON && !quote -> withBookings(blank, listOf(booking))
+        else -> withBooking(blank, booking)
+    }
 }
 
-fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm = InvoiceForm(
-    invoice,
-    linesOf(invoice.id).mapIndexed { i, line ->
+fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
+    val lines = linesOf(invoice.id).mapIndexed { i, line ->
         LineForm(
             key = i + 1L,
             kind = when {
@@ -202,8 +223,9 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm = InvoiceForm(
             quantity = if (line.unitCents < 0) 1 else line.quantity,
             cents = if (line.unitCents < 0) -line.unitCents * line.quantity else line.unitCents,
         )
-    },
-)
+    }
+    return markCovered(InvoiceForm(invoice, lines, covers = bookingsOn(invoice.id).map { it.id }))
+}
 
 /** Links the form to [booking], swapping the travel fee unless the harpist has changed it. */
 fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
@@ -298,11 +320,10 @@ fun InvoiceSummary.nextText(today: Long): String {
 /** A polite message to the client about money that is due. */
 fun HarpyData.reminderMessage(summary: InvoiceSummary, today: Long): String {
     val due = summary.nextDue ?: return ""
-    val name = client(summary.invoice.clientId)?.name?.trim().orEmpty()
     val what = if (due.isDeposit) "deposit of ${due.cents.asMoney()}" else if (summary.paidCents > 0) "balance of ${due.cents.asMoney()}" else due.cents.asMoney()
     val verb = when { due.date < today -> "was due on"; due.date == today -> "is due today,"; else -> "is due on" }
     return listOf(
-        "Hi${if (name.isEmpty()) "" else " $name"},",
+        greeting(client(summary.invoice.clientId)),
         "This is a friendly reminder that ${if (due.isDeposit || summary.paidCents > 0) "the " else ""}$what for invoice ${summary.invoice.number} $verb ${due.date.asLongDate()}.",
         settings.paymentDetails.trim().let { if (it.isEmpty()) "" else "You can pay to:\n$it\nReference: ${summary.invoice.number}" },
         "If you've already paid, please ignore this message.",
@@ -324,7 +345,7 @@ fun HarpyData.receivedByMonth(year: FinancialYear): List<MonthReceived> {
 fun HarpyData.matches(summary: InvoiceSummary, search: String): Boolean {
     val invoice = summary.invoice
     val text = listOf(
-        client(invoice.clientId)?.name, invoice.number, booking(invoice.bookingId)?.let { "${titleOf(it)} ${it.venue}" },
+        client(invoice.clientId)?.name, invoice.number, (listOfNotNull(booking(invoice.bookingId)) + bookingsOn(invoice.id)).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
         summary.totalCents.asMoney(), summary.totalCents.asMoney().replace(",", ""), summary.state.label,
     ).joinToString(" ")
     return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }

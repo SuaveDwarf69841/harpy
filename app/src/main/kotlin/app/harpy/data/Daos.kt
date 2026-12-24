@@ -175,6 +175,10 @@ abstract class InvoiceDao {
         insertBookings(bookingIds.distinct().map { InvoiceBooking(invoiceId, it) })
     }
 
+    /** Saves it along with the bookings it covers. */
+    @Transaction
+    open suspend fun save(invoice: Invoice, lines: List<InvoiceLine>, bookingIds: List<Long>): Long = save(invoice, lines).also { cover(it, bookingIds) }
+
     private suspend fun takeNumber(kind: DocumentKind): String {
         val settings = settings() ?: Settings()
         return when (kind) {

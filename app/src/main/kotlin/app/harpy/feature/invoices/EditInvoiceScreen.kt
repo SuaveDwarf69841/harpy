@@ -35,15 +35,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
 import app.harpy.data.DocumentStatus
 import app.harpy.data.IncomeType
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
+import app.harpy.domain.asTime
 import app.harpy.domain.gstIn
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
@@ -55,6 +58,7 @@ import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.KmField
+import app.harpy.ui.LabelledText
 import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
@@ -63,16 +67,17 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.TickRow
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
 /** [id] 0 is a new document, filled in from the booking when there is one. */
 @Composable
-fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, clientId: Long?) {
+fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, clientId: Long?, toBill: Boolean = false) {
     val stored = data.invoice(id)
     if (id != 0L && stored == null) return
 
-    val original by rememberDraft { if (stored == null) data.newInvoiceForm(quote, bookingId, clientId, today) else data.invoiceFormFor(stored) }
+    val original by rememberDraft { if (stored == null) data.newInvoiceForm(quote, bookingId, clientId, today, toBill) else data.invoiceFormFor(stored) }
     var form by rememberDraft { original }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -86,7 +91,8 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         saving = true
         val invoice = form.savedInvoice()
         val lines = form.savedLines()
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines) }
+        val covers = form.covers
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines, covers) }
     }
 
     Screen(
@@ -109,7 +115,7 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
             form.lines.forEach { line ->
                 key(line.key) {
                     LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
-                        form = form.copy(lines = form.lines.filterNot { it.key == line.key })
+                        form = data.withoutLine(form, line)
                     }
                 }
             }
@@ -175,6 +181,9 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     }
     TextButton(onClick = addClient, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Add a new client") }
 
+    if (!form.isQuote && data.booking(invoice.bookingId).let { it == null || it.type == BookingType.LESSON }) SeveralBookings(form, onChange)
+    if (form.covers.isNotEmpty()) return
+
     val bookings = data.bookings
         .filter { it.id == invoice.bookingId || it.status != BookingStatus.CANCELLED && (it.clientId == null || invoice.clientId == 0L || it.clientId == invoice.clientId) }
         .sortedByDescending { it.date }
@@ -184,6 +193,65 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
             { if (it == null) "Not for a booking" else "${data.titleOf(it)}, ${it.date.asShortDate(today)}" },
             { onChange(data.withBooking(form, it)) },
         )
+    }
+}
+
+/** Which of the client's bookings the invoice is for, or how many could go on it. Nothing for a client with a single event, who is well served by the choice below it. */
+@Composable
+private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm) -> Unit) {
+    val invoice = form.invoice
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    val covered = form.covers.mapNotNull(data::booking)
+    val open = remember(data, invoice.clientId, invoice.id) { data.billable(invoice.clientId, today, invoice.id) }
+    val now = remember(data, invoice.clientId) { data.toBillNow(invoice.clientId, today) }
+    if (covered.isEmpty() && open.size < 2 && open.none { it.type == BookingType.LESSON }) return
+
+    if (covered.isNotEmpty()) Panel {
+        LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
+        TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Change") }
+    } else Panel {
+        val waiting = now.ifEmpty { open }
+        Text(
+            "${bookingCount(waiting)} ${if (waiting.size == 1) "isn't" else "aren't"} on an invoice yet".let { if (now.isEmpty()) "$it, all still to come" else it },
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text("Choose which ones this is for, and Harpy fills in the dates.", style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Choose ${if (open.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}") }
+    }
+    if (choosing) {
+        BookingsDialog(
+            (open + covered).distinct(), now, ticked = covered.ifEmpty { now },
+            onDone = { choosing = false; onChange(data.withBookings(form, it)) }, onClose = { choosing = false },
+        )
+    }
+}
+
+@Composable
+private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking>, ticked: List<Booking>, onDone: (List<Booking>) -> Unit, onClose: () -> Unit) {
+    val first = remember { ticked.map { it.id } }
+    var chosen by rememberSaveable { mutableStateOf(first) }
+    val (ahead, been) = bookings.sortedBy { it.date }.partition { it.date > today }
+    // Older ones are only there in case an earlier invoice missed them.
+    val (likely, older) = been.partition { it in now || it.id in first || it.date == today }
+    FormDialog(
+        "Which ${if (bookings.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}?",
+        onSave = { onDone(bookings.filter { it.id in chosen }) }, onClose = onClose, save = if (chosen.isEmpty()) "Use none" else "Use ${chosen.size}",
+    ) {
+        @Composable
+        fun Group(title: String, group: List<Booking>) {
+            if (group.isEmpty()) return
+            val ids = group.map { it.id }
+            if (title.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { chosen = if (chosen.containsAll(ids)) chosen - ids.toSet() else (chosen + ids).distinct() }) { Text(if (chosen.containsAll(ids)) "Untick all" else "Tick all") }
+            }
+            group.forEach { booking ->
+                TickRow("${booking.date.asShortDate(today)}, ${booking.startMinute.asTime()}", data.lineName(booking), booking.id in chosen) { chosen = if (it) chosen + booking.id else chosen - booking.id }
+            }
+        }
+        Group(if (ahead.isEmpty() && older.isEmpty()) "" else "Not invoiced yet", likely)
+        Group("Still to come", ahead)
+        Group(if (likely.isEmpty() && ahead.isEmpty()) "" else "Before your last invoice for lessons", older)
     }
 }
 
@@ -247,7 +315,7 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
 
 @Composable
 private fun HarpyScope.TravelDialog(form: InvoiceForm, onAdd: (LineForm) -> Unit, onClose: () -> Unit) {
-    var tenths by rememberSaveable { mutableLongStateOf(data.booking(form.invoice.bookingId)?.returnKmTenths ?: 0) }
+    var tenths by rememberSaveable { mutableLongStateOf((form.covers + form.invoice.bookingId).sumOf { data.booking(it)?.returnKmTenths ?: 0 }) }
     var rate by rememberSaveable { mutableLongStateOf(data.settings.travelFeeCentsPerKm) }
     val fee = travelCents(tenths, rate)
     FormDialog("Add travel", onSave = { onAdd(travelLine(tenths, rate)); onClose() }, onClose = onClose, save = "Add", canSave = fee > 0) {

@@ -45,13 +45,20 @@ private data class Sale(val date: Long, val cents: Long)
 /** Null when already registered, because there is nothing left to watch for. */
 fun HarpyData.gstTurnover(today: Long): GstTurnover? {
     if (settings.gstRegistered) return null
-    val sales = (invoices.mapNotNull { saleFrom(it, today) } + otherIncome.map { Sale(it.date, it.amountCents - it.gstCents) }).sortedBy { it.date }
+    val sales = (invoices.flatMap { salesFrom(it, today) } + otherIncome.map { Sale(it.date, it.amountCents - it.gstCents) }).sortedBy { it.date }
     fun total(days: LongRange) = sales.filter { it.date in days }.sumOf { it.cents }
 
     val past = monthStart(today, -11)..<monthStart(today, 1)
     val reached = sales.filter { it.date in past && it.date <= today }
         .firstOrNull { total(monthStart(it.date, -11)..it.date) >= GST_THRESHOLD_CENTS }
     return GstTurnover(total(past), total(monthStart(today, 0)..<monthStart(today, 12)), reached?.date)
+}
+
+/** An invoice for several bookings counts as an equal part on each of their days. */
+private fun HarpyData.salesFrom(invoice: Invoice, today: Long): List<Sale> {
+    val sale = saleFrom(invoice, today) ?: return emptyList()
+    val days = if (invoice.status == DocumentStatus.SENT) bookingsOn(invoice.id).filter { it.isActive }.map { it.date } else emptyList()
+    return if (days.isEmpty()) listOf(sale) else days.mapIndexed { i, day -> Sale(day, sale.cents * (i + 1) / days.size - sale.cents * i / days.size) }
 }
 
 /**
@@ -69,7 +76,7 @@ private fun HarpyData.saleFrom(invoice: Invoice, today: Long): Sale? {
             Sale(invoice.issueDate, summary.paidCents - if (invoice.includesGst) gstIn(summary.paidCents) else 0)
         // An accepted quote is work to come until an invoice made from it, or for the same booking, takes its place.
         invoice.kind == DocumentKind.QUOTE && invoice.status == DocumentStatus.ACCEPTED && booking != null &&
-            invoices.none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT && (it.quoteId == invoice.id || it.bookingId == booking.id) } -> Sale(booking.date, beforeGst)
+            invoices.none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT && (it.quoteId == invoice.id || it in invoicesCovering(booking.id)) } -> Sale(booking.date, beforeGst)
         else -> null
     }
 }

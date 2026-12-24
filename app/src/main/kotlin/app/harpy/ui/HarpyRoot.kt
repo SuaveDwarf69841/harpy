@@ -80,6 +80,7 @@ import app.harpy.feature.income.OtherIncomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
 import app.harpy.feature.invoices.InvoicePaperScreen
 import app.harpy.feature.invoices.InvoiceScreen
+import app.harpy.feature.invoices.LessonsToBillScreen
 import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
 import app.harpy.feature.lock.AppLockScreen
@@ -169,9 +170,10 @@ fun HarpyRoot(
 
             screen(Routes.MONEY) { latest.MoneyScreen() }
             screen(Routes.PACKAGES) { latest.PackagesScreen() }
+            screen(Routes.LESSONS_TO_BILL) { latest.LessonsToBillScreen() }
             screen("invoice/{id}") { latest.InvoiceScreen(it.id) }
-            screen("editInvoice/{id}?quote={quote}&booking={booking}&client={client}") {
-                latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"])
+            screen("editInvoice/{id}?quote={quote}&booking={booking}&client={client}&toBill={toBill}") {
+                latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"], it["toBill"] == 1L)
             }
 
             screen("invoicePaper/{id}") { latest.InvoicePaperScreen(it.id) }

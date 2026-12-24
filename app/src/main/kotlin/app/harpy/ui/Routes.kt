@@ -58,9 +58,11 @@ object Routes {
     fun editStudent(id: Long = 0, clientId: Long? = null) = "editStudent/$id" + query("client" to clientId)
     fun editLessonNote(id: Long = 0, studentId: Long? = null, bookingId: Long? = null) = "editLessonNote/$id" + query("student" to studentId, "booking" to bookingId)
 
+    const val LESSONS_TO_BILL = "lessonsToBill"
     fun invoice(id: Long) = "invoice/$id"
-    fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
-        "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
+    /** [toBill] fills in the lessons and other bookings that the client hasn't been invoiced for. */
+    fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null, toBill: Boolean = false) =
+        "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId, "toBill" to if (toBill) 1L else 0L)
 
     /** [emailId] is any email in the conversation. */
     fun conversation(emailId: Long) = "conversation/$emailId"

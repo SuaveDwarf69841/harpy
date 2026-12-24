@@ -43,6 +43,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -295,6 +299,18 @@ private fun Modifier.outset(by: Dp) = layout { measurable, constraints ->
     val extra = by.roundToPx() * 2
     val placeable = measurable.measure(constraints.offset(horizontal = extra))
     layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+private const val FEW = 5
+
+/** A year of weekly lessons would push everything else off the screen, so long lists start short. */
+@Composable
+fun <T> FirstFew(items: List<T>, more: String, row: @Composable (T) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    // Hiding only one or two would be more trouble than showing them.
+    val short = !all && items.size > FEW + 2
+    (if (short) items.take(FEW) else items).forEach { row(it) }
+    if (short) TextButton(onClick = { all = true }) { Text(more) }
 }
 
 /** An amount or count worth seeing from across the room, over what it is. */

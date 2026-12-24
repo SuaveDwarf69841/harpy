@@ -1,16 +1,10 @@
 package app.harpy.feature.homehours
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.HomeHours
@@ -55,6 +48,7 @@ import app.harpy.ui.ListRow
 import app.harpy.ui.Panel
 import app.harpy.ui.Screen
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.TickRow
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDraft
 import java.time.LocalTime
@@ -152,19 +146,8 @@ private fun HarpyScope.LessonsDialog(lessons: List<Booking>, onClose: () -> Unit
     ) {
         SmallNote("Untick any that were somewhere else or didn't go ahead. If one ran longer or shorter, add it, then open it to change its time.")
         lessons.forEach { lesson ->
-            val ticked = lesson.id !in away
-            Row(
-                Modifier.fillMaxWidth().toggleable(ticked, role = Role.Checkbox) { away = if (it) away - lesson.id else away + lesson.id }.heightIn(min = 52.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Checkbox(ticked, onCheckedChange = null)
-                Column {
-                    Text(data.titleOf(lesson), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "${lesson.date.asShortDate(today)}, ${lesson.startMinute.asTime()}, ${lesson.minutes.asDuration()}",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            TickRow(data.titleOf(lesson), "${lesson.date.asShortDate(today)}, ${lesson.startMinute.asTime()}, ${lesson.minutes.asDuration()}", lesson.id !in away) {
+                away = if (it) away - lesson.id else away + lesson.id
             }
         }
     }

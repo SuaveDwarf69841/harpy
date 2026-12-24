@@ -177,7 +177,7 @@ private fun String.mentions(name: String): Boolean {
 // The category
 
 private val CATEGORY_WORDS = mapOf(
-    ExpenseCategory.STRINGS to "strings?|gut",
+    ExpenseCategory.STRINGS to "(?<!\\d[ -])string|strings|gut",
     ExpenseCategory.REPAIRS to "repairs?|regulation|servicing",
     ExpenseCategory.INSURANCE to "insurance|premium",
     ExpenseCategory.SHEET_MUSIC to "sheet music|score",

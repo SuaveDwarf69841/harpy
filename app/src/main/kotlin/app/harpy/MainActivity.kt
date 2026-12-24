@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
 
     /** Other apps can start this activity, so only the routes our notifications use are accepted. */
     private fun routeFrom(intent: Intent): String? =
-        intent.getStringExtra(EXTRA_ROUTE)?.takeIf { it.matches(Regex("money|(booking|invoice|packing)/\\d{1,18}")) }
+        intent.getStringExtra(EXTRA_ROUTE)?.takeIf { it.matches(Regex("money|calendar|(booking|invoice|packing|harp)/\\d{1,18}")) }
 
     companion object {
         const val EXTRA_ROUTE = "route"

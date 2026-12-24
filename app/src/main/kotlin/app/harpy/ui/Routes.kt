@@ -28,6 +28,7 @@ object Routes {
     const val EXPENSES = "expenses"
     const val TRIPS = "trips"
     const val EQUIPMENT = "equipment"
+    const val HARPS = "harps"
 
     fun booking(id: Long) = "booking/$id"
     fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null) = "editBooking/$id" + query("date" to date, "client" to clientId)
@@ -47,6 +48,14 @@ object Routes {
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
     fun editEquipment(id: Long = 0, kind: EquipmentKind? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong())
+
+    fun harp(id: Long) = "harp/$id"
+    fun harpSetup(harpId: Long) = "harpSetup/$harpId"
+
+    /** [string] is a HarpString place, for logging a string that has just been picked. */
+    fun editCare(id: Long = 0, harpId: Long, jobId: Long? = null, string: Int? = null) =
+        "editCare/$id" + query("harp" to harpId, "job" to jobId, "string" to string?.toLong())
+    fun editCareJob(id: Long = 0, harpId: Long) = "editCareJob/$id" + query("harp" to harpId)
 
     val TABS = setOf(HOME, CALENDAR, MONEY, MUSIC, TAX)
 

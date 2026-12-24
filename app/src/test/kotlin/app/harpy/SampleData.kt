@@ -68,6 +68,20 @@ object SampleData {
             Equipment(2, EquipmentKind.HARP, "Celtic harp", "", "Lever and Pedal Harps", today - 60, 389_000, businessPercent = 80),
             Equipment(3, EquipmentKind.SOUND, "Battery amp", "", "Fremantle Music", today - 200, 64_900),
         ),
+        harpProfiles = listOf(HarpProfile(1, toBuy = "3C,4F"), HarpProfile(2, HarpType.LEVER, topString = 4, bottomString = 41)),
+        careJobs = listOf(
+            CareJob(1, 1, "Regulation", CareKind.REGULATION, 12, countFrom = today - 400),
+            CareJob(2, 1, "New bass wires", CareKind.STRINGS, 24, countFrom = today - 900, strings = "5G,5F,6E,6D,6C,6B,6A,6G,6F,7E,7D,7C"),
+            CareJob(3, 2, "Lever regulation", CareKind.REGULATION, 36, countFrom = today - 60),
+        ),
+        careEntries = listOf(
+            CareEntry(6, 1, null, today - 6, CareKind.STRINGS, strings = "3C,4F", notes = "Gut, medium gauge"),
+            CareEntry(5, 1, null, today - 75, CareKind.STRINGS, strings = "2A,2G"),
+            CareEntry(4, 1, null, today - 160, CareKind.REPAIR, "Buzz on 5th octave A", doneBy = "Rosa Keller", notes = "New felt on the A pedal"),
+            CareEntry(3, 1, 1, today - 350, CareKind.REGULATION, "Regulation", doneBy = "Rosa Keller"),
+            CareEntry(2, 1, 2, today - 350, CareKind.STRINGS, "New bass wires", "5G,5F,6E,6D,6C,6B,6A,6G,6F,7E,7D,7C", "Rosa Keller"),
+            CareEntry(1, 1, null, today - 700, CareKind.STRINGS, strings = "0G,0F,1E,1D,1C,1B,1A,1G,1F", notes = "Nylon"),
+        ),
     )
 }
 
@@ -86,4 +100,7 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.expenses.forEach { expenses().save(it) }
     data.trips.forEach { expenses().save(it) }
     data.equipment.forEach { expenses().save(it) }
+    data.harpProfiles.forEach { harps().save(it) }
+    data.careJobs.forEach { harps().save(it) }
+    data.careEntries.forEach { harps().save(it) }
 }

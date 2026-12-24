@@ -20,6 +20,7 @@ open class HarpyApp : Application() {
             clearSharedFiles()
             db.settings().insertIfMissing(Settings())
             Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())
+            Reminders.watch(this@HarpyApp, db)
         }
     }
 }

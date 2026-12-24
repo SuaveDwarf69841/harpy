@@ -13,8 +13,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Settings
+import app.harpy.feature.reminders.LEAVE_ALERT_CHOICES
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.reminders.leaveAlertLabel
+import app.harpy.ui.ChoiceField
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
@@ -75,11 +78,10 @@ fun HarpyScope.SettingsScreen() {
             Field("Packing checklist", draft.packingTemplate, { draft = draft.copy(packingTemplate = it) }, lines = 6, help = "One item per line")
 
             SectionTitle("Reminders")
-            SwitchRow("Daily reminder", draft.remindersOn, { draft = draft.copy(remindersOn = it) }, help = "Tomorrow's bookings, packing and unpaid balances")
-            if (draft.remindersOn) {
-                ReminderPermissionCard()
-                TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
-            }
+            SwitchRow("Daily reminder", draft.remindersOn, { draft = draft.copy(remindersOn = it) }, help = "Tomorrow's bookings, packing, unpaid balances and harp care")
+            if (draft.remindersOn) TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
+            ChoiceField("Time to leave alert", draft.leaveAlertMinutes, LEAVE_ALERT_CHOICES, ::leaveAlertLabel, { draft = draft.copy(leaveAlertMinutes = it) })
+            if (draft.remindersOn || draft.leaveAlertMinutes > 0) ReminderPermissionCard()
         }
     }
 }

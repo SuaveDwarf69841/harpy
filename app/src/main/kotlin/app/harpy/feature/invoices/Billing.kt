@@ -31,6 +31,10 @@ import java.time.YearMonth
 
 private const val QUOTE_DAYS = 30L
 
+/** Whether a booking that was played still has nothing to charge for it. Lessons are often billed by the term, so they don't count. */
+fun HarpyData.needsInvoice(booking: Booking): Boolean = booking.type != BookingType.LESSON && !booking.noCharge &&
+    invoicesCovering(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
+
 enum class LineKind { ITEM, TRAVEL, DISCOUNT }
 
 /** One line while it is being edited. [cents] is what was typed, so a discount is positive here. */
@@ -315,9 +319,9 @@ data class MonthReceived(val month: YearMonth, val cents: Long)
 
 /** All twelve months of [year], July first, including those still to come. */
 fun HarpyData.receivedByMonth(year: FinancialYear): List<MonthReceived> {
-    val byMonth = payments.filter { it.date in year }.groupBy { YearMonth.from(it.date.toDate()) }
+    val byMonth = (payments.map { it.date to it.amountCents } + otherIncome.map { it.date to it.amountCents }).filter { it.first in year }.groupBy({ YearMonth.from(it.first.toDate()) }, { it.second })
     val july = YearMonth.from(year.firstDay.toDate())
-    return (0L..11).map { july.plusMonths(it) }.map { month -> MonthReceived(month, byMonth[month].orEmpty().sumOf { it.amountCents }) }
+    return (0L..11).map { july.plusMonths(it) }.map { month -> MonthReceived(month, byMonth[month].orEmpty().sum()) }
 }
 
 /** Finds documents by client, number, occasion or amount. */

@@ -40,6 +40,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.businessCents
 import app.harpy.domain.deductibleCents
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
@@ -130,6 +131,9 @@ private fun YearTotals(expenses: List<Expense>, gear: List<Equipment>) = Panel {
     if (expenses.any { it.businessPercent < 100 } || gear.any { it.businessPercent < 100 }) SmallNote("Counts only the business share of each one.")
 }
 
+/** "Strings Direct, $184.50". */
+private val Expense.title: String get() = "${supplier.ifBlank { category.label }}, ${amountCents.asMoney()}"
+
 @Composable
 private fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
     expense.supplier.ifBlank { expense.category.label },
@@ -155,12 +159,13 @@ private fun HarpyScope.BillRow(bill: RegularBill) = ListRow(
 
 /**
  * Includes the receipt photo and business-use percentage. The other values start off a new expense:
- * [likeId] is an earlier one to copy, and [shared] is the address of a photo or PDF that another app
- * sent here.
+ * [cents] is an amount from a bank statement, [likeId] is an earlier one to copy, and [shared] is the address of a photo or PDF that another app
+ * sent here. With a [fix], saving goes on to the next expense that needs it.
  */
 @Composable
 fun HarpyScope.EditExpenseScreen(
     id: Long, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null, likeId: Long? = null, shared: String? = null,
+    cents: Long? = null, fix: PurchaseGap? = null,
 ) {
     val stored = data.expenses.firstOrNull { it.id == id }
     if (id != 0L && stored == null) return
@@ -169,7 +174,7 @@ fun HarpyScope.EditExpenseScreen(
     val registered = data.settings.gstRegistered
     val like = data.expenses.firstOrNull { it.id == likeId }
     val original by rememberDraft {
-        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty())
+        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty(), amountCents = cents ?: 0, supplierAbn = data.abnOf(supplier.orEmpty()), businessPercent = data.usualShare(supplier))
     }
     var draft by rememberDraft { original }
     val originalGst = remember { if (id == 0L && like == null && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }
@@ -192,8 +197,10 @@ fun HarpyScope.EditExpenseScreen(
             businessPercent = past?.businessPercent?.takeIf { new.supplier != null && draft.businessPercent == original.businessPercent } ?: draft.businessPercent,
         )
         new.gstCents?.let { gst = GstDraft.printed(draft.amountCents, it) }
+        val abn = if (registered && draft.supplierAbn.isBlank()) abnOn(rows, data.settings.abn) ?: data.abnOf(draft.supplier).ifEmpty { null } else null
+        if (abn != null) draft = draft.copy(supplierAbn = abn)
         filledIn++
-        return new
+        return new.copy(abn = abn)
     }
     val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) }, if (id == 0L) ::fill else null)
     var waiting by rememberSaveable { mutableStateOf(shared) }
@@ -211,6 +218,14 @@ fun HarpyScope.EditExpenseScreen(
     val shareError = if (checked && draft.businessPercent == 0) "Enter a number from 1 to 100" else ""
     val nameError = if (checked && gear.name.isBlank()) "Say what you bought" else ""
 
+    val gapsAfter = if (fix == null || stored == null) emptyList() else data.gapsAfter(GapItem(stored.date, false, id), fix)
+    fun leave() = when {
+        gapsAfter.isNotEmpty() -> replaceWith(gapsAfter.first().route(fix!!))
+        // Someone who came from another app is shown where their receipt went.
+        shared != null -> replaceWith(if (isGear) Routes.EQUIPMENT else Routes.EXPENSES)
+        else -> back()
+    }
+
     fun save() {
         checked = true
         if (saving || draft.amountCents == 0L || draft.businessPercent == 0 || gst.tooMuch(draft.amountCents) || (isGear && gear.name.isBlank())) return
@@ -221,12 +236,13 @@ fun HarpyScope.EditExpenseScreen(
                 return@launch
             }
             val edited = draft.copy(
-                supplier = draft.supplier.trim(), notes = draft.notes.trim(), gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
+                supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(), gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
             )
-            // Someone who came from another app is shown where their receipt went.
-            write(then = { _: Unit -> if (shared == null) back() else replaceWith(if (isGear) Routes.EQUIPMENT else Routes.EXPENSES) }) {
+            dropFile(
+                "Receipt photo, ${original.title}", receipt.leftBehind(edited.receiptFile),
+                then = ::leave, refused = { saving = false },
+            ) {
                 if (isGear) expenses().moveToEquipment(edited, gear.kind, gear.name.trim()) else expenses().save(edited)
-                receipt.finish(edited.receiptFile)
             }
         }
     }
@@ -235,9 +251,10 @@ fun HarpyScope.EditExpenseScreen(
         if (id == 0L) "New expense" else "Edit expense",
         rememberDiscardGuard(draft != original || gst != originalGst) { receipt.discard(); back() },
         actions = { if (id != 0L) IconButton(onClick = { asking = true }) { Icon(Icons.Outlined.Delete, "Delete expense") } },
-        bottomBar = { SaveBar(if (isGear) "Save to equipment" else "Save expense") { save() } },
+        bottomBar = { SaveBar(if (isGear) "Save to equipment" else if (gapsAfter.isNotEmpty()) "Save and next" else "Save expense") { save() } },
     ) { padding ->
         ScrollBody(padding) {
+            if (fix != null) FixingNote(fix, gapsAfter.size)
             ReceiptPhotoField(draft.receiptFile, receipt)
             key(filledIn) {
                 MoneyField("Amount paid", draft.amountCents, { draft = draft.copy(amountCents = it) }, error = amountError, help = if (registered) "Including GST" else "")
@@ -245,7 +262,7 @@ fun HarpyScope.EditExpenseScreen(
             Field("Bought from", draft.supplier, { draft = draft.copy(supplier = it) }, capitals = KeyboardCapitalization.Words)
             if (id == 0L && like == null) {
                 Suggestions(data.pastSuppliers(draft.supplier), { it.supplier }) { past ->
-                    draft = draft.copy(supplier = past.supplier, category = past.category, businessPercent = past.businessPercent)
+                    draft = draft.copy(supplier = past.supplier, category = past.category, businessPercent = past.businessPercent, supplierAbn = data.abnOf(past.supplier).ifEmpty { draft.supplierAbn })
                     filledIn++
                 }
             }
@@ -262,21 +279,19 @@ fun HarpyScope.EditExpenseScreen(
             }
             // An expense entered while registered keeps its GST after registration ends.
             if (registered || original.gstCents > 0) key(filledIn) { GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it } }
+            if (registered || original.supplierAbn.isNotBlank()) SupplierAbnField(draft.supplierAbn, draft.amountCents, gst.on != GstOnReceipt.NONE) { draft = draft.copy(supplierAbn = it) }
             Field("Notes", draft.notes, { draft = draft.copy(notes = it) }, lines = 2)
         }
     }
 
     if (asking) {
         ConfirmDialog(
-            "Delete this expense?", "Its receipt photo goes too. The ATO asks you to keep records for 5 years, so only delete a mistake.",
+            "Delete this expense?", "Its receipt photo goes too. The ATO asks you to keep records for 5 years, so only delete a mistake. $DELETED_NOTE",
             confirm = "Delete", onDismiss = { asking = false },
             onConfirm = {
                 asking = false
                 receipt.discard()
-                write(then = { _: Unit -> back() }) {
-                    expenses().delete(original)
-                    receipt.finish(null)
-                }
+                delete("Expense, ${original.title}", listOfNotNull(receipt.leftBehind(null)), then = ::back) { expenses().delete(original) }
             },
         )
     }

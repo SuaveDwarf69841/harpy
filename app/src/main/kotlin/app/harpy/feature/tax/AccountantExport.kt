@@ -2,9 +2,10 @@ package app.harpy.feature.tax
 
 import app.harpy.data.DepreciationRules
 import app.harpy.data.Equipment
-import app.harpy.data.IncomeType
 import app.harpy.data.Settings
+import app.harpy.domain.asDuration
 import app.harpy.domain.asLongDate
+import app.harpy.domain.asMoney
 import app.harpy.domain.deductibleCents
 import app.harpy.domain.tenthsText
 import app.harpy.domain.toDate
@@ -86,8 +87,7 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         add(
             SummarySection(
                 "Income",
-                listOfNotNull(
-                    SummaryLine("Events", incomeFrom(IncomeType.EVENTS)), SummaryLine("Lessons", incomeFrom(IncomeType.LESSONS)),
+                sources.map { SummaryLine(it.source, it.netCents) } + listOfNotNull(
                     SummaryLine("Equipment sold", equipmentIncomeCents).takeIf { equipmentIncomeCents != 0L },
                     SummaryLine("Total income", incomeCents + equipmentIncomeCents, total = true),
                 ),
@@ -108,6 +108,17 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
                 "Cents per kilometre method, for up to 5,000 business km per car. The rate covers fuel, servicing, insurance and depreciation.",
             ),
         )
+        if (home.minutes > 0) {
+            add(
+                SummarySection(
+                    "Working at home",
+                    if (home.isClaimed) listOf(SummaryLine("${home.minutes.asDuration()} at ${home.rate.cents}c an hour", homeCents, total = true))
+                    else listOf(SummaryLine("${home.minutes.asDuration()}, not claimed by the hour", 0)),
+                    if (home.isClaimed) "The ATO's fixed rate, which covers power, internet, phone, stationery and computer supplies. The Home hours sheet lists each day."
+                    else "The hours are on the Home hours sheet, in case the real costs are worked out instead.",
+                ),
+            )
+        }
         if (depreciation.items.isNotEmpty()) {
             add(
                 SummarySection(
@@ -135,6 +146,9 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         if (today in year) add("The year isn't over. These are the records up to ${today.asLongDate()}.")
         if (cars.isNotEmpty() && !carRate.confirmed) add("The car rate of ${carRate.cents}c per km is not confirmed for ${year.label}. Check it with the ATO.")
         if (cars.isNotEmpty() && carRate.isOwn) add("The car rate of ${carRate.cents}c per km was entered by hand.")
+        if (homeCents > 0 && !home.rate.confirmed) add("The home hourly rate of ${home.rate.cents}c is not confirmed for ${year.label}. Check it with the ATO.")
+        if (homeCents > 0 && home.rate.isOwn) add("The home hourly rate of ${home.rate.cents}c was entered by hand.")
+        if (coveredExpenses.isNotEmpty()) add("${coveredExpenses.sumOf { it.deductibleCents }.asMoney()} of phone and internet is left out of the running costs, because the home hourly rate covers it.")
         depreciation.toFillIn.forEach { add("${it.item.name.ifBlank { it.item.kind.label }} is not claimed here, because ${it.missing!!.reason}.") }
         if (withoutReceipt > 0) add("${count(withoutReceipt, "purchase has", "purchases have")} no receipt photo. The spreadsheet shows which.")
         if (photosMissing > 0) add("${count(photosMissing, "receipt photo", "receipt photos")} could not be found on the phone. The spreadsheet shows which.")
@@ -197,23 +211,24 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         },
     )
     val income = table(
-        "Income", listOf(14, 12, 28, 10, 16, 16, 12, 16),
-        listOf("Received", "Invoice", "Client", "Type", "Method", "Amount received", "GST", "Income"),
+        "Income", listOf(14, 12, 28, 24, 16, 16, 12, 16, 40),
+        listOf("Received", "Invoice", "From", "Type", "Method", "Amount received", "GST", "Income", "Notes"),
         tax.income.map {
             listOf(
-                Cell.Date(it.payment.date), text(it.invoice.number), text(it.clientName), text(it.invoice.incomeType.label), text(it.payment.method),
-                money(it.payment.amountCents), money(it.gstCents), money(it.netCents),
+                Cell.Date(it.date), text(it.invoice?.number.orEmpty()), text(it.payer), text(it.source), text(it.payment?.method.orEmpty()),
+                money(it.amountCents), money(it.gstCents), money(it.netCents), text(it.other?.notes.orEmpty()),
             )
         },
         listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, total(tax.receivedCents), total(tax.income.sumOf { it.gstCents }), total(tax.incomeCents)),
     )
     val running = table(
-        "Running costs", listOf(14, 28, 24, 14, 14, 14, 14, 44, 40),
-        listOf("Date", "Supplier", "Category", "Amount paid", "Business use", "GST claimed", "Deduction", "Receipt", "Notes"),
+        "Running costs", listOf(14, 28, 24, 14, 14, 14, 14, 44, 40, 18),
+        listOf("Date", "Supplier", "Category", "Amount paid", "Business use", "GST claimed", "Deduction", "Receipt", "Notes", "Supplier ABN"),
         tax.expenses.map {
             listOf(
                 Cell.Date(it.date), text(it.supplier), text(it.category.label), money(it.amountCents), Cell.Percent(it.businessPercent),
-                money(it.gstCents), money(it.deductibleCents), text(receiptName(Purchase(it.date, it.supplier, it.receiptFile))), text(it.notes),
+                money(it.gstCents), money(tax.deductionFor(it)), text(receiptName(Purchase(it.date, it.supplier, it.receiptFile))),
+                text(listOf(if (tax.home.covers(it)) "Covered by the home hourly rate." else "", it.notes).filter(String::isNotBlank).joinToString(" ")), text(it.supplierAbn),
             )
         },
         listOf(
@@ -255,5 +270,34 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         tax.trips.map { listOf(Cell.Date(it.date), text(it.purpose), text(it.fromPlace), text(it.toPlace), text(it.car), Cell.Number(it.kmTenths / 10.0)) },
         listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.trips.sumOf { it.kmTenths } / 10.0, bold = true))),
     )
-    return listOfNotNull(summary, income, running, equipment.takeIf { claims.isNotEmpty() }, statements.takeIf { bas.isNotEmpty() }, trips)
+    val hours = table(
+        "Home hours", listOf(14, 24, 12, 40),
+        listOf("Date", "Work", "Hours", "Notes"),
+        tax.homeHours.filter { it.minutes > 0 }.map { listOf(Cell.Date(it.date), text(it.work.label), Cell.Number(it.minutes / 60.0), text(it.notes)) },
+        listOf(text("Total", bold = true), Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.home.minutes / 60.0, bold = true))),
+    )
+    return listOfNotNull(
+        summary, returnSheet(tax), income, running, equipment.takeIf { claims.isNotEmpty() }, statements.takeIf { bas.isNotEmpty() }, trips, hours.takeIf { tax.home.minutes > 0 },
+    )
+}
+
+/** The same totals under the names on the ATO's form, with what each is made up of. */
+private fun returnSheet(tax: TaxYear): Sheet {
+    val lines = tax.returnLines()
+    fun row(line: ReturnLine) = listOf(
+        Cell.Text(line.letter), Cell.Text(line.name), Cell.Money(line.cents),
+        Cell.Text(line.parts.joinToString("; ") { "${it.label} ${it.cents.asMoney()}" }), Cell.Text(line.note),
+    )
+    return Sheet(
+        "Tax return", listOf(8, 28, 16, 70, 70),
+        listOf(listOf("Box", "Name on the form", "Amount", "Made up of", "Notes").map { Cell.Text(it) }) +
+            listOf(listOf(Cell.Text("Income", bold = true))) + lines.income.map(::row) +
+            listOf(listOf(Cell.Text("Expenses", bold = true))) + lines.costs.map(::row) +
+            listOf(
+                listOf(Cell.Empty, Cell.Text("Income less costs", bold = true), Cell.Money(lines.resultCents, bold = true), Cell.Text("The same as the Result on the Summary sheet")),
+                emptyList(),
+                listOf(Cell.Empty, Cell.Text("Item P8 of the Business and professional items schedule. The letters are from the $RETURN_FORM_YEAR form, so check them against this year's.")),
+            ),
+        headingRow = 0,
+    )
 }

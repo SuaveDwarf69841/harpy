@@ -16,6 +16,8 @@ data class ReceiptFacts(
     /** GST printed on the receipt, or 0 when it says there is none. */
     val gstCents: Long? = null,
     val category: ExpenseCategory? = null,
+    /** The seller's, from [abnOn]. */
+    val abn: String? = null,
 ) {
     /** Leaves out whatever the person has filled in, so a receipt never changes their own entry. [typedCents] is null until they enter an amount. */
     fun toFill(typedCents: Long?, supplierTouched: Boolean, dayTouched: Boolean, gstTouched: Boolean, categoryTouched: Boolean) = ReceiptFacts(
@@ -31,6 +33,7 @@ data class ReceiptFacts(
         get() = listOfNotNull(
             "amount".takeIf { amountCents != null }, "date".takeIf { day != null }, "shop".takeIf { supplier != null },
             "GST".takeIf { gstCents != null }, "category".takeIf { category != null },
+            "ABN".takeIf { abn != null },
         )
 }
 
@@ -185,12 +188,13 @@ private val CATEGORY_WORDS = mapOf(
     ExpenseCategory.TRAVEL to "flights?|airlines?|airways|hotel|motel|boarding",
     ExpenseCategory.ADVERTISING to "advertising|business cards?|flyers?|facebook ads|google ads",
     ExpenseCategory.PHONE to "telstra|optus|vodafone|nbn|broadband|mobile plan|data plan",
+    ExpenseCategory.MUSICIANS to "commission|booking agent|entertainment agency",
     ExpenseCategory.TRAINING to "workshop|masterclass|course|conference",
     ExpenseCategory.ADMIN to "subscription|membership|domain name|hosting",
 ).mapValues { Regex("\\b(${it.value})\\b") }
 
 /** Only when the words point to a single category. */
-private fun categoryOf(rows: List<String>): ExpenseCategory? {
+internal fun categoryOf(rows: List<String>): ExpenseCategory? {
     val text = rows.joinToString("\n").lowercase()
     return CATEGORY_WORDS.filterValues { it.containsMatchIn(text) }.keys.singleOrNull()
 }

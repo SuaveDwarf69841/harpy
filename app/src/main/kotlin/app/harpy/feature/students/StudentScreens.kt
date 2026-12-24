@@ -36,6 +36,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.feature.bookings.asFullDate
 import app.harpy.feature.clients.ActionButton
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
@@ -155,8 +156,8 @@ fun HarpyScope.EditStudentScreen(id: Long, clientId: Long?) {
     if (deleting) {
         val notes = when (val n = data.notesFor(id).size) { 0 -> ""; 1 -> "The notes from their lesson go too. "; else -> "The notes from their $n lessons go too. " }
         ConfirmDialog(
-            "Delete ${original.name}?", notes + "Their bookings stay, without the student's name. This can't be undone.", "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> backTwice() }) { students().delete(original) } },
+            "Delete ${original.name}?", notes + "Their bookings stay, without the student's name. $DELETED_NOTE", "Delete",
+            onConfirm = { deleting = false; delete("Student, ${original.name}", then = ::backTwice) { students().delete(original) } },
             onDismiss = { deleting = false },
         )
     }
@@ -202,8 +203,8 @@ fun HarpyScope.EditLessonNoteScreen(id: Long, studentId: Long?, bookingId: Long?
     }
     if (deleting) {
         ConfirmDialog(
-            "Delete these notes?", "The lesson itself stays in your calendar. This can't be undone.", "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> back() }) { students().delete(original) } },
+            "Delete these notes?", "The lesson itself stays in your calendar. $DELETED_NOTE", "Delete",
+            onConfirm = { deleting = false; delete("Lesson notes, ${student.name}", then = ::back) { students().delete(original) } },
             onDismiss = { deleting = false },
         )
     }

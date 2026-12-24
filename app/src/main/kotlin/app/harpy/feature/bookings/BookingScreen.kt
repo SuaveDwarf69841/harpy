@@ -8,6 +8,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
+import app.harpy.feature.invoices.needsInvoice
 import app.harpy.feature.music.setListSummary
 import app.harpy.feature.phonecalendar.PhoneEventRow
 import app.harpy.feature.phonecalendar.clashingWith
@@ -119,10 +121,12 @@ fun HarpyScope.BookingScreen(id: Long) {
             )
 
             SectionTitle("Money")
-            val invoices = data.invoicesFor(id)
+            val invoices = data.invoicesCovering(id)
             invoices.forEach { InvoiceRow(it) }
-            if (invoices.isEmpty()) Text("No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            BillingButtons(booking.clientId, id)
+            if (invoices.isEmpty()) Text(if (booking.noCharge) "There's no charge for this one." else "No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!booking.noCharge) BillingButtons(booking.clientId, id)
+            if (booking.noCharge) TextButton(onClick = { write { bookings().setNoCharge(id, false) } }) { Text("Charge for it after all") }
+            else if (booking.isActive && booking.status != BookingStatus.ENQUIRY && data.needsInvoice(booking)) TextButton(onClick = { write { bookings().setNoCharge(id, true) } }) { Text("I'm playing this one for free") }
             BookingContractRow(booking)
             Trip(booking)
             val inRun = data.bookings.runOf(booking).size > 1

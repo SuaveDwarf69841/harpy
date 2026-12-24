@@ -165,7 +165,7 @@ class TaxScreenTest {
         val data = TaxSample.create(today)
         data.expenses.mapNotNull { it.receiptFile }.filter { it != "missing.jpg" }.forEach { Receipts.file(context, it).writeText("photo $it") }
         compose.openHarpy(Routes.TAX, data)
-        compose.onNodeWithText("Send to accountant").performClick()
+        compose.onNodeWithText("Send to accountant").performScrollTo().performClick()
         val application = shadowOf(context as android.app.Application)
         var chooser: Intent? = null
         compose.waitUntil(20_000) { application.nextStartedActivity?.also { chooser = it } != null }

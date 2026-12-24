@@ -1,0 +1,266 @@
+package app.harpy.feature.tax
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import app.harpy.HarpyApp
+import app.harpy.SampleData
+import app.harpy.data.*
+import app.harpy.domain.FinancialYear
+import app.harpy.feature.bank.BankFile
+import app.harpy.feature.bank.FileLine
+import app.harpy.feature.bank.FoundDialog
+import app.harpy.feature.bank.bankCheck
+import app.harpy.feature.music.LiveApp
+import app.harpy.ui.HarpyTheme
+import app.harpy.ui.Routes
+import app.harpy.ui.openHarpy
+import app.harpy.ui.screenshot
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.time.LocalDate
+
+/** The year-end checklist, other income, hours at home and the bank statement check. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(RobolectricTestRunner::class)
+class YearEndScreensTest {
+    @get:Rule val compose = createComposeRule()
+    private val today = LocalDate.now().toEpochDay()
+    private val year = FinancialYear.of(today)
+
+    private fun data(registered: Boolean = false) = TaxSample.create(today, registered).withYearEnd()
+
+    /** The same on top of records that can go into a real database. */
+    private fun live() = SampleData.create().withYearEnd()
+
+    private fun HarpyData.withYearEnd() = let { base ->
+        base.copy(
+            otherIncome = listOf(OtherIncome(1, today - 12, OtherIncomeKind.TIPS, "Harbour View Hotel", 6_500), OtherIncome(2, today - 40, OtherIncomeKind.ROYALTIES, "", 11_000)),
+            homeHours = listOf(HomeHours(1, today - 1, 90), HomeHours(2, today - 2, 45, HomeWork.TEACHING, bookingId = 2), HomeHours(3, today - 35, 120, HomeWork.ADMIN, "Invoices and email")),
+            bookings = base.bookings + listOf(
+                Booking(20, "", BookingType.LESSON, clientId = 2, date = today - 4, startMinute = 960, endMinute = 1005, studentId = 1),
+                Booking(21, "", BookingType.LESSON, clientId = 2, date = today - 11, startMinute = 960, endMinute = 1005, studentId = 1),
+            ),
+            bankLines = listOf(
+                BankLine(1, today - 2, "Transfer from Harbour View Events INV-0002", 48_000, loadedAt = 1), BankLine(2, today - 3, "WATTLE GROCER 1234 PERTH", -8_215, loadedAt = 1),
+                BankLine(3, today - 10, "WATTLE GROCER 1234 PERTH", -6_140, loadedAt = 1), BankLine(4, today - 6, "CITY PARKING PERTH CARD XX1234", -1_840, loadedAt = 1),
+                BankLine(5, today - 25, "MUSICIANS INSURANCE", -42_000, loadedAt = 1), BankLine(6, today - 30, "Gym", -3_000, BankLineAnswer.NOT_BUSINESS, 1),
+            ),
+        )
+    }
+
+    private fun large() {
+        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setQualifiers("+w320dp-h640dp-xhdpi")
+    }
+
+    private fun checklist(name: String, dark: Boolean = false) {
+        compose.openHarpy(Routes.yearChecklist(year.endYear), data(registered = true), dark)
+        compose.screenshot(name)
+        compose.onNodeWithText("Send to accountant").performScrollTo()
+        compose.screenshot("$name-2")
+        compose.onAllNodesWithText("Lock the year").onFirst().performScrollTo()
+        compose.screenshot("$name-3")
+    }
+
+    @Test fun aJobPlayedForFreeNeedsNoInvoice() {
+        val free = 30L
+        val app = LiveApp(compose, Routes.booking(free), live().let { it.copy(bookings = it.bookings + Booking(free, "Aunt Vera's 80th", BookingType.EVENT, date = today - 3, venue = "Her garden")) })
+        compose.onNodeWithText("I'm playing this one for free").performScrollTo().performClick()
+        assertTrue(app.until { it.booking(free)!!.noCharge }.booking(free)!!.noCharge)
+        app.untilShown("There's no charge for this one.")
+        compose.onNodeWithText("Charge for it after all").performScrollTo()
+        compose.screenshot("booking-free")
+        compose.onNodeWithText("Charge for it after all").performClick()
+        app.until { !it.booking(free)!!.noCharge }
+        app.untilShown("No quote or invoice yet.")
+    }
+
+    @Test fun checklist() = checklist("checklist")
+    @Test fun checklistDark() = checklist("checklist-dark", dark = true)
+    @Test fun checklistLargest() { large(); checklist("checklist-large") }
+
+    @Test fun checklistOpensWhatNeedsFixing() {
+        compose.openHarpy(Routes.TAX, data())
+        compose.onNodeWithText("Year-end checklist").performScrollTo().performClick()
+        compose.onNodeWithText("receipt photo", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Edit expense").assertIsDisplayed()
+        compose.screenshot("fix-receipt")
+    }
+
+    @Test fun savingAndGoingOnToTheNextGap() {
+        val gst = Expense(1, today - 9, "Harp Strings Direct", amountCents = 11_000, gstCents = 1_000, receiptFile = "a.jpg")
+        // The app may have put its own settings in already.
+        runBlocking { ApplicationProvider.getApplicationContext<HarpyApp>().db.settings().run { insertIfMissing(Settings()); update(Settings(gstRegistered = true)) } }
+        val app = LiveApp(compose, Routes.editExpense(1, fix = "ABN"), HarpyData(expenses = listOf(gst, gst.copy(2, date = today - 5, supplier = "Wattle Audio"))))
+        compose.screenshot("fix-abn")
+        compose.onNodeWithText("Supplier's ABN", substring = true).performScrollTo().performTextInput("51824753556")
+        compose.onNodeWithText("Save and next").performClick()
+        app.until { data -> data.expenses.single { it.id == 1L }.supplierAbn.isNotEmpty() }
+        app.untilShown("Wattle Audio")
+        compose.onNodeWithText("Save expense").assertIsDisplayed()
+    }
+
+    @Test fun aFinishedYearIsLockedAndUnlocked() {
+        val last = FinancialYear(year.endYear - 1)
+        val expense = Expense(1, last.lastDay - 20, "Harp Strings Direct", amountCents = 11_000)
+        val app = LiveApp(compose, Routes.yearChecklist(last.endYear), HarpyData(expenses = listOf(expense)))
+        compose.onNodeWithText("Lock ${last.label}").performScrollTo().performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/lock-year.png")
+        compose.onNodeWithText("Lock it").performClick()
+        app.until { it.isLocked(last) }
+        app.untilShown("Unlock ${last.label}")
+        compose.screenshot("checklist-locked")
+        compose.onNodeWithText("1 purchase has no receipt photo").performScrollTo().performClick()
+        app.settle()
+        compose.onNodeWithText("Amount paid").performScrollTo().performTextReplacement("120")
+        compose.onNodeWithText("Save", substring = true).performClick()
+        app.untilShown("${last.label} is locked")
+        captureScreenRoboImage("build/screenshots/year-is-locked.png")
+        assertEquals(11_000L, app.load().expenses.single().amountCents)
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard").performClick()
+        compose.onNodeWithText("Unlock ${last.label}").performScrollTo().performClick()
+        app.until { !it.isLocked(last) }
+    }
+
+    private fun otherIncome(name: String, dark: Boolean = false) {
+        compose.openHarpy(Routes.OTHER_INCOME, data(), dark)
+        compose.screenshot(name)
+        compose.onNodeWithText("Harbour View Hotel").performClick()
+        compose.onNodeWithText("Edit income").assertIsDisplayed()
+        compose.screenshot("$name-edit")
+    }
+
+    @Test fun otherIncome() = otherIncome("other-income")
+    @Test fun otherIncomeDark() = otherIncome("other-income-dark", dark = true)
+    @Test fun otherIncomeLargest() { large(); otherIncome("other-income-large") }
+
+    @Test fun aTipIsSaved() {
+        val app = LiveApp(compose, Routes.editOtherIncome())
+        compose.onNodeWithText("Save income").performClick()
+        compose.onNodeWithText("Enter what you received").assertIsDisplayed()
+        compose.onNodeWithText("Amount received").performTextInput("45")
+        compose.onNodeWithText("Who paid it").performTextInput("Garden party")
+        compose.onNodeWithText("Save income").performClick()
+        val saved = app.until { it.otherIncome.isNotEmpty() }.otherIncome.single()
+        assertEquals(OtherIncome(saved.id, today, OtherIncomeKind.TIPS, "Garden party", 4_500), saved)
+    }
+
+    private fun homeHours(name: String, dark: Boolean = false) {
+        compose.openHarpy(Routes.HOME_HOURS, data(), dark)
+        compose.screenshot(name)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Check and add"))
+        compose.onNodeWithText("Check and add").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/$name-lessons.png")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Add hours").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/$name-add.png")
+    }
+
+    @Test fun homeHours() = homeHours("home-hours")
+    @Test fun homeHoursDark() = homeHours("home-hours-dark", dark = true)
+    @Test fun homeHoursLargest() { large(); homeHours("home-hours-large") }
+
+    @Test fun hoursAndLessonsAreSaved() {
+        val app = LiveApp(compose, Routes.HOME_HOURS, live().copy(homeHours = emptyList()))
+        compose.onNodeWithText("2 lessons aren't counted yet").assertIsDisplayed()
+        compose.onNodeWithText("Check and add").performClick()
+        compose.onAllNodesWithText("Lesson, Isla").onFirst().performClick()
+        compose.onNodeWithText("Add them").performClick()
+        assertEquals(listOf(0, 45), app.until { it.homeHours.size == 2 }.homeHours.map { it.minutes }.sorted())
+        compose.onNodeWithContentDescription("Add hours").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Enter how long you worked").assertIsDisplayed()
+        compose.onNodeWithText("Hours").performTextReplacement("1")
+        compose.onNodeWithText("Minutes").performTextReplacement("30")
+        compose.onNodeWithText("Save").performClick()
+        val saved = app.until { it.homeHours.size == 3 }.homeHours.single { it.bookingId == null }
+        assertEquals(HomeHours(saved.id, today, 90, HomeWork.TEACHING), saved)
+    }
+
+    private fun bank(name: String, dark: Boolean = false) {
+        compose.openHarpy(Routes.bankCheck(year.endYear), data(), dark)
+        compose.screenshot(name)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Remove these statement lines"))
+        compose.screenshot("$name-2")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Harbour View Events"))
+        compose.onNodeWithText("Harbour View Events").performClick()
+        compose.onNodeWithText("Harbour View Events paid INV-0002").assertIsDisplayed()
+        captureScreenRoboImage("build/screenshots/$name-line.png")
+    }
+
+    @Test fun bank() = bank("bank")
+    @Test fun bankDark() = bank("bank-dark", dark = true)
+    @Test fun bankLargest() { large(); bank("bank-large") }
+
+    @Test fun bankEmpty() {
+        compose.openHarpy(Routes.bankCheck(year.endYear), HarpyData())
+        compose.screenshot("bank-empty")
+        compose.onNodeWithText("Choose the CSV file").assertIsDisplayed()
+    }
+
+    @Test fun bankLinesAreAnswered() {
+        val app = LiveApp(compose, Routes.bankCheck(year.endYear), live())
+        fun open(text: String) {
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
+            compose.onNodeWithText(text).performClick()
+        }
+        open("Harbour View Events")
+        compose.onNodeWithText("Harbour View Events paid INV-0002").performClick()
+        assertTrue(app.until { it.payments.any { p -> p.invoiceId == 2L } }.payments.any { it.amountCents == 48_000L && it.date == today - 2 })
+        open("Wattle Grocer Perth")
+        compose.onNodeWithText("None are for the business").performClick()
+        app.until { it.bankLines.count { line -> line.answer == BankLineAnswer.NOT_BUSINESS } == 3 }
+        open("City Parking Perth")
+        compose.onNodeWithText("Add an expense").performClick()
+        app.untilShown("New expense")
+        compose.screenshot("bank-to-expense")
+        compose.onNodeWithText("Save expense").performClick()
+        val saved = app.until { it.expenses.any { e -> e.amountCents == 1_840L } }.expenses.single { it.amountCents == 1_840L }
+        assertEquals(listOf(today - 6, "City Parking Perth", ExpenseCategory.PARKING), listOf(saved.date, saved.supplier, saved.category))
+        assertTrue(app.load().bankCheck(year).toCheck.isEmpty())
+    }
+
+    @Test fun aFileIsCheckedBeforeItIsAdded() {
+        var added = listOf<FileLine>()
+        val file = BankFile.Read(listOf(FileLine(today, "Strings", 4_550), FileLine(today - 1, "P Nair", -65_000)), skipped = 1)
+        compose.setContent { HarpyTheme { FoundDialog(file, onClose = {}) { added = it } } }
+        captureScreenRoboImage("build/screenshots/bank-found.png")
+        compose.onNodeWithText("Swap money in and out").performClick()
+        compose.onNodeWithText("Add them").performClick()
+        assertEquals(listOf(-4_550L, 65_000L), added.map { it.amountCents })
+    }
+
+    @Test fun returnLinesAreShownWhenAsked() {
+        compose.openHarpy(Routes.TAX, data(registered = true))
+        compose.onNodeWithText("Show").performScrollTo().performClick()
+        compose.onNodeWithText("P  All other expenses").performScrollTo().assertIsDisplayed()
+        compose.screenshot("tax-return-lines")
+        compose.onNodeWithText("Claim the hourly rate").performScrollTo()
+        compose.screenshot("tax-home-hours")
+    }
+}

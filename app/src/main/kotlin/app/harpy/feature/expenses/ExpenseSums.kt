@@ -68,6 +68,7 @@ val ExpenseCategory.hint: String
         ExpenseCategory.INSURANCE -> "For your harp and your business. Car insurance is already part of a cents per km claim."
         ExpenseCategory.PARKING -> "Parking and tolls on business trips can be claimed as well as the kilometres."
         ExpenseCategory.PHONE -> "Keep something that shows how you worked out the business share, such as an itemised bill."
+        ExpenseCategory.MUSICIANS -> "If you hire a musician yourself, you may have to pay super for them as well, even when they have an ABN. Over $75, make sure their invoice shows their ABN."
         ExpenseCategory.EQUIPMENT -> "This is saved in your equipment register, because costly gear may have to be claimed over several years."
         ExpenseCategory.OTHER -> "Leave out fuel, servicing and rego if you claim by the kilometre. The trip log covers them."
         else -> ""
@@ -75,6 +76,10 @@ val ExpenseCategory.hint: String
 
 /** The latest expense from each supplier used before, newest first. */
 fun HarpyData.suppliers(): List<Expense> = expenses.filter { it.supplier.isNotBlank() }.distinctBy { it.supplier.trim().lowercase() }
+
+/** The business share of the last purchase from [supplier], or all of it. */
+fun HarpyData.usualShare(supplier: String?): Int =
+    if (supplier.isNullOrBlank()) 100 else suppliers().firstOrNull { it.supplier.trim().equals(supplier.trim(), ignoreCase = true) }?.businessPercent ?: 100
 
 /** The latest expense from up to three suppliers that match what is being typed. */
 fun HarpyData.pastSuppliers(typed: String): List<Expense> = suppliers()

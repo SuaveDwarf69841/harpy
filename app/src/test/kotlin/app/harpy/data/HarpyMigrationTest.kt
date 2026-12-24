@@ -76,4 +76,56 @@ class HarpyMigrationTest {
         assertEquals(listOf("Bought from Harp shop", "Harp shop", 2_500_000L, 90, "r.jpg"), listOf(harp.name, harp.supplier, harp.amountCents, harp.businessPercent, harp.receiptFile))
         assertEquals(20700L, harp.boughtDate)
     }
+
+    /** One row in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
+    @Test fun version2KeepsEveryColumn() {
+        lateinit var before: Map<String, List<Any?>>
+        lateinit var columns: Map<String, List<String>>
+        oldDatabase(2) {
+            columns = rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table', 'android_metadata')", null).use { tables ->
+                generateSequence { if (tables.moveToNext()) tables.getString(0) else null }.toList()
+            }.associateWith { table -> rawQuery("SELECT * FROM `$table`", null).use { it.columnNames.toList() } }
+            columns.forEach { (table, names) ->
+                val types = rawQuery("PRAGMA table_info(`$table`)", null).use { info -> names.map { info.moveToNext(); info.getString(2) } }
+                // Every id is 7, so every link between tables is a good one.
+                execSQL("INSERT INTO `$table` VALUES (${names.joinToString { "?" }})", names.indices.map<Int, Any> { if (types[it] == "INTEGER") 7L else "text in ${names[it]}" }.toTypedArray())
+            }
+            before = columns.mapValues { (table, names) -> row(table, names) }
+        }
+        assertEquals("tables in version 2", 24, columns.size)
+        HarpyDb.open(context, OLD).run { openHelper.writableDatabase; close() }
+        SQLiteDatabase.openDatabase(context.getDatabasePath(OLD).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            assertEquals(before, columns.mapValues { (table, names) -> db.row(table, names) })
+        }
+    }
+
+    private fun SQLiteDatabase.row(table: String, names: List<String>): List<Any?> = rawQuery("SELECT ${names.joinToString { "`$it`" }} FROM `$table`", null).use { rows ->
+        assertEquals(table, 1, rows.count)
+        rows.moveToFirst()
+        names.indices.map { if (rows.getType(it) == android.database.Cursor.FIELD_TYPE_INTEGER) rows.getLong(it) else rows.getString(it) }
+    }
+
+    @Test fun version2GetsSensibleStartingValues() = runBlocking {
+        oldDatabase(2) {
+            execSQL("INSERT INTO clients (id, name, phone, email, address, notes) VALUES (1, 'Priya', '', '', '', '')")
+            fun booking(id: Int, status: String) = execSQL(
+                "INSERT INTO bookings (id, title, type, status, clientId, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) " +
+                    "VALUES ($id, '', 'WEDDING', '$status', 1, 20812, 900, 1020, 45, 45, 'Estate', '', 620, '', '', '', '')",
+            )
+            booking(1, "ENQUIRY")
+            booking(2, "CONFIRMED")
+            execSQL("INSERT INTO expenses (id, date, supplier, category, amountCents, gstCents, businessPercent, notes) VALUES (1, 20800, 'Strings Direct', 'STRINGS', 18450, 0, 100, '')")
+            execSQL("INSERT INTO tax_years (financialYear, otherIncomeCents, taxPaidCents) VALUES (2027, 3000000, 150000)")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals("an enquiry's week starts at the update", java.time.LocalDate.now().toEpochDay(), data.booking(1)!!.addedOn)
+        assertNull(data.booking(2)!!.addedOn)
+        assertEquals(false, data.booking(2)!!.noCharge)
+        assertEquals("", data.expenses.single().supplierAbn)
+        assertEquals("", data.client(1)!!.greetingName)
+        assertEquals(TaxYearDetails(2027, 3_000_000, 150_000), data.taxYearDetails.single())
+        assertEquals(listOf(true, true, true, ""), data.settings.let { listOf(it.followQuiet, it.followThanks, it.followAnniversaries, it.reviewLink) })
+    }
 }

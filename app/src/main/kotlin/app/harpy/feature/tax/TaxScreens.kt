@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.HomeWork
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -30,12 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.harpy.data.IncomeType
 import app.harpy.data.KmRate
 import app.harpy.data.Settings
 import app.harpy.domain.FinancialYear
+import app.harpy.domain.asDuration
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
+import app.harpy.domain.deductibleCents
 import app.harpy.domain.toDate
 import app.harpy.platform.Receipts
 import app.harpy.platform.newShareFile
@@ -47,10 +52,13 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.ListRow
 import app.harpy.ui.Panel
+import app.harpy.ui.QuickAction
+import app.harpy.ui.QuickActions
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.SwitchRow
 import app.harpy.ui.strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,18 +80,22 @@ fun HarpyScope.TaxScreen() {
             val gst = data.gstTurnover(today)
             if (tax.isEmpty) {
                 EmptyState("Nothing recorded for ${year.label}", "Payments you receive, expenses and trips are added up here for tax time.", "Add expense") { go(Routes.editExpense()) }
+                TaxLinks(year)
             } else {
                 if (today in year) SetAsideCard(remember(data, today) { data.setAside(today) })
+                ChecklistRow(year)
                 YearResult(tax)
+                TaxLinks(year)
                 val statements = remember(data, year, today) { data.basQuarters(year, today) }
                 ExportButton(tax, statements, data.settings, today)
                 // A warning goes near the top. Until there is one, the tracker stays out of the way below.
                 if (gst != null && gst.level != GstLevel.CLEAR) GstTracker(gst, today)
-                BeforeYouSend(tax)
                 BasSection(statements, today)
                 Costs(tax)
                 EquipmentClaims(tax)
                 CarTravel(tax)
+                HoursAtHome(tax)
+                ReturnSection(tax)
             }
             if (gst != null && (tax.isEmpty || gst.level == GstLevel.CLEAR)) GstTracker(gst, today)
             Text(
@@ -103,18 +115,18 @@ internal fun startingYear(years: List<FinancialYear>, today: Long): FinancialYea
 
 @Composable
 private fun YearResult(tax: TaxYear) = Panel {
-    FactRow("Events", tax.incomeFrom(IncomeType.EVENTS).asMoney())
-    FactRow("Lessons", tax.incomeFrom(IncomeType.LESSONS).asMoney())
+    tax.sources.forEach { FactRow(it.source, it.netCents.asMoney()) }
     if (tax.equipmentIncomeCents != 0L) FactRow("Equipment sold", tax.equipmentIncomeCents.asMoney())
     FactRow(if (tax.hasGst) "Income, without GST" else "Income received", (tax.incomeCents + tax.equipmentIncomeCents).asMoney(), strong = true)
     FactRow("Running costs", (-tax.expensesCents).asMoney())
     FactRow("Car travel", (-tax.carCents).asMoney())
+    if (tax.homeCents != 0L) FactRow("Hours at home", (-tax.homeCents).asMoney())
     if (tax.equipmentCents != 0L) FactRow("Harps and equipment", (-tax.equipmentCents).asMoney())
     FactRow("Income less costs", tax.profitCents.asMoney(), strong = true)
 }
 
 @Composable
-private fun ExportButton(tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long) {
+internal fun ExportButton(tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
@@ -157,31 +169,20 @@ private fun makeExport(context: Context, tax: TaxYear, statements: List<Bas>, se
 }
 
 @Composable
-private fun HarpyScope.BeforeYouSend(tax: TaxYear) {
-    val detail = "Add a photo while you can still find it"
-    if (tax.expensesWithoutReceipt > 0) {
-        ListRow(count(tax.expensesWithoutReceipt, "expense has no receipt", "expenses have no receipt"), detail = detail, string = MaterialTheme.strings.warning, onClick = { go(Routes.EXPENSES) })
-    }
-    if (tax.equipmentWithoutReceipt > 0) {
-        ListRow(count(tax.equipmentWithoutReceipt, "equipment purchase has no receipt", "equipment purchases have no receipt"), detail = detail, string = MaterialTheme.strings.warning, onClick = { go(Routes.EQUIPMENT) })
-    }
-}
-
-@Composable
 private fun HarpyScope.Costs(tax: TaxYear) {
     if (tax.expenses.isEmpty()) return
     SectionTitle("Running costs") { TextButton(onClick = { go(Routes.EXPENSES) }) { Text("Expenses") } }
     Panel {
         tax.categories.forEach { FactRow(it.category.label, it.netCents.asMoney()) }
         FactRow("Total", tax.expensesCents.asMoney(), strong = true)
+        val covered = tax.coveredExpenses
+        if (covered.isNotEmpty()) Note("${covered.sumOf { it.deductibleCents }.asMoney()} of phone and internet isn't in this total, because the hourly rate for working at home already covers it.", MaterialTheme.strings.warning)
         Note(if (tax.gstPaidCents == 0L) "The business-use part of each expense." else "The business-use part of each expense, less GST you can claim.")
     }
 }
 
 @Composable
 private fun HarpyScope.CarTravel(tax: TaxYear) {
-    val rate = tax.carRate
-    var editing by rememberSaveable(tax.year.endYear) { mutableStateOf(false) }
     SectionTitle("Car travel") { TextButton(onClick = { go(Routes.TRIPS) }) { Text("Trips") } }
     Panel {
         if (tax.cars.isEmpty()) Note("No trips logged for ${tax.year.label}.")
@@ -189,33 +190,105 @@ private fun HarpyScope.CarTravel(tax: TaxYear) {
             FactRow(car.describe(), car.claimCents.asMoney())
             if (car.overCap) Note("You can claim up to 5,000 km for each car this way. A logbook may let you claim more.")
         }
-        if (!rate.confirmed) Note("Harpy doesn't have the ${tax.year.label} rate, so this is the closest year's. Check the ATO's rate and change it here.", MaterialTheme.strings.warning)
-        if (editing) {
-            EditCarRate(tax.year, rate) { editing = false }
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (rate.isOwn) "Your rate: ${rate.cents}c per km" else "ATO rate: ${rate.cents}c per km",
-                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = { editing = true }) { Text("Change rate") }
-            }
+        val year = tax.year
+        RateRow(
+            year, tax.carRate, atoCarRate(year), "km",
+            onSave = { cents -> write { tax().save(KmRate(year.endYear, cents)) } }, onForget = { write { tax().delete(KmRate(year.endYear, tax.carRate.cents)) } },
+        )
+    }
+}
+
+/** Shown once there are hours, or bills that the hourly rate would replace. */
+@Composable
+private fun HarpyScope.HoursAtHome(tax: TaxYear) {
+    val home = tax.home
+    if (home.minutes == 0) return
+    val year = tax.year
+    val details = data.detailsFor(year)
+    SectionTitle("Hours at home") { TextButton(onClick = { go(Routes.HOME_HOURS) }) { Text("Hours") } }
+    Panel {
+        FactRow("${home.minutes.asDuration()} at ${home.rate.cents}c an hour", home.claimCents.asMoney())
+        SwitchRow(
+            "Claim the hourly rate", home.isClaimed, { on -> write { tax().save(details.copy(claimHomeHours = on)) } },
+            help = "Turn this off if your accountant works out your home costs from the real bills instead.",
+        )
+        if (home.isClaimed) {
+            Note("The rate covers power, internet, phone, stationery and ink, so none of those can be claimed as well. Harpy leaves out your phone and internet expenses. Stationery and ink you have to leave out yourself. Keep one bill for each kind.")
+            RateRow(
+                year, home.rate, atoHomeRate(year), "hour",
+                onSave = { cents -> write { tax().save(details.copy(homeRateCents = cents)) } }, onForget = { write { tax().save(details.copy(homeRateCents = null)) } },
+            )
         }
     }
 }
 
+/** An ATO rate for the year, with a way to type in another. [per] is what it is paid for. */
 @Composable
-private fun HarpyScope.EditCarRate(year: FinancialYear, rate: CarRate, onDone: () -> Unit) {
+private fun RateRow(year: FinancialYear, rate: YearRate, builtIn: YearRate, per: String, onSave: (Int) -> Unit, onForget: () -> Unit) {
+    var editing by rememberSaveable(year.endYear) { mutableStateOf(false) }
+    if (!rate.confirmed) Note("Harpy doesn't have the ${year.label} rate, so this is the closest year's. Check the ATO's rate and change it here.", MaterialTheme.strings.warning)
+    if (!editing) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (rate.isOwn) "Your rate: ${rate.cents}c per $per" else "ATO rate: ${rate.cents}c per $per",
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { editing = true }) { Text("Change rate") }
+        }
+        return
+    }
     var cents by rememberSaveable { mutableIntStateOf(rate.cents) }
     IntField(
-        "Rate for ${year.label}", cents, { cents = it }, range = 0..500, suffix = "c per km",
+        "Rate for ${year.label}", cents, { cents = it }, range = 0..500, suffix = "c per $per",
         help = "The ATO sets one rate for each financial year.", error = if (cents == 0) "Enter the rate in cents" else "",
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
-        if (rate.isOwn) TextButton(onClick = { write { tax().delete(KmRate(year.endYear, rate.cents)) }; onDone() }) { Text("Use ${atoCarRate(year).cents}c again") }
-        TextButton(onClick = onDone) { Text("Cancel") }
-        TextButton(onClick = { write { tax().save(KmRate(year.endYear, cents)) }; onDone() }, enabled = cents > 0) { Text("Save rate") }
+        if (rate.isOwn) TextButton(onClick = { onForget(); editing = false }) { Text("Use ${builtIn.cents}c again") }
+        TextButton(onClick = { editing = false }) { Text("Cancel") }
+        TextButton(onClick = { onSave(cents); editing = false }, enabled = cents > 0) { Text("Save rate") }
     }
+}
+
+@Composable
+private fun HarpyScope.ChecklistRow(year: FinancialYear) {
+    val left = rememberYearChecks(year).toDo()
+    val locked = data.isLocked(year)
+    ListRow(
+        "Year-end checklist",
+        detail = when {
+            locked -> "${year.label} is locked"
+            left == 0 -> "Nothing left to do"
+            else -> count(left, "thing to do", "things to do") + if (today in year) " so far" else " before you send it"
+        },
+        string = if (left > 0 && !locked) MaterialTheme.strings.warning else MaterialTheme.strings.good, onClick = { go(Routes.yearChecklist(year.endYear)) },
+    )
+}
+
+@Composable
+private fun HarpyScope.TaxLinks(year: FinancialYear) = QuickActions(
+    listOf(
+        QuickAction("Other income", Icons.Outlined.Savings) { go(Routes.OTHER_INCOME) },
+        QuickAction("Home hours", Icons.Outlined.HomeWork) { go(Routes.HOME_HOURS) },
+        QuickAction("Bank check", Icons.Outlined.AccountBalance) { go(Routes.bankCheck(year.endYear)) },
+    ),
+)
+
+/** The figures again, under the names on the ATO's form. */
+@Composable
+private fun ReturnSection(tax: TaxYear) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val lines = remember(tax) { tax.returnLines() }
+    SectionTitle("On the tax return") { TextButton(onClick = { open = !open }) { Text(if (open) "Hide" else "Show") } }
+    if (!open) return Note("Your totals under the names the ATO's form uses.")
+    Panel {
+        (lines.income + lines.costs).forEach { line ->
+            FactRow("${line.letter}  ${line.name}", line.cents.asMoney(), strong = true)
+            if (line.parts.size > 1 || line.parts.singleOrNull()?.label != line.name) Note(line.parts.joinToString("\n") { "${it.label}: ${it.cents.asMoney()}" })
+            if (line.note.isNotBlank()) Note(line.note)
+        }
+        FactRow("Income less costs", lines.resultCents.asMoney(), strong = true)
+    }
+    Note("Item P8 of the Business and professional items schedule. The letters are from the $RETURN_FORM_YEAR form and can change, so go by the names.")
 }
 
 @Composable

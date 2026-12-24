@@ -34,6 +34,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.gstIn
+import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -105,7 +106,7 @@ private fun HarpyScope.EquipmentRow(gear: Equipment) = ListRow(
 
 /** [kind] starts off a new record. Only a name is needed, so a harp can be added just for its care log. */
 @Composable
-fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
+fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?, fix: PurchaseGap? = null) {
     val stored = data.equipment(id)
     if (id != 0L && stored == null) return
 
@@ -124,8 +125,10 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
         )
         draft = draft.copy(amountCents = new.amountCents ?: draft.amountCents, boughtDate = new.day ?: draft.boughtDate, supplier = new.supplier ?: draft.supplier)
         new.gstCents?.let { gst = GstDraft.printed(draft.amountCents, it) }
+        val abn = if (registered && draft.supplierAbn.isBlank()) abnOn(rows, data.settings.abn) ?: data.abnOf(draft.supplier).ifEmpty { null } else null
+        if (abn != null) draft = draft.copy(supplierAbn = abn)
         filledIn++
-        return new
+        return new.copy(abn = abn)
     }
     val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) }, ::fill)
 
@@ -133,6 +136,8 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
     var asking by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val shareError = if (checked && draft.businessPercent == 0) "Enter a number from 1 to 100" else ""
+
+    val gapsAfter = if (fix == null || stored?.boughtDate == null) emptyList() else data.gapsAfter(GapItem(stored.boughtDate, true, id), fix)
 
     fun save() {
         checked = true
@@ -144,13 +149,10 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
                 return@launch
             }
             val edited = draft.copy(
-                name = draft.name.trim(), serial = draft.serial.trim(), supplier = draft.supplier.trim(), notes = draft.notes.trim(),
+                name = draft.name.trim(), serial = draft.serial.trim(), supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(),
                 gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
             )
-            write(then = { _: Unit -> back() }) {
-                expenses().save(edited)
-                receipt.finish(edited.receiptFile)
-            }
+            dropFile("Receipt photo, ${original.name}", receipt.leftBehind(edited.receiptFile), then = { if (gapsAfter.isEmpty()) back() else replaceWith(gapsAfter.first().route(fix!!)) }, refused = { saving = false }) { expenses().save(edited) }
         }
     }
 
@@ -158,9 +160,10 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
         if (id == 0L) "New equipment" else "Edit equipment",
         rememberDiscardGuard(draft != original || gst != originalGst) { receipt.discard(); back() },
         actions = { if (id != 0L) IconButton(onClick = { asking = true }) { Icon(Icons.Outlined.Delete, "Delete equipment") } },
-        bottomBar = { SaveBar("Save equipment") { save() } },
+        bottomBar = { SaveBar(if (gapsAfter.isNotEmpty()) "Save and next" else "Save equipment") { save() } },
     ) { padding ->
         ScrollBody(padding) {
+            if (fix != null) FixingNote(fix, gapsAfter.size)
             ChoiceChips(draft.kind, EquipmentKind.entries, { it.label }, { draft = draft.copy(kind = it) })
             Field(
                 "Name", draft.name, { draft = draft.copy(name = it) }, capitals = KeyboardCapitalization.Words,
@@ -185,6 +188,9 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
             if (draft.amountCents > 0 && draft.boughtDate == null) SmallNote("Depreciation can't be worked out without this date.")
             BusinessShareField(draft.amountCents, draft.businessPercent, shareError) { draft = draft.copy(businessPercent = it) }
             if (draft.amountCents > 0 && (registered || original.gstCents > 0)) key(filledIn) { GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it } }
+            if (draft.amountCents > 0 && (registered || original.supplierAbn.isNotBlank())) {
+                SupplierAbnField(draft.supplierAbn, draft.amountCents, gst.on != GstOnReceipt.NONE) { draft = draft.copy(supplierAbn = it) }
+            }
 
             if (draft.amountCents > 0) {
                 SectionTitle("Tax history")
@@ -221,15 +227,12 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
         ConfirmDialog(
             "Delete this equipment?",
             (if (draft.kind == EquipmentKind.HARP) "Its receipt photo and care log go too. " else "Its receipt photo goes too. ") +
-                "If you sold it or no longer have it, mark that instead, so your tax records stay complete.",
+                "If you sold it or no longer have it, mark that instead, so your tax records stay complete. $DELETED_NOTE",
             confirm = "Delete", onDismiss = { asking = false },
             onConfirm = {
                 asking = false
                 receipt.discard()
-                write(then = { _: Unit -> back() }) {
-                    expenses().delete(original)
-                    receipt.finish(null)
-                }
+                delete("Equipment, ${original.name}", listOfNotNull(receipt.leftBehind(null)), then = ::back) { expenses().delete(original) }
             },
         )
     }

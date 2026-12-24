@@ -130,7 +130,7 @@ fun HarpyScope.PackingScreen(bookingId: Long) {
                     EditableItem(
                         item, reorderable(reorder, item.id).semantics { customActions = actions }, Modifier.reorderHandle(reorder, item.id),
                         lifted = reorder.dragged == item.id,
-                    ) { write { packing().delete(item) } }
+                    ) { delete("Packing, ${item.label}") { packing().delete(item) } }
                 } else PackableItem(item, Modifier.animateItem()) { tick(item, it) }
             }
             item(key = "add") { AddItem { label -> write { packing().add(bookingId, listOf(label)) } } }

@@ -43,14 +43,20 @@ fun Context.shareText(text: String, subject: String) {
 
 fun Context.dial(phone: String) = open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", phone, null)))
 
-fun Context.email(address: String) = open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", address, null)))
+fun Context.email(address: String, subject: String = "", text: String = "") {
+    val parts = listOf("subject" to subject, "body" to text).filter { it.second.isNotBlank() }.joinToString("&") { "${it.first}=${Uri.encode(it.second)}" }
+    open(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(address, "@,")}" + if (parts.isEmpty()) "" else "?$parts")))
+}
+
+fun Context.textMessage(phone: String, text: String = "") =
+    open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", phone, null)).apply { if (text.isNotBlank()) putExtra("sms_body", text) }, "No app on this phone can send texts")
 
 fun Context.directionsTo(place: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}")))
 
-private fun Context.open(intent: Intent) {
+private fun Context.open(intent: Intent, otherwise: String = "No app on this phone can open that") {
     try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, "No app on this phone can open that", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, otherwise, Toast.LENGTH_LONG).show()
     }
 }

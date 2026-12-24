@@ -156,7 +156,7 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
     if (removing) {
         ConfirmDialog(
             title = "Remove ${item.title}?", text = "It will come off this set list." + if (item.songId != null) " It stays in your repertoire." else "",
-            confirm = "Remove", onConfirm = { onClose(); write { music().delete(item) } }, onDismiss = { removing = false },
+            confirm = "Remove", onConfirm = { onClose(); delete("From a set list, ${item.title}") { music().delete(item) } }, onDismiss = { removing = false },
         )
     }
 }

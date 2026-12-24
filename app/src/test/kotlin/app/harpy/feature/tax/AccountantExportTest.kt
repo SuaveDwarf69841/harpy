@@ -79,11 +79,11 @@ class AccountantExportTest {
             }
         }
         val names = Regex("<sheet name=\"([^\"]+)\"").findAll(sheets.getValue("xl/workbook.xml")).map { it.groupValues[1] }.toList()
-        assertEquals(listOf("Summary", "Income", "Running costs", "Equipment", "BAS", "Trips"), names)
-        val equipment = sheets.getValue("xl/worksheets/sheet4.xml")
+        assertEquals(listOf("Summary", "Tax return", "Income", "Running costs", "Equipment", "BAS", "Trips"), names)
+        val equipment = sheets.getValue("xl/worksheets/sheet5.xml")
         assertTrue(equipment, equipment.contains("Not claimed, because it was first used before July 2023"))
         assertTrue(equipment, equipment.contains("Photo missing"))
-        assertTrue(sheets.getValue("xl/worksheets/sheet5.xml").contains("October to December 2026"))
+        assertTrue(sheets.getValue("xl/worksheets/sheet6.xml").contains("October to December 2026"))
     }
 
     @Test fun aSavedNameCannotReachOutsideTheReceiptFolder() {

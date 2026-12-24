@@ -24,6 +24,8 @@ open class TestHarpyApp : HarpyApp() {
         // The same goes for view models, which would open the first test's database.
         ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
         super.onCreate()
+        // Otherwise a test that is over in a moment can end while this is still being made in the background, and the next test gets the blame.
+        backups
     }
 }
 

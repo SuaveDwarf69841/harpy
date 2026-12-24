@@ -14,9 +14,9 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import app.harpy.HarpyApp
 import app.harpy.R
 import app.harpy.SampleData
-import app.harpy.data.Client
-import app.harpy.data.HarpyData
-import app.harpy.data.Settings
+import app.harpy.data.*
+import app.harpy.feature.undo.deleting
+import app.harpy.feature.undo.putBack
 import app.harpy.feature.widget.NextUpWidget
 import app.harpy.insert
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +67,22 @@ class BackupsTest {
         // The app may have put in blank settings by itself first.
         app.db.settings().update(SampleData.create().settings.copy(calendarKey = "a1b2c3d4"))
         app.db.expenses().save(app.db.load().expenses.first { it.id == 1L }.copy(receiptFile = "strings.jpg"))
+        app.db.tax().run {
+            save(OtherIncome(date = 20_800, payer = "Harbour View Hotel", amountCents = 6_500))
+            saveHours(listOf(HomeHours(date = 20_800, minutes = 90)))
+            save(KmRate(2027, 91))
+            save(TaxYearDetails(2027, taxPaidCents = 150_000))
+        }
+        app.db.bank().add(listOf(BankLine(date = 20_800, description = "STRINGS DIRECT", amountCents = -18_450)))
+        app.db.followUps().save(FollowUp(FollowUpKind.THANKS, 5))
+        app.db.invoices().cover(4, listOf(3))
+        app.db.music().addSheets(2, listOf(Sheet(songId = 2, file = "clair.pdf", pages = 4)))
+        app.db.contracts().save(Contract(clientId = 1, bookingId = 1, date = 20_800, clauses = "Payment"))
+        app.db.contracts().save(ContractWording(ContractKind.PERFORMANCE, "Payment"))
+        val parking = Expense(date = 20_801, supplier = "City Parking", amountCents = 1_840, receiptFile = "parking.jpg")
+        app.db.expenses().save(parking)
+        app.db.deleting("Expense, City Parking", listOf("receipts/parking.jpg")) { expenses().delete(app.db.load().expenses.first { it.receiptFile == "parking.jpg" }) }
+        attach("receipts/parking.jpg", "parking")
         attach("receipts/strings.jpg", "receipt")
         attach("sheets/clair.pdf", "music")
         attach("sheets/clair.pdf.0.3.marks", "slower here")
@@ -119,6 +135,23 @@ class BackupsTest {
                 phone.getViewFor(widget).findViewById<TextView>(R.id.title)?.text.toString() == "Wedding, Priya Nair"
             },
         )
+    }
+
+    /** Fails when a new table isn't in [fill], so that these tests always cover everything. */
+    @Test fun whatWasDeletedCanStillBePutBackOnANewPhone() = runBlocking<Unit> {
+        fill()
+        val empty = app.db.openHelper.writableDatabase.countRows().filterValues { it == 0 }.keys
+        assertEquals("put something in every table", emptySet<String>(), empty)
+        backups.keepIn(uri, "").finish()
+        newPhone()
+        backups.openBackup(uri)
+        settled(RestoreStep.Compare::class.java)
+        backups.restoreOpened()
+        settled(RestoreStep.Done::class.java)
+        val gone = load().deleted.single()
+        app.db.putBack(gone)
+        assertEquals("parking.jpg", load().expenses.first { it.supplier == "City Parking" }.receiptFile)
+        assertEquals("parking", files()["receipts/parking.jpg"])
     }
 
     @Test fun withoutAPasswordItIsAPlainZip() {

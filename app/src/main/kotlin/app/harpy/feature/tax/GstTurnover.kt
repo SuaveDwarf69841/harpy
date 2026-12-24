@@ -1,0 +1,77 @@
+package app.harpy.feature.tax
+
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.Invoice
+import app.harpy.domain.gstIn
+import app.harpy.domain.isActive
+import app.harpy.domain.summarise
+import app.harpy.domain.toDate
+
+/*
+ * How close the business is to having to register for GST. The ATO looks at two totals, each before
+ * GST: this month and the 11 before it, and this month and the 11 after it. Reaching the threshold
+ * with either one starts a 21-day limit to register.
+ */
+
+const val GST_THRESHOLD_CENTS = 7_500_000L
+const val GST_DAYS_TO_REGISTER = 21
+
+/** Our own early warning, at 80% of the threshold. */
+private const val GST_NEAR_CENTS = 6_000_000L
+
+enum class GstLevel { CLEAR, NEAR, REACHED }
+
+data class GstTurnover(
+    val pastCents: Long,
+    /** Only work that is already invoiced or accepted, so the real figure is likely to be higher. */
+    val bookedCents: Long,
+    /** The day in the past 12 months when sales reached the threshold, if they have. */
+    val reachedOn: Long?,
+) {
+    val highestCents: Long get() = maxOf(pastCents, bookedCents)
+    val level: GstLevel
+        get() = when {
+            highestCents >= GST_THRESHOLD_CENTS || reachedOn != null -> GstLevel.REACHED
+            highestCents >= GST_NEAR_CENTS -> GstLevel.NEAR
+            else -> GstLevel.CLEAR
+        }
+    val registerBy: Long? get() = reachedOn?.plus(GST_DAYS_TO_REGISTER)
+}
+
+private data class Sale(val date: Long, val cents: Long)
+
+/** Null when already registered, because there is nothing left to watch for. */
+fun HarpyData.gstTurnover(today: Long): GstTurnover? {
+    if (settings.gstRegistered) return null
+    val sales = invoices.mapNotNull { saleFrom(it, today) }.sortedBy { it.date }
+    fun total(days: LongRange) = sales.filter { it.date in days }.sumOf { it.cents }
+
+    val past = monthStart(today, -11)..<monthStart(today, 1)
+    val reached = sales.filter { it.date in past && it.date <= today }
+        .firstOrNull { total(monthStart(it.date, -11)..it.date) >= GST_THRESHOLD_CENTS }
+    return GstTurnover(total(past), total(monthStart(today, 0)..<monthStart(today, 12)), reached?.date)
+}
+
+/**
+ * Turnover counts a sale when the work is done, not when it is paid for, so this uses the booking's
+ * date where there is one. That is why these totals differ from the income on the Tax screen.
+ */
+private fun HarpyData.saleFrom(invoice: Invoice, today: Long): Sale? {
+    val summary = summarise(invoice, today)
+    val booking = booking(invoice.bookingId)?.takeIf { it.isActive }
+    val beforeGst = summary.totalCents - summary.gstCents
+    return when {
+        invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.SENT -> Sale(booking?.date ?: invoice.issueDate, beforeGst)
+        // Money kept from a cancelled job, such as a deposit.
+        invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.VOID && summary.paidCents > 0 ->
+            Sale(invoice.issueDate, summary.paidCents - if (invoice.includesGst) gstIn(summary.paidCents) else 0)
+        // An accepted quote is work to come until an invoice made from it, or for the same booking, takes its place.
+        invoice.kind == DocumentKind.QUOTE && invoice.status == DocumentStatus.ACCEPTED && booking != null &&
+            invoices.none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT && (it.quoteId == invoice.id || it.bookingId == booking.id) } -> Sale(booking.date, beforeGst)
+        else -> null
+    }
+}
+
+private fun monthStart(day: Long, monthsLater: Long): Long = day.toDate().withDayOfMonth(1).plusMonths(monthsLater).toEpochDay()

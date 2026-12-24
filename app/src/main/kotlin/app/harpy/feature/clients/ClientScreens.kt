@@ -43,6 +43,7 @@ import app.harpy.feature.invoices.LessonsToBillRow
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.directionsTo
+import app.harpy.feature.reminders.minuteNow
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.EmptyState
@@ -87,7 +88,7 @@ fun HarpyScope.ClientsScreen() {
             }
             if (teaching) items(students, key = { "student ${it.id}" }) { StudentRow(it) }
             else items(shown, key = { it.id }) { client ->
-                val next = data.nextBookingFor(client.id, today)
+                val next = data.nextBookingFor(client.id, today, minuteNow())
                 val owed = data.owedBy(client.id, today)
                 ListRow(
                     client.name, detail = if (next != null) "${next.date.asRelativeDate(today)}, ${next.type.label.lowercase()}" else client.phone.ifBlank { client.email },
@@ -159,7 +160,7 @@ fun HarpyScope.ClientScreen(id: Long) {
 /** A student, with their level and next lesson. */
 @Composable
 private fun HarpyScope.StudentRow(student: Student) {
-    val next = data.nextLesson(student.id, today)
+    val next = data.nextLesson(student.id, today, minuteNow())
     ListRow(
         student.name, detail = student.level.ifBlank { data.client(student.clientId)?.name.orEmpty() },
         trailing = next?.date?.asRelativeDate(today).orEmpty(), trailingDetail = next?.startMinute?.asTime().orEmpty(), onClick = { go(Routes.student(student.id)) },

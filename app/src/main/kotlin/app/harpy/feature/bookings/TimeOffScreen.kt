@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.harpy.data.TimeOff
 import app.harpy.domain.asShortDate
+import app.harpy.feature.invoices.asSentence
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.lessonCount
+import app.harpy.feature.reminders.minuteNow
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.EmptyState
@@ -34,6 +36,7 @@ import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
+import app.harpy.ui.SectionTitle
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
 
@@ -66,20 +69,30 @@ fun HarpyScope.TimeOffScreen() {
 @Composable
 private fun HarpyScope.Off(timeOff: TimeOff, onEdit: () -> Unit) {
     var cancelling by rememberSaveable { mutableStateOf(false) }
-    val booked = data.bookingsIn(timeOff, today)
+    val booked = data.bookingsIn(timeOff, today, minuteNow())
     val lessons = booked.lessons()
+    val cancelled = data.canPutBack(timeOff, today, minuteNow())
     Panel(onClick = onEdit) {
         Text(timeOff.name(), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
         Text(timeOff.days(), style = MaterialTheme.typography.bodyLarge)
         if (booked.isNotEmpty()) Text("${bookingCount(booked)} still in your calendar", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.strings.warning)
         if (lessons.isNotEmpty()) TextButton(onClick = { cancelling = true }, Modifier.align(Alignment.End)) { Text("Cancel ${if (lessons.size == 1) "the lesson" else "the ${lessons.size} lessons"}") }
+        if (cancelled.isNotEmpty()) {
+            Text("${if (cancelled.size == 1) "1 cancelled lesson" else "${cancelled.size} cancelled lessons"} that nobody has been told about", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { write<Unit> { putBackBookings(cancelled.map { it.id }) } }, Modifier.align(Alignment.End)) { Text("Put ${if (cancelled.size == 1) "it" else "them"} back") }
+        }
     }
     FirstFew(booked, "Show all ${booked.size}") {
         ListRow(data.titleOf(it), detail = it.playingTimes(), trailing = it.date.asShortDate(today), string = MaterialTheme.strings.of(it.type), onClick = { go(Routes.booking(it.id)) })
     }
+    val invoiced = data.stillInvoiced(timeOff, today)
+    if (invoiced.isNotEmpty()) SectionTitle("Cancelled, but still on an invoice")
+    FirstFew(invoiced, "Show all ${invoiced.size}") { (booking, invoices) ->
+        ListRow(data.titleOf(booking), detail = "On ${invoices.map { it.number }.asSentence()}. Open it to settle that.", trailing = booking.date.asShortDate(today), string = MaterialTheme.colorScheme.outline, onClick = { go(Routes.booking(booking.id)) })
+    }
     if (cancelling) ConfirmDialog(
         "Cancel ${lessonCount(lessons.size)}?",
-        "They stay in your calendar, marked as cancelled. Harpy then writes a message for each client, for you to check and send. If any are already paid for, open the lesson to settle it.",
+        "They stay in your calendar, marked as cancelled. Harpy then writes a message for each client, for you to check and send. Any that are already on an invoice are then listed here, so that you can settle them.",
         "Cancel ${if (lessons.size == 1) "it" else "them"}", onDismiss = { cancelling = false }, dismiss = "Keep ${if (lessons.size == 1) "it" else "them"}",
         onConfirm = { cancelling = false; write<Unit> { cancelBookings(lessons.map { it.id }) } },
     )

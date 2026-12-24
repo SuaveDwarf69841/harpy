@@ -7,6 +7,7 @@ import app.harpy.data.LessonNote
 import app.harpy.data.Student
 import app.harpy.domain.asLongDate
 import app.harpy.domain.isActive
+import app.harpy.domain.notOver
 import app.harpy.domain.upcoming
 
 /** Newest first. */
@@ -19,7 +20,7 @@ fun HarpyData.noteOf(lesson: Booking): LessonNote? = lessonNotes.firstOrNull { i
 /** What the student was last asked to practise, before a lesson on [date]. */
 fun HarpyData.practiceBefore(studentId: Long, date: Long): LessonNote? = lessonHistory(studentId).firstOrNull { it.date < date && it.practice.isNotBlank() }
 
-fun HarpyData.nextLesson(studentId: Long, today: Long): Booking? = bookings.upcoming(today).firstOrNull { it.studentId == studentId }
+fun HarpyData.nextLesson(studentId: Long, today: Long, minute: Int): Booking? = bookings.filter { it.studentId == studentId }.upcoming(today).notOver(today, minute).firstOrNull()
 
 fun HarpyData.lessonsSoFar(studentId: Long, today: Long): Int =
     bookings.count { it.studentId == studentId && it.isActive && (it.date < today || it.status == BookingStatus.COMPLETED) }

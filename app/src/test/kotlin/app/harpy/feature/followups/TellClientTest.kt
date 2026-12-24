@@ -59,7 +59,7 @@ class TellClientTest {
         val app = LiveApp(compose, Routes.FOLLOW_UPS, data)
         app.write { load().booking(20)!!.let { save(BookingForm(it.copy(date = it.date + 1, startMinute = 630, endMinute = 675)), wholeRun = true) } }
         app.untilShown("Let Tom Whitlam know")
-        compose.onNodeWithText("4 changed. One message covers them all.").assertIsDisplayed()
+        compose.onNodeWithText("4 lessons changed. One message covers them all.").assertIsDisplayed()
         compose.screenshot("tell-list")
         // A second change still compares with what the client was first told.
         app.write { load().booking(20)!!.let { save(BookingForm(it.copy(startMinute = 660, endMinute = 705))) } }

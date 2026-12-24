@@ -187,6 +187,11 @@ suspend fun HarpyDb.cancelBookings(ids: List<Long>) = withTransaction {
     }
 }
 
+/** Undoes [cancelBookings]. What each client was last told stays on record, in case the booking had also moved. */
+suspend fun HarpyDb.putBackBookings(ids: List<Long>) = withTransaction {
+    bookings().all().filter { it.id in ids && it.status == BookingStatus.CANCELLED }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
+}
+
 suspend fun HarpyDb.deleteBookings(bookings: List<Booking>) = withTransaction { bookings.forEach { bookings().delete(it) } }
 
 private fun Booking.trimmed() = copy(

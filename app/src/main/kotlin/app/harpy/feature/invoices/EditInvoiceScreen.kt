@@ -200,11 +200,7 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
         LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
         Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onClick = { choosing = true }) { Text("Change") } }
     } else Panel {
-        val waiting = now.ifEmpty { open }
-        Text(
-            "${bookingCount(waiting)} ${if (waiting.size == 1) "isn't" else "aren't"} on an invoice yet".let { if (now.isEmpty()) "$it, all still to come" else it },
-            style = MaterialTheme.typography.titleSmall,
-        )
+        Text(waitingToBill(now, open.filter { it.date >= today }, open), style = MaterialTheme.typography.titleSmall)
         Text("Choose which ones this is for, and Harpy fills in the dates.", style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Choose ${if (open.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}") }
     }

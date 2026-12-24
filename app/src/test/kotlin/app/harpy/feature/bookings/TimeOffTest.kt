@@ -3,12 +3,20 @@ package app.harpy.feature.bookings
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.Client
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceBooking
+import app.harpy.data.InvoiceLine
+import app.harpy.data.Payment
 import app.harpy.data.TimeOff
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
 
 class TimeOffTest {
     /** Term 2 starts on Tuesday 20 April 2027, and the July holidays come before its end. */
@@ -41,8 +49,22 @@ class TimeOffTest {
         assertEquals("nor is one that is being changed", listOf(july.firstDay), stored.bookings(listOf(july)).map { it.date })
     }
 
+    @Test fun cancelledOnesStillOnAnInvoiceAreFound() {
+        fun lesson(id: Long, status: BookingStatus = BookingStatus.CANCELLED) = Booking(id, type = BookingType.LESSON, status = status, clientId = 1, date = july.firstDay + id)
+        fun invoice(id: Long, status: DocumentStatus, booking: Long? = null) = Invoice(id, DocumentKind.INVOICE, "INV-000$id", status, IncomeType.LESSONS, 1, booking, 0, 14)
+        val data = HarpyData(
+            clients = listOf(Client(1, "Tom Whitlam")),
+            bookings = listOf(lesson(1), lesson(2, BookingStatus.CONFIRMED), lesson(3), lesson(4), lesson(5)),
+            // One for two lessons, one that is paid, and one that was voided with the money kept.
+            invoices = listOf(invoice(1, DocumentStatus.SENT), invoice(2, DocumentStatus.SENT, booking = 3), invoice(3, DocumentStatus.VOID, booking = 4)),
+            invoiceBookings = listOf(InvoiceBooking(1, 1), InvoiceBooking(1, 2)),
+            invoiceLines = (1L..3).map { InvoiceLine(it, it, "Harp lesson", 1, 6_000) }, payments = listOf(Payment(1, 2, 0, 6_000), Payment(2, 3, 0, 6_000)),
+        )
+        assertEquals(listOf(1L to listOf("INV-0001"), 3L to listOf("INV-0002")), data.stillInvoiced(july, tuesday).map { (booking, invoices) -> booking.id to invoices.map { it.number } })
+    }
+
     @Test fun whatIsBookedInItIsFound() {
-        fun booking(id: Long, day: Long, status: BookingStatus = BookingStatus.CONFIRMED, type: BookingType = BookingType.LESSON) = Booking(id, type = type, status = status, date = day)
+        fun booking(id: Long, day: Long, status: BookingStatus = BookingStatus.CONFIRMED, type: BookingType = BookingType.LESSON) = Booking(id, type = type, status = status, date = day, startMinute = 600, endMinute = 645)
         val data = HarpyData(
             timeOff = listOf(july),
             bookings = listOf(
@@ -50,9 +72,10 @@ class TimeOffTest {
                 booking(5, july.firstDay + 2, BookingStatus.CANCELLED), booking(6, july.firstDay + 3, BookingStatus.ENQUIRY, BookingType.WEDDING), booking(7, july.firstDay, BookingStatus.COMPLETED),
             ),
         )
-        assertEquals(listOf(2L, 3, 6), data.bookingsIn(july, tuesday).map { it.id })
-        assertEquals("the weddings are for the harpist to sort out", listOf(2L, 3), data.bookingsIn(july, tuesday).lessons().map { it.id })
-        assertEquals("days that have gone aren't", listOf(3L, 6), data.bookingsIn(july, july.firstDay + 1).map { it.id })
+        assertEquals(listOf(2L, 3, 6), data.bookingsIn(july, tuesday, 0).map { it.id })
+        assertEquals("the weddings are for the harpist to sort out", listOf(2L, 3), data.bookingsIn(july, tuesday, 0).lessons().map { it.id })
+        assertEquals("days that have gone aren't", listOf(3L, 6), data.bookingsIn(july, july.firstDay + 1, 0).map { it.id })
+        assertEquals("nor are this morning's lessons", listOf(3L, 6), data.bookingsIn(july, july.firstDay, 12 * 60).map { it.id })
         assertEquals("July holidays", data.timeOff.on(july.lastDay)?.name())
         assertNull(data.timeOff.on(july.lastDay + 1))
         assertEquals("Time off", TimeOff(2, 0, 0, " ").name())

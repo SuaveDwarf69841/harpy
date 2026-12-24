@@ -5,6 +5,7 @@ import app.harpy.data.Client
 import app.harpy.data.HarpyData
 import app.harpy.data.Student
 import app.harpy.domain.unpaidInvoices
+import app.harpy.domain.notOver
 import app.harpy.domain.upcoming
 
 /** Clients whose name, email, phone or student contains [text]. Spaces and brackets in phone numbers don't matter. */
@@ -19,7 +20,7 @@ fun List<Client>.matching(text: String, students: List<Student> = emptyList()): 
     }
 }
 
-fun HarpyData.nextBookingFor(clientId: Long, today: Long): Booking? = bookings.upcoming(today).firstOrNull { it.clientId == clientId }
+fun HarpyData.nextBookingFor(clientId: Long, today: Long, minute: Int): Booking? = bookings.filter { it.clientId == clientId }.upcoming(today).notOver(today, minute).firstOrNull()
 
 fun HarpyData.owedBy(clientId: Long, today: Long): Long =
     unpaidInvoices(today).filter { it.invoice.clientId == clientId }.sumOf { it.owingCents }

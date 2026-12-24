@@ -105,6 +105,23 @@ class TimeOffScreensTest {
         assertEquals(listOf(21L, 22L), after.cancelled())
         assertEquals("their client doesn't know yet", listOf(21L, 22L), after.toTell(today).single().changes.map { it.booking.id })
         app.untilShown("2 bookings still in your calendar")
+        compose.onNodeWithText("2 cancelled lessons that nobody has been told about").assertIsDisplayed()
+        compose.screenshot("time-off-cancelled")
+
+        compose.onNodeWithText("Put them back").performClick()
+        val back = app.until { it.cancelled().isEmpty() }
+        assertEquals(after.bookings.map { if (it.id in 21L..22L) it.copy(status = BookingStatus.CONFIRMED) else it }, back.bookings)
+        assertEquals("nothing to tell them after all", emptyList<Any>(), back.toTell(today))
+        app.untilShown("4 bookings still in your calendar")
+
+        // Once their client knows, each lesson is between the two of them.
+        compose.onNodeWithText("Cancel the 2 lessons").performClick()
+        compose.onNodeWithText("Cancel them").performClick()
+        app.untilShown("Put them back")
+        app.write { bookings().forgetChanges(listOf(21, 22)) }
+        app.until { it.untoldChanges.isEmpty() }
+        app.settle()
+        compose.onAllNodesWithText("Put them back").assertCountEquals(0)
     }
 
     @Test fun itCanBeChangedAndDeleted() {

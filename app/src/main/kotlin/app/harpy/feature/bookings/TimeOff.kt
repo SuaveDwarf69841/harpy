@@ -3,9 +3,13 @@ package app.harpy.feature.bookings
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.Invoice
 import app.harpy.data.TimeOff
 import app.harpy.domain.asLongDate
+import app.harpy.domain.notOver
 
 /* Days the harpist isn't working. Weekly bookings can step over them, and a booking that falls on one says so. */
 
@@ -16,10 +20,21 @@ fun TimeOff.days(): String = if (firstDay == lastDay) firstDay.asLongDate() else
 
 fun List<TimeOff>.on(day: Long): TimeOff? = firstOrNull { day in it.firstDay..it.lastDay }
 
-/** What the harpist agreed to do in this time off, and may want to move or cancel. Finished bookings are left out. */
-fun HarpyData.bookingsIn(timeOff: TimeOff, today: Long): List<Booking> = bookings.filter {
-    it.date in maxOf(timeOff.firstDay, today)..timeOff.lastDay && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.ENQUIRY)
+/** What the harpist agreed to do in this time off, and may want to move or cancel. Anything that has already happened is left out, even if it was only this morning. */
+fun HarpyData.bookingsIn(timeOff: TimeOff, today: Long, minute: Int): List<Booking> = bookings.notOver(today, minute).filter {
+    it.date in timeOff.firstDay..timeOff.lastDay && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.ENQUIRY)
 }
+
+/** Lessons in this time off that were cancelled, but whose clients haven't been told, so they can still go ahead after all. */
+fun HarpyData.canPutBack(timeOff: TimeOff, today: Long, minute: Int): List<Booking> {
+    val untold = untoldChanges.mapTo(mutableSetOf()) { it.bookingId }
+    return bookings.notOver(today, minute).filter { it.date in timeOff.firstDay..timeOff.lastDay && it.status == BookingStatus.CANCELLED && it.id in untold }.lessons()
+}
+
+/** Bookings in this time off that were cancelled while an invoice still charges for them, each with those invoices. */
+fun HarpyData.stillInvoiced(timeOff: TimeOff, today: Long): List<Pair<Booking, List<Invoice>>> = bookings.filter { it.date in timeOff.firstDay..timeOff.lastDay }
+    .map { booking -> booking to toSettle(booking, today).mapNotNull { it.document?.invoice }.filter { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }.distinct() }
+    .filter { it.second.isNotEmpty() }
 
 /** Lessons can be cancelled together. Anything else needs a word with the client first. */
 fun List<Booking>.lessons(): List<Booking> = filter { it.type == BookingType.LESSON }

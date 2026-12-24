@@ -80,7 +80,30 @@ class ChangesTest {
             item.message,
             "Here are some changes to the harp lessons:\n\nTuesday 2 February 2027, 4:00 pm\nNow Wednesday 3 February 2027, 4:30 pm\n\nTuesday 9 February 2027, 4:00 pm\nThis one is cancelled.\n\nPlease let me know if that doesn't suit you." in item.message,
         )
-        assertEquals("1 changed and 1 cancelled. One message covers them all.", item.summary())
+        assertEquals("2 lessons, 1 changed and 1 cancelled. One message covers them all.", item.summary())
+    }
+
+    @Test fun aHolidayIsOneShortListAndSaysWhenLessonsStartAgain() {
+        fun weeks(id: Long, studentId: Long, start: Int) = (0L..3).map { lesson.copy(id = id + it, studentId = studentId, date = tuesday + 7 * it, startMinute = start) }
+        fun List<Booking>.cancelled(vararg weeks: Int) = mapIndexed { i, it -> if (i in weeks) it.copy(status = BookingStatus.CANCELLED) else it }
+        val isla = weeks(10, 1, 960)
+        val one = data(*isla.cancelled(0, 1).toTypedArray(), told = isla.take(2)).toTell(today).single()
+        assertEquals("Cancelled harp lessons", one.subject)
+        assertEquals("2 lessons cancelled. One message covers them all.", one.summary())
+        assertTrue(
+            one.message,
+            "This is to confirm that these harp lessons are cancelled:\n\nTuesday 2 February 2027, 4:00 pm\nTuesday 9 February 2027, 4:00 pm\n\nThe next one is Tuesday 16 February 2027, 4:00 pm.\n\nPlease let me know if you have any questions." in one.message,
+        )
+
+        val theo = weeks(20, 3, 1005)
+        val family = data(*isla.cancelled(0, 1).toTypedArray(), *theo.cancelled(0).toTypedArray(), told = isla.take(2) + theo.take(1))
+        val both = family.copy(students = family.students + Student(3, 1, "Theo Whitlam")).toTell(today).single()
+        assertTrue(
+            both.message,
+            ":\n\nIsla, Tuesday 2 February 2027, 4:00 pm\nTheo, Tuesday 2 February 2027, 4:45 pm\nIsla, Tuesday 9 February 2027, 4:00 pm\n\n" +
+                "Isla's next one is Tuesday 16 February 2027, 4:00 pm.\nTheo's next one is Tuesday 9 February 2027, 4:45 pm.\n\n" in both.message,
+        )
+        assertTrue("there may be no more", "next one" !in data(*isla.cancelled(0, 1, 2, 3).toTypedArray(), told = isla).toTell(today).single().message)
     }
 
     @Test fun itIsForgottenOncePutBackOrPast() {

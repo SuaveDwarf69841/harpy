@@ -48,16 +48,19 @@ fun HarpyData.toSettle(booking: Booking, today: Long): List<ToSettle> {
         val open = invoice.status == DocumentStatus.DRAFT || invoice.status == DocumentStatus.SENT
         val what = when {
             invoice.kind == DocumentKind.QUOTE -> LooseEnd.QUOTE.takeIf { invoice.status == DocumentStatus.SENT }
-            bookingsOn(invoice.id).size > 1 -> LooseEnd.SHARED.takeIf { open }
+            coversOthers(invoice.id) -> LooseEnd.SHARED.takeIf { open }
             invoice.status == DocumentStatus.DRAFT -> LooseEnd.DRAFT
             else -> LooseEnd.OWED.takeIf { document.nextDue != null }
         }
         what?.let { ToSettle(it, document) }
     }
     val signed = contractsFor(booking.id).filter { it.status == ContractStatus.SIGNED }.map { ToSettle(LooseEnd.CONTRACT, contractId = it.id) }
-    val paid = documents.filter { it.paidCents > 0 && bookingsOn(it.invoice.id).size <= 1 }.map { ToSettle(LooseEnd.PAID, it) }
+    val paid = documents.filter { it.paidCents > 0 && !coversOthers(it.invoice.id) }.map { ToSettle(LooseEnd.PAID, it) }
     return (steps + signed + paid).sortedBy { it.what }
 }
+
+/** Whether an invoice for several bookings still has one that is going ahead. If it doesn't, the whole invoice is what to settle. */
+private fun HarpyData.coversOthers(invoiceId: Long) = bookingsOn(invoiceId).any { it.status != BookingStatus.CANCELLED }
 
 /** Everything left over from a cancelled booking, each with a button to settle it. */
 @Composable
@@ -73,15 +76,20 @@ internal fun HarpyScope.Settling(booking: Booking) {
             LooseEnd.OWED -> Step(document!!.stillOwed(), "Void it if they no longer have to pay. Leave it if you're charging them for cancelling.", "Void it", { go(Routes.invoice(invoice!!.id)) }) {
                 write<Unit> { invoices().update(invoice!!.copy(status = DocumentStatus.VOID)) }
             }
-            LooseEnd.SHARED -> Step(
-                "${invoice!!.number} charges for this one too",
-                "It covers ${data.bookingsOn(invoice.id).size} bookings. You can take this one off and leave the rest." + if (invoice.status == DocumentStatus.SENT) " You've already sent it, so send your client the new PDF." else "",
-                "Take it off", { go(Routes.invoice(invoice.id)) },
-            ) {
-                val form = data.withBookings(data.invoiceFormFor(invoice), data.bookingsOn(invoice.id) - booking)
-                // With lines the harpist wrote by hand, only they can say what comes off.
-                val byHand = form.totalCents == document.totalCents
-                write(then = { _: Long -> if (byHand) go(Routes.editInvoice(invoice.id)) else if (invoice.status == DocumentStatus.SENT) go(Routes.invoice(invoice.id)) }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
+            LooseEnd.SHARED -> {
+                // A holiday often takes several off the same invoice.
+                val (off, on) = data.bookingsOn(invoice!!.id).partition { it.status == BookingStatus.CANCELLED }
+                Step(
+                    "${invoice.number} charges for this one too",
+                    "It covers ${off.size + on.size} bookings" + (if (off.size > 1) ", and ${off.size} are cancelled. You can take those off and leave the rest." else ". You can take this one off and leave the rest.") +
+                        if (invoice.status == DocumentStatus.SENT) " You've already sent it, so send your client the new PDF." else "",
+                    if (off.size > 1) "Take the ${off.size} off" else "Take it off", { go(Routes.invoice(invoice.id)) },
+                ) {
+                    val form = data.withBookings(data.invoiceFormFor(invoice), on)
+                    // With lines the harpist wrote by hand, only they can say what comes off.
+                    val byHand = form.totalCents == document.totalCents
+                    write(then = { _: Long -> if (byHand) go(Routes.editInvoice(invoice.id)) else if (invoice.status == DocumentStatus.SENT) go(Routes.invoice(invoice.id)) }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
+                }
             }
             LooseEnd.DRAFT -> Step("${invoice!!.number} was never sent", "Delete it, unless you're charging them for cancelling.", "Delete it", { go(Routes.invoice(invoice.id)) }) {
                 delete("Invoice ${invoice.number}, ${data.client(invoice.clientId)?.name.orEmpty()}") { invoices().delete(invoice) }

@@ -8,6 +8,7 @@ import app.harpy.data.HarpyData
 import app.harpy.data.UntoldChange
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asTime
+import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.kindOfEvent
 import app.harpy.feature.invoices.signOff
@@ -61,15 +62,29 @@ fun HarpyData.toTell(today: Long): List<ToTell> = untoldChanges
     }
     .sortedBy { it.changes.first().told.date }
 
+/** "Isla", or null when the lesson is for the client, or nobody has said who it is for. */
+private fun HarpyData.studentIn(booking: Booking): String? = student(booking.studentId)?.name?.trim()?.substringBefore(' ')
+    ?.takeIf { it.isNotEmpty() && it != client(booking.clientId)?.name?.trim()?.substringBefore(' ') }
+
 /** "Isla's harp lesson" or "my booking for your wedding". */
 private fun HarpyData.what(booking: Booking): String {
-    if (booking.type != BookingType.LESSON) {
-        val event = booking.kindOfEvent()
-        return "my booking for ${if (event == booking.title.trim()) event else "your ${event.lowercase()}"}"
-    }
-    val student = student(booking.studentId)?.name?.trim()?.substringBefore(' ').orEmpty()
-    val theirOwn = student.isEmpty() || student == client(booking.clientId)?.name?.trim()?.substringBefore(' ')
-    return if (theirOwn) "your harp lesson" else "$student's harp lesson"
+    if (booking.type == BookingType.LESSON) return "${studentIn(booking)?.let { "$it's" } ?: "your"} harp lesson"
+    val event = booking.kindOfEvent()
+    return "my booking for ${if (event == booking.title.trim()) event else "your ${event.lowercase()}"}"
+}
+
+/** When each student whose lesson was cancelled comes next, so that nobody has to ask when lessons start again. */
+private fun HarpyData.nextLessons(changes: List<Change>): String {
+    if (!changes.areLessons()) return ""
+    val students = changes.groupBy { it.booking.studentId }
+    return students.values.mapNotNull { theirs ->
+        val first = theirs.first()
+        val next = bookings.filter {
+            it.type == BookingType.LESSON && it.status == BookingStatus.CONFIRMED && it.clientId == first.booking.clientId && it.studentId == first.booking.studentId && it.date > first.told.date
+        }.minWithOrNull(compareBy({ it.date }, { it.startMinute })) ?: return@mapNotNull null
+        val whose = if (students.size > 1) studentIn(first.booking)?.let { "$it's next one" } ?: "Your next one" else "The next one"
+        "$whose is ${next.whenAndWhere().text(place = false)}."
+    }.joinToString("\n")
 }
 
 private fun WhenAndWhere.text(place: Boolean) = "${date.weekday()} ${date.asLongDate()}, ${startMinute.asTime()}" + if (place && venue.isNotEmpty()) ", at $venue" else ""
@@ -78,9 +93,9 @@ private fun List<Change>.areLessons() = all { it.booking.type == BookingType.LES
 
 private fun subjectFor(changes: List<Change>): String {
     val one = changes.singleOrNull()
-    val what = if (changes.areLessons()) "harp lesson" else if (one != null) "harp booking" else "harp bookings"
+    val what = if (changes.areLessons()) "harp lesson" else "harp booking"
     return when {
-        one == null -> "Changes to your ${if (changes.areLessons()) "harp lessons" else what}"
+        one == null -> if (changes.all { it.isCancelled }) "Cancelled ${what}s" else "Changes to your ${what}s"
         one.isCancelled -> "Your $what on ${one.told.date.asLongDate()} is cancelled"
         else -> "Change to your $what on ${one.told.date.asLongDate()}"
     }
@@ -88,16 +103,25 @@ private fun subjectFor(changes: List<Change>): String {
 
 private fun HarpyData.wordsFor(changes: List<Change>): String {
     val one = changes.singleOrNull()
+    val lessons = changes.areLessons()
+    val cancelled = changes.all { it.isCancelled }
+    // Brothers and sisters often share a client, so each line says whose lesson it is.
+    val whose = changes.distinctBy { it.booking.studentId }.size > 1
     // The place is only worth saying when it is what changed.
     fun now(change: Change) = change.booking.whenAndWhere().text(place = change.told.venue.trim() != change.booking.venue.trim())
-    fun before(change: Change) = change.told.whenAndWhere().text(place = !change.isCancelled && change.told.venue.trim() != change.booking.venue.trim())
+    fun before(change: Change) = (studentIn(change.booking)?.takeIf { whose }?.let { "$it, " } ?: "") +
+        change.told.whenAndWhere().text(place = !change.isCancelled && change.told.venue.trim() != change.booking.venue.trim())
     val body = when {
-        one == null -> "Here are some changes to ${if (changes.areLessons()) "the harp lessons" else "our bookings"}:\n\n" +
+        one == null && cancelled -> "This is to confirm that these ${if (lessons) "harp lessons" else "bookings"} are cancelled:\n\n" + changes.joinToString("\n") { before(it) }
+        one == null -> "Here are some changes to ${if (lessons) "the harp lessons" else "our bookings"}:\n\n" +
             changes.joinToString("\n\n") { "${before(it)}\n${if (it.isCancelled) "This one is cancelled." else "Now ${now(it)}"}" }
         one.isCancelled -> "This is to confirm that ${what(one.booking)} on ${before(one)} is cancelled."
         else -> "This is to confirm the change to ${what(one.booking)}.\n\nBefore: ${before(one)}\nNow: ${now(one)}"
     }
-    return body + "\n\n" + if (changes.all { it.isCancelled }) "Please let me know if you have any questions." else "Please let me know if that doesn't suit you."
+    return listOf(
+        body, if (cancelled) nextLessons(changes) else "",
+        if (cancelled) "Please let me know if you have any questions." else "Please let me know if that doesn't suit you.",
+    ).filled().joinToString("\n\n")
 }
 
 /** "You moved it from Tuesday 3 February 2027, 4:00 pm." for the harpist, on the booking itself or in a list of clients. */
@@ -106,9 +130,11 @@ fun ToTell.summary(): String {
     val cancelled = changes.count { it.isCancelled }
     val moved = changes.size - cancelled
     return when {
-        one == null -> listOf(
-            if (moved > 0) "$moved changed" else "", if (cancelled > 0) "$cancelled cancelled" else "",
-        ).filled().joinToString(" and ").let { "$it. One message covers them all." }
+        one == null -> bookingCount(changes.map { it.booking }) + when {
+            moved == 0 -> " cancelled"
+            cancelled == 0 -> " changed"
+            else -> ", $moved changed and $cancelled cancelled"
+        } + ". One message covers them all."
         one.isCancelled -> "You cancelled ${one.told.whenAndWhere().text(place = false)}."
         else -> "It was ${one.told.whenAndWhere().text(place = one.told.date == one.booking.date && one.told.startMinute == one.booking.startMinute)}."
     }

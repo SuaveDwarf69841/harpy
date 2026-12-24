@@ -70,6 +70,16 @@ fun HarpyData.toBillNow(clientId: Long, today: Long): List<Booking> {
     return lessons.filter { it.date > paidUpTo }.ifEmpty { others }
 }
 
+/** What an invoice could be for: [now] is due already, [ahead] is still to come, and the rest of [open] was probably on an earlier invoice. */
+internal fun waitingToBill(now: List<Booking>, ahead: List<Booking>, open: List<Booking>): String {
+    fun notYet(bookings: List<Booking>) = "${bookingCount(bookings)} ${if (bookings.size == 1) "isn't" else "aren't"} on an invoice yet"
+    return when {
+        now.isNotEmpty() -> notYet(now)
+        ahead.isNotEmpty() -> notYet(ahead) + if (ahead.size == 1) ", still to come" else ", all still to come"
+        else -> "${bookingCount(open)} from before your last invoice"
+    }
+}
+
 /** Lessons one client has had and not been invoiced for, oldest first. */
 data class LessonsToBill(val client: Client, val lessons: List<Booking>) {
     val count: String get() = lessonCount(lessons.size)

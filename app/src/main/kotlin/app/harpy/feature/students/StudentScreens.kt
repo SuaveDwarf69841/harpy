@@ -40,6 +40,7 @@ import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.invoices.LessonsToBillRow
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
+import app.harpy.feature.reminders.minuteNow
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.EmptyState
@@ -86,7 +87,7 @@ fun HarpyScope.StudentScreen(id: Long) {
                 Text(latest.practice, style = MaterialTheme.typography.bodyLarge)
                 ActionButton("Send", Icons.Outlined.Share) { context.shareText(practiceMessage(student, latest), "Practice for ${student.name}") }
             }
-            val next = data.nextLesson(id, today)
+            val next = data.nextLesson(id, today, minuteNow())
             if (next != null) {
                 ListRow(
                     "Next lesson", detail = next.venue, trailing = next.date.asRelativeDate(today), trailingDetail = next.startMinute.asTime(),

@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -22,10 +24,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -36,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +51,17 @@ import app.harpy.domain.parseCents
 import app.harpy.domain.parseTenths
 import app.harpy.domain.tenthsText
 import java.util.Locale
+
+/** Fields sit on a white slip with one line under it, which thickens where you are typing. */
+@Composable
+fun fieldColors(): TextFieldColors {
+    val colors = MaterialTheme.colorScheme
+    return TextFieldDefaults.colors(
+        focusedContainerColor = colors.surfaceContainerLow, unfocusedContainerColor = colors.surfaceContainerLow,
+        disabledContainerColor = colors.surfaceContainerLow, errorContainerColor = colors.surfaceContainerLow,
+        unfocusedIndicatorColor = colors.outline, focusedLabelColor = colors.primary,
+    )
+}
 
 /** Text input. [error] shows in red under the field; [help] shows there otherwise. */
 @Composable
@@ -61,7 +77,8 @@ fun Field(
     error: String = "",
 ) {
     val under = error.ifBlank { help }
-    OutlinedTextField(
+    TextField(
+        colors = fieldColors(),
         value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(), label = { Text(label) },
         singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines + 6,
         isError = error.isNotBlank(),
@@ -78,7 +95,8 @@ private fun NumberField(
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val under = error.ifBlank { help }
-    OutlinedTextField(
+    TextField(
+        colors = fieldColors(),
         value = text, onValueChange = { text = it; onText(it) }, modifier = modifier.fillMaxWidth(), label = { Text(label) },
         singleLine = true, isError = error.isNotBlank(),
         prefix = if (prefix.isEmpty()) null else ({ Text(prefix) }), suffix = if (suffix.isEmpty()) null else ({ Text(suffix) }),
@@ -122,12 +140,13 @@ fun KmField(label: String, tenths: Long, onChange: (Long) -> Unit, modifier: Mod
 
 /** Looks like a text field, acts like a button. Used by everything that opens a picker. */
 @Composable
-private fun PickerField(label: String, value: String, modifier: Modifier, error: String = "", onClick: () -> Unit) {
+private fun PickerField(label: String, value: String, modifier: Modifier, error: String = "", icon: ImageVector = Icons.Filled.ArrowDropDown, onClick: () -> Unit) {
     Box(modifier) {
-        OutlinedTextField(
+        TextField(
+            colors = fieldColors(),
             value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth(),
             singleLine = true, isError = error.isNotBlank(), supportingText = if (error.isBlank()) null else ({ Text(error) }),
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) },
+            trailingIcon = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
         )
         Box(Modifier.matchParentSize().clickable(onClickLabel = "Change $label", role = Role.DropdownList, onClick = onClick))
     }
@@ -137,7 +156,7 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
 @Composable
 fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickerField(label, day.asLongDate(), modifier) { open = true }
+    PickerField(label, day.asLongDate(), modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
     if (open) {
         // The picker works in UTC midnights, which is exactly an epoch day.
         val state = rememberDatePickerState(initialSelectedDateMillis = day * DAY_MILLIS)
@@ -157,7 +176,7 @@ private const val DAY_MILLIS = 86_400_000L
 @Composable
 fun TimeField(label: String, minute: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickerField(label, minute.asTime(), modifier) { open = true }
+    PickerField(label, minute.asTime(), modifier, icon = Icons.Outlined.Schedule) { open = true }
     if (open) {
         val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = false)
         AlertDialog(

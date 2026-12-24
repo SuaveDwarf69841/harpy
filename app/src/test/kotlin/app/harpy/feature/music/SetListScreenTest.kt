@@ -128,7 +128,7 @@ class SetListScreenTest {
         val app = LiveApp(compose, Routes.setList(1))
         app.untilShown("Canon in D")
         val handle = compose.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true).onFirst()
-        handle.performTouchInput { down(center); repeat(20) { moveBy(Offset(0f, 20f)) } }
+        handle.performTouchInput { down(center); repeat(26) { moveBy(Offset(0f, 20f)) } }
         compose.waitForIdle()
         compose.screenshot("setlist-dragging")
         handle.performTouchInput { up() }

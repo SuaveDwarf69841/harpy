@@ -1,5 +1,6 @@
 package app.harpy.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,8 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +55,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -69,8 +69,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import androidx.core.view.WindowCompat
 
-/** Every screen uses this frame. Pass [onBack] on all screens except the five tabs. */
+/**
+ * Every screen uses this frame. Pass [onBack] on all screens except the five tabs. [cover] puts the
+ * top bar on the harp-case green, for a screen that opens with it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Screen(
@@ -79,20 +83,28 @@ fun Screen(
     actions: @Composable RowScope.() -> Unit = {},
     floatingAction: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    cover: Boolean = false,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val hero = MaterialTheme.strings.hero
+    val onHero = MaterialTheme.strings.onHero
+    if (cover) LightStatusBarIcons()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { BarTitle(title, big = onBack == null, Modifier.padding(start = if (onBack == null) sideMargin() - 16.dp else 0.dp)) },
+                title = { BarTitle(title, big = onBack == null, Modifier.padding(start = if (onBack == null) titleInset(cover) else 0.dp)) },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
                 actions = actions,
                 expandedHeight = barHeight(),
-                colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+                colors = if (cover) {
+                    TopAppBarDefaults.topAppBarColors(containerColor = hero, scrolledContainerColor = hero, titleContentColor = onHero, actionIconContentColor = onHero)
+                } else {
+                    TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer)
+                },
                 scrollBehavior = scroll,
             )
         },
@@ -100,6 +112,19 @@ fun Screen(
         bottomBar = bottomBar,
         content = content,
     )
+}
+
+/** The clock and battery sit on dark green while this is shown, so they have to be pale even in the light theme. */
+@Composable
+fun LightStatusBarIcons() {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(view, window) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = false
+        onDispose { bars.isAppearanceLightStatusBars = before }
+    }
 }
 
 /** Above this text size, things that sit side by side go one under the other. */
@@ -127,19 +152,26 @@ fun LimitTextSize(most: Float, content: @Composable () -> Unit) {
 }
 
 /** Lines of text stop being comfortable to read past this width, so tablets get margins instead. */
-private val READING_WIDTH = 680.dp
+internal val READING_WIDTH = 680.dp
 
-/** Scrolling body for forms and detail pages, given the padding from [Screen]. */
+/** Scrolling body for forms and detail pages, given the padding from [Screen]. [top] runs from edge to edge above the rest. */
 @Composable
-fun ScrollBody(padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
+fun ScrollBody(padding: PaddingValues, top: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
-            .verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = READING_WIDTH).fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-        content = content,
-    )
+        Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        top()
+        Column(
+            Modifier.widthIn(max = READING_WIDTH).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(ROW_GAP), content = content,
+        )
+    }
 }
+
+/** Lines a tab's title up with what is under it. A cover runs the full width, so its margin barely grows. */
+@Composable
+private fun titleInset(cover: Boolean): Dp = (sideMargin() - 16.dp).let { if (cover) minOf(it, 8.dp) else it }
 
 /** The space either side of a screen's content: 16 dp, or more on a window wider than [READING_WIDTH]. */
 @Composable
@@ -174,13 +206,12 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, action: @Composabl
     }
 }
 
-/** Plain card for a group of related facts. */
+/** Plain card for a group of related facts. [onClick] is for facts that have a screen of their own. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
+fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) { Column(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) } }
 }
 
 /**

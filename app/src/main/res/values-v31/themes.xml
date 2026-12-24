@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Harpy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch</item>
+        <item name="android:windowSplashScreenBackground">@color/case_green</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_harp_foreground</item>
+    </style>
+</resources>

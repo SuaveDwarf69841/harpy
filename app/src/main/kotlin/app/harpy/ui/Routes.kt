@@ -22,11 +22,13 @@ object Routes {
     const val MUSIC = "music"
     const val TAX = "tax"
 
+    const val WELCOME = "welcome"
     const val SETTINGS = "settings"
     const val CLIENTS = "clients"
     const val PACKAGES = "packages"
     const val EXPENSES = "expenses"
     const val TRIPS = "trips"
+    const val PHONE_CALENDAR = "phoneCalendar"
     const val EQUIPMENT = "equipment"
 
     fun booking(id: Long) = "booking/$id"

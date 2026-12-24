@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
  */
 @Database(
     entities = [
-        Client::class, Booking::class, PackingItem::class, Song::class, SetListItem::class,
+        Client::class, Booking::class, PackingItem::class, Song::class, Sheet::class, SetListItem::class,
         ServicePackage::class, Invoice::class, InvoiceLine::class, Payment::class,
         Expense::class, Trip::class, KmRate::class, Settings::class,
     ],
@@ -38,6 +38,7 @@ abstract class HarpyDb : RoomDatabase() {
             bookings = bookings().all(),
             packing = packing().all(),
             songs = music().songs(),
+            sheets = music().sheets(),
             setListItems = music().setListItems(),
             packages = invoices().packages(),
             invoices = invoices().all(),
@@ -56,8 +57,8 @@ abstract class HarpyDb : RoomDatabase() {
         const val FILE = "harpy.db"
 
         private val TABLES = arrayOf(
-            "clients", "bookings", "packing_items", "songs", "set_list_items", "packages", "invoices",
-            "invoice_lines", "payments", "expenses", "trips", "km_rates", "settings",
+            "clients", "bookings", "packing_items", "songs", "sheets", "set_list_items", "packages",
+            "invoices", "invoice_lines", "payments", "expenses", "trips", "km_rates", "settings",
         )
 
         fun open(context: Context): HarpyDb =

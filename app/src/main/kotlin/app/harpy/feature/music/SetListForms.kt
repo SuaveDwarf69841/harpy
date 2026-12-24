@@ -145,10 +145,10 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
             SwitchRow("The client asked for it", draft.requestedByClient, { draft = draft.copy(requestedByClient = it) })
             // Both keep what was changed here before leaving for the song's own form.
             if (!isNew && song != null) {
-                ListRow("Open in repertoire", detail = "Length, moods and playing notes", onClick = { saveItem(); go(Routes.editSong(song.id)) })
+                ListRow("Open in repertoire", detail = "Sheet music, length and playing notes", onClick = { saveItem(); go(Routes.song(song.id)) })
             } else if (!isNew) {
-                ListRow("Add to repertoire", detail = "Then fill in its length, moods and playing notes", onClick = {
-                    save { edited -> write(then = { id: Long -> go(Routes.editSong(id)) }) { music().addToRepertoire(edited) } }
+                ListRow("Add to repertoire", detail = "Then add its sheet music, length and playing notes", onClick = {
+                    save { edited -> write(then = { id: Long -> go(Routes.song(id)) }) { music().addToRepertoire(edited) } }
                 })
             }
         }

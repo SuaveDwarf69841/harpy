@@ -20,13 +20,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Song
+import app.harpy.platform.SheetFiles
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
+import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
@@ -36,6 +39,7 @@ import app.harpy.ui.rememberDraft
 /** [id] 0 is a new song. */
 @Composable
 fun HarpyScope.EditSongScreen(id: Long) {
+    val context = LocalContext.current.applicationContext
     val saved = if (id == 0L) Song() else data.song(id) ?: return
     val original by rememberDraft { saved }
     var draft by rememberDraft { saved }
@@ -52,7 +56,7 @@ fun HarpyScope.EditSongScreen(id: Long) {
         // A tag that was typed but not added yet was still meant to be kept.
         addOwnTag()
         val song = draft.copy(title = draft.title.trim(), composer = draft.composer.trim(), notes = draft.notes.trim())
-        write(then = { _: Long -> back() }) { music().save(song) }
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.song(saved)) else back() }) { music().save(song) }
     }
 
     Screen(
@@ -86,16 +90,17 @@ fun HarpyScope.EditSongScreen(id: Long) {
     }
 
     if (deleting) {
+        val files = data.sheetsFor(id).map { it.file }
         val lists = data.setListItems.filter { it.songId == id }.map { it.bookingId }.distinct().size
         ConfirmDialog(
             title = "Delete ${saved.title}?",
-            text = "It will be removed from your repertoire." + when (lists) {
+            text = "It will be removed from your repertoire" + (if (files.isEmpty()) "." else ", with its sheet music.") + when (lists) {
                 0 -> ""
                 1 -> " The set list it is on will keep its title."
                 else -> " The $lists set lists it is on will keep its title."
             },
             confirm = "Delete",
-            onConfirm = { deleting = false; write(then = { _: Unit -> back() }) { music().delete(saved) } },
+            onConfirm = { deleting = false; write(then = { _: Unit -> backTwice() }) { music().delete(saved); SheetFiles.delete(context, files) } },
             onDismiss = { deleting = false },
         )
     }

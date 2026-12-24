@@ -72,7 +72,9 @@ private fun HarpyScope.Repertoire() {
     SongBrowser(data.songs, PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) { song ->
         ListRow(
             song.title, detail = listOf(song.composer, song.tagList.joinToString(", ")).filter { it.isNotBlank() }.joinToString("\n"),
-            trailing = if (song.minutes > 0) song.minutes.asDuration() else "", onClick = { go(Routes.editSong(song.id)) },
+            trailing = if (song.minutes > 0) song.minutes.asDuration() else "",
+            trailingDetail = data.sheetsFor(song.id).sumOf { it.pages }.let { if (it == 0) "" else if (it == 1) "1 page" else "$it pages" },
+            trailingDetailColor = MaterialTheme.colorScheme.onSurfaceVariant, onClick = { go(Routes.song(song.id)) },
         )
     }
 }

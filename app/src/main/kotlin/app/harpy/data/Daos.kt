@@ -85,6 +85,23 @@ abstract class MusicDao {
     /** Set lists keep the title, without the link. */
     @Delete abstract suspend fun delete(song: Song)
 
+    @Query("SELECT * FROM sheets ORDER BY position, id") abstract suspend fun sheets(): List<Sheet>
+    @Insert protected abstract suspend fun insertSheets(sheets: List<Sheet>)
+    @Delete abstract suspend fun delete(sheet: Sheet)
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM sheets WHERE songId = :songId")
+    protected abstract suspend fun nextSheetPosition(songId: Long): Int
+    @Query("UPDATE sheets SET position = :position WHERE id = :id") protected abstract suspend fun setSheetPosition(id: Long, position: Int)
+
+    /** Puts new [sheets] after the ones the song already has. */
+    @Transaction
+    open suspend fun addSheets(songId: Long, sheets: List<Sheet>) {
+        val first = nextSheetPosition(songId)
+        insertSheets(sheets.mapIndexed { i, sheet -> sheet.copy(id = 0, songId = songId, position = first + i) })
+    }
+
+    @Transaction
+    open suspend fun reorderSheets(sheetIds: List<Long>) = sheetIds.forEachIndexed { i, id -> setSheetPosition(id, i) }
+
     @Query("SELECT * FROM set_list_items ORDER BY position, id") abstract suspend fun setListItems(): List<SetListItem>
     @Upsert abstract suspend fun saveItems(items: List<SetListItem>)
     @Delete abstract suspend fun delete(item: SetListItem)

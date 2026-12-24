@@ -35,7 +35,11 @@ object Routes {
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
 
     fun editSong(id: Long = 0) = "editSong/$id"
+    fun song(id: Long) = "song/$id"
+    fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"
+    /** Starts at [itemId], or at the beginning. */
+    fun playSetList(bookingId: Long, itemId: Long? = null) = "playSetList/$bookingId" + query("item" to itemId)
     fun packing(bookingId: Long) = "packing/$bookingId"
 
     fun editExpense(id: Long = 0) = "editExpense/$id"

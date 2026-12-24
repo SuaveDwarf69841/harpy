@@ -10,6 +10,7 @@ data class HarpyData(
     val bookings: List<Booking> = emptyList(),
     val packing: List<PackingItem> = emptyList(),
     val songs: List<Song> = emptyList(),
+    val sheets: List<Sheet> = emptyList(),
     val setListItems: List<SetListItem> = emptyList(),
     val packages: List<ServicePackage> = emptyList(),
     val invoices: List<Invoice> = emptyList(),
@@ -30,6 +31,7 @@ data class HarpyData(
     fun booking(id: Long?): Booking? = bookingsById[id]
     fun invoice(id: Long?): Invoice? = invoicesById[id]
     fun song(id: Long?): Song? = songs.firstOrNull { it.id == id }
+    fun sheetsFor(songId: Long): List<Sheet> = sheets.filter { it.songId == songId }
     fun linesOf(invoiceId: Long): List<InvoiceLine> = linesByInvoice[invoiceId].orEmpty()
     fun paymentsOf(invoiceId: Long): List<Payment> = paymentsByInvoice[invoiceId].orEmpty()
     fun invoicesFor(bookingId: Long): List<Invoice> = invoices.filter { it.bookingId == bookingId }

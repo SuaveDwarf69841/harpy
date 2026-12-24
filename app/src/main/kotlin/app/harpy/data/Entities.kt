@@ -94,6 +94,22 @@ data class Song(
     val tagList: List<String> get() = tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
 
+/** Sheet music for a song: a PDF of any length, or a photo of one page. */
+@Serializable
+@Entity(
+    tableName = "sheets",
+    foreignKeys = [ForeignKey(Song::class, ["id"], ["songId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("songId")],
+)
+data class Sheet(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songId: Long,
+    /** File name inside SheetFiles.dir. */
+    val file: String,
+    val pages: Int = 1,
+    val position: Int = 0,
+)
+
 @Serializable
 @Entity(
     tableName = "set_list_items",

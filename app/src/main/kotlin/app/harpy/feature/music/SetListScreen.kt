@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -180,6 +181,13 @@ private fun HarpyScope.BookingSummary(booking: Booking) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            FilledTonalButton(onClick = { go(Routes.playSetList(booking.id)) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open the music stand") }
+            val ready = data.songsWithSheets(booking.id)
+            Text(
+                if (ready == 0) "None of these songs have sheet music yet. The stand shows their names and playing notes."
+                else "Sheet music for $ready of ${totals.songs}, one after another.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -73,12 +73,9 @@ private fun receiptImage(name: String, longestSide: Int): State<ReceiptImage> {
     }
 }
 
-/**
- * Take, choose, look at and remove the receipt photo.
- * [onPicked] is given the new picture, and the full-size camera file to delete once it has been copied.
- */
+/** Take, choose, look at and remove the receipt photo called [name]. */
 @Composable
-fun ReceiptPhotoField(name: String?, adding: Boolean, error: String, onPicked: (Uri, String?) -> Unit, onRemove: () -> Unit) {
+fun ReceiptPhotoField(name: String?, receipt: ReceiptEditor) {
     val context = LocalContext.current
     // Remembered through a restart, because the camera app can push this one out of memory.
     var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
@@ -88,9 +85,9 @@ fun ReceiptPhotoField(name: String?, adding: Boolean, error: String, onPicked: (
     val camera = rememberLauncherForActivityResult(TakeReceiptPhoto()) { taken ->
         val file = cameraFile
         cameraFile = null
-        if (file != null && taken) onPicked(context.contentUri(Receipts.file(context, file)), file)
+        if (file != null && taken) receipt.add(context.contentUri(Receipts.file(context, file)), cameraFile = file)
     }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) onPicked(uri, null) }
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) receipt.add(uri) }
 
     fun takePhoto() {
         val file = Receipts.newName()
@@ -117,22 +114,22 @@ fun ReceiptPhotoField(name: String?, adding: Boolean, error: String, onPicked: (
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PhotoButton(if (name == null) "Take receipt photo" else "Take again", Icons.Outlined.PhotoCamera, !adding, Modifier.weight(1f), ::takePhoto)
-            PhotoButton(if (name == null) "Choose photo" else "Choose other", Icons.Outlined.PhotoLibrary, !adding, Modifier.weight(1f)) {
+            IconTextButton(if (name == null) "Take receipt photo" else "Take again", Icons.Outlined.PhotoCamera, Modifier.weight(1f), !receipt.adding, ::takePhoto)
+            IconTextButton(if (name == null) "Choose photo" else "Choose other", Icons.Outlined.PhotoLibrary, Modifier.weight(1f), !receipt.adding) {
                 gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
         }
-        if (name != null) TextButton(onRemove, enabled = !adding) { Text("Remove photo") }
-        val message = if (adding) "Adding photo" else error.ifBlank { if (noCamera) "No camera app was found. Choose a photo instead." else "" }
+        if (name != null) TextButton(receipt::remove, enabled = !receipt.adding) { Text("Remove photo") }
+        val message = if (receipt.adding) "Adding photo" else receipt.error.ifBlank { if (noCamera) "No camera app was found. Choose a photo instead." else "" }
         if (message.isNotBlank()) {
-            Text(message, style = MaterialTheme.typography.bodySmall, color = if (adding) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            Text(message, style = MaterialTheme.typography.bodySmall, color = if (receipt.adding) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
     }
     if (enlarged && name != null) ReceiptViewer(name) { enlarged = false }
 }
 
 @Composable
-private fun PhotoButton(label: String, icon: ImageVector, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun IconTextButton(label: String, icon: ImageVector, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     FilledTonalButton(onClick, modifier.heightIn(min = 48.dp), enabled, contentPadding = PaddingValues(horizontal = 10.dp)) {
         Icon(icon, null, Modifier.size(20.dp))
         Text(label, Modifier.padding(start = 6.dp), maxLines = 1)

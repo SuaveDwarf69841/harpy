@@ -78,6 +78,9 @@ import app.harpy.feature.music.SongScreen
 import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
+import app.harpy.feature.students.EditLessonNoteScreen
+import app.harpy.feature.students.EditStudentScreen
+import app.harpy.feature.students.StudentScreen
 import app.harpy.feature.tax.TaxScreen
 import app.harpy.feature.welcome.WelcomeScreen
 
@@ -125,10 +128,15 @@ fun HarpyRoot(
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
-            screen("editBooking/{id}?date={date}&client={client}") { latest.EditBookingScreen(it.id, it["date"], it["client"]) }
+            screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
+                latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])
+            }
             screen(Routes.CLIENTS) { latest.ClientsScreen() }
             screen("client/{id}") { latest.ClientScreen(it.id) }
             screen("editClient/{id}") { latest.EditClientScreen(it.id) }
+            screen("student/{id}") { latest.StudentScreen(it.id) }
+            screen("editStudent/{id}?client={client}") { latest.EditStudentScreen(it.id, it["client"]) }
+            screen("editLessonNote/{id}?student={student}&booking={booking}") { latest.EditLessonNoteScreen(it.id, it["student"], it["booking"]) }
 
             screen(Routes.MONEY) { latest.MoneyScreen() }
             screen(Routes.PACKAGES) { latest.PackagesScreen() }

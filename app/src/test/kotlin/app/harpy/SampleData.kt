@@ -23,10 +23,15 @@ object SampleData {
                 "3210 West Swan Road, Caversham WA", 620, "3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks",
                 "Black formal", "Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.", "Ask for Jo at the gate.",
             ),
-            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005),
+            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005, studentId = 1),
             Booking(3, "Christmas in the atrium", BookingType.EVENT, clientId = 3, date = today + 9, startMinute = 1110, endMinute = 1260, travelMinutes = 25, setupMinutes = 40, venue = "Harbour View Hotel", returnKmTenths = 384),
             Booking(4, "", BookingType.FUNERAL, BookingStatus.ENQUIRY, null, today + 9, 660, 720, 30, 30, "Karrakatta Chapel"),
             Booking(5, "", BookingType.EVENT, BookingStatus.COMPLETED, 3, today - 12, 1080, 1260, 25, 40, "Harbour View Hotel", returnKmTenths = 384),
+        ),
+        students = listOf(Student(1, 2, "Isla", "Grade 2", "Play at the school concert in June")),
+        lessonNotes = listOf(
+            LessonNote(1, 1, null, today - 4, "Bars 1 to 16 of Greensleeves, both hands", "Greensleeves to bar 24, slowly\nC major scale, two octaves"),
+            LessonNote(2, 1, null, today - 11, "Placing both hands before playing", "Greensleeves bars 1 to 16, hands apart"),
         ),
         packing = listOf("Harp and cover", "Tuning key", "Spare strings", "Stool").mapIndexed { i, s -> PackingItem(i + 1L, 1, s, i < 2, i) },
         songs = listOf(
@@ -89,7 +94,9 @@ object SampleData {
 suspend fun HarpyDb.insert(data: HarpyData) {
     settings().insertIfMissing(data.settings)
     data.clients.forEach { clients().save(it) }
+    data.students.forEach { students().save(it) }
     data.bookings.forEach { bookings().save(it) }
+    data.lessonNotes.forEach { students().save(it) }
     data.packing.forEach { packing().save(it) }
     data.songs.forEach { music().save(it) }
     music().saveItems(data.setListItems)

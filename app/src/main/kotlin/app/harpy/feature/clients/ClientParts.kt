@@ -8,8 +8,6 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.RequestQuote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.harpy.data.Client
 import app.harpy.data.Invoice
+import app.harpy.data.Student
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
@@ -53,23 +54,33 @@ import app.harpy.platform.email
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
+import app.harpy.ui.QuickAction
+import app.harpy.ui.QuickActions
 import app.harpy.ui.Routes
 import app.harpy.ui.strings
 
 /** Call, text and email, for whichever of those details the client has. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ContactButtons(client: Client) {
-    if (client.phone.isBlank() && client.email.isBlank()) return
     val context = LocalContext.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val ways = buildList {
         if (client.phone.isNotBlank()) {
-            ActionButton("Call", Icons.Outlined.Call) { context.dial(client.phone) }
-            ActionButton("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(client.phone) }
+            add(QuickAction("Call", Icons.Outlined.Call) { context.dial(client.phone) })
+            add(QuickAction("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(client.phone) })
         }
-        if (client.email.isNotBlank()) ActionButton("Email", Icons.Outlined.Email) { context.email(client.email) }
+        if (client.email.isNotBlank()) add(QuickAction("Email", Icons.Outlined.Email) { context.email(client.email) })
     }
+    if (ways.isNotEmpty()) QuickActions(ways)
 }
+
+/** Starts a quote or an invoice, for a client or one of their bookings. */
+@Composable
+fun HarpyScope.BillingButtons(clientId: Long?, bookingId: Long? = null) = QuickActions(
+    listOf(
+        QuickAction("Add quote", Icons.Outlined.RequestQuote) { go(Routes.editInvoice(quote = true, bookingId = bookingId, clientId = clientId)) },
+        QuickAction("Add invoice", Icons.AutoMirrored.Outlined.ReceiptLong) { go(Routes.editInvoice(bookingId = bookingId, clientId = clientId)) },
+    ),
+)
 
 @Composable
 fun ActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
@@ -101,13 +112,13 @@ fun HarpyScope.ClientBasics(client: Client, onChange: (Client) -> Unit, nameErro
 
 /** Finds a client, or starts a new one. */
 @Composable
-fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, onDismiss: () -> Unit) = AlertDialog(
+fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, onDismiss: () -> Unit, students: List<Student> = emptyList()) = AlertDialog(
     onDismissRequest = onDismiss,
     // Its own width, for the reason given in FormDialog.
     modifier = Modifier.padding(horizontal = 24.dp),
     properties = DialogProperties(usePlatformDefaultWidth = false),
     title = { Text("Choose a client") },
-    text = { ClientPickerList(clients, onPick, onNew) },
+    text = { ClientPickerList(clients, onPick, onNew, students) },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 )
 
@@ -115,7 +126,7 @@ fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name:
 private const val SEARCH_FROM = 8
 
 @Composable
-internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit) {
+internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, students: List<Student> = emptyList()) {
     var search by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (clients.size >= SEARCH_FROM) Field("Search", search, { search = it }, capitals = KeyboardCapitalization.Words)
@@ -125,7 +136,10 @@ internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, 
                 val name = search.trim().takeIf { text -> text.any { it.isLetter() } && '@' !in text }.orEmpty()
                 PickerRow(if (name.isEmpty()) "Add a new client" else "Add “$name” as a new client", MaterialTheme.colorScheme.primary) { onNew(name) }
             }
-            items(clients.matching(search), key = { it.id }) { client -> PickerRow(client.name) { onPick(client) } }
+            items(clients.matching(search, students), key = { it.id }) { client ->
+                val theirs = students.filter { it.clientId == client.id && it.name != client.name }.joinToString(", ") { it.name }
+                PickerRow(if (theirs.isEmpty()) client.name else "${client.name} ($theirs)") { onPick(client) }
+            }
             if (search.isBlank()) item { PickerRow("No client", MaterialTheme.colorScheme.onSurfaceVariant) { onPick(null) } }
         }
     }

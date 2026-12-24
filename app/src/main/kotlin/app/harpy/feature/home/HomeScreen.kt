@@ -25,8 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
+import app.harpy.data.Settings
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
@@ -35,6 +37,7 @@ import app.harpy.domain.blockTime
 import app.harpy.domain.timeBlock
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
+import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
@@ -68,6 +71,15 @@ fun HarpyScope.HomeScreen() = Screen(
             QuickAdd("Booking", Modifier.weight(1f)) { go(Routes.editBooking()) }
             QuickAdd("Invoice", Modifier.weight(1f)) { go(Routes.editInvoice()) }
             QuickAdd("Expense", Modifier.weight(1f)) { go(Routes.editExpense()) }
+        }
+
+        if (data.settings.remindersOn && upcoming.isNotEmpty()) {
+            val context = LocalContext.current.applicationContext
+            ReminderPermissionCard(onTurnOff = {
+                write(then = { Reminders.sync(context, it) }) {
+                    (settings().get() ?: Settings()).copy(remindersOn = false).also { settings().update(it) }
+                }
+            })
         }
 
         val attention = Reminders.attention(data, today)

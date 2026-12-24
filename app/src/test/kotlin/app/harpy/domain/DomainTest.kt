@@ -75,6 +75,7 @@ class DomainTest {
         assertEquals(InvoiceState.PART_PAID, at(11, 300).state)
         assertEquals(AmountDue(800, 50, false), at(11, 300).nextDue)
         assertEquals(InvoiceState.OVERDUE, at(51, 300).state)
+        assertEquals("whole amount once the due date has passed", AmountDue(1100, 50, false), at(51).nextDue)
         assertEquals(InvoiceState.PAID, at(51, 300, 800).state)
         assertNull(at(51, inv = invoice.copy(status = DocumentStatus.VOID)).nextDue)
         assertEquals(InvoiceState.EXPIRED, at(51, inv = invoice.copy(kind = DocumentKind.QUOTE)).state)

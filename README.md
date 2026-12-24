@@ -61,6 +61,15 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 - Red text means overdue or wrong. Always say it in words as well as colour.
 - Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.
 
+## Quotes, invoices and contracts
+
+- `feature/paper` prints all three. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows the same pages before sending. Both draw with `PaperPrinter`, so a preview can't differ from the PDF. A new layout is a `PaperStyle` and a header in `PaperPrinter`; `PaperLooksTest` prints every layout.
+- The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
+- A contract's clauses are stored filled in, so changing a booking or the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
+- Signatures are stored as strokes (`Signature`), not pictures.
+- `StartingWording.kt` is a starting point, not legal advice, and the app says so. It was written in December 2026 with [Consumer Affairs Victoria's guidance](https://www.consumer.vic.gov.au/consumers-and-businesses/products-and-services/business-practices/contracts/guidance-for-tourism-businesses) in mind: keep only reasonable costs when someone cancels.
+- A signature on screen needs the person's name, a clear yes to signing that way, and the date ([Electronic Transactions Act 1999](https://www.legislation.gov.au/C2004A00553), section 10).
+
 ## Tax facts used
 
 Checked in December 2026; each must be checked again every July.

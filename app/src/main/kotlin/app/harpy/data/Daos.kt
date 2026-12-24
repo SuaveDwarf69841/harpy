@@ -221,14 +221,19 @@ abstract class ContractDao {
     @Query("SELECT * FROM contracts ORDER BY date DESC, id DESC") abstract suspend fun all(): List<Contract>
     @Upsert protected abstract suspend fun upsert(contract: Contract): Long
     suspend fun save(contract: Contract): Long = upsert(contract).let { if (contract.id == 0L) it else contract.id }
+    /** Only for one that isn't signed. A signed contract is a record: set it to CANCELLED instead. */
     @Delete abstract suspend fun delete(contract: Contract)
 
     @Query("SELECT * FROM contract_wordings") abstract suspend fun wordings(): List<ContractWording>
     @Upsert abstract suspend fun save(wording: ContractWording)
-    @Delete abstract suspend fun delete(wording: ContractWording)
+    @Query("DELETE FROM contract_wordings WHERE kind = :kind") abstract suspend fun forgetWording(kind: ContractKind)
 
     @Query("SELECT * FROM branding WHERE id = 1") abstract suspend fun branding(): Branding?
     @Upsert abstract suspend fun save(branding: Branding)
+
+    /** Keeps the harpist's signature for next time and leaves the rest of the branding as it is. */
+    @Transaction
+    open suspend fun saveSignature(signature: String) = save((branding() ?: Branding()).copy(signature = signature))
 }
 
 @Dao

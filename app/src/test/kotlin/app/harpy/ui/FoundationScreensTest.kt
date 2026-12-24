@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -50,6 +52,14 @@ class FoundationScreensTest {
         compose.onNodeWithText("Discard your changes?").assertIsDisplayed()
     }
 
+    @Test fun homeTabReturnsHomeAfterFollowingALinkToAnotherTab() {
+        compose.openHarpy()
+        compose.onAllNodesWithText("Calendar").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("Leave 1:30 pm").assertDoesNotExist()
+        compose.onNodeWithText("Home").performClick()
+        compose.onNodeWithText("Leave 1:30 pm").assertExists()
+    }
+
     @Test fun everyRouteOpens() {
         val routes = listOf(
             Routes.CALENDAR, Routes.MONEY, Routes.MUSIC, Routes.TAX, Routes.CLIENTS, Routes.PACKAGES, Routes.EXPENSES, Routes.TRIPS,
@@ -60,7 +70,7 @@ class FoundationScreensTest {
         var route by mutableStateOf<String?>(null)
         val viewModel = HarpyViewModel(ApplicationProvider.getApplicationContext())
         val data = SampleData.create()
-        compose.setContent { HarpyTheme { HarpyRoot(data, viewModel, route) { route = null } } }
+        compose.setContent { HarpyTheme { HarpyRoot(data, viewModel, route, { route = null }) } }
         routes.forEach { route = it; compose.waitForIdle() }
     }
 }

@@ -1,6 +1,7 @@
 package app.harpy.ui
 
 import androidx.compose.runtime.Stable
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import app.harpy.HarpyViewModel
 import app.harpy.data.HarpyData
@@ -40,8 +41,19 @@ object Routes {
     fun editExpense(id: Long = 0) = "editExpense/$id"
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
+    val TABS = setOf(HOME, CALENDAR, MONEY, MUSIC, TAX)
+
     private fun query(vararg values: Pair<String, Long?>): String =
         values.filter { it.second != null }.joinToString("&") { "${it.first}=${it.second}" }.let { if (it.isEmpty()) "" else "?$it" }
+}
+
+/** Every move goes through here. A tab replaces the current tab; anything else opens on top. */
+fun NavHostController.open(route: String) = navigate(route) {
+    launchSingleTop = true
+    if (route in Routes.TABS) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        restoreState = true
+    }
 }
 
 /** What every screen receives: the records, a way to change them, and a way to move around. */
@@ -52,7 +64,7 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
 
     fun <T> write(then: (T) -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.write(then, block)
 
-    fun go(route: String) = nav.navigate(route) { launchSingleTop = true }
+    fun go(route: String) = nav.open(route)
 
     /** Opens [route] in place of the current screen, such as the new booking after its form is saved. */
     fun replaceWith(route: String) {

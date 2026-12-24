@@ -26,6 +26,7 @@ import java.time.LocalDate
         Student::class, LessonNote::class, Sheet::class, Branding::class, Contract::class, ContractWording::class,
         Equipment::class, HarpProfile::class, CareJob::class, CareEntry::class, TaxYearDetails::class,
         OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
+        InvoiceBooking::class,
     ],
     version = 3,
     autoMigrations = [AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class)],
@@ -78,6 +79,7 @@ abstract class HarpyDb : RoomDatabase() {
             bankLines = bank().lines(),
             deleted = undo().all(),
             followUps = followUps().all(),
+            invoiceBookings = invoices().bookings(),
         )
     }
 
@@ -92,6 +94,7 @@ abstract class HarpyDb : RoomDatabase() {
             "students", "lesson_notes", "sheets", "branding", "contracts", "contract_wordings",
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",
             "other_income", "home_hours", "bank_lines", "deleted_records", "follow_ups",
+            "invoice_bookings",
         )
 
         fun open(context: Context, file: String = FILE): HarpyDb =

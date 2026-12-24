@@ -26,6 +26,8 @@ data class Client(
     val email: String = "",
     val address: String = "",
     val notes: String = "",
+    /** What to call them in messages, such as Mia for Mia Hart. Empty means their whole name. */
+    @ColumnInfo(defaultValue = "") val greetingName: String = "",
 )
 
 enum class BookingType(val label: String) {
@@ -191,6 +193,22 @@ data class InvoiceLine(
     val unitCents: Long = 0,
     val position: Int = 0,
 )
+
+/**
+ * One of several bookings that an invoice charges for, such as a month of lessons. An invoice for a
+ * single booking has [Invoice.bookingId] and needs none of these.
+ */
+@Serializable
+@Entity(
+    tableName = "invoice_bookings",
+    primaryKeys = ["invoiceId", "bookingId"],
+    foreignKeys = [
+        ForeignKey(Invoice::class, ["id"], ["invoiceId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("bookingId")],
+)
+data class InvoiceBooking(val invoiceId: Long, val bookingId: Long)
 
 /** Money received for an invoice. These dates decide which financial year the income falls in (cash basis). */
 @Serializable

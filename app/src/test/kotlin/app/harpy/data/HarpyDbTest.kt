@@ -12,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -49,6 +50,21 @@ class HarpyDbTest {
         assertNull(db.load().invoice(invoice)!!.bookingId)
         assertThrows(SQLiteConstraintException::class.java) { runBlocking { db.clients().delete(db.load().client(client)!!) } }
         Unit
+    }
+
+    @Test fun anInvoiceCanCoverSeveralBookings() = runBlocking<Unit> {
+        val client = db.clients().save(Client(name = "Rosa"))
+        val lessons = List(3) { db.bookings().save(Booking(type = BookingType.LESSON, clientId = client, date = 20_000L + 7 * it)) }
+        val invoice = db.invoices().save(Invoice(clientId = client, issueDate = 20_020, dueDate = 20_034), listOf(InvoiceLine(description = "Lessons", quantity = 3, unitCents = 5_500)))
+        db.invoices().cover(invoice, lessons.reversed())
+        assertEquals("in date order", lessons, db.load().bookingsOn(invoice).map { it.id })
+        assertEquals(listOf(invoice), db.load().invoicesCovering(lessons[1]).map { it.id })
+        db.invoices().save(db.load().invoice(invoice)!!.copy(notes = "Thanks"), db.load().linesOf(invoice))
+        assertEquals("saving it again keeps them", 3, db.load().bookingsOn(invoice).size)
+        db.invoices().cover(invoice, lessons.take(1))
+        assertTrue(db.load().invoicesCovering(lessons[1]).isEmpty())
+        db.bookings().delete(db.load().booking(lessons[0])!!)
+        assertTrue(db.load().invoiceBookings.isEmpty())
     }
 
     @Test fun aPurchaseIsNeverInBothPlaces() = runBlocking {

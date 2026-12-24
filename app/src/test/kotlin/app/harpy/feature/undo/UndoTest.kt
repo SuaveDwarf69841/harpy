@@ -47,6 +47,9 @@ class UndoTest {
         thereAndBack("A student, with their notes and lessons") { students().delete(it.student(1)!!) }
         thereAndBack("A harp, with its care") { expenses().delete(it.equipment(1)!!) }
         thereAndBack("An invoice, with its lines") { invoices().delete(it.invoice(4)!!) }
+        runBlocking { db.invoices().cover(4, listOf(2)) }
+        thereAndBack("A lesson billed with others") { bookings().delete(it.booking(2)!!) }
+        thereAndBack("An invoice for several lessons") { invoices().delete(it.invoice(4)!!) }
         thereAndBack("A song on a set list") { music().delete(it.songs.first { song -> song.id == 1L }) }
         thereAndBack("Everything on a packing list") { data -> data.packingFor(1).forEach { packing().delete(it) } }
     }
@@ -76,6 +79,16 @@ class UndoTest {
         db.bookings().delete(load().booking(1)!!)
         db.putBack(gone)
         assertNull(load().trips.single { it.id == 50L }.bookingId)
+    }
+
+    @Test fun aLessonComesBackWithoutTheInvoiceItWasOn() = runBlocking {
+        val lesson = load().booking(2)!!
+        db.invoices().cover(4, listOf(2))
+        val gone = db.deleting("Lesson") { bookings().delete(lesson) }!!
+        db.invoices().delete(load().invoice(4)!!)
+        db.putBack(gone)
+        assertEquals(lesson, load().booking(2))
+        assertTrue(load().invoiceBookings.isEmpty())
     }
 
     @Test fun aLinkChangedSinceIsLeftAlone() = runBlocking {

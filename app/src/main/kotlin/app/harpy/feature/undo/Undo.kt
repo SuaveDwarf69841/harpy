@@ -144,6 +144,8 @@ private fun SupportSQLiteDatabase.insert(table: String, row: Row) {
         val link = links[column.name]
         when {
             value == null || link == null || query("SELECT 1 FROM `${link.parent}` WHERE `${link.parentColumn}` = ?", arrayOf(value)).use { it.count > 0 } -> value
+            // A row that only links two records is no loss once one of them has gone.
+            columnsOf(table).all { it.inKey } -> return
             column.required || column.inKey -> throw CantPutBack("It belongs to something else that was deleted. Put that back first.")
             else -> null
         }

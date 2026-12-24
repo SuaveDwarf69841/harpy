@@ -87,7 +87,8 @@ fun HarpyScope.PackingScreen(bookingId: Long) {
     fun move(from: Int, to: Int) { items = items.moved(from, to) }
     fun saveOrder() { val ids = items.map { it.id }; write { packing().reorder(ids) } }
     val reorder = rememberReorderState(
-        list, onDrop = ::saveOrder,
+        // Not ::saveOrder, which counts as equal to the last one, so a second drag would save the first one's order.
+        list, onDrop = { saveOrder() },
         onMove = { from, to, down ->
             val start = items.indexOfFirst { it.id == from }
             val end = items.indexOfFirst { it.id == to }

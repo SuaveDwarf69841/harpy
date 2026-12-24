@@ -99,6 +99,8 @@ class PaperTest {
         assertTrue(data.coverMessage(draft, today).contains("Here is invoice INV-0004 for Christmas in the atrium on 10 December 2026 at Harbour View Hotel. A deposit of $200.00 is due by 8 December 2026, and the balance by 15 December 2026."))
         assertTrue(data.coverMessage(data.invoice(3)!!, today).contains("Thank you for your payment."))
         assertTrue(data.coverMessage(data.invoice(5)!!, today).contains("Here is my quote, for $1,600.00."))
+        assertTrue("deposit" !in data.coverMessage(data.invoice(5)!!, today))
+        assertTrue(data.coverMessage(data.invoice(5)!!.copy(depositCents = 40_000), today).contains("It's valid until 29 December 2026, and a deposit of $400.00 holds the date."))
         // Nothing about money that is no longer owed.
         assertTrue("due" !in data.coverMessage(data.invoice(1)!!.copy(status = DocumentStatus.VOID), today))
     }

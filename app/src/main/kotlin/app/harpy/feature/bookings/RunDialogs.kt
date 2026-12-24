@@ -32,4 +32,14 @@ fun ChangeRunDialog(booking: Booking, change: RunChange, onOne: () -> Unit, onLa
     change.count, onOne, onLater, onDismiss,
 )
 
+/** For invoices and contracts that were written for the old day or details. */
+@Composable
+fun FollowOnDialog(things: Int, text: String, onChange: () -> Unit, onLeave: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(if (things == 1) "Change this too?" else "Change these too?") },
+    text = { Text(text) },
+    confirmButton = { TextButton(onClick = onChange) { Text(if (things == 1) "Change it" else "Change them") } },
+    dismissButton = { TextButton(onClick = onLeave) { Text(if (things == 1) "Leave it" else "Leave them") } },
+)
+
 fun Booking.things(): String = if (type == BookingType.LESSON) "lessons" else "bookings"

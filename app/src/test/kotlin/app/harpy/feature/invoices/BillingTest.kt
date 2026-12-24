@@ -40,6 +40,22 @@ class BillingTest {
         assertEquals("an unknown client is not kept", 0L, data.newInvoiceForm(false, null, 99, today).invoice.clientId)
     }
 
+    @Test fun lessonsWithoutABookingStillCountAsLessons() {
+        fun kind(data: HarpyData, client: Long) = data.newInvoiceForm(false, null, client, today).invoice.incomeType
+        assertEquals("only has lessons", IncomeType.LESSONS, kind(data, 2))
+        assertEquals(IncomeType.EVENTS, kind(data, 1))
+        assertEquals("a lesson and a wedding", IncomeType.EVENTS, kind(data.copy(bookings = listOf(lesson, wedding.copy(clientId = 2))), 2))
+        assertEquals("a new student", IncomeType.LESSONS, kind(data.copy(bookings = emptyList(), students = listOf(Student(1, 2, "Tom"))), 2))
+
+        val blank = data.newInvoiceForm(false, null, null, today)
+        assertEquals(IncomeType.LESSONS, data.withClient(blank, 2).invoice.incomeType)
+        assertEquals(IncomeType.EVENTS, data.withClient(data.withClient(blank, 2), 1).invoice.incomeType)
+        assertEquals("chosen by the harpist", IncomeType.LESSONS, data.withClient(data.withClient(blank, 1).edit { copy(incomeType = IncomeType.LESSONS) }, 1).invoice.incomeType)
+        val swapped = data.withClient(data.newInvoiceForm(false, 7, null, today), 2)
+        assertNull("the wedding is someone else's", swapped.invoice.bookingId)
+        assertTrue("and so is its travel fee", swapped.lines.isEmpty())
+    }
+
     @Test fun anEmptyPriceListStartsWithALineToFillIn() {
         assertTrue(data.newInvoiceForm(false, null, 1, today).lines.isEmpty())
         assertEquals(1, data.copy(packages = emptyList()).newInvoiceForm(false, null, 1, today).lines.size)

@@ -148,4 +148,25 @@ class PackingScreenTest {
         compose.waitUntil(10_000) { compose.waitForIdle(); runBlocking { app.db.load().packingFor(1).first().label } != "Harp and cover" }
         assertEquals(setOf("Harp and cover", "Tuning key", "Spare strings", "Stool"), runBlocking { app.db.load().packingFor(1).map { it.label } }.toSet())
     }
+
+    @Test fun aSecondDragIsSavedToo() {
+        openLive(Routes.packing(1))
+        compose.onNodeWithText("Edit list").performClick()
+        fun order() = runBlocking { app.db.load().packingFor(1).map { it.label } }
+        fun lastToTop() {
+            val before = order()
+            compose.onAllNodesWithContentDescription("Drag to reorder", useUnmergedTree = true)[3]
+                .performTouchInput { down(center); moveBy(Offset(0f, -30f)); moveBy(Offset(0f, -1500f)); up() }
+            compose.waitUntil(10_000) { compose.waitForIdle(); order() != before }
+        }
+        lastToTop()
+        assertEquals(listOf("Stool", "Harp and cover", "Tuning key", "Spare strings"), order())
+        // The list on screen has to catch up with the records before it is dragged again.
+        compose.waitUntil(10_000) {
+            compose.waitForIdle()
+            compose.onNodeWithText("Stool").fetchSemanticsNode().positionInRoot.y < compose.onNodeWithText("Harp and cover").fetchSemanticsNode().positionInRoot.y
+        }
+        lastToTop()
+        assertEquals(listOf("Spare strings", "Stool", "Harp and cover", "Tuning key"), order())
+    }
 }

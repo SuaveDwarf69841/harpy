@@ -113,6 +113,34 @@ fun HarpyData.newContract(bookingId: Long?, clientId: Long?, today: Long): Contr
 /** The usual wording for this contract's kind, filled in from its client and booking. */
 fun HarpyData.draftClauses(contract: Contract): String = fillIn(wordingFor(contract.kind), contract.clientId, booking(contract.bookingId)).stored()
 
+/**
+ * [contract] with what Harpy filled in from [before] now filled in from these records, or null if that
+ * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date changes.
+ */
+fun HarpyData.refilled(contract: Contract, before: HarpyData): Contract? {
+    if (contract.status != ContractStatus.DRAFT) return null
+    val lines = wordingFor(contract.kind).flatMap { it.text.lines() }.map { Clause(text = it) }
+    fun HarpyData.fill() = fillIn(lines, contract.clientId, booking(contract.bookingId)).map { it.text }
+    val changes = before.fill().zip(fill()).filter { it.first.isNotBlank() }.toMap()
+    val dates = listOfNotNull(before.booking(contract.bookingId)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }).toMap()
+    if (changes.all { (old, new) -> old == new } && dates.all { (old, new) -> old == new }) return null
+    // A whole line is tried before a date inside it, so a payment date that isn't moving is left alone.
+    val either = Regex((changes.keys.map { "^${Regex.escape(it)}$" } + dates.keys.map { "\\b${Regex.escape(it)}\\b" }).joinToString("|"), RegexOption.MULTILINE)
+    val clauses = clausesOf(contract.clauses).map { clause -> clause.copy(text = either.replace(clause.text) { changes[it.value] ?: dates[it.value] ?: it.value }) }.stored()
+    return contract.copy(clauses = clauses).takeIf { it.clauses != contract.clauses }
+}
+
+private val LONG_DATE = Regex("\\b\\d{1,2} \\p{L}+ \\d{4}\\b")
+
+/** Whether the booking is on a day that its contract doesn't mention, though it mentions others. Only for bookings still to come. */
+fun HarpyData.missesDate(contract: Contract, today: Long): Boolean {
+    val booking = booking(contract.bookingId) ?: return false
+    if (contract.status == ContractStatus.CANCELLED || booking.status == BookingStatus.CANCELLED || booking.date < today) return false
+    if (wordingFor(contract.kind).none { Detail.DATE.token in it.text.lowercase() }) return false
+    val dates = clausesOf(contract.clauses).flatMap { clause -> LONG_DATE.findAll(clause.text).map { it.value } }
+    return dates.isNotEmpty() && booking.date.asLongDate() !in dates
+}
+
 /** What is on file for a booking, for a one-line summary. The newest that wasn't cancelled counts. */
 fun HarpyData.contractFor(bookingId: Long): Contract? = contractsFor(bookingId).filter { it.status != ContractStatus.CANCELLED }.maxByOrNull { it.id }
 

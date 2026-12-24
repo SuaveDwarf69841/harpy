@@ -10,6 +10,7 @@ import app.harpy.HarpyApp
 import app.harpy.HarpyViewModel
 import app.harpy.SampleData
 import app.harpy.data.HarpyData
+import app.harpy.data.HarpyDb
 import app.harpy.insert
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
@@ -40,6 +41,9 @@ class LiveApp(private val compose: ComposeContentTestRule, route: String, start:
         shadowOf(Looper.getMainLooper()).idle()
         compose.waitForIdle()
     }
+
+    /** Changes the records the way a screen would. */
+    fun write(block: suspend HarpyDb.() -> Unit) = runBlocking { app.db.block() }
 
     fun load(): HarpyData = runBlocking { app.db.load() }
 

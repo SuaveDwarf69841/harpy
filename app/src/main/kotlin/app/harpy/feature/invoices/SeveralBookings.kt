@@ -184,7 +184,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
             // The dates of something already saved are the harpist's own choice.
             dueDate = if (form.isQuote && id == 0L) quoteEnds(issueDate, chosen.minOfOrNull { it.date }) else dueDate,
         )
-    }
+    }.let { if (it.asksDeposit && !it.isQuote && it.invoice.id == 0L) withDeposit(it, true) else it }
     for ((name, group) in groups) {
         val line = old[name]
         // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.

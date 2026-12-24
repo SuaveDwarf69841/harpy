@@ -6,6 +6,11 @@ import app.harpy.HarpyApp
 import app.harpy.SampleData
 import app.harpy.ShadowPdf
 import app.harpy.data.*
+import app.harpy.feature.bookings.BookingForm
+import app.harpy.feature.bookings.LooseEnd
+import app.harpy.feature.bookings.followOn
+import app.harpy.feature.bookings.save
+import app.harpy.feature.bookings.toSettle
 import app.harpy.feature.paper.Signature
 import app.harpy.feature.paper.writePdf
 import app.harpy.insert
@@ -121,5 +126,71 @@ class ContractsTest {
         context.writePdf(unsigned, null, File.createTempFile("contract", ".pdf"))
         ShadowPdf.savePages("contract-unsigned")
         assertEquals("Signed on screen\n13 November 2026 at 2:05 pm", all.paperFor(all.contracts[0]).signatures[0].note)
+    }
+
+    /** Five evenings from 12 March 2027 on one quote. */
+    private val first = LocalDate.of(2027, 3, 12).toEpochDay()
+    private val evenings = (0L..4L).map {
+        Booking(50 + it, "Lobby music", BookingType.EVENT, BookingStatus.ENQUIRY, 1, first + 7 * it, 1080, 1200, venue = "Harbour View", setupMinutes = 30, seriesId = 50)
+    }
+    private val quote = Invoice(9, DocumentKind.QUOTE, "Q-0009", DocumentStatus.SENT, IncomeType.EVENTS, 1, null, today, today + 30, depositCents = 50_000)
+    private val residency = data.copy(
+        bookings = data.bookings + evenings, invoices = data.invoices + quote, invoiceLines = data.invoiceLines + InvoiceLine(90, 9, "Lobby music", 5, 40_000),
+        invoiceBookings = data.invoiceBookings + evenings.map { InvoiceBooking(9, it.id) },
+    )
+
+    @Test fun oneAgreementCoversEveryEveningOnTheQuote() {
+        val contract = residency.newContract(50, null, today).copy(id = 8)
+        assertEquals(
+            "Willow Harp (“the harpist”) will play for Priya Nair (“you”).\nEvent: Lobby music\nDate: 12, 19 and 26 March, 2 and 9 April 2027\nPlaying: 6:00 pm to 8:00 pm\nPlace: Harbour View",
+            contract.clause("The booking"),
+        )
+        assertEquals("The fee is $2,000.00. A deposit of $500.00 holds the dates. The balance of $1,500.00 is due by the date on the invoice.", contract.clause("Fee and payment"))
+
+        val with = residency.copy(contracts = listOf(contract))
+        assertEquals("the same one, whichever evening is open", List(5) { 8L }, evenings.map { with.contractFor(it.id)?.id })
+        assertFalse(with.missesDate(contract, today))
+        assertTrue(with.coverMessage(contract), "Here is our agreement for 5 bookings." in with.coverMessage(contract))
+        // An evening that joins the quote later isn't in what they agreed to.
+        val sixth = evenings.last().copy(id = 60, date = first + 35)
+        val later = with.copy(bookings = with.bookings + sixth, invoiceBookings = with.invoiceBookings + InvoiceBooking(9, 60))
+        assertEquals(null, later.contractFor(60))
+        assertEquals(5, later.bookingsUnder(contract).size)
+    }
+
+    @Test fun anAgreementLeavesOutTimesThatDiffer() {
+        val early = residency.copy(bookings = residency.bookings.map { if (it.id == 52L) it.copy(startMinute = 1020) else it })
+        assertTrue("Playing: $BLANK to 8:00 pm" in early.newContract(50, null, today).clause("The booking"))
+        // With a price of its own, an evening has an agreement of its own.
+        val own = residency.copy(invoices = residency.invoices + quote.copy(id = 10, bookingId = 50), invoiceLines = residency.invoiceLines + InvoiceLine(91, 10, "Lobby music", 1, 45_000))
+        assertTrue("Date: 12 March 2027\n" in own.newContract(50, null, today).clause("The booking"))
+        // Lessons go on after the ones on a quote, so their agreement gives the first.
+        val lessons = residency.copy(bookings = residency.bookings.map { if (it.id in 50..54) it.copy(type = BookingType.LESSON) else it }).newContract(50, null, today)
+        assertTrue("First lesson: 12 March 2027, 6:00 pm" in lessons.clause("The lessons"))
+        assertEquals("The fee is $BLANK, due by $BLANK.", lessons.clause("Fees"))
+    }
+
+    @Test fun signingForSeveralConfirmsThemAll() = runBlocking {
+        val db = ApplicationProvider.getApplicationContext<HarpyApp>().db
+        // The database numbers invoices in order, so here the quote is the only one.
+        val alone = residency.copy(invoices = listOf(quote.copy(id = 1)), invoiceLines = listOf(InvoiceLine(90, 1, "Lobby music", 5, 40_000)), payments = emptyList(), invoiceBookings = evenings.map { InvoiceBooking(1, it.id) })
+        db.insert(alone)
+        val id = db.contracts().save(alone.newContract(50, null, today))
+        // One evening moves before anyone signs, and the draft follows it.
+        val moved = residency.booking(53)!!.let { it.copy(date = it.date + 1) }
+        db.save(BookingForm(moved))
+        val draft = db.load().contract(id)!!
+        val follows = alone.copy(contracts = listOf(draft)).followOn(listOf(residency.booking(53)!! to moved), today).contracts.single()
+        assertTrue(follows.clause("The booking"), "Date: 12, 19 and 26 March, 3 and 9 April 2027" in follows.clause("The booking"))
+        db.contracts().save(follows)
+        db.signContract(follows.copy(signerName = "Priya Nair", signedDate = today))
+        val signed = db.load()
+        assertEquals(List(5) { BookingStatus.CONFIRMED }, (50L..54L).map { signed.booking(it)!!.status })
+
+        // Calling off one evening leaves the agreement for the others.
+        fun without(vararg gone: Long) = signed.copy(bookings = signed.bookings.map { if (it.id in gone) it.copy(status = BookingStatus.CANCELLED) else it })
+        fun HarpyData.steps() = toSettle(booking(50)!!, today).map { it.what }
+        assertFalse(LooseEnd.CONTRACT in without(50).steps())
+        assertTrue(LooseEnd.CONTRACT in without(50, 51, 52, 53, 54).steps())
     }
 }

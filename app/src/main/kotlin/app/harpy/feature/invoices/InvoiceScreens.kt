@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
@@ -128,7 +129,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                         val copy = data.repeatOf(invoice, today)
                         write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines, covered.map { it.id }) }
                     },
-                    data.booking(invoice.bookingId)?.takeIf { data.contractFor(it.id) == null && invoice.status != DocumentStatus.VOID }?.let {
+                    data.bookingsFor(invoice).firstOrNull { it.isActive && (it.type != BookingType.LESSON || covered.isEmpty()) }?.takeIf { data.contractFor(it.id) == null && invoice.status != DocumentStatus.VOID }?.let {
                         "Write a contract" to { go(Routes.editContract(bookingId = it.id, clientId = invoice.clientId)) }
                     },
                     if (summary.paidCents > 0) "Record a refund" to { refunding = true; payment = 0 } else null,

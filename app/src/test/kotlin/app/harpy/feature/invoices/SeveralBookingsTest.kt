@@ -151,6 +151,23 @@ class SeveralBookingsTest {
         assertEquals("the invoice takes its place", 160_000L, billed.gstTurnover(today)!!.bookedCents)
     }
 
+    @Test fun aDepositForSeveralHoldsThemUntilTheFirst() {
+        val quote = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours", "", 40_000)).copy(asksDeposit = true).edit { copy(depositCents = 50_000) }
+        val sent = evenings.with(quote)
+        fun HarpyData.dates() = invoiceFromQuote(invoice(90)!!, today).invoice.let { it.depositDueDate to it.dueDate }
+        assertEquals("deposit in two weeks, and the rest on the first evening", today + 14 to today + 18, sent.dates())
+        val firstOff = sent.copy(bookings = sent.bookings.map { if (it.id == 21L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertEquals(today + 14 to today + 25, firstOff.dates())
+
+        // The same goes for an invoice made without a quote, whichever is chosen first.
+        val confirmed = evenings.copy(bookings = evenings.bookings.map { it.copy(status = BookingStatus.CONFIRMED) })
+        val chosen = confirmed.bookings.filter { it.seriesId == 5L && it.id != 20L }
+        val blank = confirmed.newInvoiceForm(quote = false, bookingId = null, clientId = 2, today = today)
+        val after = confirmed.withDeposit(confirmed.withBookings(blank, chosen), true)
+        val before = confirmed.withBookings(confirmed.withDeposit(blank, true), chosen)
+        assertEquals(listOf(today + 14 to today + 18, today + 14 to today + 18), listOf(after, before).map { it.invoice.depositDueDate to it.invoice.dueDate })
+    }
+
     @Test fun aSavedInvoiceStillKnowsItsLines() {
         val form = start().let { form -> form.copy(lines = form.lines.map { it.copy(cents = 6_000) }).add(LineForm(0, description = "Sheet music", cents = 1_500)) }
         val stored = data.with(form)

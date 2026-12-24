@@ -11,6 +11,7 @@ import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
+import app.harpy.feature.contracts.contractsCovering
 import app.harpy.feature.contracts.refilled
 import app.harpy.feature.invoices.InvoiceForm
 import app.harpy.feature.invoices.invoiceFormFor
@@ -33,7 +34,7 @@ fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long): Foll
         bookings = bookings.map { old -> ahead.firstOrNull { it.first.id == old.id }?.second ?: old },
         invoices = invoices.map { old -> balances.firstOrNull { it.id == old.id } ?: old },
     )
-    return FollowOn(balances, ahead.flatMap { (before, _) -> contractsFor(before.id).mapNotNull { changed.refilled(it, this) } }, movedDates(changes))
+    return FollowOn(balances, ahead.flatMap { (before, _) -> contractsCovering(before.id) }.distinct().mapNotNull { changed.refilled(it, this) }, movedDates(changes))
 }
 
 /** Invoices for several bookings, such as a term of lessons, that print the day of one that moved. */

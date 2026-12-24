@@ -45,6 +45,7 @@ import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
 import app.harpy.ui.EmptyState
 import app.harpy.ui.Field
+import app.harpy.ui.FirstFew
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
@@ -130,7 +131,7 @@ fun HarpyScope.BookingContractRow(booking: Booking) {
         ListRow(
             "Contract",
             detail = when {
-                data.missesDate(contract, today) -> "Doesn't mention ${booking.date.asLongDate()}"
+                contract.bookingId == booking.id && data.missesDate(contract, today) -> "Doesn't mention ${booking.date.asLongDate()}"
                 contract.status == ContractStatus.SIGNED -> contract.signedText()
                 else -> "Ready to be signed"
             },
@@ -193,7 +194,8 @@ fun HarpyScope.ContractScreen(id: Long) {
                     if (isDraft) QuickAction("Send to read", Icons.AutoMirrored.Outlined.Send, send) else null,
                 ),
             )
-            data.booking(contract.bookingId)?.let {
+            val covered = data.bookingsUnder(contract)
+            FirstFew(covered, "Show all ${covered.size}") {
                 ListRow(
                     data.titleOf(it), detail = listOf(it.date.asShortDate(today), it.venue).filter(String::isNotBlank).joinToString(", "),
                     string = MaterialTheme.strings.of(it.type), onClick = { go(Routes.booking(it.id)) },

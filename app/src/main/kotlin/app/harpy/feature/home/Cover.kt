@@ -21,6 +21,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +45,11 @@ import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
+import app.harpy.feature.bookings.DAY
 import app.harpy.feature.bookings.asFullDate
+import app.harpy.feature.followups.ReadyMessageDialog
+import app.harpy.feature.followups.onMyWay
+import app.harpy.feature.reminders.minuteNow
 import app.harpy.platform.directionsTo
 import app.harpy.ui.Harp
 import app.harpy.ui.HarpyScope
@@ -122,8 +130,12 @@ private fun HarpyScope.Shortcuts(booking: Booking) {
     val context = LocalContext.current
     val place = listOf(booking.venue, booking.address).filter { it.isNotBlank() }.joinToString(", ")
     val packing = data.packingFor(booking.id)
+    var telling by rememberSaveable { mutableStateOf(false) }
+    val onMyWay = data.onMyWay(booking, today * DAY + minuteNow())
+    if (telling && onMyWay != null) ReadyMessageDialog(booking, onMyWay) { telling = false }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (place.isNotBlank()) Shortcut("Directions") { context.directionsTo(place) }
+        if (onMyWay != null) Shortcut("On my way") { telling = true }
         if (packing.isNotEmpty()) {
             val packed = packing.count { it.packed }
             Shortcut(if (packed == packing.size) "All packed" else "Packed $packed of ${packing.size}") { go(Routes.packing(booking.id)) }

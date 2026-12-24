@@ -68,7 +68,7 @@ fun ToFollowUp.askLater(today: Long) = FollowUp(kind, recordId, today + if (kind
 fun ToFollowUp.stop() = FollowUp(kind, recordId, null)
 
 private fun HarpyData.nameOf(clientId: Long?): String = client(clientId)?.name.orEmpty().ifBlank { "a client" }
-private fun HarpyData.letter(clientId: Long, body: String) = greeting(client(clientId)) + "\n\n" + body + "\n\n" + signOff()
+internal fun HarpyData.letter(clientId: Long, body: String) = greeting(client(clientId)) + "\n\n" + body + "\n\n" + signOff()
 
 /** A run of bookings counts once, by the [pick]ed one. */
 private fun List<Booking>.oncePerRun(pick: (List<Booking>) -> Booking): List<Booking> = groupBy { it.seriesId ?: -it.id }.values.map(pick)
@@ -119,10 +119,16 @@ private fun HarpyData.detailsToCheck(today: Long): List<ToFollowUp> = bookings
     .map { booking ->
         ToFollowUp(
             FollowUpKind.DETAILS, booking.id, booking.clientId!!, "Check the details with ${nameOf(booking.clientId)}",
-            "${titleOf(booking)}, ${booking.date.asShortDate(today)}", (if (booking.type == BookingType.WEDDING) "Your wedding" else booking.kindOfEvent()) + " on ${booking.date.asLongDate()}",
+            "${titleOf(booking)}, ${booking.date.asShortDate(today)}", detailsSubject(booking),
             letter(booking.clientId, detailsText(booking)), doneUntil = null,
         )
     }
+
+internal fun detailsSubject(booking: Booking): String = when (booking.type) {
+    BookingType.WEDDING -> "Your wedding"
+    BookingType.FUNERAL -> "The funeral"
+    else -> booking.kindOfEvent()
+} + " on ${booking.date.asLongDate()}"
 
 /** What the harpist has written down for the day, and then a question about anything that is still missing. */
 internal fun HarpyData.detailsText(booking: Booking): String {
@@ -149,12 +155,13 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         1 -> "Could you also tell me ${missing.single()}? And please let me know if anything has changed."
         else -> "Could you also tell me:\n${missing.joinToString("\n") { "- $it" }}\n\nAnd please let me know if anything has changed."
     }
-    val what = when {
-        booking.type == BookingType.WEDDING -> "at your wedding"
-        booking.ownName().isEmpty() -> "for you"
-        else -> "for ${booking.ownName()}"
+    val opening = when {
+        booking.type == BookingType.WEDDING -> "I'm looking forward to playing at your wedding"
+        booking.type == BookingType.FUNERAL -> "I'll be playing at the funeral"
+        booking.ownName().isEmpty() -> "I'm looking forward to playing for you"
+        else -> "I'm looking forward to playing for ${booking.ownName()}"
     }
-    return "I'm looking forward to playing $what on ${booking.date.weekday()} ${booking.date.asLongDate()}. Here is what I have written down.\n\n$known\n\n$ask"
+    return "$opening on ${booking.date.weekday()} ${booking.date.asLongDate()}. Here is what I have written down.\n\n$known\n\n$ask"
 }
 
 /** One message to each client, about the last thing the harpist played for them. A regular booking gets one at the end of its run. */

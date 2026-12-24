@@ -1,0 +1,33 @@
+package app.harpy.feature.clients
+
+import app.harpy.data.Booking
+import app.harpy.data.Client
+import app.harpy.data.HarpyData
+import app.harpy.domain.unpaidInvoices
+import app.harpy.domain.upcoming
+
+/** Clients whose name, email or phone contains [text]. Spaces and brackets in phone numbers don't matter. */
+fun List<Client>.matching(text: String): List<Client> {
+    val wanted = text.trim()
+    if (wanted.isEmpty()) return this
+    val digits = if (wanted.any { it.isLetter() }) "" else wanted.filter { it.isDigit() }
+    return filter { client ->
+        client.name.contains(wanted, ignoreCase = true) || client.email.contains(wanted, ignoreCase = true) ||
+            (digits.isNotEmpty() && client.phone.filter { it.isDigit() }.contains(digits))
+    }
+}
+
+fun HarpyData.nextBookingFor(clientId: Long, today: Long): Booking? = bookings.upcoming(today).firstOrNull { it.clientId == clientId }
+
+fun HarpyData.owedBy(clientId: Long, today: Long): Long =
+    unpaidInvoices(today).filter { it.invoice.clientId == clientId }.sumOf { it.owingCents }
+
+/** A client on a booking or invoice can't be deleted, because those records need their name. */
+fun HarpyData.canDeleteClient(clientId: Long): Boolean =
+    bookings.none { it.clientId == clientId } && invoices.none { it.clientId == clientId }
+
+/** Another client who already has this name, so the same person isn't added twice. */
+fun HarpyData.sameName(client: Client): Client? =
+    clients.firstOrNull { it.id != client.id && client.name.isNotBlank() && it.name.trim().equals(client.name.trim(), ignoreCase = true) }
+
+fun Client.trimmed() = copy(name = name.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim())

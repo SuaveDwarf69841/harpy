@@ -32,11 +32,15 @@ abstract class BookingDao {
     @Insert protected abstract suspend fun insertPacking(items: List<PackingItem>)
     @Query("SELECT packingTemplate FROM settings WHERE id = 1") protected abstract suspend fun packingTemplate(): String?
 
-    /** Saves the booking. A new one also gets its own copy of the packing checklist. */
+    /**
+     * Saves the booking. A new one also gets its own copy of the packing checklist, except a lesson
+     * with no travel, which has nothing to pack for.
+     */
     @Transaction
     open suspend fun save(booking: Booking): Long {
         val row = upsert(booking)
         if (booking.id != 0L) return booking.id
+        if (booking.type == BookingType.LESSON && booking.travelMinutes == 0) return row
         val labels = (packingTemplate() ?: DEFAULT_PACKING).lines().map { it.trim() }.filter { it.isNotEmpty() }
         insertPacking(labels.mapIndexed { i, label -> PackingItem(bookingId = row, label = label, position = i) })
         return row

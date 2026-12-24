@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown while the app opens, and lined up with Android 12's own opening screen so one runs into the other. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/case_green" />
+    <item android:drawable="@drawable/ic_harp_foreground" android:width="288dp" android:height="288dp" android:gravity="center" />
+</layer-list>

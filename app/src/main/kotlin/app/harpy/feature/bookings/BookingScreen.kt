@@ -1,0 +1,146 @@
+package app.harpy.feature.bookings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.domain.asKm
+import app.harpy.domain.clashesWith
+import app.harpy.domain.isActive
+import app.harpy.feature.clients.ActionButton
+import app.harpy.feature.clients.ContactButtons
+import app.harpy.feature.clients.InvoiceRow
+import app.harpy.platform.directionsTo
+import app.harpy.ui.ChoiceField
+import app.harpy.ui.FactRow
+import app.harpy.ui.HarpyScope
+import app.harpy.ui.LabelledText
+import app.harpy.ui.ListRow
+import app.harpy.ui.Panel
+import app.harpy.ui.Routes
+import app.harpy.ui.Screen
+import app.harpy.ui.ScrollBody
+import app.harpy.ui.SectionTitle
+
+/** One booking: times, venue, client, notes, and links to its set list, packing list and invoices. */
+@Composable
+fun HarpyScope.BookingScreen(id: Long) {
+    val booking = data.booking(id) ?: return
+    val clashes = if (booking.isActive) data.bookings.clashesWith(booking) else emptyList()
+    Screen(
+        "Booking", ::back,
+        actions = { IconButton(onClick = { go(Routes.editBooking(id)) }) { Icon(Icons.Outlined.Edit, "Edit booking") } },
+    ) { padding ->
+        ScrollBody(padding) {
+            Column {
+                Text(data.titleOf(booking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                Text(booking.date.asFullDate(today), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { status -> write<Long> { bookings().save(booking.copy(status = status)) } })
+
+            clashes.forEach { other ->
+                ListRow(
+                    "Overlaps with ${data.titleOf(other)}", detail = "Counting travel and setup, ${other.clock(other.daySteps().first().at)} to ${other.clock(other.daySteps().last().at)}",
+                    string = MaterialTheme.colorScheme.error, onClick = { go(Routes.booking(other.id)) },
+                )
+            }
+            Panel { DayPlan(booking) }
+            Venue(booking)
+            ClientPanel(booking)
+
+            if (listOf(booking.runningOrder, booking.dressCode, booking.notes).any { it.isNotBlank() }) {
+                SectionTitle("On the day")
+                Panel {
+                    LabelledText("Running order", booking.runningOrder)
+                    LabelledText("Dress code", booking.dressCode)
+                    LabelledText("Notes", booking.notes)
+                }
+            }
+
+            SectionTitle("Get ready")
+            val pieces = data.setListFor(id)
+            val requests = pieces.count { it.requestedByClient }
+            ListRow(
+                if (booking.type == BookingType.LESSON) "Music" else "Set list", onClick = { go(Routes.setList(id)) },
+                detail = when {
+                    pieces.isEmpty() -> "Nothing chosen yet"
+                    requests == 0 -> count(pieces.size, "piece")
+                    else -> "${count(pieces.size, "piece")}, $requests requested by the client"
+                },
+            )
+            val packing = data.packingFor(id)
+            ListRow(
+                "Packing list", onClick = { go(Routes.packing(id)) },
+                detail = when {
+                    packing.isEmpty() -> "Nothing to pack yet"
+                    packing.all { it.packed } -> "All packed"
+                    else -> "${packing.count { it.packed }} of ${packing.size} packed"
+                },
+            )
+
+            SectionTitle("Money") {
+                Row {
+                    TextButton(onClick = { go(Routes.editInvoice(quote = true, bookingId = id, clientId = booking.clientId)) }) { Text("Add quote") }
+                    TextButton(onClick = { go(Routes.editInvoice(bookingId = id, clientId = booking.clientId)) }) { Text("Add invoice") }
+                }
+            }
+            val invoices = data.invoicesFor(id)
+            invoices.forEach { InvoiceRow(it) }
+            if (invoices.isEmpty()) Text("No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Trip(booking)
+        }
+    }
+}
+
+private fun count(n: Int, thing: String) = if (n == 1) "1 $thing" else "$n ${thing}s"
+
+@Composable
+private fun Venue(booking: Booking) {
+    if (booking.venue.isBlank() && booking.address.isBlank() && booking.accessNotes.isBlank()) return
+    val context = LocalContext.current
+    SectionTitle("Where")
+    Panel {
+        if (booking.venue.isNotBlank()) Text(booking.venue, style = MaterialTheme.typography.titleMedium)
+        if (booking.address.isNotBlank()) Text(booking.address, style = MaterialTheme.typography.bodyLarge)
+        LabelledText("Getting the harp in", booking.accessNotes)
+        val place = listOf(booking.venue, booking.address).filter { it.isNotBlank() }.joinToString(", ")
+        if (place.isNotBlank()) ActionButton("Directions", Icons.Outlined.Directions) { context.directionsTo(place) }
+    }
+}
+
+@Composable
+private fun HarpyScope.ClientPanel(booking: Booking) {
+    SectionTitle("Client")
+    val client = data.client(booking.clientId)
+    if (client == null) {
+        ListRow("No client yet", detail = "Add one to send a quote or invoice", onClick = { go(Routes.editBooking(booking.id)) })
+    } else {
+        ListRow(client.name, detail = listOf(client.phone, client.email).filter { it.isNotBlank() }.joinToString("\n"), onClick = { go(Routes.client(client.id)) })
+        ContactButtons(client)
+    }
+}
+
+/** The drive counts towards the tax claim only once it is in the trip log. */
+@Composable
+private fun HarpyScope.Trip(booking: Booking) {
+    val trips = data.trips.filter { it.bookingId == booking.id }
+    when {
+        trips.isNotEmpty() -> Panel { FactRow("Drive logged", trips.sumOf { it.kmTenths }.asKm()) }
+        booking.isActive && booking.date <= today && booking.returnKmTenths > 0 ->
+            ListRow("Log the drive", detail = "${booking.returnKmTenths.asKm()} return, for your tax records", onClick = { go(Routes.editTrip(bookingId = booking.id)) })
+    }
+}

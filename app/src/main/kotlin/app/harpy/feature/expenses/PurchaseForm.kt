@@ -21,6 +21,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
 import app.harpy.platform.Receipts
+import app.harpy.platform.TextReader
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
@@ -45,27 +46,50 @@ class ReceiptEditor(
     private val saved: String?,
     private val current: () -> String?,
     private val change: (String?) -> Unit,
+    private val fill: ((List<ReceiptRow>) -> ReceiptFacts)?,
 ) {
     private var job by mutableStateOf<Job?>(null)
+    private var reading by mutableStateOf<Job?>(null)
     var error by mutableStateOf("")
+        private set
+
+    /** What is happening, or what was filled in from the photo. */
+    var note by mutableStateOf("")
         private set
     val adding: Boolean get() = job != null
 
-    /** [cameraFile] is a full-size photo to delete once it has been copied. */
-    fun add(picture: Uri, cameraFile: String? = null) {
+    /** Adds a photo or PDF. [cameraFile] is a full-size photo to delete once it has been copied. */
+    fun add(source: Uri, cameraFile: String? = null) {
         error = ""
+        note = "Adding receipt"
+        reading?.cancel()
         job = scope.launch {
-            val name = Receipts.import(context, picture)
-            if (name == null) error = "That photo couldn't be read. Try another one." else {
+            val name = Receipts.import(context, source)
+            note = ""
+            if (name == null) error = "That receipt couldn't be opened. Try a photo of it." else {
                 discard()
                 change(name)
+                if (fill != null) reading = scope.launch { read(name, fill) }
             }
             cameraFile?.let { Receipts.delete(context, it) }
             job = null
         }
     }
 
+    /** Only a shortcut: when nothing can be read, the form simply stays as it is. */
+    private suspend fun read(name: String, fill: (List<ReceiptRow>) -> ReceiptFacts) {
+        note = "Reading the receipt"
+        val filled = Receipts.load(context, name, READABLE_SIDE)?.let { fill(rowsOf(TextReader.current.read(it))).names }.orEmpty()
+        note = when (filled.size) {
+            0 -> ""
+            1 -> "Filled in the ${filled.single()} from the receipt. Please check it."
+            else -> "Filled in the ${filled.dropLast(1).joinToString(", ")} and ${filled.last()} from the receipt. Please check them."
+        }
+    }
+
     fun remove() {
+        reading?.cancel()
+        note = ""
         discard()
         change(null)
     }
@@ -80,6 +104,9 @@ class ReceiptEditor(
     /** Waits for a photo still being copied. False when it failed, so nobody saves without noticing. */
     suspend fun settled(): Boolean {
         job?.join()
+        // Nothing may change after the person has pressed Save.
+        reading?.cancel()
+        note = ""
         return error.isEmpty()
     }
 
@@ -89,11 +116,15 @@ class ReceiptEditor(
     }
 }
 
+/** Bigger pictures take longer to read and aren't read any better. */
+private const val READABLE_SIDE = 1500
+
+/** [fill] is given the text on a new receipt, and returns what it filled in. Leave it out for a form that is already complete. */
 @Composable
-fun HarpyScope.rememberReceiptEditor(saved: String?, current: () -> String?, change: (String?) -> Unit): ReceiptEditor {
+fun HarpyScope.rememberReceiptEditor(saved: String?, current: () -> String?, change: (String?) -> Unit, fill: ((List<ReceiptRow>) -> ReceiptFacts)? = null): ReceiptEditor {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    return remember { ReceiptEditor(context, scope, this, saved, current, change) }
+    return remember { ReceiptEditor(context, scope, this, saved, current, change, fill) }
 }
 
 @Composable

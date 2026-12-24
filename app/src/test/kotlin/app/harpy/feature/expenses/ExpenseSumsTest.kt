@@ -94,4 +94,42 @@ class ExpenseSumsTest {
         assertEquals("nothing to offer once it is typed in full", emptyList<Expense>(), data.pastSuppliers("harp shop"))
         assertEquals(listOf(1L), data.pastTrips("").map { it.id })
     }
+
+    private fun paid(supplier: String, vararg days: LocalDate) =
+        days.map { Expense(it.toEpochDay(), it.toEpochDay(), supplier, amountCents = 5_500) }.sortedByDescending { it.date }
+
+    private fun due(vararg bills: List<Expense>) = HarpyData(expenses = bills.toList().flatten().sortedByDescending { it.date }).billsDue(today)
+
+    @Test fun regularBillsAreOfferedOnceTheyShouldHaveArrived() {
+        val monthly = paid("Phone plan", LocalDate.of(2026, 9, 22), LocalDate.of(2026, 10, 22), LocalDate.of(2026, 11, 22))
+        val yearly = paid("Musicians' Insurance", LocalDate.of(2024, 12, 20), LocalDate.of(2025, 12, 12))
+        val quarterly = paid("Storage unit", LocalDate.of(2026, 6, 24), LocalDate.of(2026, 9, 24)) + paid("Storage unit", LocalDate.of(2026, 3, 24))
+        assertEquals(
+            listOf(Triple("Musicians' Insurance", HowOften.YEARLY, LocalDate.of(2026, 12, 12)), Triple("Phone plan", HowOften.MONTHLY, LocalDate.of(2026, 12, 22)), Triple("Storage unit", HowOften.QUARTERLY, LocalDate.of(2026, 12, 24))),
+            due(monthly, yearly, quarterly).map { Triple(it.last.supplier, it.howOften, LocalDate.ofEpochDay(it.due)) },
+        )
+    }
+
+    @Test fun notEverythingBoughtTwiceIsABill() {
+        assertEquals("not due yet", 0, due(paid("Phone plan", LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1))).size)
+        assertEquals("probably cancelled", 0, due(paid("Phone plan", LocalDate.of(2026, 7, 1), LocalDate.of(2026, 8, 1), LocalDate.of(2026, 9, 1))).size)
+        assertEquals("a month apart, but only once", 0, due(paid("Harp Strings Direct", LocalDate.of(2026, 10, 20), LocalDate.of(2026, 11, 20))).size)
+        assertEquals("no pattern", 0, due(paid("Harp Strings Direct", LocalDate.of(2026, 5, 2), LocalDate.of(2026, 10, 20), LocalDate.of(2026, 11, 20))).size)
+        assertEquals("nameless", 0, due(paid("", LocalDate.of(2026, 9, 22), LocalDate.of(2026, 10, 22), LocalDate.of(2026, 11, 22))).size)
+    }
+
+    @Test fun aKnownPlaceBringsItsDistance() {
+        val lesson = Booking(5, "Lesson", BookingType.LESSON, date = today, address = "3 Sample St ")
+        val data = HarpyData(bookings = listOf(lesson), trips = listOf(Trip(1, today - 7, "Lesson", toPlace = "3 sample st", kmTenths = 184), Trip(2, today - 14, "Lesson", toPlace = "3 Sample St", kmTenths = 200)))
+        assertEquals("the latest one", 184L, data.tripFrom(lesson).kmTenths)
+        assertEquals("its own distance comes first", 90L, data.tripFrom(lesson.copy(returnKmTenths = 90)).kmTenths)
+        assertEquals(0L, data.tripFrom(lesson.copy(address = "4 Sample St")).kmTenths)
+        assertEquals("no place, no guess", 0L, data.copy(trips = listOf(Trip(1, today, kmTenths = 50))).tripFrom(lesson.copy(address = "")).kmTenths)
+    }
+
+    @Test fun skippedBookingsAreOnlyThereWhenAskedFor() {
+        val data = HarpyData(bookings = listOf(Booking(1, "Wedding", date = today, venue = "Vineyard", tripSkipped = true)))
+        assertEquals(0, data.bookingsWithoutTrip(today).size)
+        assertEquals(1, data.bookingsWithoutTrip(today, skipped = true).size)
+    }
 }

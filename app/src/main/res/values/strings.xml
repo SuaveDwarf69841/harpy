@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Harpy</string>
+    <string name="share_receipt">Save as an expense</string>
 </resources>

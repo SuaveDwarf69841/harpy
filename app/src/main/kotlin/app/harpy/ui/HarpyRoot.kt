@@ -88,7 +88,8 @@ fun HarpyRoot(
 
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
-            nav.open(openRoute)
+            // Each shared receipt gets a form of its own, even while another one is still open.
+            if ("shared=" in openRoute) nav.navigate(openRoute) else nav.open(openRoute)
             onRouteOpened()
         }
     }
@@ -123,8 +124,8 @@ fun HarpyRoot(
             screen("packing/{id}") { latest.PackingScreen(it.id) }
 
             screen(Routes.EXPENSES) { latest.ExpensesScreen() }
-            screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}") {
-                latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"])
+            screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}&like={like}&shared={shared}") {
+                latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"], it["like"], it.text("shared"))
             }
             screen(Routes.TRIPS) { latest.TripsScreen() }
             screen("editTrip/{id}?booking={booking}") { latest.EditTripScreen(it.id, it["booking"]) }

@@ -22,9 +22,10 @@ fun HarpyData.nextBookingFor(clientId: Long, today: Long): Booking? = bookings.u
 fun HarpyData.owedBy(clientId: Long, today: Long): Long =
     unpaidInvoices(today).filter { it.invoice.clientId == clientId }.sumOf { it.owingCents }
 
-/** A client on a booking or invoice can't be deleted, because those records need their name. */
+/** A client on a booking, invoice or contract can't be deleted, because those records need their name. Nor can one with students. */
 fun HarpyData.canDeleteClient(clientId: Long): Boolean =
-    bookings.none { it.clientId == clientId } && invoices.none { it.clientId == clientId }
+    bookings.none { it.clientId == clientId } && invoices.none { it.clientId == clientId } &&
+        contracts.none { it.clientId == clientId } && studentsOf(clientId).isEmpty()
 
 /** Another client who already has this name, so the same person isn't added twice. */
 fun HarpyData.sameName(client: Client): Client? =

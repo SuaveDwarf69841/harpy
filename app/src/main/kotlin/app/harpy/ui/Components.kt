@@ -1,5 +1,6 @@
 package app.harpy.ui
 
+import android.view.Window
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
 import androidx.core.view.WindowCompat
+import java.util.WeakHashMap
 
 /**
  * Every screen uses this frame. Pass [onBack] on all screens except the five tabs. [cover] puts the
@@ -123,11 +125,22 @@ fun LightStatusBarIcons() {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(view, window) {
         val bars = WindowCompat.getInsetsController(window, view)
-        val before = bars.isAppearanceLightStatusBars
+        val here = covers.getOrPut(window) { Covers(before = bars.isAppearanceLightStatusBars) }
+        here.shown++
         bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = before }
+        onDispose {
+            here.shown--
+            if (here.shown == 0) {
+                bars.isAppearanceLightStatusBars = here.before
+                covers.remove(window)
+            }
+        }
     }
 }
+
+/** One screen slides in before the last has gone, so two covers can be up at once. The icons go back after the last one. */
+private class Covers(val before: Boolean, var shown: Int = 0)
+private val covers = WeakHashMap<Window, Covers>()
 
 /** Above this text size, things that sit side by side go one under the other. */
 internal const val LARGE_TEXT = 1.4f

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
 import app.harpy.HarpyViewModel
@@ -49,6 +50,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBuild
 
 /** The real screens on the real database. The test plays the part of Android's file picker. */
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +62,8 @@ class BackupScreensTest {
     private val uri by lazy { drive.uri("Harpy backup.harpybackup") }
 
     private fun fill() = runBlocking {
+        ShadowBuild.setManufacturer("Google")
+        ShadowBuild.setModel("Pixel 8")
         app.db.insert(SampleData.create())
         app.db.settings().insertIfMissing(Settings())
         app.db.settings().update(SampleData.create().settings)
@@ -252,11 +256,16 @@ class BackupScreensTest {
             app.db.settings().insertIfMissing(Settings())
         }
         File(app.filesDir, "receipts").deleteRecursively()
+        val bars = compose.activity.window.let { WindowCompat.getInsetsController(it, it.decorView) }
+        bars.isAppearanceLightStatusBars = true
         open(Routes.WELCOME)
         waitFor("Welcome to Harpy")
+        assertFalse("the clock is pale on green", bars.isAppearanceLightStatusBars)
         press("Restore from a backup")
+        assertTrue("and dark again on a light screen", bars.isAppearanceLightStatusBars)
         compose.onNodeWithContentDescription("Back").performClick()
         waitFor("Welcome to Harpy")
+        assertFalse(bars.isAppearanceLightStatusBars)
         press("Restore from a backup")
         press("Choose backup file")
         pick(uri)

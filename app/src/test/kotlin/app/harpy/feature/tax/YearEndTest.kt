@@ -112,6 +112,17 @@ class YearEndTest {
         assertEquals("1 hr of teaching you may be able to claim for.", checks.titled("1 lesson at home isn't counted").detail)
         assertEquals("It's checked up to 10 May 2026.", checks.titled("Add the rest of your bank statement").detail)
         assertEquals(6, checks.toDo())
+
+        assertTrue("one played for free needs no invoice", data.copy(bookings = data.bookings.map { it.copy(noCharge = true) }).checks().none { "invoice" in it.title && it.state == CheckState.TO_DO })
+        val monthly = data.copy(invoiceBookings = listOf(InvoiceBooking(1, 1)))
+        assertTrue("nor does one that is billed with others", monthly.checks().none { "no invoice" in it.title })
+        val claimsAnotherWay = data.copy(taxYearDetails = listOf(TaxYearDetails(2026, claimHomeHours = false)))
+        assertTrue("lessons at home don't matter then", claimsAnotherWay.checks().none { it.title.startsWith("1 lesson") })
+    }
+
+    @Test fun payingOtherMusiciansHasItsOwnLine() {
+        val lines = HarpyData(expenses = listOf(Expense(1, may, "Flute duo", ExpenseCategory.MUSICIANS, 30_000), Expense(2, may, "Web", ExpenseCategory.ADMIN, 1_000))).taxYear(year).returnLines()
+        assertEquals(listOf("F" to 30_000L, "P" to 1_000L), lines.costs.map { it.letter to it.cents })
     }
 
     @Test fun aTidyYearIsAllDone() {

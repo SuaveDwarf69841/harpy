@@ -40,7 +40,7 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
 
 /** Nobody has been asked to pay for this booking yet, and somebody could be. */
 fun HarpyData.isUnbilled(booking: Booking, exceptInvoice: Long = 0): Boolean =
-    booking.isActive && booking.status != BookingStatus.ENQUIRY &&
+    booking.isActive && booking.status != BookingStatus.ENQUIRY && !booking.noCharge &&
         invoicesCovering(booking.id).none { it.id != exceptInvoice && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
 
 /**

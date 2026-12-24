@@ -33,6 +33,9 @@ const val UNDO_DAYS = 7
 const val DELETED_NOTE = "You can put it back for $UNDO_DAYS days, from Settings."
 private const val KEEP_MILLIS = UNDO_DAYS * 86_400_000L
 
+/** Android can't read back a row of more than 2 MB. Only years of bank statements could come near it. */
+private const val MOST_KEPT = 1_800_000
+
 private typealias Row = Map<String, JsonPrimitive>
 
 @Serializable
@@ -82,7 +85,7 @@ private fun JsonPrimitive.asValue(): Any? = when {
 /**
  * Runs [block], which deletes something, and keeps what went so that [putBack] can undo it.
  * [title] names it in the list, and [files] are paths inside filesDir that belonged to it and
- * must not be deleted here. Returns null if nothing was deleted.
+ * must not be deleted here. Returns null if nothing was deleted, or more than can be kept.
  */
 suspend fun HarpyDb.deleting(title: String, files: List<String> = emptyList(), now: Long = System.currentTimeMillis(), block: suspend HarpyDb.() -> Unit): DeletedRecord? =
     keeping(title, files, now, block) { _, _ -> true }
@@ -107,7 +110,9 @@ private suspend fun HarpyDb.keeping(
         }
     }
     if (gone.isEmpty() && links.isEmpty()) return@withTransaction null
-    val record = DeletedRecord(deletedAt = now, title = title, rows = Json.encodeToString(Removal(gone, links)), files = files.joinToString("\n"))
+    val rows = Json.encodeToString(Removal(gone, links))
+    if (rows.encodeToByteArray().size > MOST_KEPT) return@withTransaction null
+    val record = DeletedRecord(deletedAt = now, title = title, rows = rows, files = files.joinToString("\n"))
     record.copy(id = undo().add(record))
 }
 

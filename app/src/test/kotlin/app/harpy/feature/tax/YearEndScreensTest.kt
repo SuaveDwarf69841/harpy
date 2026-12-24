@@ -82,6 +82,19 @@ class YearEndScreensTest {
         compose.screenshot("$name-3")
     }
 
+    @Test fun aJobPlayedForFreeNeedsNoInvoice() {
+        val free = 30L
+        val app = LiveApp(compose, Routes.booking(free), live().let { it.copy(bookings = it.bookings + Booking(free, "Aunt Vera's 80th", BookingType.EVENT, date = today - 3, venue = "Her garden")) })
+        compose.onNodeWithText("It doesn't need an invoice").performScrollTo().performClick()
+        assertTrue(app.until { it.booking(free)!!.noCharge }.booking(free)!!.noCharge)
+        app.untilShown("This one doesn't need an invoice.")
+        compose.onNodeWithText("Charge for it after all").performScrollTo()
+        compose.screenshot("booking-free")
+        compose.onNodeWithText("Charge for it after all").performClick()
+        app.until { !it.booking(free)!!.noCharge }
+        app.untilShown("No quote or invoice yet.")
+    }
+
     @Test fun checklist() = checklist("checklist")
     @Test fun checklistDark() = checklist("checklist-dark", dark = true)
     @Test fun checklistLargest() { large(); checklist("checklist-large") }

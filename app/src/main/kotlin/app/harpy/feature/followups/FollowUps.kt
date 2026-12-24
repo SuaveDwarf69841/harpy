@@ -112,7 +112,6 @@ private fun HarpyData.thanks(today: Long): List<ToFollowUp> = bookings
         val where = if (booking.venue.isBlank()) "" else " at ${booking.venue.trim()}"
         val opening = when {
             booking.type == BookingType.WEDDING -> "Congratulations again, and thank you for having me play at your wedding$where."
-            booking.title.isNotBlank() -> "Thank you for having me play for ${booking.title.trim()}$where."
             else -> "Thank you for having me play$where."
         }
         val review = settings.reviewLink.trim().let { if (it.isEmpty()) "" else "\n\nIf you have a moment, a short review would mean a lot to me:\n$it" }

@@ -62,6 +62,20 @@ class BankTest {
         ),
     )
 
+    @Test fun aColumnCanSayWhichWayTheMoneyWent() {
+        val expected = listOf(Triple(day(2026, 12, 3), -4_500L, "STRINGS DIRECT"), Triple(day(2026, 12, 4), 48_000L, "HARBOUR VIEW"))
+        assertEquals(expected, lines("""
+            Date,Description,Amount,DR/CR,Balance
+            03/12/2026,STRINGS DIRECT,45.00,DR,955.00
+            04/12/2026,HARBOUR VIEW,480.00,CR,1435.00
+        """))
+        assertEquals("signs win when there are any", expected, lines("""
+            Date,Description,Amount,Type
+            03/12/2026,STRINGS DIRECT,-45.00,Debit
+            04/12/2026,HARBOUR VIEW,480.00,Credit
+        """))
+    }
+
     @Test fun aTimeAndATimeZoneAfterTheDate() = assertEquals(
         listOf(Triple(day(2026, 12, 3), -4_550L, "Wattle Strings")),
         lines(
@@ -160,6 +174,11 @@ class BankTest {
         assertEquals("No description", placeName(" "))
         val groups = listOf(line(1, today, -1, "GROCER 1"), line(2, today - 1, -2, "CAFE"), line(3, today - 2, -3, "GROCER 2")).byPlace()
         assertEquals(listOf("Grocer" to 2, "Cafe" to 1), groups.map { it.name to it.lines.size })
+    }
+
+    @Test fun aRefundIsNotLumpedInWithWhatWasPaid() {
+        val groups = listOf(line(1, 100, -4_500, "STRINGS DIRECT"), line(2, 101, -4_500, "STRINGS DIRECT"), line(3, 102, 4_500, "STRINGS DIRECT")).byPlace()
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L)), groups.map { group -> group.lines.map { it.id } })
     }
 
     @Test fun aCostStartsAsWhatItWasLastTime() {

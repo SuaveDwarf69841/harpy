@@ -89,8 +89,8 @@ fun HarpyScope.BankCheckScreen(startYear: Int) {
             if (check.lines.isEmpty()) return@LazyColumn
 
             val (received, paid) = check.toCheck.partition { it.amountCents > 0 }
-            toCheck("Money in", received, onLine = { open = it.id }, onGroup = { group = it.name })
-            toCheck("Money out", paid, onLine = { open = it.id }, onGroup = { group = it.name })
+            toCheck("Money in", received, onLine = { open = it.id }, onGroup = { group = it.key })
+            toCheck("Money out", paid, onLine = { open = it.id }, onGroup = { group = it.key })
 
             if (check.notOnStatement.isNotEmpty()) {
                 item {
@@ -112,7 +112,7 @@ fun HarpyScope.BankCheckScreen(startYear: Int) {
     }
 
     val places = check.toCheck.byPlace()
-    places.firstOrNull { it.name == group && it.lines.size > 1 }?.let { GroupDialog(it, onLine = { line -> open = line.id }) { group = null } }
+    places.firstOrNull { it.key == group && it.lines.size > 1 }?.let { GroupDialog(it, onLine = { line -> open = line.id }) { group = null } }
     check.lines.firstOrNull { it.id == open }?.let { line -> LineDialog(line, matched = line !in check.toCheck && line !in check.answered) { open = null } }
     if (removing) {
         ConfirmDialog(

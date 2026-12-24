@@ -49,6 +49,9 @@ abstract class BookingDao {
 
     /** Also removes its packing list and set list. Invoices and trips are kept, without the link. */
     @Delete abstract suspend fun delete(booking: Booking)
+
+    /** For ones that were free or paid for some other way, so that nothing asks for an invoice. */
+    @Query("UPDATE bookings SET noCharge = :noCharge WHERE id IN (:ids)") abstract suspend fun setNoCharge(ids: List<Long>, noCharge: Boolean)
 }
 
 @Dao

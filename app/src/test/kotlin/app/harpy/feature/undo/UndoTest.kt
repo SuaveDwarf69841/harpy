@@ -91,6 +91,14 @@ class UndoTest {
         assertTrue(load().invoiceBookings.isEmpty())
     }
 
+    /** Android can't read back a row that big, and Harpy reads them all whenever it opens. */
+    @Test fun moreThanCanBeKeptIsDeletedAllTheSame() = runBlocking {
+        db.bank().add(List(20) { BankLine(date = 20_000, description = "x".repeat(100_000), amountCents = -100) })
+        assertNull(db.deleting("Bank statement lines") { bank().remove(20_000, 20_000) })
+        assertTrue(load().bankLines.none { it.date == 20_000L })
+        assertTrue(load().deleted.isEmpty())
+    }
+
     @Test fun aLinkChangedSinceIsLeftAlone() = runBlocking {
         val before = load().invoice(2)!!
         assertEquals(5L, before.bookingId)

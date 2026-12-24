@@ -28,13 +28,15 @@ data class ReturnLines(val income: List<ReturnLine>, val costs: List<ReturnLine>
 private val REPAIRS = setOf(ExpenseCategory.STRINGS, ExpenseCategory.REPAIRS)
 
 fun TaxYear.returnLines(): ReturnLines {
-    val (repairs, other) = categories.partition { it.category in REPAIRS }
+    val (repairs, rest) = categories.partition { it.category in REPAIRS }
+    val (musicians, other) = rest.partition { it.category == ExpenseCategory.MUSICIANS }
     val income = ReturnLine(
         "J", "Other business income",
         sources.filter { it.netCents != 0L }.map { ReturnPart(it.source, it.netCents) } + listOfNotNull(ReturnPart("Equipment sold", equipmentIncomeCents).takeIf { it.cents != 0L }),
         "Put anything paid under a voluntary agreement, or with tax taken out, on its own line instead. Your accountant will know.",
     )
     val costs = listOf(
+        ReturnLine("F", "Contractor, sub-contractor and commission expenses", musicians.map { ReturnPart(it.category.label, it.netCents) }),
         ReturnLine(
             "M", "Depreciation expenses", depreciation.items.filter { it.claimCents != 0L }.map { ReturnPart(it.item.name.ifBlank { it.item.kind.label }, it.claimCents) },
             "Under the small business rules, the amounts written off and pooled are repeated at item P10.",

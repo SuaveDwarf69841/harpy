@@ -29,6 +29,7 @@ import app.harpy.feature.harps.text
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.invoices.lessonCount
 import app.harpy.feature.invoices.lessonsWaiting
+import app.harpy.feature.invoices.needsInvoice
 import app.harpy.feature.tax.GST_THRESHOLD_CENTS
 import app.harpy.feature.tax.GstLevel
 import app.harpy.feature.tax.basToLodge
@@ -161,10 +162,10 @@ private fun HarpyData.endingQuotes(today: Long): List<Attention> = quotesEnding(
     .sortedBy { it.dueDate }
     .map { Attention("${it.number} for ${nameOf(it.clientId)} is about to expire", "Last day is ${dayInSentence(it.dueDate, today)}", Routes.invoice(it.id)) }
 
-/** Bookings from the last fortnight that were never invoiced. Lessons are often billed by the term, so they don't count. */
+/** Bookings from the last fortnight that were never invoiced. */
 private fun HarpyData.notInvoiced(today: Long): List<Attention> = bookings
-    .filter { it.isActive && it.status != BookingStatus.ENQUIRY && it.type != BookingType.LESSON && it.date in today - NOT_INVOICED_DAYS until today }
-    .filter { booking -> invoicesFor(booking.id).none { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID } }
+    .filter { it.isActive && it.status != BookingStatus.ENQUIRY && it.date in today - NOT_INVOICED_DAYS until today }
+    .filter { booking -> needsInvoice(booking) }
     .sortedBy { it.date }
     .map { Attention("No invoice yet for ${titleOf(it)}", "Played ${dayInSentence(it.date, today)}", Routes.editInvoice(bookingId = it.id, clientId = it.clientId)) }
 

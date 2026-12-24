@@ -177,6 +177,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
             if (client != null) {
                 ListRow(client.name, detail = listOf(client.phone, client.email).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
             }
+            CreditOffers(invoice)
             made?.let { ListRow("Invoice ${it.number}", detail = "Made from this quote", onClick = { go(Routes.invoice(it.id)) }) }
             data.invoice(invoice.quoteId)?.let { ListRow("Quote ${it.number}", detail = "This invoice was made from it", onClick = { go(Routes.invoice(it.id)) }) }
             data.booking(invoice.bookingId)?.let { Covered(it) }
@@ -190,11 +191,11 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 if (data.paymentsOf(id).isEmpty()) Text("Nothing received yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 data.paymentsOf(id).forEach {
                     ListRow(
-                        it.date.asShortDate(today), detail = if (it.amountCents < 0) "Refund, ${it.method.lowercase()}" else it.method,
+                        it.date.asShortDate(today), detail = data.creditLabel(it) ?: if (it.amountCents < 0) "Refund, ${it.method.lowercase()}" else it.method,
                         trailing = it.amountCents.asMoney(), onClick = { refunding = it.amountCents < 0; payment = it.id },
                     )
                 }
-                data.paymentsOf(id).lastOrNull()?.let { data.setAsideFrom(it, today) }?.takeIf { it.totalCents >= 100 }?.let {
+                data.paymentsOf(id).lastOrNull { it.creditInvoiceId == null }?.let { data.setAsideFrom(it, today) }?.takeIf { it.totalCents >= 100 }?.let {
                     // In whole dollars, because it is an estimate.
                     Text(
                         "Set aside about $${(it.totalCents + 50) / 100} of the last payment for ${if (it.gstCents > 0) "tax and GST" else "tax"}.",
@@ -207,7 +208,9 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     }
 
     payment?.let { paymentId ->
-        PaymentDialog(summary, data.paymentsOf(id).firstOrNull { it.id == paymentId }, refunding) { payment = null }
+        val stored = data.paymentsOf(id).firstOrNull { it.id == paymentId }
+        if (stored?.creditInvoiceId != null) CreditDialog(stored) { payment = null }
+        else PaymentDialog(summary, stored, refunding) { payment = null }
     }
     val close = { asking = Asking.NOTHING }
     when (asking) {
@@ -332,7 +335,7 @@ private fun HarpyScope.Items(summary: InvoiceSummary) {
         if (invoice.includesGst) FactRow("Includes GST of", summary.gstCents.asMoney())
         if (summary.paidCents != 0L) {
             FactRow("Paid", summary.paidCents.asMoney())
-            if (invoice.status == DocumentStatus.SENT) FactRow("Still to pay", maxOf(0, summary.owingCents).asMoney(), strong = true)
+            if (invoice.status == DocumentStatus.SENT || invoice.status == DocumentStatus.DRAFT) FactRow("Still to pay", maxOf(0, summary.owingCents).asMoney(), strong = true)
         }
     }
     Panel {

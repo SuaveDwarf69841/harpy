@@ -52,6 +52,15 @@ abstract class BookingDao {
 
     /** For ones that were free or paid for some other way, so that nothing asks for an invoice. */
     @Query("UPDATE bookings SET noCharge = :noCharge WHERE id IN (:ids)") abstract suspend fun setNoCharge(ids: List<Long>, noCharge: Boolean)
+
+    @Query("SELECT * FROM time_off ORDER BY firstDay, id") abstract suspend fun timeOff(): List<TimeOff>
+    @Upsert abstract suspend fun save(timeOff: TimeOff)
+    @Delete abstract suspend fun delete(timeOff: TimeOff)
+
+    @Query("SELECT * FROM untold_changes") abstract suspend fun untoldChanges(): List<UntoldChange>
+    /** Keeps the first one, because that is still what the client knows after a second change. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun remember(change: UntoldChange)
+    @Query("DELETE FROM untold_changes WHERE bookingId IN (:bookingIds)") abstract suspend fun forgetChanges(bookingIds: List<Long>)
 }
 
 @Dao
@@ -193,7 +202,15 @@ abstract class InvoiceDao {
     @Query("UPDATE invoices SET status = 'SENT' WHERE id = :id AND status = 'DRAFT'") abstract suspend fun markSent(id: Long)
 
     /** For drafts and quotes. An invoice that was sent is a tax record: set it to VOID instead. */
-    @Delete abstract suspend fun delete(invoice: Invoice)
+    @Transaction
+    open suspend fun delete(invoice: Invoice) {
+        // A draft can have credit put towards it, which goes back to the invoice it came from.
+        returnCredit(invoice.id)
+        remove(invoice)
+    }
+
+    @Delete protected abstract suspend fun remove(invoice: Invoice)
+    @Query("DELETE FROM payments WHERE creditInvoiceId = :id OR (invoiceId = :id AND creditInvoiceId IS NOT NULL)") protected abstract suspend fun returnCredit(id: Long)
 
     @Upsert abstract suspend fun save(payment: Payment)
     @Delete abstract suspend fun delete(payment: Payment)

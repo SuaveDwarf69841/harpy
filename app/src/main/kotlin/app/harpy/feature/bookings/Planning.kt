@@ -2,11 +2,13 @@ package app.harpy.feature.bookings
 
 import androidx.room.withTransaction
 import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
 import app.harpy.data.Student
+import app.harpy.data.TimeOff
 import app.harpy.domain.asDuration
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
@@ -14,6 +16,7 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.clients.trimmed
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -116,10 +119,20 @@ fun Booking.atVenueOf(past: Booking): Booking = copy(
 @Serializable
 data class BookingForm(
     val booking: Booking, val newClient: Client? = null, val newStudent: String? = null, val everyWeeks: Int = 0, val times: Int = 8, val needsDate: Boolean = false,
+    val skipTimeOff: Boolean = true,
 ) {
-    /** One booking, or a run of them on the same weekday. */
-    fun bookings(): List<Booking> =
-        if (booking.id != 0L || everyWeeks == 0) listOf(booking) else List(times) { booking.copy(date = booking.date + 7L * everyWeeks * it) }
+    private val isRun: Boolean get() = booking.id == 0L && everyWeeks > 0
+
+    /** One booking, or a run of them on the same weekday. Any that would fall in [timeOff] are left out, and the run goes on for longer instead. */
+    fun bookings(timeOff: List<TimeOff>): List<Booking> = if (!isRun) listOf(booking) else {
+        generateSequence(booking.date) { it + 7L * everyWeeks }.filter { !skipTimeOff || timeOff.on(it) == null }.take(times).map { booking.copy(date = it) }.toList()
+    }
+
+    /** The days of the run that fall in time off, whether they are skipped or not. */
+    fun daysOff(timeOff: List<TimeOff>): List<Long> = if (!isRun) emptyList() else {
+        val last = bookings(timeOff).last().date
+        generateSequence(booking.date) { it + 7L * everyWeeks }.takeWhile { it <= last }.filter { timeOff.on(it) != null }.toList()
+    }
 
     /** What has to be fixed before saving, or blank. */
     fun problem(): String = when {
@@ -151,14 +164,27 @@ suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn:
         else -> form.booking.studentId
     }
     val booking = form.booking.copy(clientId = clientId, studentId = studentId).trimmed()
-    if (wholeRun) bookings().all().let { all ->
+    if (booking.id != 0L) bookings().all().let { all ->
         val before = all.first { it.id == booking.id }
-        all.laterInRun(before).forEach { bookings().save(it.withSameChange(before, booking)) }
+        val later = if (wholeRun) all.laterInRun(before).map { it to it.withSameChange(before, booking) } else emptyList()
+        later.forEach { (_, after) -> bookings().save(after) }
+        val today = LocalDate.now().toEpochDay()
+        (later + (before to booking)).mapNotNull { (old, new) -> toRemember(old, new, today) }.forEach { bookings().remember(it) }
     }
-    val saved = form.copy(booking = booking).bookings().map { it.copy(id = bookings().save(it)) }
+    val saved = form.copy(booking = booking).bookings(bookings().timeOff()).map { it.copy(id = bookings().save(it)) }
     // The first one's id names the run, unless these were added to a run that already has a name.
     if (saved.size > 1) saved.forEach { bookings().save(it.copy(seriesId = it.seriesId ?: saved.first().id)) }
     saved.first().id
+}
+
+/** Calls off [ids] together, such as the lessons in a holiday, and remembers that their clients don't know yet. */
+suspend fun HarpyDb.cancelBookings(ids: List<Long>) = withTransaction {
+    val today = LocalDate.now().toEpochDay()
+    bookings().all().filter { it.id in ids }.forEach { before ->
+        val after = before.copy(status = BookingStatus.CANCELLED)
+        bookings().save(after)
+        toRemember(before, after, today)?.let { bookings().remember(it) }
+    }
 }
 
 suspend fun HarpyDb.deleteBookings(bookings: List<Booking>) = withTransaction { bookings.forEach { bookings().delete(it) } }

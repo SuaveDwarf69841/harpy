@@ -42,6 +42,7 @@ object Routes {
     const val FOLLOW_UPS = "followUps"
     const val OTHER_INCOME = "otherIncome"
     const val HOME_HOURS = "homeHours"
+    const val TIME_OFF = "timeOff"
 
     /** These go by the year a financial year ends in. */
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"

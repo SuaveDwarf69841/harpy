@@ -57,10 +57,10 @@ data class PaymentShare(val taxCents: Long, val gstCents: Long) {
     val totalCents: Long get() = taxCents + gstCents
 }
 
-/** Null for a refund, or for a payment from another financial year. */
+/** Null for a refund, for credit that was counted when it first came in, or for a payment from another financial year. */
 fun HarpyData.setAsideFrom(payment: Payment, today: Long): PaymentShare? {
     val year = FinancialYear.of(today)
-    if (payment.amountCents <= 0 || payment.date !in year) return null
+    if (payment.amountCents <= 0 || payment.creditInvoiceId != null || payment.date !in year) return null
     val entry = incomeEntries().firstOrNull { it.payment?.id == payment.id } ?: return null
     val profit = maxOf(0, taxYear(year).profitCents)
     return PaymentShare(taxOnProfit(year, profit) - taxOnProfit(year, maxOf(0, profit - entry.netCents)), entry.gstCents)

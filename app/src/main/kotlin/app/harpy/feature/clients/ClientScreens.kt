@@ -38,6 +38,7 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.upcoming
 import app.harpy.feature.email.EmailSection
 import app.harpy.feature.students.nextLesson
+import app.harpy.feature.invoices.CreditRows
 import app.harpy.feature.invoices.LessonsToBillRow
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.undo.DELETED_NOTE
@@ -146,6 +147,7 @@ fun HarpyScope.ClientScreen(id: Long) {
             SectionTitle("Quotes and invoices")
             val owed = data.owedBy(id, today)
             LessonsToBillRow(id)
+            CreditRows(id)
             if (owed > 0) Panel { FactRow("Still owed to you", owed.asMoney(), strong = true) }
             if (invoices.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FirstFew(invoices, "Show older ones") { InvoiceRow(it) }

@@ -21,7 +21,10 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.bookings.summary
+import app.harpy.feature.followups.title
 import app.harpy.feature.followups.toFollowUp
+import app.harpy.feature.followups.toTellAbout
 import app.harpy.feature.harps.CARE_NOTICE_DAYS
 import app.harpy.feature.harps.CareState
 import app.harpy.feature.harps.careJobs
@@ -133,9 +136,9 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
 /** One line however many there are, because none of them is urgent. A quote about to expire is already listed. */
 private fun HarpyData.followUpAttention(today: Long): Attention? {
     val ending = quotesEnding(today).map { it.id }.toSet()
-    val items = toFollowUp(today).filterNot { it.kind == FollowUpKind.QUOTE && it.recordId in ending }
-    val only = items.singleOrNull() ?: return if (items.isEmpty()) null else Attention("${items.size} clients to follow up", "Messages are ready for you to check and send", Routes.FOLLOW_UPS)
-    return Attention(only.title, only.detail, Routes.FOLLOW_UPS)
+    val items = toTellAbout(today).map { it.title() to it.summary() } + toFollowUp(today).filterNot { it.kind == FollowUpKind.QUOTE && it.recordId in ending }.map { it.title to it.detail }
+    val (title, detail) = items.singleOrNull() ?: return if (items.isEmpty()) null else Attention("${items.size} clients to write to", "Messages are ready for you to check and send", Routes.FOLLOW_UPS)
+    return Attention(title, detail, Routes.FOLLOW_UPS)
 }
 
 /** Harpy can't know whether it has been lodged, so this only says when it is due. */

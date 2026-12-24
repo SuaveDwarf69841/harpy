@@ -1,7 +1,7 @@
 package app.harpy.feature.bookings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,17 +93,23 @@ internal fun HarpyScope.Settling(booking: Booking) {
                 data.contract(step.contractId)?.let { write<Long> { contracts().save(it.copy(status = ContractStatus.CANCELLED)) } }
             }
             LooseEnd.PAID -> Step(
-                "They've paid you ${document!!.paidCents.asMoney()}", "If you're keeping it, there's nothing to do: it counts as income. If you give any back, record it here.",
-                "Record a refund", { go(Routes.invoice(invoice!!.id)) },
-            ) { refunding = invoice!!.id }
+                "They've paid you ${document!!.paidCents.asMoney()}",
+                "If you're keeping it, there's nothing to do: it counts as income. If you give any back, record it here. " +
+                    if (invoice!!.status == DocumentStatus.VOID) "Harpy also offers it on their other invoices." else "You can also void ${invoice.number} and put the money towards another invoice.",
+                "Record a refund", { go(Routes.invoice(invoice.id)) },
+                other = if (invoice.status == DocumentStatus.VOID) null else "Void it and keep the credit" to { write<Unit> { invoices().update(invoice.copy(status = DocumentStatus.VOID)) } },
+            ) { refunding = invoice.id }
         }
     }
     steps.firstOrNull { it.what == LooseEnd.PAID && it.document?.invoice?.id == refunding }?.document?.let { PaymentDialog(it, null, refund = true) { refunding = null } }
 }
 
 @Composable
-private fun Step(title: String, detail: String, action: String, onOpen: () -> Unit, onAction: () -> Unit) = Panel(onClick = onOpen) {
+private fun Step(title: String, detail: String, action: String, onOpen: () -> Unit, other: Pair<String, () -> Unit>? = null, onAction: () -> Unit) = Panel(onClick = onOpen) {
     Text(title, style = MaterialTheme.typography.titleSmall)
     Text(detail, style = MaterialTheme.typography.bodyMedium)
-    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onAction) { Text(action) } }
+    FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.End) {
+        if (other != null) TextButton(other.second) { Text(other.first) }
+        TextButton(onAction) { Text(action) }
+    }
 }

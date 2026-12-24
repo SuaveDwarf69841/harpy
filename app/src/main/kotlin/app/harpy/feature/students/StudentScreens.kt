@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.LessonNote
 import app.harpy.data.Student
+import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
@@ -46,6 +47,7 @@ import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
+import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -96,9 +98,10 @@ fun HarpyScope.StudentScreen(id: Long) {
             data.client(student.clientId)?.let { ListRow(it.name, detail = "Client", onClick = { go(Routes.client(it.id)) }) }
             LessonsToBillRow(student.clientId)
             val taken = data.lessonsSoFar(id, today)
-            if (student.level.isNotBlank() || student.goals.isNotBlank() || taken > 0) Panel {
+            if (student.level.isNotBlank() || student.goals.isNotBlank() || taken > 0 || student.lessonCents > 0) Panel {
                 LabelledText("Level", student.level)
                 LabelledText("Goals", student.goals)
+                if (student.lessonCents > 0) LabelledText("Usual price of a lesson", student.lessonCents.asMoney())
                 if (taken > 0) LabelledText("Lessons so far", "$taken")
             }
 
@@ -151,6 +154,7 @@ fun HarpyScope.EditStudentScreen(id: Long, clientId: Long?) {
                 error = if (tried && draft.name.isBlank()) "Add the student's name." else "",
             )
             Field("Level", draft.level, { draft = draft.copy(level = it) }, help = "Such as beginner, or the grade they are working on")
+            MoneyField("Usual price of a lesson", draft.lessonCents, { draft = draft.copy(lessonCents = it) }, help = "Harpy fills it in on their invoices. Leave it empty to go by what you charged last time.")
             Field("Goals", draft.goals, { draft = draft.copy(goals = it) }, lines = 3, help = "An exam, a concert, or a piece they want to play")
             if (id != 0L) TextButton(onClick = { deleting = true }) { Text("Delete student", color = MaterialTheme.colorScheme.error) }
         }

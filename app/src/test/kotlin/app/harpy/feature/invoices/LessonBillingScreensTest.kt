@@ -140,6 +140,22 @@ class LessonBillingScreensTest {
         compose.onNodeWithText("For 2 lessons").assertIsDisplayed()
     }
 
+    @Test fun lessonsWithNobodyToPayAreListedApart() {
+        val loose = data.copy(bookings = data.bookings + (0..1).map { i -> Booking(40L + i, "Trial lesson", BookingType.LESSON, date = today - 3 - i, startMinute = 600, endMinute = 630) })
+        assertEquals(listOf(41L, 40L), loose.lessonsWithoutClient(today).map { it.id })
+        val app = LiveApp(compose, Routes.MONEY, loose)
+        compose.onNodeWithText("2 with no client", substring = true).performClick()
+        compose.onNodeWithText("No client chosen").performScrollTo().assertIsDisplayed()
+        compose.screenshot("lessons-no-client")
+        compose.onAllNodesWithText("Trial lesson").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("Choose a client").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onAllNodesWithText("No invoice needed").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("No invoice for these 2 lessons?").assertIsDisplayed()
+        compose.onAllNodesWithText("No invoice needed").onLast().performClick()
+        assertTrue(app.until { it.booking(40)!!.noCharge && it.booking(41)!!.noCharge }.lessonsWithoutClient(today).isEmpty())
+    }
+
     @Test fun theFieldsShowWhatWasChosen() {
         val priced = data.copy(packages = listOf(ServicePackage(1, "45 minute lesson", "", 6_000)))
         compose.openHarpy(Routes.editInvoice(clientId = 4, toBill = true), priced)

@@ -106,6 +106,7 @@ fun HarpyScope.MoneyScreen() {
     val summaries = remember(data, today) { data.invoices.map { data.summarise(it, today) } }
     val unpaid = remember(data, today) { data.unpaidInvoices(today) }
     val toBill = remember(data, today) { data.lessonsToBill(today) }
+    val nobodys = remember(data, today) { data.lessonsWithoutClient(today).size }
     val many = summaries.size >= MANY
     val listed = summaries.filter {
         when (show) {
@@ -131,10 +132,10 @@ fun HarpyScope.MoneyScreen() {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
                     Owed(unpaid)
-                    if (toBill.isNotEmpty()) {
-                        val names = toBill.map { it.client.name }
+                    if (toBill.isNotEmpty() || nobodys > 0) {
+                        val names = toBill.map { it.client.name } + if (nobodys > 0) listOf("$nobodys with no client") else emptyList()
                         ListRow(
-                            "${lessonCount(toBill.sumOf { it.lessons.size })} to invoice", detail = if (names.size <= 3) names.asSentence() else "${names.take(2).joinToString()} and ${names.size - 2} more",
+                            "${lessonCount(toBill.sumOf { it.lessons.size } + nobodys)} to invoice", detail = if (names.size <= 3) names.asSentence() else "${names.take(2).joinToString()} and ${names.size - 2} more",
                             string = MaterialTheme.strings.of(BookingType.LESSON), onClick = { go(Routes.LESSONS_TO_BILL) },
                         )
                     }

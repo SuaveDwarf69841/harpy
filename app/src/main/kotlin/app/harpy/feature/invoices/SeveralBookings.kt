@@ -117,6 +117,11 @@ fun HarpyData.lessonsToBill(today: Long): List<LessonsToBill> = clients
     .filter { it.lessons.isNotEmpty() }
     .sortedBy { it.lessons.first().date }
 
+/** Lessons that have happened with nobody down to pay for them, oldest first. They aren't on any client's page, so they are easy to miss. */
+fun HarpyData.lessonsWithoutClient(today: Long): List<Booking> = bookings
+    .filter { it.type == BookingType.LESSON && it.clientId == null && it.date in today - LOOK_BACK_DAYS..<today && isUnbilled(it) }
+    .sortedBy { it.timeBlock().start }
+
 /** The ones worth a reminder, because they have waited a month or no more are booked for now. */
 fun HarpyData.lessonsWaiting(today: Long): List<LessonsToBill> = lessonsToBill(today).filter { waiting ->
     waiting.lessons.first().date <= today - LESSONS_WAIT_DAYS ||

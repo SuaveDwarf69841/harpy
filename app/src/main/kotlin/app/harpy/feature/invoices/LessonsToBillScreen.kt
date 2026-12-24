@@ -12,8 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.harpy.data.BookingType
+import app.harpy.domain.asShortDate
+import app.harpy.domain.asTime
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.EmptyState
+import app.harpy.ui.FirstFew
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
@@ -21,16 +25,19 @@ import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
+import app.harpy.ui.SectionTitle
 import app.harpy.ui.strings
 
 /** Everyone who has had lessons that no invoice asks for yet. */
 @Composable
 fun HarpyScope.LessonsToBillScreen() {
     val waiting = data.lessonsToBill(today)
+    val nobodys = data.lessonsWithoutClient(today)
+    // The client whose lessons need no invoice, or 0 for the ones without a client.
     var settling by rememberSaveable { mutableStateOf<Long?>(null) }
     Screen("Lessons to invoice", ::back) { padding ->
         ScrollBody(padding) {
-            if (waiting.isEmpty()) EmptyState("All invoiced", "Lessons from your calendar appear here once they've happened, until an invoice covers them.")
+            if (waiting.isEmpty() && nobodys.isEmpty()) EmptyState("All invoiced", "Lessons from your calendar appear here once they've happened, until an invoice covers them.")
             waiting.forEach {
                 Panel {
                     Text(it.client.name, style = MaterialTheme.typography.titleMedium)
@@ -41,13 +48,25 @@ fun HarpyScope.LessonsToBillScreen() {
                     }
                 }
             }
+            if (nobodys.isNotEmpty()) {
+                SectionTitle("No client chosen") { TextButton(onClick = { settling = 0 }) { Text("No invoice needed") } }
+                Text("Choose who pays for these, and you can invoice them.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FirstFew(nobodys, "Show all ${nobodys.size}") {
+                    ListRow(
+                        data.titleOf(it), detail = it.startMinute.asTime(), trailing = it.date.asShortDate(today),
+                        string = MaterialTheme.strings.of(BookingType.LESSON), onClick = { go(Routes.editBooking(it.id)) },
+                    )
+                }
+            }
         }
     }
-    waiting.firstOrNull { it.client.id == settling }?.let {
+    val client = waiting.firstOrNull { it.client.id == settling }
+    val lessons = client?.lessons ?: nobodys.takeIf { settling == 0L }.orEmpty()
+    if (lessons.isNotEmpty()) {
         ConfirmDialog(
-            "No invoice for ${if (it.lessons.size == 1) "this lesson" else "these ${it.count}"}?",
-            "Choose this if they were free, or ${it.client.name} has already paid you another way. If you were paid, add it under Other income on the Tax tab, so that it counts. Harpy won't ask about them again, and you can change your mind on each booking.",
-            "No invoice needed", onConfirm = { settling = null; write { bookings().setNoCharge(it.lessons.map { lesson -> lesson.id }, true) } }, onDismiss = { settling = null },
+            "No invoice for ${if (lessons.size == 1) "this lesson" else "these ${lessonCount(lessons.size)}"}?",
+            "Choose this if they were free, or ${client?.client?.name ?: "someone"} has already paid you another way. If you were paid, add it under Other income on the Tax tab, so that it counts. Harpy won't ask about them again, and you can change your mind on each booking.",
+            "No invoice needed", onConfirm = { settling = null; write { bookings().setNoCharge(lessons.map { it.id }, true) } }, onDismiss = { settling = null },
         )
     }
 }

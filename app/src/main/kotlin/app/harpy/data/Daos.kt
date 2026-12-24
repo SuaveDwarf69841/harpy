@@ -59,6 +59,12 @@ abstract class PackingDao {
     @Query("UPDATE packing_items SET packed = 0 WHERE bookingId = :bookingId") abstract suspend fun untickAll(bookingId: Long)
     @Query("SELECT COALESCE(MAX(position), -1) FROM packing_items WHERE bookingId = :bookingId") protected abstract suspend fun lastPosition(bookingId: Long): Int
 
+    @Query("UPDATE packing_items SET position = :position WHERE id = :id") protected abstract suspend fun setPosition(id: Long, position: Int)
+
+    /** Changes the order only, so it can't bring back an item removed in the meantime. */
+    @Transaction
+    open suspend fun reorder(itemIds: List<Long>) = itemIds.forEachIndexed { i, id -> setPosition(id, i) }
+
     /** Adds to the end of the booking's list. */
     @Transaction
     open suspend fun add(bookingId: Long, labels: List<String>) {
@@ -221,30 +227,55 @@ abstract class ContractDao {
     @Query("SELECT * FROM contracts ORDER BY date DESC, id DESC") abstract suspend fun all(): List<Contract>
     @Upsert protected abstract suspend fun upsert(contract: Contract): Long
     suspend fun save(contract: Contract): Long = upsert(contract).let { if (contract.id == 0L) it else contract.id }
+    /** Only for one that isn't signed. A signed contract is a record: set it to CANCELLED instead. */
     @Delete abstract suspend fun delete(contract: Contract)
 
     @Query("SELECT * FROM contract_wordings") abstract suspend fun wordings(): List<ContractWording>
     @Upsert abstract suspend fun save(wording: ContractWording)
-    @Delete abstract suspend fun delete(wording: ContractWording)
+    @Query("DELETE FROM contract_wordings WHERE kind = :kind") abstract suspend fun forgetWording(kind: ContractKind)
 
     @Query("SELECT * FROM branding WHERE id = 1") abstract suspend fun branding(): Branding?
     @Upsert abstract suspend fun save(branding: Branding)
+
+    /** Keeps the harpist's signature for next time and leaves the rest of the branding as it is. */
+    @Transaction
+    open suspend fun saveSignature(signature: String) = save((branding() ?: Branding()).copy(signature = signature))
 }
 
 @Dao
 abstract class HarpDao {
     @Query("SELECT * FROM harp_profiles") abstract suspend fun profiles(): List<HarpProfile>
     @Upsert abstract suspend fun save(profile: HarpProfile)
+    @Query("UPDATE harp_profiles SET toBuy = :strings WHERE equipmentId = :equipmentId") abstract suspend fun setToBuy(equipmentId: Long, strings: String)
 
     @Query("SELECT * FROM care_jobs ORDER BY id") abstract suspend fun jobs(): List<CareJob>
     @Upsert protected abstract suspend fun upsert(careJob: CareJob): Long
     suspend fun save(careJob: CareJob): Long = upsert(careJob).let { if (careJob.id == 0L) it else careJob.id }
+    @Query("UPDATE care_jobs SET bookedFor = NULL WHERE id = :id") protected abstract suspend fun clearVisit(id: Long)
+
+    /** What was done for it stays in the log. */
     @Delete abstract suspend fun delete(careJob: CareJob)
 
     @Query("SELECT * FROM care_entries ORDER BY date DESC, id DESC") abstract suspend fun entries(): List<CareEntry>
     @Upsert protected abstract suspend fun upsert(careEntry: CareEntry): Long
-    suspend fun save(careEntry: CareEntry): Long = upsert(careEntry).let { if (careEntry.id == 0L) it else careEntry.id }
+
+    /** Saves the entry. Logging a job for the first time also means its visit has happened. */
+    @Transaction
+    open suspend fun save(careEntry: CareEntry): Long {
+        val row = upsert(careEntry)
+        if (careEntry.id != 0L) return careEntry.id
+        careEntry.jobId?.let { clearVisit(it) }
+        return row
+    }
+
     @Delete abstract suspend fun delete(careEntry: CareEntry)
+
+    /** First-time setup: the harp's strings and the work that comes round. */
+    @Transaction
+    open suspend fun setUp(profile: HarpProfile, jobs: List<CareJob>) {
+        save(profile)
+        jobs.forEach { save(it) }
+    }
 }
 
 @Dao

@@ -1,12 +1,15 @@
 package app.harpy.feature.invoices
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.SampleData
+import app.harpy.ShadowPdf
 import app.harpy.data.*
+import app.harpy.domain.FinancialYear
+import app.harpy.domain.summarise
+import app.harpy.feature.paper.Paper
+import app.harpy.feature.paper.spacedAbn
+import app.harpy.feature.paper.writePdf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.LocalDate
+import java.time.YearMonth
 
 @RunWith(RobolectricTestRunner::class)
 class PaperTest {
@@ -23,20 +27,10 @@ class PaperTest {
     private fun Paper.total(label: String) = totals.firstOrNull { it.label.startsWith(label) }?.value
     private fun Paper.section(heading: String) = sections.firstOrNull { it.heading == heading }?.text
 
-    /** Draws the pages as pictures, to look at in app/build/screenshots. */
+    /** Prints it, and keeps the pages to look at in app/build/screenshots. Returns how many there are. */
     private fun draw(paper: Paper, name: String): Int {
-        val pages = mutableListOf<Bitmap>()
-        val scale = 2
-        PaperPrinter(context) {
-            val page = Bitmap.createBitmap(PAPER_WIDTH * scale, PAPER_HEIGHT * scale, Bitmap.Config.ARGB_8888)
-            pages += page
-            Canvas(page).apply { drawColor(Color.WHITE); scale(scale.toFloat(), scale.toFloat()) }
-        }.print(paper)
-        pages.forEachIndexed { i, page ->
-            val file = File("build/screenshots/$name-${i + 1}.png").apply { parentFile!!.mkdirs() }
-            file.outputStream().use { page.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
-        return pages.size
+        context.writePdf(paper, null, File.createTempFile("paper", ".pdf"))
+        return ShadowPdf.savePages(name)
     }
 
     @Test fun onlyGstRegisteredBusinessesIssueTaxInvoices() {
@@ -49,7 +43,7 @@ class PaperTest {
         assertEquals("Tax invoice", taxed.title)
         assertEquals("$108.45", taxed.total("Includes GST")) // 1,193.00 / 11 = 108.4545
         assertEquals(null, taxed.section(""))
-        assertTrue("ABN 51 824 753 556" in taxed.businessDetails)
+        assertTrue("ABN 51 824 753 556" in taxed.brand.details)
         assertEquals("51 824 753 556", spacedAbn("51824753556"))
         assertEquals("Priya Nair", taxed.client.first())
         assertEquals("Quote", data.paperFor(data.invoice(5)!!.copy(includesGst = true)).title)
@@ -89,10 +83,40 @@ class PaperTest {
         assertTrue(draw(paper, "paper-long") >= 4)
     }
 
-    // Robolectric has no PdfDocument, so writing the file itself has to be checked on a phone.
     @Test fun fileAndSubjectNameTheInvoice() {
         val paper = data.paperFor(data.invoice(1)!!)
-        assertEquals("INV-0001 Willow Harp.pdf", paper.fileName())
-        assertEquals("Invoice INV-0001 from Willow Harp", paper.subject())
+        assertEquals("INV-0001 Willow Harp.pdf", paper.fileName)
+        assertEquals("Invoice INV-0001 from Willow Harp", paper.subject)
+    }
+
+    @Test fun coverMessageSaysWhatHappensNext() {
+        val partPaid = data.coverMessage(data.invoice(1)!!, today)
+        assertEquals(
+            "Hi Priya Nair,\n\nHere is invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026.\n\nKind regards,\nWillow Harp",
+            partPaid,
+        )
+        val draft = data.invoice(4)!!.copy(depositCents = 20_000, depositDueDate = today + 7)
+        assertTrue(data.coverMessage(draft, today).contains("Here is invoice INV-0004 for Christmas in the atrium on 10 December 2026 at Harbour View Hotel. A deposit of $200.00 is due by 8 December 2026, and the balance by 15 December 2026."))
+        assertTrue(data.coverMessage(data.invoice(3)!!, today).contains("Thank you for your payment."))
+        assertTrue(data.coverMessage(data.invoice(5)!!, today).contains("Here is my quote, for $1,600.00."))
+        // Nothing about money that is no longer owed.
+        assertTrue("due" !in data.coverMessage(data.invoice(1)!!.copy(status = DocumentStatus.VOID), today))
+    }
+
+    @Test fun monthsAddUpToTheYear() {
+        val year = FinancialYear.of(today)
+        val payments = listOf(Payment(1, 1, today, 30_000), Payment(2, 1, today + 1, 5_000), Payment(3, 1, today + 40, -2_000), Payment(4, 1, year.firstDay - 1, 99_000))
+        val months = data.copy(payments = payments).receivedByMonth(year)
+        assertEquals(12, months.size)
+        assertEquals(YearMonth.of(2026, 7), months.first().month)
+        assertEquals(35_000L, months.first { it.month == YearMonth.of(2026, 12) }.cents)
+        assertEquals(-2_000L, months.first { it.month == YearMonth.of(2027, 1) }.cents)
+        assertEquals(33_000L, months.sumOf { it.cents })
+    }
+
+    @Test fun searchFindsByNameNumberOccasionAndAmount() {
+        val first = data.summarise(data.invoice(1)!!, today)
+        listOf("priya", "0001", "sandalford wedding", "1193", "1,193.00", "part paid", " ").forEach { assertTrue(it, data.matches(first, it)) }
+        listOf("harbour", "priya 0002").forEach { assertTrue(it, !data.matches(first, it)) }
     }
 }

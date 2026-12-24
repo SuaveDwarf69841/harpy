@@ -1,0 +1,45 @@
+package app.harpy.feature.paper
+
+import app.harpy.data.HarpyData
+import app.harpy.data.PaperStyle
+
+/** The words on a printed quote, invoice or contract, ready to be laid out by [PaperPrinter]. */
+data class Paper(
+    val title: String,
+    val number: String,
+    val brand: PaperBrand,
+    val facts: List<PaperFact>,
+    val client: List<String>,
+    val occasion: String = "",
+    val rows: List<PaperRow> = emptyList(),
+    val totals: List<PaperFact> = emptyList(),
+    val sections: List<PaperSection> = emptyList(),
+    val signatures: List<PaperSignature> = emptyList(),
+) {
+    val fileName: String get() = listOf(number.ifBlank { title }, if (number.isBlank()) client.firstOrNull().orEmpty() else "", brand.name).filled().joinToString(" ") + ".pdf"
+    val subject: String get() = listOf(title, number).filled().joinToString(" ") + if (brand.name.isBlank()) "" else " from ${brand.name}"
+}
+
+/** Whose paper it is and how it looks. The logo is a picture, so it travels separately. */
+data class PaperBrand(val name: String, val tagline: String, val details: List<String>, val style: PaperStyle, val colour: Int)
+
+data class PaperFact(val label: String, val value: String, val strong: Boolean = false)
+data class PaperRow(val description: String, val quantity: String, val each: String, val amount: String)
+data class PaperSection(val heading: String, val text: String)
+
+/** A place to sign. With no [signature] it is left blank, to sign in pen. */
+data class PaperSignature(val role: String, val name: String, val signature: Signature, val note: String)
+
+fun HarpyData.paperBrand(): PaperBrand = PaperBrand(
+    settings.businessName.trim(), branding.tagline.trim(),
+    listOf(settings.abn.let { if (it.isBlank()) "" else "ABN ${spacedAbn(it)}" }, settings.address, settings.phone, settings.email).filled(),
+    branding.style, branding.colour,
+)
+
+/** An ABN is written as 51 824 753 556, however it was typed. */
+fun spacedAbn(abn: String): String {
+    val digits = abn.filterNot { it.isWhitespace() }
+    return if (digits.length == 11) "${digits.take(2)} ${digits.drop(2).chunked(3).joinToString(" ")}" else abn
+}
+
+fun List<String>.filled() = map { it.trim() }.filter { it.isNotEmpty() }

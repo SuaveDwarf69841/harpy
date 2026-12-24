@@ -28,6 +28,7 @@ open class HarpyApp : Application() {
             Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())
             backups.start()
             calendarCopy.start(scope)
+            Reminders.watch(this@HarpyApp, db)
         }
     }
 }

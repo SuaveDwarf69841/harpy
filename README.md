@@ -74,6 +74,15 @@ One file holds the database and every folder inside `filesDir`, so a new table o
 
 A backup without a password is a zip. With one, the zip is encrypted with AES-256-GCM under a key made by PBKDF2; the layout is at the top of `Vault.kt`. Restoring replaces everything rather than merging, and keeps what it replaced for 30 days.
 
+## Quotes, invoices and contracts
+
+- `feature/paper` prints all three. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows the same pages before sending. Both draw with `PaperPrinter`, so a preview can't differ from the PDF. A new layout is a `PaperStyle` and a header in `PaperPrinter`; `PaperLooksTest` prints every layout.
+- The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
+- A contract's clauses are stored filled in, so changing a booking or the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
+- Signatures are stored as strokes (`Signature`), not pictures.
+- `StartingWording.kt` is a starting point, not legal advice, and the app says so. It was written in December 2026 with [Consumer Affairs Victoria's guidance](https://www.consumer.vic.gov.au/consumers-and-businesses/products-and-services/business-practices/contracts/guidance-for-tourism-businesses) in mind: keep only reasonable costs when someone cancels.
+- A signature on screen needs the person's name, a clear yes to signing that way, and the date ([Electronic Transactions Act 1999](https://www.legislation.gov.au/C2004A00553), section 10).
+
 ## Tax facts used
 
 Checked in December 2026; each must be checked again every July.
@@ -82,6 +91,12 @@ Checked in December 2026; each must be checked again every July.
 - The 91c rate was set for 2026-27 only. Add each new rate to `ATO_KM_RATES` in `feature/tax/TaxSums.kt`; until then the app says the rate is unconfirmed.
 - GST registration is required within 21 days of turnover reaching $75,000, looking at both the last 12 months and the next 12 months.
 - For that test, turnover is sales before GST, counted when the work is done rather than when it is paid for. Each 12 months is made of whole months and includes the current one.
+- The set-aside estimate uses the [resident tax rates](https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents): nil to $18,200, then 15% (16% for 2024-25 and 2025-26) to $45,000, 30% to $135,000, 37% to $190,000 and 45% above. Add each new year to `RESIDENT_RATES` in `feature/tax/IncomeTax.kt`; until then the app says it used the closest year's.
+- It adds the 2% Medicare levy, phased in from $28,011 (the 2025-26 figure; the next is set in May 2027). It takes off the low income offset, up to $700, and the small business income tax offset, 16% of the tax on the business's profit and at most $1,000. Study loans, family thresholds and the surcharge are left out.
+- A $250 Working Australians tax offset, which covers sole traders, starts on 1 July 2027. Add it with the 2027-28 rates.
+- BAS figures are on a cash basis: G1, 1A and 1B, in whole dollars with the cents left off. They are due on 28 October, 28 February, 28 April and 28 July, or the next Monday when that is a weekend.
+- [Small business depreciation](https://www.ato.gov.au/businesses-and-organisations/income-deductions-and-concessions/depreciation-and-capital-expenses-and-allowances/simpler-depreciation-for-small-business): anything under $20,000 is claimed in full in the first year (from 1 July 2023, and for good from 1 July 2026). Dearer things share a pool, claimed at 15% in their first year and 30% after that, and in full once the pool is under $20,000. The other choice is effective life, by diminishing value or prime cost. Harpy doesn't suggest an effective life, because the ATO's figure for harps couldn't be confirmed.
+- Something used privately before the business [loses value from the first day it is used](https://www.ato.gov.au/forms-and-instructions/depreciating-assets-guide-2024/depreciating-assets-effective-life-cost-and-decline-in-value/working-out-decline-in-value), so only what was left when business use began is claimed. Under the small business rules that value is worked out by diminishing value, the more cautious choice.
 - A tax invoice shows the seller and ABN, date, items, and GST. From $1,000 it also names the buyer. A business not registered for GST issues an "Invoice", never a "Tax invoice".
 - A [clear photo of a receipt](https://www.ato.gov.au/api/public/content/0-53cc7a8e-0668-4c9d-95d7-eb841eb09c04) is accepted in place of the paper, and most records are kept for 5 years.
 - A [GST credit](https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/claiming-gst-credits/when-you-can-claim-a-gst-credit) covers only the business share of a purchase, and needs a tax invoice when the purchase was more than $82.50.

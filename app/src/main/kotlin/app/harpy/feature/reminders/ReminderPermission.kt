@@ -34,10 +34,10 @@ import app.harpy.ui.Panel
 fun ReminderPermissionCard(onTurnOff: (() -> Unit)? = null) {
     val context = LocalContext.current
     val activity = LocalActivity.current
-    var allowed by remember { mutableStateOf(ReminderNotifications.canPost(context)) }
+    var allowed by remember { mutableStateOf(Notifications.canPost(context)) }
     // The person may have changed it in the phone's settings.
     LifecycleResumeEffect(Unit) {
-        allowed = ReminderNotifications.canPost(context)
+        allowed = Notifications.canPost(context)
         onPauseOrDispose { }
     }
 
@@ -49,7 +49,7 @@ fun ReminderPermissionCard(onTurnOff: (() -> Unit)? = null) {
 
     var couldAskBefore by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = ReminderNotifications.canPost(context)
+        allowed = Notifications.canPost(context)
         // After two refusals Android stops showing its question, and only the phone's settings can change it.
         if (!granted && !couldAskBefore && !mayAskAgain()) openPhoneSettings()
     }
@@ -58,7 +58,7 @@ fun ReminderPermissionCard(onTurnOff: (() -> Unit)? = null) {
     Panel {
         Text("Reminders can't reach you yet", style = MaterialTheme.typography.titleSmall)
         Text(
-            "Allow notifications and Harpy will tell you about tomorrow's bookings, packing and late payments.",
+            "Allow notifications and Harpy will tell you when to leave, what's on tomorrow and who hasn't paid.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

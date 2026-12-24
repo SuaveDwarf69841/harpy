@@ -51,6 +51,13 @@ class HarpyDbTest {
         Unit
     }
 
+    @Test fun aPurchaseIsNeverInBothPlaces() = runBlocking {
+        val id = db.expenses().save(Expense(date = 9, supplier = "Shop", category = ExpenseCategory.EQUIPMENT, amountCents = 500, receiptFile = "a.jpg"))
+        db.expenses().moveToEquipment(db.load().expenses.single { it.id == id }, EquipmentKind.SOUND, "Amp")
+        assertEquals(emptyList<Expense>(), db.load().expenses)
+        assertEquals(Equipment(1, EquipmentKind.SOUND, "Amp", supplier = "Shop", boughtDate = 9, amountCents = 500, receiptFile = "a.jpg"), db.load().equipment.single())
+    }
+
     @Test fun observeSeesWrites() = runBlocking {
         db.insert(SampleData.create())
         assertEquals(3, db.observe().first().clients.size)

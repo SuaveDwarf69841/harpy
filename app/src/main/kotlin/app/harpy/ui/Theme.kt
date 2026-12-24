@@ -124,9 +124,9 @@ private val Serif = FontFamily(
     Font(R.font.alegreya_medium_italic, FontWeight.Medium, FontStyle.Italic),
 )
 
-// Lining, equal-width figures, so amounts and times line up in lists.
+// The fonts' digits are lining and of equal width (scripts/bake-figures.py), so amounts line up in lists.
 private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = Sans) =
-    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, fontFeatureSettings = "lnum, tnum")
+    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 private fun serif(size: Int, line: Int, weight: FontWeight = FontWeight.Medium) = type(size, line, weight, Serif)
 

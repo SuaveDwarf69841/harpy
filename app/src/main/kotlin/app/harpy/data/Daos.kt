@@ -196,6 +196,18 @@ abstract class ExpenseDao {
     @Upsert protected abstract suspend fun upsert(equipment: Equipment): Long
     suspend fun save(equipment: Equipment): Long = upsert(equipment).let { if (equipment.id == 0L) it else equipment.id }
     @Delete abstract suspend fun delete(equipment: Equipment)
+
+    /** Files a purchase in the equipment register instead, so it is never counted in both. */
+    @Transaction
+    open suspend fun moveToEquipment(expense: Expense, kind: EquipmentKind, name: String): Long {
+        if (expense.id != 0L) delete(expense)
+        return save(
+            Equipment(
+                kind = kind, name = name, supplier = expense.supplier, boughtDate = expense.date, amountCents = expense.amountCents,
+                gstCents = expense.gstCents, businessPercent = expense.businessPercent, receiptFile = expense.receiptFile, notes = expense.notes,
+            ),
+        )
+    }
 }
 
 @Dao

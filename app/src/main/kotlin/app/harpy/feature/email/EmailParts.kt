@@ -74,7 +74,7 @@ fun emailSummary(): String {
     val state by mailbox().state.collectAsState()
     return when {
         !state.connected -> "Read and answer clients' emails here"
-        state.trouble?.problem == MailProblem.WRONG_PASSWORD -> "Harpy needs you to sign in again"
+        state.trouble?.problem?.needsSignIn == true -> "Harpy needs you to sign in again"
         else -> state.account!!.address
     }
 }
@@ -105,7 +105,7 @@ fun HarpyScope.emailAttention(): List<EmailAttention> {
         val name = draft.sendTo.addresses().firstOrNull()?.let { data.nameAt(it, state.messages) } ?: "someone"
         if (draft.state == DraftState.FAILED) EmailAttention("Your email to $name wasn't sent", draft.subject, Routes.writeEmail(draft.id))
         else EmailAttention("Check whether your email to $name was sent", draft.subject, Routes.writeEmail(draft.id))
-    } + listOfNotNull(EmailAttention("Sign in to your email again", "Your provider no longer accepts the password Harpy has.", Routes.EMAIL_SETUP).takeIf { state.trouble?.problem == MailProblem.WRONG_PASSWORD })
+    } + listOfNotNull(state.trouble?.takeIf { it.problem.needsSignIn }?.let { EmailAttention("Sign in to your email again", it.signInReason(), Routes.EMAIL_SETUP) })
 }
 
 /** Starts an email in Harpy, or in the phone's email app when no account is connected here. */
@@ -234,12 +234,14 @@ fun Context.openWebLink(link: String) {
     }
 }
 
+private fun MailTrouble.signInReason() = if (problem == MailProblem.WRONG_PASSWORD) "Your email provider no longer accepts the password Harpy has." else problem.text
+
 /** Something wrong with the account, said once above the list. */
 @Composable
 internal fun HarpyScope.TroubleRow(trouble: MailTrouble) {
-    val signIn = trouble.problem == MailProblem.WRONG_PASSWORD
+    val signIn = trouble.problem.needsSignIn
     ListRow(
-        if (signIn) "Sign in again" else "New email couldn't be checked", detail = if (signIn) "Your email provider no longer accepts the password Harpy has." else trouble.problem.text,
+        if (signIn) "Sign in again" else "New email couldn't be checked", detail = if (signIn) trouble.signInReason() else listOf(trouble.problem.text, trouble.detail).filter { it.isNotBlank() }.joinToString(" "),
         string = if (signIn) MaterialTheme.colorScheme.error else MaterialTheme.strings.warning, onClick = if (signIn) ({ go(Routes.EMAIL_SETUP) }) else null,
     )
 }

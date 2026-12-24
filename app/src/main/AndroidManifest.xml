@@ -44,6 +44,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Microsoft's sign-in page ends here, when the harpist connects an Outlook account. -->
+        <activity
+            android:name=".feature.email.MicrosoftReturn"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="msauth" android:host="app.harpy.business" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".feature.reminders.LeaveAlertReceiver"
             android:exported="false">

@@ -15,6 +15,7 @@ import jakarta.mail.Session
 import jakarta.mail.Store
 import jakarta.mail.Transport
 import jakarta.mail.UIDFolder
+import jakarta.mail.internet.AddressException
 import jakarta.mail.internet.ContentType
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeBodyPart
@@ -56,7 +57,7 @@ private val UNREADABLE = MailBody("Harpy couldn't read this email. Open it in yo
 /** The first look at a mailbox, and the most that is taken in at once after a long time away. */
 private const val MOST = 300
 private const val MOST_OLDER = 100
-private const val LONGEST_TEXT = 400_000
+internal const val LONGEST_TEXT = 400_000
 
 /**
  * Talks to an email provider over IMAP and SMTP. The connection is always encrypted, and the server
@@ -191,22 +192,16 @@ class ProviderLink(
         fun header(name: String) = message.getHeader(name)?.joinToString(" ").orEmpty()
         val uid = getUID(message)
         val from = people { message.from }.firstOrNull()
-        val address = from?.address.orEmpty().lowercase()
-        val sender = from?.personal.orEmpty().filterNot { it.isISOControl() }.trim()
         val when_ = (if (folder == MailFolder.SENT) message.sentDate ?: message.receivedDate else message.receivedDate ?: message.sentDate) ?: Date()
-        return MailMessage(
-            folder = folder, uid = uid,
+        return foundEmail(
+            folder, uid, own,
             messageId = ids((message as MimeMessage).messageID.orEmpty()).firstOrNull() ?: "none-$uid-$uidValidity@${folder.name.lowercase()}",
-            answers = ids(header("References")).ifEmpty { ids(header("In-Reply-To")).take(1) }.takeLast(30).joinToString(" "),
-            subject = message.subject.orEmpty().replace(Regex("\\s+"), " ").trim().take(300),
-            // A name that is itself an address, but another one, is a trick to look like someone else.
-            fromName = if ('@' in sender && !sender.equals(address, ignoreCase = true)) "" else sender.take(100),
-            fromAddress = address,
-            replyTo = people { message.getHeader("Reply-To")?.let { InternetAddress.parseHeader(it.joinToString(","), false) } }.mapNotNull { it.address?.lowercase() }.firstOrNull { it != address && it != own && isAddress(it) }.orEmpty(),
-            toAddresses = people { message.allRecipients }.mapNotNull { it.address?.lowercase() }.filter { ' ' !in it && '@' in it }.distinct().take(50).joinToString(" "),
-            date = minOf(when_.time, System.currentTimeMillis()),
-            mine = folder == MailFolder.SENT || address == own,
-            bulk = header("List-Unsubscribe").isNotBlank() || header("List-Id").isNotBlank() || header("Precedence").trim().lowercase() in setOf("bulk", "list", "junk"),
+            references = header("References"), inReplyTo = header("In-Reply-To"),
+            subject = message.subject.orEmpty(), sender = from?.personal.orEmpty(), from = from?.address.orEmpty(),
+            replyTo = people { message.getHeader("Reply-To")?.let { InternetAddress.parseHeader(it.joinToString(","), false) } }.mapNotNull { it.address },
+            to = people { message.allRecipients }.mapNotNull { it.address },
+            date = when_.time,
+            bulk = isBulk(header("List-Unsubscribe"), header("List-Id"), header("Precedence")),
             seen = message.isSet(Flags.Flag.SEEN),
         )
     }
@@ -214,11 +209,12 @@ class ProviderLink(
     private fun people(read: () -> Array<out jakarta.mail.Address>?): List<InternetAddress> =
         try { read().orEmpty().filterIsInstance<InternetAddress>() } catch (_: MessagingException) { emptyList() }
 
-    override fun seen(folder: MailFolder, uids: List<Long>): Map<Long, Boolean> = asking {
+    override fun seen(folder: MailFolder, messages: List<MailMessage>): Map<Long, Boolean> = asking {
         val place = find(folder)?.opened() ?: return@asking emptyMap()
-        val there = place.getMessagesByUID(uids.toLongArray()).filterNotNull().filterNot { it.isExpunged }
+        val there = place.getMessagesByUID(messages.map { it.uid }.toLongArray()).filterNotNull().filterNot { it.isExpunged }
         place.fetch(there.toTypedArray(), FetchProfile().apply { add(FetchProfile.Item.FLAGS); add(UIDFolder.FetchProfileItem.UID) })
-        there.filterNot { it.isSet(Flags.Flag.DELETED) }.associate { place.getUID(it) to it.isSet(Flags.Flag.SEEN) }
+        val read = there.filterNot { it.isSet(Flags.Flag.DELETED) }.associate { place.getUID(it) to it.isSet(Flags.Flag.SEEN) }
+        messages.mapNotNull { message -> read[message.uid]?.let { message.id to it } }.toMap()
     }
 
     override fun isInBin(messageId: String): Boolean = asking { bin()?.opened()?.with(messageId) != null }
@@ -273,10 +269,9 @@ class ProviderLink(
     // Sending
 
     override fun send(mail: OutgoingMail) {
-        val message = OutgoingMessage(mail)
+        val message = written(mail, account, session)
         val transport = asking { transport() }
         try {
-            message.saveChanges()
             transport.sendMessage(message, message.allRecipients)
         } catch (e: MessagingException) {
             throw outcome(e, message.leaving)
@@ -305,46 +300,8 @@ class ProviderLink(
 
     override fun keepInSent(mail: OutgoingMail) = asking {
         val place = find(MailFolder.SENT) ?: return@asking
-        val message = OutgoingMessage(mail).apply { saveChanges(); setFlag(Flags.Flag.SEEN, true) }
+        val message = written(mail, account, session).apply { setFlag(Flags.Flag.SEEN, true) }
         place.appendMessages(arrayOf(message))
-    }
-
-    /** Knows when the provider has started to receive it, which is the point after which a lost connection leaves doubt. */
-    private inner class OutgoingMessage(private val mail: OutgoingMail) : MimeMessage(session) {
-        var leaving = false
-            private set
-
-        init {
-            setFrom(InternetAddress(account.address, account.name.ifBlank { null }, "UTF-8"))
-            setRecipients(RecipientType.TO, mail.to.map { InternetAddress(it, true) }.toTypedArray())
-            setSubject(mail.subject.replace(Regex("[\\r\\n]+"), " "), "UTF-8")
-            sentDate = Date()
-            val answers = mail.answers.split(' ').filter { it.isNotEmpty() }
-            if (answers.isNotEmpty()) {
-                setHeader("In-Reply-To", "<${answers.last()}>")
-                setHeader("References", MimeUtility.fold(12, answers.joinToString(" ") { "<$it>" }))
-            }
-            if (mail.files.isEmpty()) setText(mail.text, "UTF-8") else {
-                val parts = MimeMultipart()
-                parts.addBodyPart(MimeBodyPart().apply { setText(mail.text, "UTF-8") })
-                mail.files.forEach { parts.addBodyPart(MimeBodyPart().apply { dataHandler = DataHandler(Attached(it)); fileName = MimeUtility.encodeText(it.name, "UTF-8", null); disposition = Part.ATTACHMENT }) }
-                setContent(parts)
-            }
-        }
-
-        override fun updateMessageID() = setHeader("Message-ID", "<${mail.messageId}>")
-
-        override fun writeTo(out: OutputStream, without: Array<out String>?) {
-            leaving = true
-            super.writeTo(out, without)
-        }
-    }
-
-    private class Attached(private val it: OutgoingFile) : DataSource {
-        override fun getInputStream(): InputStream = it.file.inputStream()
-        override fun getOutputStream(): OutputStream = throw IOException()
-        override fun getContentType(): String = it.type
-        override fun getName(): String = it.name
     }
 
     override fun close() {
@@ -386,6 +343,76 @@ class ProviderLink(
         }
     }
 }
+
+/** Writes an email out in full. Throws [MailTrouble] if it can't be sent as it is, such as to an address that breaks the rules. */
+internal fun written(mail: OutgoingMail, account: MailAccount, session: Session, files: List<OutgoingFile> = mail.files): OutgoingMessage = try {
+    OutgoingMessage(mail, account, session, files).apply { saveChanges() }
+} catch (e: MessagingException) {
+    throw MailTrouble(MailProblem.REFUSED, (e as? AddressException)?.let { "${it.ref.orEmpty()} isn't a proper email address." }.orEmpty(), e)
+}
+
+/** Knows when the provider has started to receive it, which is the point after which a lost connection leaves doubt. */
+internal class OutgoingMessage(private val mail: OutgoingMail, account: MailAccount, session: Session, files: List<OutgoingFile>) : MimeMessage(session) {
+    var leaving = false
+        private set
+
+    init {
+        setFrom(InternetAddress(account.address, account.name.ifBlank { null }, "UTF-8"))
+        setRecipients(RecipientType.TO, mail.to.map { InternetAddress(it, true) }.toTypedArray())
+        setSubject(mail.subject.replace(Regex("[\\r\\n]+"), " "), "UTF-8")
+        sentDate = Date()
+        val answers = mail.answers.split(' ').filter { it.isNotEmpty() }
+        if (answers.isNotEmpty()) {
+            setHeader("In-Reply-To", "<${answers.last()}>")
+            setHeader("References", MimeUtility.fold(12, answers.joinToString(" ") { "<$it>" }))
+        }
+        if (files.isEmpty()) setText(mail.text, "UTF-8") else {
+            val parts = MimeMultipart()
+            parts.addBodyPart(MimeBodyPart().apply { setText(mail.text, "UTF-8") })
+            files.forEach { parts.addBodyPart(MimeBodyPart().apply { dataHandler = DataHandler(Attached(it)); fileName = MimeUtility.encodeText(it.name, "UTF-8", null); disposition = Part.ATTACHMENT }) }
+            setContent(parts)
+        }
+    }
+
+    override fun updateMessageID() = setHeader("Message-ID", "<${mail.messageId}>")
+
+    override fun writeTo(out: OutputStream, without: Array<out String>?) {
+        leaving = true
+        super.writeTo(out, without)
+    }
+}
+
+private class Attached(private val it: OutgoingFile) : DataSource {
+    override fun getInputStream(): InputStream = it.file.inputStream()
+    override fun getOutputStream(): OutputStream = throw IOException()
+    override fun getContentType(): String = it.type
+    override fun getName(): String = it.name
+}
+
+/** An email as a provider describes it, tidied up. Used for every provider, so that they all look the same in Harpy. */
+internal fun foundEmail(
+    folder: MailFolder, uid: Long, own: String, messageId: String, references: String, inReplyTo: String, subject: String,
+    sender: String, from: String, replyTo: List<String>, to: List<String>, date: Long, bulk: Boolean, seen: Boolean,
+): MailMessage {
+    val address = from.lowercase()
+    val name = sender.filterNot { it.isISOControl() }.trim()
+    return MailMessage(
+        folder = folder, uid = uid, messageId = messageId,
+        answers = ids(references).ifEmpty { ids(inReplyTo).take(1) }.takeLast(30).joinToString(" "),
+        subject = subject.replace(Regex("\\s+"), " ").trim().take(300),
+        // A name that is itself an address, but another one, is a trick to look like someone else.
+        fromName = if ('@' in name && !name.equals(address, ignoreCase = true)) "" else name.take(100),
+        fromAddress = address,
+        replyTo = replyTo.map { it.lowercase() }.firstOrNull { it != address && it != own && isAddress(it) }.orEmpty(),
+        toAddresses = to.map { it.lowercase() }.filter { ' ' !in it && '@' in it }.distinct().take(50).joinToString(" "),
+        date = minOf(date, System.currentTimeMillis()),
+        mine = folder == MailFolder.SENT || address == own,
+        bulk = bulk, seen = seen,
+    )
+}
+
+internal fun isBulk(unsubscribe: String, list: String, precedence: String) =
+    unsubscribe.isNotBlank() || list.isNotBlank() || precedence.trim().lowercase() in setOf("bulk", "list", "junk")
 
 /** A provider's explanation, without its codes. */
 internal fun tidy(answer: String): String =

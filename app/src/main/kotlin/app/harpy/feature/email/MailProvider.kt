@@ -27,12 +27,10 @@ enum class MailProvider(
     TELSTRA("Telstra Mail", setOf("bigpond.com", "bigpond.net.au", "telstra.com"), MailHost("imap.telstra.com", 993), MailHost("smtp.telstra.com", 465)),
     OPTUS("Optus", setOf("optusnet.com.au"), MailHost("mail.optusnet.com.au", 993), MailHost("mail.optusnet.com.au", 465)),
 
-    /** Takes no passwords from other apps, only its own sign-in page, and Harpy would have to be registered with Microsoft to use that. */
-    MICROSOFT("Outlook", setOf("outlook.com", "outlook.com.au", "hotmail.com", "hotmail.com.au", "live.com", "live.com.au", "msn.com")),
+    /** Takes no passwords from other apps, only its own sign-in page. See Microsoft.kt. */
+    MICROSOFT("Outlook", setOf("outlook.com", "outlook.com.au", "hotmail.com", "hotmail.com.au", "live.com", "live.com.au", "msn.com"), keepsSent = true),
     OTHER("Your email provider"),
     ;
-
-    val works: Boolean get() = this != MICROSOFT
 
     companion object {
         /** From the address alone. [OTHER] is usually a business with a website of its own. */

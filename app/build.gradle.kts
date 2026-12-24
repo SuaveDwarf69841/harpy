@@ -53,6 +53,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.maxHeapSize = "2g"
+            it.maxParallelForks = 2
             it.systemProperty("harpy.preview", providers.gradleProperty("preview").getOrElse(""))
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.systemProperty("roborazzi.test.record", "true")

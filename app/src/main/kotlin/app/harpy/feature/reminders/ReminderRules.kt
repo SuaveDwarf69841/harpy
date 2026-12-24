@@ -15,6 +15,9 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.tax.GST_THRESHOLD_CENTS
+import app.harpy.feature.tax.GstLevel
+import app.harpy.feature.tax.gstTurnover
 import app.harpy.ui.Routes
 import java.time.DayOfWeek
 
@@ -51,7 +54,7 @@ fun HarpyData.leavingSoon(today: Long, minute: Int): List<Booking> = bookings
     .filter { it.timeBlock().leave in today * DAY + minute until (today + 2) * DAY }
     .sortedBy { it.timeBlock().leave }
 
-/** An enquiry may not go ahead, and every booking gets a packing list, even a lesson at the harpist's own home. */
+/** An enquiry may not go ahead, and a lesson may have moved to the harpist's own home since its list was made. */
 private fun HarpyData.stillToPack(booking: Booking): Boolean {
     val progress = packingProgress(booking.id)
     return progress.total > 0 && !progress.isDone && booking.status == BookingStatus.CONFIRMED &&
@@ -82,7 +85,7 @@ private fun dueText(summary: InvoiceSummary, today: Long): String {
     }
 }
 
-/** The "Needs attention" list on Home, most pressing first: packing for today, late payments, packing for tomorrow, payments due soon. */
+/** The "Needs attention" list on Home, most pressing first: packing for today, late payments, packing for tomorrow, payments due soon, GST. */
 fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
     val (packToday, packTomorrow) = leavingSoon(today, minute).filter(::stillToPack).map { booking ->
         Attention(
@@ -102,7 +105,18 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more
+    return packToday + late + packTomorrow + dueSoon + more + listOfNotNull(gstAttention(today))
+}
+
+private fun HarpyData.gstAttention(today: Long): Attention? {
+    val turnover = gstTurnover(today) ?: return null
+    return when (turnover.level) {
+        GstLevel.CLEAR -> null
+        GstLevel.NEAR -> Attention("Getting close to the GST limit", "${turnover.highestCents.asMoney()} of ${GST_THRESHOLD_CENTS.asMoney()} in 12 months", Routes.TAX)
+        GstLevel.REACHED -> Attention(
+            "You may need to register for GST", "Your sales have reached ${GST_THRESHOLD_CENTS.asMoney()} in 12 months. See Tax for what to do.", Routes.TAX, urgent = true,
+        )
+    }
 }
 
 /** One notification. The first line shows when it is collapsed. */

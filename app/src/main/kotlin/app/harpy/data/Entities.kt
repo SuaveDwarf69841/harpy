@@ -273,7 +273,7 @@ data class Settings(
     val defaultTravelMinutes: Int = 30,
     val defaultSetupMinutes: Int = 45,
     val defaultCar: String = "",
-    /** One item per line; copied onto each new booking. */
+    /** One item per line; copied onto each new booking that needs packing for. */
     val packingTemplate: String = DEFAULT_PACKING,
     val remindersOn: Boolean = true,
     val reminderMinute: Int = 17 * 60,

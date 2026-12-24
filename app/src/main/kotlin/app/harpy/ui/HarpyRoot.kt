@@ -15,12 +15,15 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -97,7 +100,7 @@ fun HarpyRoot(
                             selected = tab.route == currentRoute,
                             onClick = { nav.open(tab.route) },
                             icon = { Icon(tab.icon, null) },
-                            label = { Text(tab.label, maxLines = 1) },
+                            label = { TabLabel(tab.label) },
                         )
                     }
                 }
@@ -135,6 +138,15 @@ fun HarpyRoot(
 
             screen(Routes.TAX) { latest.TaxScreen() }
         }
+    }
+}
+
+/** Grows with the phone's text size only as far as five labels still fit side by side. */
+@Composable
+private fun TabLabel(text: String) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.15f))) {
+        Text(text, maxLines = 1, softWrap = false)
     }
 }
 

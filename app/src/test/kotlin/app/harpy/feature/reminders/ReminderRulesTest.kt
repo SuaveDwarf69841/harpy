@@ -1,6 +1,7 @@
 package app.harpy.feature.reminders
 
 import app.harpy.data.*
+import app.harpy.ui.Routes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -163,5 +164,17 @@ class ReminderRulesTest {
         val next = nextReminder(before, fivePm)
         assertEquals(17, next.hour)
         assertEquals(23 * 3600L, next.toEpochSecond() - before.toEpochSecond())
+    }
+
+    @Test fun homeWarnsAboutTheGstLimit() {
+        fun rows(cents: Long, registered: Boolean = false) = HarpyData(
+            clients = listOf(Client(1, "A")), settings = Settings(gstRegistered = registered),
+            invoices = listOf(Invoice(1, status = DocumentStatus.SENT, clientId = 1, issueDate = 20_800, dueDate = 20_900)),
+            invoiceLines = listOf(InvoiceLine(1, 1, "a", 1, cents)),
+        ).needsAttention(20_800, 0).filter { it.route == Routes.TAX }
+        assertEquals(0, rows(5_999_999).size)
+        assertEquals(listOf(false), rows(6_000_000).map { it.urgent })
+        assertEquals(listOf(true), rows(7_500_000).map { it.urgent })
+        assertEquals(0, rows(7_500_000, registered = true).size)
     }
 }

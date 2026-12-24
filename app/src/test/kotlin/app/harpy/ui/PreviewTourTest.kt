@@ -77,8 +77,8 @@ class PreviewTourTest {
             }
         }
 
-        val queue = ArrayDeque(listOf(Routes.HOME))
-        val seen = mutableSetOf(Routes.HOME)
+        val queue = ArrayDeque(listOf(Routes.HOME, Routes.EXPENSES, Routes.TRIPS))
+        val seen = queue.toMutableSet()
         val shots = mutableListOf<Shot>()
         while (queue.isNotEmpty()) {
             val here = queue.removeFirst()

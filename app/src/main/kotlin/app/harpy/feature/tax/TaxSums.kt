@@ -7,7 +7,11 @@ import app.harpy.data.IncomeType
 import app.harpy.data.Invoice
 import app.harpy.data.Payment
 import app.harpy.data.Trip
+import app.harpy.domain.CAR_CAP_TENTHS
 import app.harpy.domain.FinancialYear
+import app.harpy.domain.businessCents
+import app.harpy.domain.byCar
+import app.harpy.domain.deductibleCents
 import app.harpy.domain.gstIn
 
 /*
@@ -17,9 +21,6 @@ import app.harpy.domain.gstIn
 
 /** Cents per kilometre set by the ATO, by the year the financial year ends in. Check every July. */
 private val ATO_KM_RATES = sortedMapOf(2024 to 85, 2025 to 88, 2026 to 88, 2027 to 91)
-
-/** Most business kilometres that can be claimed for one car in one year, in tenths. */
-const val KM_CAP_TENTHS = 50_000L
 
 /** @property confirmed false when the ATO rate for that year isn't built in, so the nearest one stands in. */
 data class CarRate(val cents: Int, val isOwn: Boolean, val confirmed: Boolean)
@@ -35,19 +36,17 @@ fun HarpyData.carRate(year: FinancialYear): CarRate =
     kmRates.firstOrNull { it.financialYear == year.endYear }?.let { CarRate(it.cents, isOwn = true, confirmed = true) } ?: atoCarRate(year)
 
 data class CarClaim(val car: String, val drivenTenths: Long, val centsPerKm: Int) {
-    val claimedTenths: Long get() = minOf(drivenTenths, KM_CAP_TENTHS)
+    val claimedTenths: Long get() = minOf(drivenTenths, CAR_CAP_TENTHS)
     val claimCents: Long get() = Math.floorDiv(claimedTenths * centsPerKm + 5, 10L)
-    val overCap: Boolean get() = drivenTenths > KM_CAP_TENTHS
+    val overCap: Boolean get() = drivenTenths > CAR_CAP_TENTHS
 }
 
 /** The cents-per-kilometre claim for each car driven that year. Names that differ only in capitals or spaces are one car. */
 fun HarpyData.carClaims(year: FinancialYear): List<CarClaim> {
     val rate = carRate(year).cents
-    return trips.filter { it.date in year }
-        .groupBy { it.car.trim().replace(Regex("\\s+"), " ").lowercase() }
-        .map { (_, trips) -> CarClaim(trips.first().car.trim().ifBlank { "Car not named" }, trips.sumOf { it.kmTenths }, rate) }
+    return trips.filter { it.date in year }.byCar()
+        .map { CarClaim(it.car.ifBlank { "Car not named" }, it.tenths, rate) }
         .filter { it.drivenTenths > 0 }
-        .sortedByDescending { it.drivenTenths }
 }
 
 /** One payment received. [gstCents] is the GST inside it, which is owed to the ATO and isn't income. */
@@ -57,10 +56,9 @@ data class IncomeEntry(val payment: Payment, val invoice: Invoice, val clientNam
 
 /** One expense, with the part that counts for the business. */
 data class ExpenseEntry(val expense: Expense) {
-    val businessCents: Long get() = Math.floorDiv(expense.amountCents * expense.businessPercent + 50, 100L)
+    val businessCents: Long get() = expense.businessCents
 
-    /** Expense.gstCents is already the claimable part, so it comes off after the business-use percentage. */
-    val netCents: Long get() = businessCents - expense.gstCents
+    val netCents: Long get() = expense.deductibleCents
 }
 
 data class CategoryTotal(val category: ExpenseCategory, val netCents: Long, val count: Int)

@@ -20,6 +20,6 @@ data class CarDistance(val car: String, val tenths: Long) {
 
 /** Totals for each car, longest first. "Subaru" and "subaru " are the same car; trips with no car named count together. */
 fun List<Trip>.byCar(): List<CarDistance> =
-    groupBy { it.car.trim().lowercase() }
+    groupBy { it.car.trim().replace(Regex("\\s+"), " ").lowercase() }
         .map { (_, trips) -> CarDistance(trips.maxBy { it.date }.car.trim(), trips.sumOf { it.kmTenths }) }
         .sortedByDescending { it.tenths }

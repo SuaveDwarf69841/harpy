@@ -199,6 +199,16 @@ class ContractsTest {
         assertEquals("a date of the harpist's own choice too", first + 3, withoutTheFirst(contract, invoice.copy(dueDate = first + 3)).invoice(9)!!.dueDate)
     }
 
+    @Test fun anUnsignedAgreementPointsOutDaysThatAreCancelled() {
+        val contract = residency.newContract(50, null, today).copy(id = 8)
+        assertTrue(residency.cancelledDates(contract, today).isEmpty())
+        val fewer = residency.copy(bookings = residency.bookings.map { if (it.id == 51L || it.id == 53L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertEquals(listOf(first + 7, first + 21), fewer.cancelledDates(contract, today))
+        assertTrue("only while it can still be changed", fewer.cancelledDates(contract.copy(status = ContractStatus.SIGNED), today).isEmpty())
+        val other = fewer.copy(bookings = fewer.bookings + evenings[1].copy(id = 70, title = "Garden party"))
+        assertEquals("something else is on that day for them", listOf(first + 21), other.cancelledDates(contract, today))
+    }
+
     @Test fun anAgreementLeavesOutTimesThatDiffer() {
         val early = residency.copy(bookings = residency.bookings.map { if (it.id == 52L) it.copy(startMinute = 1020) else it })
         assertTrue("Playing: $BLANK to 8:00 pm" in early.newContract(50, null, today).clause("The booking"))

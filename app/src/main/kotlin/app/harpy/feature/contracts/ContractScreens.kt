@@ -38,6 +38,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.feature.email.canEmail
 import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.invoices.MoreMenu
+import app.harpy.feature.invoices.asDates
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
 import app.harpy.feature.undo.DELETED_NOTE
@@ -132,6 +133,7 @@ fun HarpyScope.BookingContractRow(booking: Booking) {
             "Contract",
             detail = when {
                 contract.bookingId == booking.id && data.missesDate(contract, today) -> "Doesn't mention ${booking.date.asLongDate()}"
+                data.cancelledDates(contract, today).isNotEmpty() -> "Still gives a day that's cancelled"
                 contract.status == ContractStatus.SIGNED -> contract.signedText()
                 else -> "Ready to be signed"
             },
@@ -206,6 +208,13 @@ fun HarpyScope.ContractScreen(id: Long) {
                 ListRow(
                     "Check the date", detail = if (isDraft) missing else "$missing To sign a new one, make a copy of it and change the date.",
                     string = MaterialTheme.strings.warning, onClick = if (isDraft) ({ go(Routes.editContract(id)) }) else null,
+                )
+            }
+            data.cancelledDates(contract, today).takeIf { it.isNotEmpty() }?.let { days ->
+                ListRow(
+                    if (days.size == 1) "Check the date and the fee" else "Check the dates and the fee",
+                    detail = "This contract still gives ${days.asDates()}, which ${if (days.size == 1) "is" else "are"} cancelled.",
+                    string = MaterialTheme.strings.warning, onClick = { go(Routes.editContract(id)) },
                 )
             }
             ClauseText(clauses)

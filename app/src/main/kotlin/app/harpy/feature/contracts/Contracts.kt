@@ -183,6 +183,14 @@ fun HarpyData.missesDate(contract: Contract, today: Long): Boolean {
     return dates.isNotEmpty() && booking.date !in dates
 }
 
+/** Days still to come that an unsigned contract gives, though everything this client had on them is cancelled. */
+fun HarpyData.cancelledDates(contract: Contract, today: Long): List<Long> = if (contract.status != ContractStatus.DRAFT) emptyList() else {
+    datesIn(contract).filter { it >= today }.sorted().filter { day ->
+        val theirs = bookings.filter { it.clientId == contract.clientId && it.date == day }
+        theirs.isNotEmpty() && theirs.none { it.isActive }
+    }
+}
+
 /** What is on file for a booking, for a one-line summary. The newest that wasn't cancelled counts, or one that covers it with others. */
 fun HarpyData.contractFor(bookingId: Long): Contract? {
     fun newest(contracts: List<Contract>) = contracts.filter { it.status != ContractStatus.CANCELLED }.maxByOrNull { it.id }

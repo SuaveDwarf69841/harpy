@@ -109,4 +109,17 @@ class EquipmentScreensTest {
             Equipment(1, EquipmentKind.OTHER, "Battery amp", supplier = "Fremantle Music & Co", boughtDate = today - 2, amountCents = 64_900), saved.equipment.single(),
         )
     }
+
+    @Test fun onlyHarpsHaveACareLog() {
+        compose.openHarpy(Routes.editEquipment(3))
+        compose.onAllNodesWithText("Care log").assertCountEquals(0)
+    }
+
+    @Test fun theCareLogOpensFromTheHarp() {
+        compose.openHarpy(Routes.editEquipment(1))
+        compose.screenshot("equipment-harp")
+        compose.onNodeWithText("Care log").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Edit equipment").assertCountEquals(0)
+    }
 }

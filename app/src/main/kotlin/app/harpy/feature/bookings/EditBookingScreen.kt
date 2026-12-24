@@ -29,8 +29,11 @@ import app.harpy.data.Client
 import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
+import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
+import app.harpy.feature.phonecalendar.clashingWith
+import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -126,7 +129,9 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?) {
                 val clashes = remember(form, data.bookings) {
                     if (booking.isActive) form.bookings().flatMap { data.bookings.clashesWith(it) }.distinct() else emptyList()
                 }
-                ClashText(clashes)
+                val blocks = form.bookings().map { it.timeBlock() }
+                val phoneEvents = phoneEvents(Math.floorDiv(blocks.first().leave, DAY.toLong()), Math.floorDiv(blocks.last().home, DAY.toLong()))
+                ClashText(clashes, if (booking.isActive) blocks.flatMap { phoneEvents.clashingWith(it) }.distinct() else emptyList())
             }
 
             SectionTitle("On the day")

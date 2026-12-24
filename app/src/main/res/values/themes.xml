@@ -1,7 +1,6 @@
 <resources>
-    <color name="window">#F4F6F8</color>
-    <color name="icon_background">#1E3A5F</color>
+    <color name="case_green">#123B33</color>
     <style name="Theme.Harpy" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowBackground">@drawable/launch</item>
     </style>
 </resources>

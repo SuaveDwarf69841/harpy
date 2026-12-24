@@ -1,8 +1,11 @@
 package app.harpy.feature.tax
 
+import app.harpy.data.DepreciationRules
+import app.harpy.data.Equipment
 import app.harpy.data.IncomeType
 import app.harpy.data.Settings
 import app.harpy.domain.asLongDate
+import app.harpy.domain.deductibleCents
 import app.harpy.domain.tenthsText
 import app.harpy.domain.toDate
 import java.io.File
@@ -21,24 +24,23 @@ data class SummarySection(val title: String, val lines: List<SummaryLine>, val n
 /** What the PDF and the first sheet both show. */
 data class SummaryDocument(val title: String, val business: List<String>, val sections: List<SummarySection>, val notes: List<String>)
 
-private class ExportExpense(val entry: ExpenseEntry, val photo: File?, val photoName: String)
+/** Where a purchase's receipt is: [photo] goes into the zip as [name], or [name] says why there isn't one. */
+private class ExportReceipt(val photo: File?, val name: String)
+
+private data class Purchase(val date: Long, val supplier: String, val receiptFile: String?)
 
 /**
  * Writes the zip to [target]. [receiptFile] finds a photo from the name saved with the expense, and
  * [renderPdf] turns the summary into a PDF.
  */
-fun writeAccountantExport(target: File, tax: TaxYear, settings: Settings, today: Long, receiptFile: (String) -> File, renderPdf: (SummaryDocument) -> ByteArray) {
+fun writeAccountantExport(
+    target: File, tax: TaxYear, bas: List<Bas>, settings: Settings, today: Long, receiptFile: (String) -> File, renderPdf: (SummaryDocument) -> ByteArray,
+) {
     val label = tax.year.label
-    var photos = 0
-    val expenses = tax.allExpenses.map { entry ->
-        val saved = entry.expense.receiptFile ?: return@map ExportExpense(entry, null, "No receipt")
-        val photo = receiptFile(File(saved).name)
-        if (!photo.isFile) return@map ExportExpense(entry, null, "Photo missing")
-        photos++
-        val name = listOf("R%03d".format(photos), "${entry.expense.date.toDate()}", safeName(entry.expense.supplier).take(40)).filter { it.isNotBlank() }.joinToString(" ").trim()
-        ExportExpense(entry, photo, name + "." + photo.extension.ifBlank { "jpg" })
-    }
-    val document = tax.document(settings, today, photosMissing = expenses.count { it.photo == null && it.entry.expense.receiptFile != null })
+    val finder = ReceiptFinder(receiptFile)
+    val receipts = (tax.expenses.map { Purchase(it.date, it.supplier, it.receiptFile) } + tax.bought.map(::purchaseOf))
+        .sortedBy { it.date }.associateWith(finder::find)
+    val document = tax.document(settings, today, photosMissing = receipts.count { (purchase, receipt) -> receipt.photo == null && purchase.receiptFile != null })
     try {
         ZipOutputStream(target.outputStream().buffered()).use { zip ->
             fun add(path: String, bytes: ByteArray) {
@@ -47,17 +49,33 @@ fun writeAccountantExport(target: File, tax: TaxYear, settings: Settings, today:
                 zip.closeEntry()
             }
             add("Tax summary $label.pdf", renderPdf(document))
-            add("Tax records $label.xlsx", workbook(sheets(tax, document, expenses)))
-            expenses.forEach { expense ->
-                if (expense.photo == null) return@forEach
-                zip.putNextEntry(ZipEntry("Receipts/${expense.photoName}"))
-                expense.photo.inputStream().use { it.copyTo(zip) }
+            add("Tax records $label.xlsx", workbook(sheets(tax, bas, document) { receipts.getValue(it).name }))
+            receipts.values.forEach { receipt ->
+                if (receipt.photo == null) return@forEach
+                zip.putNextEntry(ZipEntry("Receipts/${receipt.name}"))
+                receipt.photo.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
         }
     } catch (e: IOException) {
         target.delete()
         throw e
+    }
+}
+
+private fun purchaseOf(item: Equipment) = Purchase(item.boughtDate!!, item.supplier.ifBlank { item.name }, item.receiptFile)
+
+/** Numbers the photos it finds, so each can be matched to its row. */
+private class ReceiptFinder(private val receiptFile: (String) -> File) {
+    private var found = 0
+
+    fun find(purchase: Purchase): ExportReceipt {
+        val saved = purchase.receiptFile ?: return ExportReceipt(null, "No receipt")
+        val photo = receiptFile(File(saved).name)
+        if (!photo.isFile) return ExportReceipt(null, "Photo missing")
+        found++
+        val name = listOf("R%03d".format(found), "${purchase.date.toDate()}", safeName(purchase.supplier).take(40)).filter { it.isNotBlank() }.joinToString(" ").trim()
+        return ExportReceipt(photo, name + "." + photo.extension.ifBlank { "jpg" })
     }
 }
 
@@ -68,11 +86,12 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         add(
             SummarySection(
                 "Income",
-                listOf(
+                listOfNotNull(
                     SummaryLine("Events", incomeFrom(IncomeType.EVENTS)), SummaryLine("Lessons", incomeFrom(IncomeType.LESSONS)),
-                    SummaryLine("Total income", incomeCents, total = true),
+                    SummaryLine("Equipment sold", equipmentIncomeCents).takeIf { equipmentIncomeCents != 0L },
+                    SummaryLine("Total income", incomeCents + equipmentIncomeCents, total = true),
                 ),
-                "Payments received during the year, on the day they were received." + if (gstCollectedCents != 0L) " GST has been taken out." else "",
+                "Payments received during the year, on the day they were received, less refunds." + if (gstCollectedCents != 0L) " GST has been taken out." else "",
             ),
         )
         add(
@@ -89,23 +108,23 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
                 "Cents per kilometre method, for up to 5,000 business km per car. The rate covers fuel, servicing, insurance and depreciation.",
             ),
         )
-        add(SummarySection("Result", listOf(SummaryLine("Income less running costs and car travel", profitCents, total = true)), if (equipment.isEmpty()) "" else "Harps and equipment are not taken off here."))
-        if (equipment.isNotEmpty()) {
+        if (depreciation.items.isNotEmpty()) {
             add(
                 SummarySection(
                     "Harps and equipment",
-                    equipment.map { SummaryLine(listOf(it.expense.supplier.ifBlank { "Equipment" }, it.expense.date.asLongDate()).joinToString(", "), it.netCents) } +
-                        SummaryLine("Total harps and equipment", equipmentCents, total = true),
-                    "Kept apart because these may have to be claimed over several years.",
+                    depreciation.items.filter { it.claimCents != 0L }.map { SummaryLine(it.item.name.ifBlank { it.item.kind.label }, it.claimCents) } +
+                        SummaryLine("Total claim for equipment", equipmentCents, total = true),
+                    "Estimated with ${depreciation.rules.phrase}. The Equipment sheet shows each item's value.",
                 ),
             )
         }
+        add(SummarySection("Result", listOf(SummaryLine("Income less costs", profitCents, total = true)), "Total income less every cost above."))
         if (hasGst) {
             add(
                 SummarySection(
                     "GST",
                     listOf(
-                        SummaryLine("GST in payments received", gstCollectedCents), SummaryLine("GST claimed on expenses", gstPaidCents),
+                        SummaryLine("GST on sales", gstCollectedCents), SummaryLine("GST on purchases", gstPaidCents),
                         SummaryLine("Difference", gstCollectedCents - gstPaidCents, total = true),
                     ),
                 ),
@@ -116,19 +135,35 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         if (today in year) add("The year isn't over. These are the records up to ${today.asLongDate()}.")
         if (cars.isNotEmpty() && !carRate.confirmed) add("The car rate of ${carRate.cents}c per km is not confirmed for ${year.label}. Check it with the ATO.")
         if (cars.isNotEmpty() && carRate.isOwn) add("The car rate of ${carRate.cents}c per km was entered by hand.")
-        if (withoutReceipt > 0) add("${count(withoutReceipt, "expense has", "expenses have")} no receipt photo. The spreadsheet shows which.")
+        depreciation.toFillIn.forEach { add("${it.item.name.ifBlank { it.item.kind.label }} is not claimed here, because ${it.missing!!.reason}.") }
+        if (withoutReceipt > 0) add("${count(withoutReceipt, "purchase has", "purchases have")} no receipt photo. The spreadsheet shows which.")
         if (photosMissing > 0) add("${count(photosMissing, "receipt photo", "receipt photos")} could not be found on the phone. The spreadsheet shows which.")
         add("Prepared with Harpy on ${today.asLongDate()} from the business's own records. It is not tax advice.")
     }
     return SummaryDocument(
         "Tax summary ${year.label}",
         listOf(
-            settings.businessName, settings.abn.trim().let { if (it.isEmpty()) "" else "ABN $it" },
+            listOf(settings.businessName, settings.abn.trim().let { if (it.isEmpty()) "" else "ABN $it" }).filter { it.isNotBlank() }.joinToString(", "),
             "${year.firstDay.asLongDate()} to ${year.lastDay.asLongDate()}",
         ).filter { it.isNotBlank() },
         sections, notes,
     )
 }
+
+/** Reads after "Estimated with". */
+val DepreciationRules.phrase: String
+    get() = when (this) {
+        DepreciationRules.SMALL_BUSINESS -> "the small business depreciation rules"
+        DepreciationRules.DIMINISHING -> "effective life and the diminishing value method"
+        DepreciationRules.PRIME_COST -> "effective life and the prime cost method"
+    }
+
+/** Reads after "because". */
+val Missing.reason: String
+    get() = when (this) {
+        Missing.LIFE -> "its effective life isn't filled in"
+        Missing.LAST_VALUE -> "it was first used before July 2023 and its value on the last tax return isn't filled in"
+    }
 
 /** "Subaru Outback, 615 km at 91c". */
 fun CarClaim.describe(): String =
@@ -136,7 +171,7 @@ fun CarClaim.describe(): String =
 
 fun count(number: Int, one: String, many: String) = "$number ${if (number == 1) one else many}"
 
-private fun sheets(tax: TaxYear, document: SummaryDocument, expenses: List<ExportExpense>): List<Sheet> {
+private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, receiptName: (Purchase) -> String): List<Sheet> {
     fun text(value: String, bold: Boolean = false) = Cell.Text(value, bold)
     fun money(cents: Long) = Cell.Money(cents)
     fun total(cents: Long) = Cell.ColumnTotal(Cell.Money(cents, bold = true))
@@ -170,29 +205,55 @@ private fun sheets(tax: TaxYear, document: SummaryDocument, expenses: List<Expor
                 money(it.payment.amountCents), money(it.gstCents), money(it.netCents),
             )
         },
-        listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, total(tax.receivedCents), total(tax.gstCollectedCents), total(tax.incomeCents)),
+        listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, total(tax.receivedCents), total(tax.income.sumOf { it.gstCents }), total(tax.incomeCents)),
     )
-    fun expenseTable(name: String, list: List<ExportExpense>) = table(
-        name, listOf(14, 28, 24, 14, 14, 14, 14, 44, 40),
+    val running = table(
+        "Running costs", listOf(14, 28, 24, 14, 14, 14, 14, 44, 40),
         listOf("Date", "Supplier", "Category", "Amount paid", "Business use", "GST claimed", "Deduction", "Receipt", "Notes"),
-        list.map {
-            val expense = it.entry.expense
+        tax.expenses.map {
             listOf(
-                Cell.Date(expense.date), text(expense.supplier), text(expense.category.label), money(expense.amountCents), Cell.Percent(expense.businessPercent),
-                money(expense.gstCents), money(it.entry.netCents), text(it.photoName), text(expense.notes),
+                Cell.Date(it.date), text(it.supplier), text(it.category.label), money(it.amountCents), Cell.Percent(it.businessPercent),
+                money(it.gstCents), money(it.deductibleCents), text(receiptName(Purchase(it.date, it.supplier, it.receiptFile))), text(it.notes),
             )
         },
         listOf(
-            text("Total", bold = true), Cell.Empty, Cell.Empty, total(list.sumOf { it.entry.expense.amountCents }), Cell.Empty,
-            total(list.sumOf { it.entry.expense.gstCents }), total(list.sumOf { it.entry.netCents }),
+            text("Total", bold = true), Cell.Empty, Cell.Empty, total(tax.expenses.sumOf { it.amountCents }), Cell.Empty,
+            total(tax.expenses.sumOf { it.gstCents }), total(tax.expensesCents),
         ),
     )
-    val (equipment, running) = expenses.partition { it.entry in tax.equipment }
+    val claims = tax.depreciation.items
+    val equipment = table(
+        "Equipment", listOf(30, 24, 14, 14, 14, 14, 16, 14, 14, 14, 16, 16, 44),
+        listOf(
+            "Item", "Supplier", "Bought", "Price paid", "Business use", "GST claimed", "Value at start", "Added", "Sold for", "Claim", "Added to income", "Value at end", "Receipt",
+        ),
+        claims.map {
+            val item = it.item
+            listOf(
+                text(item.name.ifBlank { item.kind.label }), text(item.supplier), item.boughtDate?.let { day -> Cell.Date(day) } ?: Cell.Empty, money(item.amountCents),
+                Cell.Percent(item.businessPercent), money(item.gstCents), money(it.openingCents), money(it.addedCents), money(it.soldForCents), money(it.claimCents),
+                money(it.incomeCents), money(it.closingCents),
+                text(it.missing?.let { missing -> "Not claimed, because ${missing.reason}" } ?: if (item in tax.bought) receiptName(purchaseOf(item)) else ""),
+            )
+        },
+        listOf(
+            text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, total(claims.sumOf { it.openingCents }), total(claims.sumOf { it.addedCents }),
+            total(claims.sumOf { it.soldForCents }), total(tax.equipmentCents), total(tax.equipmentIncomeCents), total(tax.depreciation.closingCents),
+        ),
+    )
+    val statements = table(
+        "BAS", listOf(32, 16, 18, 18, 20, 14),
+        listOf("Quarter", "Due", "G1 Total sales", "1A GST on sales", "1B GST on purchases", "To pay"),
+        bas.sortedBy { it.quarter.number }.map {
+            listOf(text(it.quarter.label), Cell.Date(it.quarter.dueDay), money(it.g1 * 100), money(it.a1 * 100), money(it.b1 * 100), money(it.toPayCents))
+        },
+        listOf(text("Total", bold = true), Cell.Empty, total(bas.sumOf { it.g1 * 100 }), total(bas.sumOf { it.a1 * 100 }), total(bas.sumOf { it.b1 * 100 }), total(bas.sumOf { it.toPayCents })),
+    )
     val trips = table(
         "Trips", listOf(14, 32, 24, 28, 22, 12),
         listOf("Date", "Purpose", "From", "To", "Car", "Km"),
         tax.trips.map { listOf(Cell.Date(it.date), text(it.purpose), text(it.fromPlace), text(it.toPlace), text(it.car), Cell.Number(it.kmTenths / 10.0)) },
         listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.trips.sumOf { it.kmTenths } / 10.0, bold = true))),
     )
-    return listOfNotNull(summary, income, expenseTable("Running costs", running), if (equipment.isEmpty()) null else expenseTable("Equipment", equipment), trips)
+    return listOfNotNull(summary, income, running, equipment.takeIf { claims.isNotEmpty() }, statements.takeIf { bas.isNotEmpty() }, trips)
 }

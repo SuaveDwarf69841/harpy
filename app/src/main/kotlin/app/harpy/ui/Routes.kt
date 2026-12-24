@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import app.harpy.HarpyViewModel
+import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -22,12 +23,15 @@ object Routes {
     const val MUSIC = "music"
     const val TAX = "tax"
 
+    const val WELCOME = "welcome"
     const val SETTINGS = "settings"
     const val CLIENTS = "clients"
     const val PACKAGES = "packages"
     const val EXPENSES = "expenses"
     const val TRIPS = "trips"
+    const val PHONE_CALENDAR = "phoneCalendar"
     const val EQUIPMENT = "equipment"
+    const val HARPS = "harps"
 
     fun booking(id: Long) = "booking/$id"
     fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null) = "editBooking/$id" + query("date" to date, "client" to clientId)
@@ -37,6 +41,16 @@ object Routes {
     fun invoice(id: Long) = "invoice/$id"
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
+
+    fun invoicePaper(id: Long) = "invoicePaper/$id"
+
+    const val BRANDING = "branding"
+    const val CONTRACTS = "contracts"
+    fun contract(id: Long) = "contract/$id"
+    fun editContract(id: Long = 0, bookingId: Long? = null, clientId: Long? = null) = "editContract/$id" + query("booking" to bookingId, "client" to clientId)
+    fun signContract(id: Long) = "signContract/$id"
+    fun contractPaper(id: Long) = "contractPaper/$id"
+    fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     fun editSong(id: Long = 0) = "editSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"
@@ -48,6 +62,14 @@ object Routes {
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
     fun editEquipment(id: Long = 0, kind: EquipmentKind? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong())
+
+    fun harp(id: Long) = "harp/$id"
+    fun harpSetup(harpId: Long) = "harpSetup/$harpId"
+
+    /** [string] is a HarpString place, for logging a string that has just been picked. */
+    fun editCare(id: Long = 0, harpId: Long, jobId: Long? = null, string: Int? = null) =
+        "editCare/$id" + query("harp" to harpId, "job" to jobId, "string" to string?.toLong())
+    fun editCareJob(id: Long = 0, harpId: Long) = "editCareJob/$id" + query("harp" to harpId)
 
     val TABS = setOf(HOME, CALENDAR, MONEY, MUSIC, TAX)
 

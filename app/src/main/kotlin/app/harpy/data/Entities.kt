@@ -323,14 +323,14 @@ data class Branding(
     val logoFile: String? = null,
     val style: PaperStyle = PaperStyle.CLASSIC,
     /** ARGB. */
-    val colour: Int = 0xFF1E4E86.toInt(),
+    val colour: Int = 0xFF17493F.toInt(),
     val tagline: String = "",
     /** The harpist's own signature, as strokes. */
     val signature: String = "",
 )
 
-enum class ContractKind(val label: String) { PERFORMANCE("Performance"), LESSONS("Lessons") }
-enum class ContractStatus(val label: String) { DRAFT("Draft"), SIGNED("Signed"), CANCELLED("Cancelled") }
+enum class ContractKind(val label: String) { PERFORMANCE("Performance agreement"), LESSONS("Lesson agreement") }
+enum class ContractStatus(val label: String) { DRAFT("Not signed"), SIGNED("Signed"), CANCELLED("Cancelled") }
 
 /** An agreement signed on this phone. Once signed, what it says must not change. */
 @Serializable

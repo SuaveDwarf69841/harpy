@@ -168,6 +168,10 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?) {
             )
             Field("Serial number", draft.serial, { draft = draft.copy(serial = it) }, capitals = KeyboardCapitalization.Characters, help = "Handy for insurance")
 
+            if (id != 0L && original.kind == EquipmentKind.HARP && original.soldDate == null) {
+                ListRow("Care log", detail = "String changes, servicing and reminders", onClick = { go(Routes.harp(id)) })
+            }
+
             SectionTitle("Buying it")
             ReceiptPhotoField(draft.receiptFile, receipt)
             key(filledIn) {

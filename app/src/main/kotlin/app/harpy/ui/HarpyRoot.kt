@@ -35,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.harpy.HarpyViewModel
+import app.harpy.data.ContractKind
 import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -44,23 +45,38 @@ import app.harpy.feature.bookings.EditBookingScreen
 import app.harpy.feature.clients.ClientScreen
 import app.harpy.feature.clients.ClientsScreen
 import app.harpy.feature.clients.EditClientScreen
+import app.harpy.feature.contracts.ContractPaperScreen
+import app.harpy.feature.contracts.ContractScreen
+import app.harpy.feature.contracts.ContractsScreen
+import app.harpy.feature.contracts.EditContractScreen
+import app.harpy.feature.contracts.SignContractScreen
+import app.harpy.feature.contracts.WordingScreen
 import app.harpy.feature.expenses.EditEquipmentScreen
 import app.harpy.feature.expenses.EditExpenseScreen
 import app.harpy.feature.expenses.EditTripScreen
 import app.harpy.feature.expenses.EquipmentScreen
 import app.harpy.feature.expenses.ExpensesScreen
 import app.harpy.feature.expenses.TripsScreen
+import app.harpy.feature.harps.EditCareJobScreen
+import app.harpy.feature.harps.EditCareScreen
+import app.harpy.feature.harps.HarpScreen
+import app.harpy.feature.harps.HarpSetupScreen
+import app.harpy.feature.harps.HarpsScreen
 import app.harpy.feature.home.HomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
+import app.harpy.feature.invoices.InvoicePaperScreen
 import app.harpy.feature.invoices.InvoiceScreen
 import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
 import app.harpy.feature.music.EditSongScreen
 import app.harpy.feature.music.MusicScreen
 import app.harpy.feature.music.SetListScreen
+import app.harpy.feature.paper.BrandingScreen
+import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
 import app.harpy.feature.tax.TaxScreen
+import app.harpy.feature.welcome.WelcomeScreen
 
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
 const val BOTTOM_BAR = "bottomBar"
@@ -101,7 +117,9 @@ fun HarpyRoot(
             popEnterTransition = { arrive(initialState, targetState, forward = false) }, popExitTransition = { fadeOut(tween(90)) },
         ) {
             screen(Routes.HOME) { latest.HomeScreen() }
+            screen(Routes.WELCOME) { latest.WelcomeScreen() }
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
+            screen(Routes.PHONE_CALENDAR) { latest.PhoneCalendarScreen() }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
@@ -117,11 +135,26 @@ fun HarpyRoot(
                 latest.EditInvoiceScreen(it.id, it["quote"] == 1L, it["booking"], it["client"])
             }
 
+            screen("invoicePaper/{id}") { latest.InvoicePaperScreen(it.id) }
+            screen(Routes.BRANDING) { latest.BrandingScreen() }
+            screen(Routes.CONTRACTS) { latest.ContractsScreen() }
+            screen("contract/{id}") { latest.ContractScreen(it.id) }
+            screen("editContract/{id}?booking={booking}&client={client}") { latest.EditContractScreen(it.id, it["booking"], it["client"]) }
+            screen("signContract/{id}") { latest.SignContractScreen(it.id) }
+            screen("contractPaper/{id}") { latest.ContractPaperScreen(it.id) }
+            screen("wording/{id}") { args -> latest.WordingScreen(ContractKind.entries[args.id.toInt()]) }
+
             screen(Routes.MUSIC) { latest.MusicScreen() }
             screen("editSong/{id}") { latest.EditSongScreen(it.id) }
             screen("setList/{id}") { latest.SetListScreen(it.id) }
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }
+
+            screen(Routes.HARPS) { latest.HarpsScreen() }
+            screen("harp/{id}") { latest.HarpScreen(it.id) }
+            screen("harpSetup/{id}") { latest.HarpSetupScreen(it.id) }
+            screen("editCare/{id}?harp={harp}&job={job}&string={string}") { latest.EditCareScreen(it.id, it["harp"], it["job"], it["string"]) }
+            screen("editCareJob/{id}?harp={harp}") { latest.EditCareJobScreen(it.id, it["harp"]) }
 
             screen(Routes.EXPENSES) { latest.ExpensesScreen() }
             screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}&like={like}&shared={shared}") {

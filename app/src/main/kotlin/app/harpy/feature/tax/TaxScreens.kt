@@ -73,14 +73,17 @@ fun HarpyScope.TaxScreen() {
             if (tax.isEmpty) {
                 EmptyState("Nothing recorded for ${year.label}", "Payments you receive, expenses and trips are added up here for tax time.", "Add expense") { go(Routes.editExpense()) }
             } else {
+                if (today in year) SetAsideCard(remember(data, today) { data.setAside(today) })
                 YearResult(tax)
-                ExportButton(tax, data.settings, today)
+                val statements = remember(data, year, today) { data.basQuarters(year, today) }
+                ExportButton(tax, statements, data.settings, today)
                 // A warning goes near the top. Until there is one, the tracker stays out of the way below.
                 if (gst != null && gst.level != GstLevel.CLEAR) GstTracker(gst, today)
                 BeforeYouSend(tax)
+                BasSection(statements, today)
                 Costs(tax)
+                EquipmentClaims(tax)
                 CarTravel(tax)
-                if (tax.hasGst) GstTotals(tax)
             }
             if (gst != null && (tax.isEmpty || gst.level == GstLevel.CLEAR)) GstTracker(gst, today)
             Text(
@@ -102,15 +105,16 @@ internal fun startingYear(years: List<FinancialYear>, today: Long): FinancialYea
 private fun YearResult(tax: TaxYear) = Panel {
     FactRow("Events", tax.incomeFrom(IncomeType.EVENTS).asMoney())
     FactRow("Lessons", tax.incomeFrom(IncomeType.LESSONS).asMoney())
-    FactRow("Income received", tax.incomeCents.asMoney(), strong = true)
+    if (tax.equipmentIncomeCents != 0L) FactRow("Equipment sold", tax.equipmentIncomeCents.asMoney())
+    FactRow(if (tax.hasGst) "Income, without GST" else "Income received", (tax.incomeCents + tax.equipmentIncomeCents).asMoney(), strong = true)
     FactRow("Running costs", (-tax.expensesCents).asMoney())
     FactRow("Car travel", (-tax.carCents).asMoney())
+    if (tax.equipmentCents != 0L) FactRow("Harps and equipment", (-tax.equipmentCents).asMoney())
     FactRow("Income less costs", tax.profitCents.asMoney(), strong = true)
-    if (tax.equipment.isNotEmpty()) Note("Before ${tax.equipmentCents.asMoney()} of harps and equipment, which may have to be claimed over several years.")
 }
 
 @Composable
-private fun ExportButton(tax: TaxYear, settings: Settings, today: Long) {
+private fun ExportButton(tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
@@ -122,7 +126,7 @@ private fun ExportButton(tax: TaxYear, settings: Settings, today: Long) {
                 message = ""
                 scope.launch {
                     try {
-                        val file = withContext(Dispatchers.IO) { makeExport(context.applicationContext, tax, settings, today) }
+                        val file = withContext(Dispatchers.IO) { makeExport(context.applicationContext, tax, statements, settings, today) }
                         if (file.length() > EMAIL_LIMIT_BYTES) {
                             message = "This export is ${Formatter.formatShortFileSize(context, file.length())}, which may be too big to email. Saving it to a shared drive will work."
                         }
@@ -146,29 +150,30 @@ private fun ExportButton(tax: TaxYear, settings: Settings, today: Long) {
 /** Gmail and Outlook refuse attachments from about 20 to 25 MB. */
 private const val EMAIL_LIMIT_BYTES = 18_000_000L
 
-private fun makeExport(context: Context, tax: TaxYear, settings: Settings, today: Long): File {
+private fun makeExport(context: Context, tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long): File {
     val file = context.newShareFile("${settings.businessName.ifBlank { "Harpy" }} tax ${tax.year.label}.zip")
-    writeAccountantExport(file, tax, settings, today, { Receipts.file(context, it) }) { summaryPdf(context, it) }
+    writeAccountantExport(file, tax, statements, settings, today, { Receipts.file(context, it) }) { summaryPdf(context, it) }
     return file
 }
 
 @Composable
 private fun HarpyScope.BeforeYouSend(tax: TaxYear) {
-    if (tax.withoutReceipt == 0) return
-    ListRow(
-        count(tax.withoutReceipt, "expense has no receipt", "expenses have no receipt"), detail = "Add a photo while you can still find it",
-        string = MaterialTheme.strings.warning, onClick = { go(Routes.EXPENSES) },
-    )
+    val detail = "Add a photo while you can still find it"
+    if (tax.expensesWithoutReceipt > 0) {
+        ListRow(count(tax.expensesWithoutReceipt, "expense has no receipt", "expenses have no receipt"), detail = detail, string = MaterialTheme.strings.warning, onClick = { go(Routes.EXPENSES) })
+    }
+    if (tax.equipmentWithoutReceipt > 0) {
+        ListRow(count(tax.equipmentWithoutReceipt, "equipment purchase has no receipt", "equipment purchases have no receipt"), detail = detail, string = MaterialTheme.strings.warning, onClick = { go(Routes.EQUIPMENT) })
+    }
 }
 
 @Composable
 private fun HarpyScope.Costs(tax: TaxYear) {
-    if (tax.expenses.isEmpty() && tax.equipment.isEmpty()) return
-    SectionTitle("Costs") { TextButton(onClick = { go(Routes.EXPENSES) }) { Text("Expenses") } }
+    if (tax.expenses.isEmpty()) return
+    SectionTitle("Running costs") { TextButton(onClick = { go(Routes.EXPENSES) }) { Text("Expenses") } }
     Panel {
         tax.categories.forEach { FactRow(it.category.label, it.netCents.asMoney()) }
-        if (tax.expenses.isNotEmpty()) FactRow("Running costs", tax.expensesCents.asMoney(), strong = true)
-        if (tax.equipment.isNotEmpty()) FactRow("Harps and equipment", tax.equipmentCents.asMoney(), strong = true)
+        FactRow("Total", tax.expensesCents.asMoney(), strong = true)
         Note(if (tax.gstPaidCents == 0L) "The business-use part of each expense." else "The business-use part of each expense, less GST you can claim.")
     }
 }
@@ -210,16 +215,6 @@ private fun HarpyScope.EditCarRate(year: FinancialYear, rate: CarRate, onDone: (
         if (rate.isOwn) TextButton(onClick = { write { tax().delete(KmRate(year.endYear, rate.cents)) }; onDone() }) { Text("Use ${atoCarRate(year).cents}c again") }
         TextButton(onClick = onDone) { Text("Cancel") }
         TextButton(onClick = { write { tax().save(KmRate(year.endYear, cents)) }; onDone() }, enabled = cents > 0) { Text("Save rate") }
-    }
-}
-
-@Composable
-private fun GstTotals(tax: TaxYear) {
-    SectionTitle("GST for ${tax.year.label}")
-    Panel {
-        FactRow("In payments you received", tax.gstCollectedCents.asMoney())
-        FactRow("Claimed on expenses", (-tax.gstPaidCents).asMoney())
-        FactRow("Difference", (tax.gstCollectedCents - tax.gstPaidCents).asMoney(), strong = true)
     }
 }
 
@@ -272,4 +267,4 @@ private fun TurnoverBar(label: String, cents: Long, color: Color) = Column(verti
 }
 
 @Composable
-private fun Note(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, style = MaterialTheme.typography.bodySmall, color = color)
+internal fun Note(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, style = MaterialTheme.typography.bodySmall, color = color)

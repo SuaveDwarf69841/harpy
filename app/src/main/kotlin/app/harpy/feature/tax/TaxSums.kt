@@ -1,5 +1,6 @@
 package app.harpy.feature.tax
 
+import app.harpy.data.Equipment
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -9,7 +10,6 @@ import app.harpy.data.Payment
 import app.harpy.data.Trip
 import app.harpy.domain.CAR_CAP_TENTHS
 import app.harpy.domain.FinancialYear
-import app.harpy.domain.businessCents
 import app.harpy.domain.byCar
 import app.harpy.domain.deductibleCents
 import app.harpy.domain.gstIn
@@ -54,60 +54,63 @@ data class IncomeEntry(val payment: Payment, val invoice: Invoice, val clientNam
     val netCents: Long get() = payment.amountCents - gstCents
 }
 
-/** One expense, with the part that counts for the business. */
-data class ExpenseEntry(val expense: Expense) {
-    val businessCents: Long get() = expense.businessCents
-
-    val netCents: Long get() = expense.deductibleCents
-}
-
 data class CategoryTotal(val category: ExpenseCategory, val netCents: Long, val count: Int)
 
 data class TaxYear(
     val year: FinancialYear,
     val income: List<IncomeEntry>,
-    /** Running costs. Equipment is kept apart because it may have to be claimed over several years. */
-    val expenses: List<ExpenseEntry>,
-    val equipment: List<ExpenseEntry>,
+    /** Running costs. Harps and other gear are in [depreciation] instead. */
+    val expenses: List<Expense>,
+    /** Gear bought or sold this year, for its GST and receipts. What can be claimed for it is in [depreciation]. */
+    val bought: List<Equipment>,
+    val sold: List<Equipment>,
+    val depreciation: Depreciation,
     val trips: List<Trip>,
     val cars: List<CarClaim>,
     val carRate: CarRate,
 ) {
     fun incomeFrom(type: IncomeType): Long = income.filter { it.invoice.incomeType == type }.sumOf { it.netCents }
+
+    /** Payments for the harpist's work. Selling old gear is separate, in [equipmentIncomeCents]. */
     val incomeCents: Long get() = income.sumOf { it.netCents }
     val receivedCents: Long get() = income.sumOf { it.payment.amountCents }
     val categories: List<CategoryTotal>
-        get() = expenses.groupBy { it.expense.category }.map { (category, list) -> CategoryTotal(category, list.sumOf { it.netCents }, list.size) }
+        get() = expenses.groupBy { it.category }.map { (category, list) -> CategoryTotal(category, list.sumOf { it.deductibleCents }, list.size) }
             .sortedBy { it.category.ordinal }
-    val expensesCents: Long get() = expenses.sumOf { it.netCents }
-    val equipmentCents: Long get() = equipment.sumOf { it.netCents }
+    val expensesCents: Long get() = expenses.sumOf { it.deductibleCents }
+    val equipmentCents: Long get() = depreciation.claimCents
+    val equipmentIncomeCents: Long get() = depreciation.incomeCents
     val carCents: Long get() = cars.sumOf { it.claimCents }
+    val profitCents: Long get() = incomeCents + equipmentIncomeCents - expensesCents - carCents - equipmentCents
 
-    /** Income less running costs and car travel, before equipment. */
-    val profitCents: Long get() = incomeCents - expensesCents - carCents
-
-    val gstCollectedCents: Long get() = income.sumOf { it.gstCents }
-    val gstPaidCents: Long get() = (expenses + equipment).sumOf { it.expense.gstCents }
+    val gstCollectedCents: Long get() = income.sumOf { it.gstCents } + sold.sumOf { it.soldGstCents }
+    val gstPaidCents: Long get() = expenses.sumOf { it.gstCents } + bought.sumOf { it.gstCents }
     val hasGst: Boolean get() = gstCollectedCents != 0L || gstPaidCents != 0L
-    val isEmpty: Boolean get() = income.isEmpty() && expenses.isEmpty() && equipment.isEmpty() && trips.isEmpty()
+    val isEmpty: Boolean
+        get() = income.isEmpty() && expenses.isEmpty() && bought.isEmpty() && sold.isEmpty() && trips.isEmpty() && equipmentCents == 0L && depreciation.toFillIn.isEmpty()
 
-    /** Expenses in date order, equipment included, as the export lists them. */
-    val allExpenses: List<ExpenseEntry> get() = (expenses + equipment).sortedWith(compareBy({ it.expense.date }, { it.expense.id }))
-    val withoutReceipt: Int get() = (expenses + equipment).count { it.expense.receiptFile == null }
+    val expensesWithoutReceipt: Int get() = expenses.count { it.receiptFile == null }
+    val equipmentWithoutReceipt: Int get() = bought.count { it.receiptFile == null }
+    val withoutReceipt: Int get() = expensesWithoutReceipt + equipmentWithoutReceipt
 }
 
-fun HarpyData.taxYear(year: FinancialYear): TaxYear {
-    val (equipment, running) = expenses.filter { it.date in year }.map(::ExpenseEntry).partition { it.expense.category == ExpenseCategory.EQUIPMENT }
-    return TaxYear(
-        year,
-        income = invoices.flatMap(::incomeFrom).filter { it.payment.date in year }.sortedWith(compareBy({ it.payment.date }, { it.payment.id })),
-        expenses = running,
-        equipment = equipment,
-        trips = trips.filter { it.date in year }.sortedWith(compareBy({ it.date }, { it.id })),
-        cars = carClaims(year),
-        carRate = carRate(year),
-    )
-}
+fun HarpyData.taxYear(year: FinancialYear): TaxYear = TaxYear(
+    year,
+    income = incomeEntries().filter { it.payment.date in year }.sortedWith(compareBy({ it.payment.date }, { it.payment.id })),
+    expenses = expenses.filter { it.date in year }.sortedWith(compareBy({ it.date }, { it.id })),
+    bought = purchases().filter { it.boughtDate!! in year }.sortedWith(compareBy({ it.boughtDate }, { it.id })),
+    sold = equipment.filter { it.soldDate != null && it.soldDate in year },
+    depreciation = depreciation(year),
+    trips = trips.filter { it.date in year }.sortedWith(compareBy({ it.date }, { it.id })),
+    cars = carClaims(year),
+    carRate = carRate(year),
+)
+
+/** Gear that was paid for on a known day, which leaves out anything borrowed. */
+internal fun HarpyData.purchases(): List<Equipment> = equipment.filter { it.boughtDate != null && it.amountCents > 0 && it.businessPercent > 0 }
+
+/** Every payment and refund from the start, with the GST inside it. */
+internal fun HarpyData.incomeEntries(): List<IncomeEntry> = invoices.flatMap(::incomeFrom)
 
 /**
  * GST is worked out on the running total of an invoice's payments, so a deposit and a balance
@@ -122,7 +125,10 @@ private fun HarpyData.incomeFrom(invoice: Invoice): List<IncomeEntry> {
     }
 }
 
-/** Years with anything in them, plus the current one, newest first. */
-fun HarpyData.taxYears(today: Long): List<FinancialYear> =
-    (payments.map { it.date } + expenses.map { it.date } + trips.map { it.date } + today)
-        .map { FinancialYear.of(it).endYear }.distinct().sortedDescending().map(::FinancialYear)
+/** Years with anything in them, plus the current one, newest first. Gear can have a claim in every year from its first. */
+fun HarpyData.taxYears(today: Long): List<FinancialYear> {
+    val current = FinancialYear.of(today).endYear
+    val days = payments.map { it.date } + expenses.map { it.date } + trips.map { it.date } + purchases().map { it.boughtDate!! } + equipment.mapNotNull { it.soldDate }
+    val firstClaim = firstClaimYear() ?: current
+    return (days.map { FinancialYear.of(it).endYear } + (firstClaim..current) + current).distinct().sortedDescending().map(::FinancialYear)
+}

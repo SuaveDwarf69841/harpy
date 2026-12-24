@@ -3,7 +3,9 @@ package app.harpy.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyViewModel
 import app.harpy.SampleData
@@ -34,6 +37,20 @@ class FoundationScreensTest {
     @Test fun homeDark() {
         compose.openHarpy(dark = true)
         compose.screenshot("home-dark")
+    }
+
+    @Test fun touchingAStringSaysWhatIsOnThatDay() {
+        compose.openHarpy()
+        val harp = compose.onNodeWithContentDescription("The next four weeks. Tomorrow, Wedding, Priya Nair", substring = true)
+        fun touch(day: Int) = harp.performScrollTo().performTouchInput { click(Offset(width * stringShare(day, 28), centerY)) }
+        touch(3)
+        compose.screenshot("home-string")
+        compose.onNodeWithText("Isla's lesson, 4:00 pm").assertIsDisplayed()
+        touch(4)
+        compose.onNodeWithText("Nothing booked").assertIsDisplayed()
+        touch(1)
+        compose.onNodeWithText("Wedding, Priya Nair, 3:00 pm").performClick()
+        compose.onNodeWithText("Get ready").assertExists()
     }
 
     @Test fun homeEmpty() {

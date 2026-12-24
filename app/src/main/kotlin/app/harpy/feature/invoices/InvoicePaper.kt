@@ -1,0 +1,106 @@
+package app.harpy.feature.invoices
+
+import app.harpy.data.Booking
+import app.harpy.data.BookingType
+import app.harpy.data.Client
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.Invoice
+import app.harpy.domain.asLongDate
+import app.harpy.domain.asMoney
+import app.harpy.domain.summarise
+import app.harpy.feature.paper.Paper
+import app.harpy.feature.paper.PaperFact
+import app.harpy.feature.paper.PaperRow
+import app.harpy.feature.paper.PaperSection
+import app.harpy.feature.paper.filled
+import app.harpy.feature.paper.paperBrand
+
+/** The name of a public sort of event, such as "Christmas in the atrium". Other bookings go by their type. */
+private fun Booking.ownName(): String = if (type == BookingType.EVENT || type == BookingType.OTHER) title.trim() else ""
+
+fun Booking.kindOfEvent(): String = ownName().ifEmpty { if (type == BookingType.OTHER) "Performance" else type.label }
+
+private fun Booking.whenAndWhere() = " on ${date.asLongDate()}" + if (venue.isBlank()) "" else " at ${venue.trim()}"
+
+/** "Wedding on 3 January 2027 at Sandalford Estate" */
+fun Booking.occasion(): String = kindOfEvent() + whenAndWhere()
+
+/** " for your wedding on 3 January 2027 at Sandalford Estate", or nothing without a booking. */
+fun Booking?.forWhat(): String = when {
+    this == null -> ""
+    ownName().isEmpty() -> " for your ${kindOfEvent().lowercase()}${whenAndWhere()}"
+    else -> " for ${ownName()}${whenAndWhere()}"
+}
+
+fun Client?.addressLines(): List<String> = listOf(this?.name.orEmpty(), this?.address.orEmpty(), this?.email.orEmpty()).filled()
+
+/**
+ * A tax invoice needs those words, the seller and ABN, the date, each item with its quantity and
+ * price, and the GST; from $1,000 it names the buyer too. Without GST registration it must not be
+ * called a tax invoice.
+ */
+fun HarpyData.paperFor(invoice: Invoice): Paper {
+    val isQuote = invoice.kind == DocumentKind.QUOTE
+    // A draft is printed just before it is sent, so work out what is due as if it already was.
+    val summary = summarise(if (invoice.status == DocumentStatus.DRAFT) invoice.copy(status = DocumentStatus.SENT) else invoice, invoice.issueDate)
+    val payments = paymentsOf(invoice.id)
+    val due = summary.nextDue
+
+    return Paper(
+        title = when {
+            isQuote -> "Quote"
+            invoice.includesGst -> "Tax invoice"
+            else -> "Invoice"
+        } + if (invoice.status == DocumentStatus.VOID) " (void)" else "",
+        number = invoice.number,
+        brand = paperBrand(),
+        facts = listOfNotNull(
+            PaperFact("Date", invoice.issueDate.asLongDate()),
+            if (isQuote) PaperFact("Valid until", invoice.dueDate.asLongDate())
+            else due?.let { PaperFact(if (it.isDeposit) "Balance due" else "Due", invoice.dueDate.asLongDate()) },
+        ),
+        client = client(invoice.clientId).addressLines(),
+        occasion = booking(invoice.bookingId)?.occasion().orEmpty(),
+        rows = linesOf(invoice.id).map { PaperRow(it.description, it.quantity.toString(), it.unitCents.asMoney(), (it.quantity * it.unitCents).asMoney()) },
+        totals = buildList {
+            add(PaperFact("Total", summary.totalCents.asMoney(), strong = true))
+            if (invoice.includesGst) add(PaperFact("Includes GST of", summary.gstCents.asMoney()))
+            payments.forEach { add(PaperFact("${if (it.amountCents < 0) "Refunded" else "Paid"} ${it.date.asLongDate()}", it.amountCents.asMoney())) }
+            if (payments.isNotEmpty() && invoice.status != DocumentStatus.VOID) add(PaperFact("Still to pay", maxOf(0, summary.owingCents).asMoney(), strong = true))
+        },
+        sections = buildList {
+            if (due?.isDeposit == true) {
+                val rest = summary.owingCents - due.cents
+                add(PaperSection("When to pay", "Deposit of ${due.cents.asMoney()} by ${due.date.asLongDate()}\nBalance of ${rest.asMoney()} by ${invoice.dueDate.asLongDate()}"))
+            }
+            if (isQuote && invoice.depositCents > 0) add(PaperSection("Deposit", "${invoice.depositCents.asMoney()} to confirm the booking"))
+            if (due != null && settings.paymentDetails.isNotBlank()) {
+                add(PaperSection("How to pay", "${settings.paymentDetails.trim()}\nReference: ${invoice.number}"))
+            }
+            if (invoice.notes.isNotBlank()) add(PaperSection("Notes", invoice.notes.trim()))
+            if (!invoice.includesGst) add(PaperSection("", "No GST has been charged."))
+        },
+    )
+}
+
+/** What goes in the email with the PDF. The person can change it before sending. */
+fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
+    val summary = summarise(if (invoice.status == DocumentStatus.DRAFT) invoice.copy(status = DocumentStatus.SENT) else invoice, today)
+    val about = booking(invoice.bookingId).forWhat()
+    val due = summary.nextDue
+    val body = when {
+        invoice.kind == DocumentKind.QUOTE ->
+            "Thank you for getting in touch. Here is my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions."
+        due == null && summary.paidCents > 0 -> "Thank you for your payment. Here is invoice ${invoice.number}$about, showing what you've paid."
+        due == null -> "Here is invoice ${invoice.number}$about."
+        due.isDeposit -> "Here is invoice ${invoice.number}$about. A deposit of ${due.cents.asMoney()} is due by ${due.date.asLongDate()}, and the balance by ${invoice.dueDate.asLongDate()}."
+        else -> "Here is invoice ${invoice.number}$about. ${due.cents.asMoney()} is due by ${due.date.asLongDate()}."
+    }
+    return greeting(client(invoice.clientId)) + "\n\n" + body + "\n\n" + signOff()
+}
+
+fun greeting(client: Client?): String = "Hi${client?.name?.trim().orEmpty().let { if (it.isEmpty()) "" else " $it" }},"
+
+fun HarpyData.signOff(): String = "Kind regards,\n${settings.businessName}".trim()

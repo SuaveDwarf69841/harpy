@@ -82,9 +82,15 @@ internal fun appLock(): AppLock = (LocalContext.current.applicationContext as Ha
 fun Locked(content: @Composable () -> Unit) {
     val lock = appLock()
     val locked by lock.locked.collectAsStateWithLifecycle()
-    var shown by remember { mutableStateOf(!locked) }
+    var shown by rememberSaveable { mutableStateOf(!locked) }
     if (!locked) shown = true
-    if (shown) Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) { content() }
+    if (shown) {
+        Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) {
+            content()
+            // The window with the PIN can come a moment later than this one.
+            if (locked) Box(Modifier.matchParentSize().background(MaterialTheme.strings.hero))
+        }
+    }
     if (!locked) return
     val activity = LocalActivity.current
     if (shown) {

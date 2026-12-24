@@ -162,6 +162,14 @@ class BankTest {
         assertEquals(listOf("Grocer" to 2, "Cafe" to 1), groups.map { it.name to it.lines.size })
     }
 
+    @Test fun aCostStartsAsWhatItWasLastTime() {
+        val data = HarpyData(expenses = listOf(Expense(1, today - 40, "Wattle Mobile", ExpenseCategory.PHONE, 6_000, businessPercent = 40)))
+        fun guess(text: String) = line(1, today, -6_000, text).let { data.supplierOn(it) to data.categoryOn(it) }
+        assertEquals("Wattle Mobile" to ExpenseCategory.PHONE, guess("DIRECT DEBIT WATTLE MOBILE 123456"))
+        assertEquals("City Parking" to ExpenseCategory.PARKING, guess("CITY PARKING"))
+        assertEquals("Corner Shop" to ExpenseCategory.OTHER, guess("CORNER SHOP"))
+    }
+
     @Test fun moneyInSuggestsTheInvoiceItPays() {
         fun invoice(id: Long, client: Long) = Invoice(id, number = "INV-000$id", clientId = client, issueDate = today - 10, dueDate = today + 4, status = DocumentStatus.SENT, depositCents = if (id == 3L) 20_000 else 0, depositDueDate = today - 1)
         val data = HarpyData(

@@ -193,7 +193,7 @@ private val CATEGORY_WORDS = mapOf(
 ).mapValues { Regex("\\b(${it.value})\\b") }
 
 /** Only when the words point to a single category. */
-private fun categoryOf(rows: List<String>): ExpenseCategory? {
+internal fun categoryOf(rows: List<String>): ExpenseCategory? {
     val text = rows.joinToString("\n").lowercase()
     return CATEGORY_WORDS.filterValues { it.containsMatchIn(text) }.keys.singleOrNull()
 }

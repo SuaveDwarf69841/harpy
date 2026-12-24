@@ -2,11 +2,13 @@ package app.harpy.feature.bank
 
 import app.harpy.data.BankLine
 import app.harpy.data.BankLineAnswer
+import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asMoney
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.expenses.categoryOf
 import app.harpy.feature.expenses.suppliers
 import app.harpy.feature.tax.purchases
 import app.harpy.ui.Routes
@@ -142,6 +144,12 @@ fun HarpyData.invoicesPaidBy(line: BankLine, today: Long): List<InvoiceSummary> 
 fun HarpyData.supplierOn(line: BankLine): String {
     val text = line.description.lowercase()
     return suppliers().map { it.supplier }.firstOrNull { it.length > 2 && it.lowercase() in text } ?: placeName(line.description)
+}
+
+/** What a cost on the statement was probably for: the same as last time, or what the bank's wording says. */
+fun HarpyData.categoryOn(line: BankLine): ExpenseCategory {
+    val supplier = supplierOn(line)
+    return suppliers().firstOrNull { it.supplier.equals(supplier, ignoreCase = true) }?.category ?: categoryOf(listOf(line.description)) ?: ExpenseCategory.OTHER
 }
 
 /** "61 lines match your records and 13 need a look." */

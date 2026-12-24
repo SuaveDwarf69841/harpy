@@ -174,7 +174,7 @@ fun HarpyScope.EditExpenseScreen(
     val registered = data.settings.gstRegistered
     val like = data.expenses.firstOrNull { it.id == likeId }
     val original by rememberDraft {
-        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty(), amountCents = cents ?: 0, supplierAbn = data.abnOf(supplier.orEmpty()))
+        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty(), amountCents = cents ?: 0, supplierAbn = data.abnOf(supplier.orEmpty()), businessPercent = data.usualShare(supplier))
     }
     var draft by rememberDraft { original }
     val originalGst = remember { if (id == 0L && like == null && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }

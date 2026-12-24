@@ -20,6 +20,7 @@ import app.harpy.domain.asKm
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
+import app.harpy.domain.isActive
 import app.harpy.domain.toDate
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
@@ -145,6 +146,9 @@ fun InvoiceForm.problems(): FormProblems {
         },
     )
 }
+
+/** The day that a deposit holds, and that the rest is due by. With several bookings it is the first one going ahead. */
+private fun List<Booking>.firstDay(): Long? = filter { it.isActive }.minOfOrNull { it.date }
 
 /** [balance] is when everything has to be paid; [deposit] always falls before it. */
 data class DueDates(val balance: Long, val deposit: Long?)
@@ -276,7 +280,7 @@ fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
 fun HarpyData.withDeposit(form: InvoiceForm, wanted: Boolean): InvoiceForm {
     if (form.isQuote) return form.copy(asksDeposit = wanted)
     val invoice = form.invoice
-    val dates = dueDates(invoice.issueDate, settings.paymentTermDays, booking(invoice.bookingId)?.date, wanted)
+    val dates = dueDates(invoice.issueDate, settings.paymentTermDays, (listOf(invoice.bookingId) + form.covers).mapNotNull(::booking).firstDay(), wanted)
     return form.copy(asksDeposit = wanted).edit { copy(dueDate = dates.balance, depositDueDate = dates.deposit) }
 }
 
@@ -284,17 +288,17 @@ data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)
 
 /** The invoice for an accepted quote, dated today. GST follows the settings now, as this is a new document. */
 fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long): NewDocument =
-    copyOf(quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id), today, booking(quote.bookingId))
+    copyOf(quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id), today, bookingsFor(quote).firstDay())
 
 /** The same client and items again, for a repeat performance or another month of lessons. */
 fun HarpyData.repeatOf(invoice: Invoice, today: Long): NewDocument = copyOf(invoice.copy(bookingId = null, quoteId = null), today, null)
 
-private fun HarpyData.copyOf(source: Invoice, today: Long, booking: Booking?): NewDocument {
+private fun HarpyData.copyOf(source: Invoice, today: Long, bookingDate: Long?): NewDocument {
     val isQuote = source.kind == DocumentKind.QUOTE
-    val dates = dueDates(today, settings.paymentTermDays, booking?.date, source.depositCents > 0)
+    val dates = dueDates(today, settings.paymentTermDays, bookingDate, source.depositCents > 0)
     val copy = source.copy(
         id = 0, number = "", status = DocumentStatus.DRAFT, issueDate = today,
-        dueDate = if (isQuote) quoteEnds(today, booking?.date) else dates.balance,
+        dueDate = if (isQuote) quoteEnds(today, bookingDate) else dates.balance,
         depositDueDate = if (isQuote) null else dates.deposit,
         includesGst = settings.gstRegistered,
     )

@@ -151,7 +151,8 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
             controls = keepControls || (to.page == index && minOf(to.part, parts - 1) == shownPart)
         }
 
-        TurnWithKeys(::turn, Modifier.fillMaxSize()) {
+        // Not ::turn, which counts as equal to the last page's, so the pedals would keep turning from there.
+        TurnWithKeys({ turn(it) }, Modifier.fillMaxSize()) {
             if (current.sheet != null) {
                 val key = markKey(current)
                 Paper(

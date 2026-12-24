@@ -90,7 +90,8 @@ class PlayScreensTest {
         app.untilShown("Page 1 of 3")
         for ((forward, back) in listOf(Key.PageDown to Key.PageUp, Key.DirectionDown to Key.DirectionUp, Key.DirectionRight to Key.DirectionLeft, Key.Enter to Key.Spacebar)) {
             key(forward); controls(); shows("Page 2 of 3")
-            key(back); controls(); shows("Page 1 of 3")
+            key(forward); controls(); shows("Page 3 of 3")
+            key(back); key(back); controls(); shows("Page 1 of 3")
         }
         compose.onRoot().performTouchInput { swipeLeft() }
         controls()

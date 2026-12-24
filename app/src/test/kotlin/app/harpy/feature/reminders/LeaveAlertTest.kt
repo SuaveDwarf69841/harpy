@@ -70,6 +70,13 @@ class LeaveAlertTest {
         assertEquals(1, notifications.allNotifications.size)
     }
 
+    @Test fun theDailyNoticeLeavesACountdownAlone() {
+        LeaveAlerts.post(app, HarpyData(bookings = listOf(leavingIn(40))), now)
+        Notifications.postDaily(app, listOf(Notice("Gala", listOf("Today"), "booking/1"), Notice("2 lessons", listOf("Tomorrow"), "calendar")))
+        assertEquals(setOf(Notifications.LEAVE, Notifications.DAILY), notifications.allNotifications.map { it.channelId }.toSet())
+        assertEquals(2, notifications.allNotifications.size)
+    }
+
     @Test fun aRestartCatchesUpButAClockChangeOnlyMovesTheAlarm() = runBlocking {
         app.db.settings().insertIfMissing(Settings())
         app.db.bookings().save(leavingIn(40).copy(id = 0))

@@ -22,9 +22,11 @@ internal object Notifications {
     /** Without the permission, notifications count as off. */
     fun canPost(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    /** Says nothing about a booking whose countdown is already showing, which is more use by then. */
     fun postDaily(context: Context, notices: List<Notice>) {
         channel(context, DAILY, "Daily reminder", "Bookings coming up, packing, late payments and harp care", NotificationManager.IMPORTANCE_DEFAULT)
-        notices.forEach { notify(context, it.route, build(context, DAILY, it).setCategory(NotificationCompat.CATEGORY_REMINDER)) }
+        val countingDown = context.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.notification.channelId == LEAVE }.map { it.tag }
+        notices.filter { it.route !in countingDown }.forEach { notify(context, it.route, build(context, DAILY, it).setCategory(NotificationCompat.CATEGORY_REMINDER)) }
     }
 
     /** Counts down to [leaveAt] and goes away half an hour after it. Takes the place of the daily notice for the same booking. */

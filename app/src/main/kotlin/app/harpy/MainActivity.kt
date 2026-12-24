@@ -22,9 +22,11 @@ import androidx.lifecycle.lifecycleScope
 import app.harpy.feature.lock.Locked
 import app.harpy.feature.welcome.Welcome
 import app.harpy.ui.HarpyRoot
+import app.harpy.platform.Shortcuts
 import app.harpy.ui.HarpyTheme
 import app.harpy.ui.LightStatusBarIcons
 import app.harpy.ui.Routes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) openRoute = routeFrom(intent)
+        if (savedInstanceState == null) lifecycleScope.launch(Dispatchers.IO) { Shortcuts.set(applicationContext) }
         lifecycleScope.launch { lock.settings.map { it != null }.distinctUntilChanged().collect(::hideFromRecents) }
         setContent {
             val data by viewModel.data.collectAsStateWithLifecycle()
@@ -88,14 +91,14 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ROUTE = "route"
 
-        /** Other apps can start this activity, so only the routes our notifications and widget use are accepted. */
-        internal fun accepts(route: String) = route.matches(Regex("money|calendar|editBooking/0|(booking|invoice|packing|harp|conversation)/\\d{1,18}"))
+        /** Other apps can start this activity, so only the routes that our notifications, widget and shortcuts use are accepted. */
+        internal fun accepts(route: String) = route in Shortcuts.ROUTES || route.matches(Regex("money|calendar|(booking|invoice|packing|harp|conversation)/\\d{1,18}"))
 
         /** For taps outside the app. The route is also the action, because Android treats intents that differ only in their extras as the same one. */
-        fun openAt(context: Context, route: String): PendingIntent = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).setAction(route).putExtra(EXTRA_ROUTE, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        fun intentFor(context: Context, route: String): Intent =
+            Intent(context, MainActivity::class.java).setAction(route).putExtra(EXTRA_ROUTE, route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        fun openAt(context: Context, route: String): PendingIntent =
+            PendingIntent.getActivity(context, 0, intentFor(context, route), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }

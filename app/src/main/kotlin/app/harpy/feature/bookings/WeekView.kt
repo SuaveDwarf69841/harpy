@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -110,10 +111,10 @@ fun HarpyScope.WeekTitle(pager: PagerState, onJump: (Long) -> Unit) {
 @Composable
 fun HarpyScope.Weeks(pager: PagerState, selected: Long, phoneEvents: List<PhoneEvent>, onDay: (Long) -> Unit) = HorizontalPager(pager) { page ->
     val monday = mondayOf(page)
-    val days = remember(data.bookings, phoneEvents, monday) {
+    val days = remember(data.bookings, data.timeOff, phoneEvents, monday) {
         List(7) { i ->
             val day = monday + i
-            WeekDay(day, stripsOn(day, data.bookings, phoneEvents), clashTimes(day, data.bookings, phoneEvents), phoneEvents.listedOn(day, day).any { it.allDay })
+            WeekDay(day, stripsOn(day, data.bookings, phoneEvents), clashTimes(day, data.bookings, phoneEvents), phoneEvents.listedOn(day, day).any { it.allDay }, data.timeOff.on(day)?.name())
         }
     }
     // The hours down the side have little room, and every time is also in the list below.
@@ -130,7 +131,7 @@ fun HarpyScope.Weeks(pager: PagerState, selected: Long, phoneEvents: List<PhoneE
     }
 }
 
-private class WeekDay(val day: Long, val strips: List<Strip>, val clashes: List<IntRange>, val allDayEvents: Boolean)
+private class WeekDay(val day: Long, val strips: List<Strip>, val clashes: List<IntRange>, val allDayEvents: Boolean, val off: String?)
 
 @Composable
 private fun HarpyScope.DayHeading(day: WeekDay, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -138,7 +139,7 @@ private fun HarpyScope.DayHeading(day: WeekDay, selected: Boolean, modifier: Mod
     val date = day.day.toDate()
     val bookings = day.strips.count { it.booking != null }
     val spoken = day.day.asFullDate(today) + when (bookings) { 0 -> ""; 1 -> ", 1 booking"; else -> ", $bookings bookings" } +
-        (if (day.allDayEvents || day.strips.any { it.event != null }) ", other events" else "") + if (day.clashes.isNotEmpty()) ", overlap" else ""
+        (if (day.allDayEvents || day.strips.any { it.event != null }) ", other events" else "") + (if (day.clashes.isNotEmpty()) ", overlap" else "") + if (day.off != null) ", ${day.off}" else ""
     Column(
         modifier.clip(MaterialTheme.shapes.small).selectable(selected, role = Role.Button, onClick = onClick).clearAndSetSemantics { contentDescription = spoken }
             .padding(vertical = 4.dp),
@@ -160,7 +161,7 @@ private fun HarpyScope.DayHeading(day: WeekDay, selected: Boolean, modifier: Mod
 /**
  * A harp string for each day, with its bookings on it as on a booking's own plan: thin while travelling,
  * thicker for setup, full while playing. Grey outlines are from the phone's other calendars, and a red
- * edge marks an overlap.
+ * edge marks an overlap. Slanted lines are time off.
  */
 @Composable
 private fun HarpyScope.WeekGrid(days: List<WeekDay>, gutter: Dp, onDay: (Long) -> Unit) {
@@ -197,6 +198,7 @@ private fun HarpyScope.WeekGrid(days: List<WeekDay>, gutter: Dp, onDay: (Long) -
         }
         days.forEachIndexed { i, day ->
             val middle = grid.gutter + (i + 0.5f) * grid.day
+            if (day.off != null) hatch(colors.outline, Rect(middle - grid.day / 2, 0f, middle + grid.day / 2, size.height))
             if (day.day == today) drawRoundRect(colors.primary.copy(alpha = 0.08f), Offset(middle - grid.day / 2, 0f), Size(grid.day, size.height), CornerRadius(8.dp.toPx()))
             drawLine(colors.outline.copy(alpha = 0.4f), Offset(middle, 0f), Offset(middle, size.height), 1.dp.toPx())
             day.strips.forEach { strip ->
@@ -229,6 +231,19 @@ private fun HarpyScope.WeekGrid(days: List<WeekDay>, gutter: Dp, onDay: (Long) -
                 drawLine(colors.primary, Offset(middle - grid.day / 2, y), Offset(middle + grid.day / 2, y), 2.dp.toPx())
                 drawCircle(colors.primary, 4.dp.toPx(), Offset(middle - grid.day / 2, y))
             }
+        }
+    }
+}
+
+/** Slanted lines behind a day off. They meet the ones on the next day, so a holiday reads as one block. */
+private fun DrawScope.hatch(color: Color, area: Rect) {
+    val gap = 9.dp.toPx()
+    drawRect(color.copy(alpha = 0.10f), area.topLeft, area.size)
+    clipRect(area.left, area.top, area.right, area.bottom) {
+        var x = kotlin.math.floor((area.left - area.height) / gap) * gap
+        while (x < area.right) {
+            drawLine(color.copy(alpha = 0.22f), Offset(x, area.bottom), Offset(x + area.height, area.top), 1.dp.toPx())
+            x += gap
         }
     }
 }

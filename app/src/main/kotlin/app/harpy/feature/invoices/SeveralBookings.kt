@@ -70,6 +70,16 @@ fun HarpyData.toBillNow(clientId: Long, today: Long): List<Booking> {
     return lessons.filter { it.date > paidUpTo }.ifEmpty { others }
 }
 
+/** What an invoice could be for: [now] is due already, [ahead] is still to come, and the rest of [open] was probably on an earlier invoice. */
+internal fun waitingToBill(now: List<Booking>, ahead: List<Booking>, open: List<Booking>): String {
+    fun notYet(bookings: List<Booking>) = "${bookingCount(bookings)} ${if (bookings.size == 1) "isn't" else "aren't"} on an invoice yet"
+    return when {
+        now.isNotEmpty() -> notYet(now)
+        ahead.isNotEmpty() -> notYet(ahead) + if (ahead.size == 1) ", still to come" else ", all still to come"
+        else -> "${bookingCount(open)} from before your last invoice"
+    }
+}
+
 /** Lessons one client has had and not been invoiced for, oldest first. */
 data class LessonsToBill(val client: Client, val lessons: List<Booking>) {
     val count: String get() = lessonCount(lessons.size)
@@ -113,8 +123,13 @@ fun List<Long>.asDates(): String {
     }.joinToString(", ")
 }
 
-/** What the harpist charged this client for the same thing last time, or their only price for a lesson. 0 when there is nothing to go by. */
-private fun HarpyData.usualPrice(clientId: Long, name: String, lesson: Boolean): Long {
+/**
+ * The price kept with the student, or what the harpist charged this client for the same thing last
+ * time, or their only price for a lesson. 0 when there is nothing to go by.
+ */
+private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): Long {
+    val lesson = like.type == BookingType.LESSON
+    student(like.studentId)?.lessonCents?.takeIf { lesson && it > 0 }?.let { return it }
     val theirs = invoices.filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
     val same = theirs.flatMap { linesOf(it.id) }.firstOrNull { it.unitCents > 0 && it.description.firstLine() == name }
     if (same != null) return same.unitCents
@@ -152,7 +167,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
         changed = changed.add(
             LineForm(
                 0, description = description, quantity = theirs.size,
-                cents = line?.cents ?: usualPrice(changed.invoice.clientId, name, theirs.first().type == BookingType.LESSON), group = name,
+                cents = line?.cents ?: usualPrice(changed.invoice.clientId, name, theirs.first()), group = name,
             ),
         )
     }

@@ -215,7 +215,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         listOf("Received", "Invoice", "From", "Type", "Method", "Amount received", "GST", "Income", "Notes"),
         tax.income.map {
             listOf(
-                Cell.Date(it.date), text(it.invoice?.number.orEmpty()), text(it.payer), text(it.source), text(it.payment?.method.orEmpty()),
+                Cell.Date(it.date), text(it.invoice?.number.orEmpty()), text(it.payer), text(it.source), text(it.method),
                 money(it.amountCents), money(it.gstCents), money(it.netCents), text(it.other?.notes.orEmpty()),
             )
         },

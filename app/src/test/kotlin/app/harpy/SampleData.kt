@@ -92,11 +92,14 @@ object SampleData {
 
 /** Puts [data] into an empty database, parents before children. */
 suspend fun HarpyDb.insert(data: HarpyData) {
-    settings().insertIfMissing(data.settings)
+    // Harpy may or may not have stored its own starting settings by now. Either way the numbers start at 1, and count up as the invoices go in.
+    settings().insertIfMissing(data.settings.copy(nextQuoteNumber = 1, nextInvoiceNumber = 1))
     data.clients.forEach { clients().save(it) }
     data.students.forEach { students().save(it) }
     data.bookings.forEach { bookings().save(it) }
     data.lessonNotes.forEach { students().save(it) }
+    data.timeOff.forEach { bookings().save(it) }
+    data.untoldChanges.forEach { bookings().remember(it) }
     data.packing.forEach { packing().save(it) }
     data.songs.forEach { music().save(it) }
     music().saveItems(data.setListItems)

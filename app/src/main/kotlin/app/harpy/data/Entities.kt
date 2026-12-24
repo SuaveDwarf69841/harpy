@@ -230,6 +230,12 @@ data class Payment(
     val date: Long,
     val amountCents: Long = 0,
     val method: String = "Bank transfer",
+    /**
+     * The other invoice, when credit moved from one to the other instead of money coming in. There is a payment
+     * on each, one taking the amount off and one putting it on. See Credit.kt. Both invoices have a payment, so
+     * neither can be deleted from under this.
+     */
+    val creditInvoiceId: Long? = null,
 )
 
 enum class OtherIncomeKind(val label: String) {
@@ -360,7 +366,7 @@ data class DeletedRecord(
     val files: String = "",
 )
 
-enum class FollowUpKind { ENQUIRY, QUOTE, THANKS, ANNIVERSARY }
+enum class FollowUpKind { ENQUIRY, QUOTE, THANKS, ANNIVERSARY, DETAILS }
 
 /** When to bring something up again, once it has been dealt with. [recordId] is a booking, or an invoice for QUOTE. */
 @Entity(tableName = "follow_ups", primaryKeys = ["kind", "recordId"])
@@ -369,6 +375,28 @@ data class FollowUp(
     val recordId: Long,
     /** Null means never again. */
     val nextOn: Long? = null,
+)
+
+/** Days the harpist isn't working, such as school holidays. Both days are included. */
+@Serializable
+@Entity(tableName = "time_off", indices = [Index("firstDay")])
+data class TimeOff(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val firstDay: Long,
+    val lastDay: Long,
+    val title: String = "",
+)
+
+/**
+ * What the client was last told about a booking that has since moved or been called off. It goes once
+ * the harpist says that they know. See Changes.kt.
+ */
+@Entity(tableName = "untold_changes", foreignKeys = [ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.CASCADE)])
+data class UntoldChange(
+    @PrimaryKey val bookingId: Long,
+    val date: Long,
+    val startMinute: Int,
+    val venue: String = "",
 )
 
 /** Someone who has lessons. The client is whoever books and pays, often a parent. */
@@ -384,6 +412,8 @@ data class Student(
     val name: String = "",
     val level: String = "",
     val goals: String = "",
+    /** The usual price of a lesson. 0 when it isn't set, and then Harpy goes by the last one. */
+    @ColumnInfo(defaultValue = "0") val lessonCents: Long = 0,
 )
 
 @Serializable
@@ -625,6 +655,8 @@ data class Settings(
     /** Suggest a thank-you message after an event. */
     @ColumnInfo(defaultValue = "1") val followThanks: Boolean = true,
     @ColumnInfo(defaultValue = "1") val followAnniversaries: Boolean = true,
+    /** Offer a message a week before a wedding, to check the details. */
+    @ColumnInfo(defaultValue = "1") val followDetails: Boolean = true,
     /** Where clients can leave a review, for the thank-you message. */
     @ColumnInfo(defaultValue = "") val reviewLink: String = "",
 )

@@ -33,6 +33,7 @@ import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
+import app.harpy.feature.followups.TellPanel
 import app.harpy.feature.invoices.isUnbilled
 import app.harpy.feature.music.setListSummary
 import app.harpy.feature.phonecalendar.PhoneEventRow
@@ -75,6 +76,7 @@ fun HarpyScope.BookingScreen(id: Long) {
                 )
             }
             Status(booking)
+            data.toTell(today).firstOrNull { item -> item.changes.any { it.booking.id == id } }?.let { TellPanel(it) }
             Settling(booking)
 
             clashes.forEach { other ->

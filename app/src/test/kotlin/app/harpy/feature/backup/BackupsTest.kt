@@ -76,6 +76,8 @@ class BackupsTest {
         app.db.bank().add(listOf(BankLine(date = 20_800, description = "STRINGS DIRECT", amountCents = -18_450)))
         app.db.followUps().save(FollowUp(FollowUpKind.THANKS, 5))
         app.db.invoices().cover(4, listOf(3))
+        app.db.bookings().save(TimeOff(firstDay = 20_810, lastDay = 20_820, title = "Summer holidays"))
+        app.db.bookings().remember(UntoldChange(1, 20_800, 900, "Estate"))
         app.db.music().addSheets(2, listOf(Sheet(songId = 2, file = "clair.pdf", pages = 4)))
         app.db.contracts().save(Contract(clientId = 1, bookingId = 1, date = 20_800, clauses = "Payment"))
         app.db.contracts().save(ContractWording(ContractKind.PERFORMANCE, "Payment"))
@@ -279,6 +281,17 @@ class BackupsTest {
         backups.saveNow(replaceAnyway = true).finish()
         assertNull(state.problem)
         assertFalse(good.contentEquals(file.readBytes()))
+    }
+
+    @Test fun takingOffAStatementIsNotTakenForLostRecords() = runBlocking {
+        repeat(30) { app.db.clients().save(Client(name = "Client $it")) }
+        app.db.bank().add((1L..300).map { BankLine(date = 20_000 + it, description = "Shop $it", amountCents = -100 * it) })
+        backups.keepIn(uri, "").finish()
+        app.db.bank().remove(0, 30_000)
+        assertNull(backups.save(onlyIfChanged = true))
+        assertNull(state.problem)
+        app.db.load().clients.drop(5).forEach { app.db.clients().delete(it) }
+        assertEquals(SaveProblem.FAR_FEWER, backups.save(onlyIfChanged = true))
     }
 
     @Test fun aFailedBackupSaysSoAndKeepsTheLastDate() {

@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /**
- * Version 1 shipped in Harpy 1.0, version 2 in 1.1, and version 3 in 1.6. Raising the version needs a migration, because people's tax records
+ * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6 and version 4 in 1.7. Raising the version needs a migration, because people's tax records
  * live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */
@@ -26,10 +26,10 @@ import java.time.LocalDate
         Student::class, LessonNote::class, Sheet::class, Branding::class, Contract::class, ContractWording::class,
         Equipment::class, HarpProfile::class, CareJob::class, CareEntry::class, TaxYearDetails::class,
         OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
-        InvoiceBooking::class,
+        InvoiceBooking::class, TimeOff::class, UntoldChange::class,
     ],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class)],
+    version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class), AutoMigration(from = 3, to = 4)],
 )
 abstract class HarpyDb : RoomDatabase() {
     abstract fun clients(): ClientDao
@@ -80,6 +80,8 @@ abstract class HarpyDb : RoomDatabase() {
             deleted = undo().all(),
             followUps = followUps().all(),
             invoiceBookings = invoices().bookings(),
+            timeOff = bookings().timeOff(),
+            untoldChanges = bookings().untoldChanges(),
         )
     }
 
@@ -94,7 +96,7 @@ abstract class HarpyDb : RoomDatabase() {
             "students", "lesson_notes", "sheets", "branding", "contracts", "contract_wordings",
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",
             "other_income", "home_hours", "bank_lines", "deleted_records", "follow_ups",
-            "invoice_bookings",
+            "invoice_bookings", "time_off", "untold_changes",
         )
 
         fun open(context: Context, file: String = FILE): HarpyDb =

@@ -119,6 +119,8 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
                 FactRow("Total", form.totalCents.asMoney(), strong = true)
                 if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
             }
+            val credit = if (form.isQuote) 0 else data.creditsFor(form.invoice.clientId).filter { it.isOwed && it.from.id != form.invoice.id }.sumOf { it.cents }
+            if (credit > 0) Hint("${data.client(form.invoice.clientId)?.name.orEmpty()} has ${credit.asMoney()} in credit. You can put it towards this once you've saved it.")
             if (data.settings.gstRegistered || form.invoice.includesGst) {
                 SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
             }
@@ -198,11 +200,7 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
         LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
         Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onClick = { choosing = true }) { Text("Change") } }
     } else Panel {
-        val waiting = now.ifEmpty { open }
-        Text(
-            "${bookingCount(waiting)} ${if (waiting.size == 1) "isn't" else "aren't"} on an invoice yet".let { if (now.isEmpty()) "$it, all still to come" else it },
-            style = MaterialTheme.typography.titleSmall,
-        )
+        Text(waitingToBill(now, open.filter { it.date >= today }, open), style = MaterialTheme.typography.titleSmall)
         Text("Choose which ones this is for, and Harpy fills in the dates.", style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Choose ${if (open.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}") }
     }

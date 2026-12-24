@@ -42,10 +42,13 @@ object Routes {
     const val FOLLOW_UPS = "followUps"
     const val OTHER_INCOME = "otherIncome"
     const val HOME_HOURS = "homeHours"
+    const val TIME_OFF = "timeOff"
 
     /** These go by the year a financial year ends in. */
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"
     fun bankCheck(endYear: Int) = "bankCheck/$endYear"
+    /** [lineId] is any of several lines from one place on a bank statement. */
+    fun addBankLines(lineId: Long) = "addBankLines/$lineId"
 
     fun booking(id: Long) = "booking/$id"
 

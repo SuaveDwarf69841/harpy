@@ -18,6 +18,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
@@ -97,6 +99,7 @@ fun HarpyScope.CalendarScreen() {
         "Calendar",
         actions = {
             if (view == CalendarView.WEEK && mondayOf(pager.currentPage) != today.monday) TextButton(onClick = { jump(today) }) { Text("Today") }
+            IconButton(onClick = { go(Routes.TIME_OFF) }) { Icon(Icons.Outlined.BeachAccess, "Time off") }
             IconButton(onClick = { go(Routes.PHONE_CALENDAR) }) { Icon(Icons.Outlined.Sync, "Phone calendar") }
         },
         floatingAction = {
@@ -136,7 +139,9 @@ private fun HarpyScope.WeekList(selected: Long, phoneEvents: List<PhoneEvent>, g
     val before = (monday until first).any { !isEmpty(it, monday) }
     if (before) TextButton(onClick = { all = true }) { Text("Show earlier this week") }
     if ((first..monday + 6).all { isEmpty(it, first) }) {
-        EmptyState(if (before) "Nothing more this week" else "Nothing on this week", "Touch a day above to choose it, then add a booking.")
+        val off = (first..monday + 6).map { data.timeOff.on(it) }
+        if (off.all { it != null }) EmptyState(if (before) "Off for the rest of the week" else "You're off this week", off.first()!!.let { "${it.name()}, ${it.days()}." })
+        else EmptyState(if (before) "Nothing more this week" else "Nothing on this week", "Touch a day above to choose it, then add a booking.")
         return
     }
     for (day in first..monday + 6) key(day) {
@@ -161,13 +166,15 @@ private fun HarpyScope.FreeDay(day: Long) = Row(
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Text(day.asFullDate(today), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = quiet)
-    Text("Nothing on", style = MaterialTheme.typography.bodyMedium, color = quiet)
+    val off = data.timeOff.on(day)?.name()
+    Text(off ?: "Nothing on", if (off == null) Modifier else Modifier.weight(0.7f), style = MaterialTheme.typography.bodyMedium, color = quiet, textAlign = TextAlign.End)
 }
 
 @Composable
 private fun HarpyScope.Day(day: Long, first: Long, phoneEvents: List<PhoneEvent>) {
     val bookings = data.bookings.listedOn(day, first)
     SectionTitle(day.asFullDate(today))
+    data.timeOff.on(day)?.let { Text(it.name(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     val blocks = bookings.filter { it.isActive }.map { it.timeBlock() }
     val span = if (blocks.isEmpty()) 0L..1L else blocks.minOf { it.leave }..blocks.maxOf { it.home }
     val (allDay, timed) = phoneEvents.listedOn(day, first).partition { it.allDay }

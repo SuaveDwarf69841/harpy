@@ -24,6 +24,7 @@ import app.harpy.data.IncomeType
 import app.harpy.data.Invoice
 import app.harpy.data.InvoiceBooking
 import app.harpy.data.InvoiceLine
+import app.harpy.data.Payment
 import app.harpy.domain.summarise
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.music.LiveApp
@@ -127,6 +128,25 @@ class CancellingTest {
         // On to the invoice, ready to send again.
         app.untilShown("$120.00")
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
+    }
+
+    @Test fun aHolidayTakesSeveralOffAtOnce() {
+        val two = lessons(DocumentStatus.SENT).let { d -> d.copy(bookings = d.bookings.map { if (it.id == 11L) it.copy(status = BookingStatus.CANCELLED) else it }) }
+        val app = LiveApp(compose, Routes.booking(12), two)
+        compose.onNodeWithText("It covers 3 bookings, and 2 are cancelled.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.screenshot("cancelled-lessons")
+        compose.onNodeWithText("Take the 2 off").performScrollTo().performClick()
+        val after = app.until { it.bookingsOn(6).size == 1 }
+        assertEquals("Harp lesson, Isla, 45 min\n${days.take(1).asDates()}" to 1, after.linesOf(6).single().let { it.description to it.quantity })
+        app.untilShown("$60.00")
+    }
+
+    @Test fun anInvoiceWithNothingLeftOnItIsSettledWhole() {
+        fun allOff(status: DocumentStatus) = lessons(status).let { d -> d.copy(bookings = d.bookings.map { if (it.id in 10L..12L) it.copy(status = BookingStatus.CANCELLED) else it }) }
+        assertEquals(listOf(LooseEnd.OWED), allOff(DocumentStatus.SENT).steps(12))
+        assertEquals(listOf(LooseEnd.DRAFT), allOff(DocumentStatus.DRAFT).steps(12))
+        val paid = allOff(DocumentStatus.SENT).let { it.copy(payments = it.payments + Payment(20, 6, today, 18_000)) }
+        assertEquals(listOf(LooseEnd.PAID), paid.steps(12))
     }
 
     @Test fun aLineWrittenByHandIsLeftForTheHarpistToChange() {

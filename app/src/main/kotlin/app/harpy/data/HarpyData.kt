@@ -39,6 +39,8 @@ data class HarpyData(
     val deleted: List<DeletedRecord> = emptyList(),
     val followUps: List<FollowUp> = emptyList(),
     val invoiceBookings: List<InvoiceBooking> = emptyList(),
+    val timeOff: List<TimeOff> = emptyList(),
+    val untoldChanges: List<UntoldChange> = emptyList(),
 ) {
     private val clientsById by lazy { clients.associateBy { it.id } }
     private val bookingsById by lazy { bookings.associateBy { it.id } }

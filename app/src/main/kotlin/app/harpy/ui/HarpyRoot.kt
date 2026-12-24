@@ -42,10 +42,12 @@ import app.harpy.data.HarpyData
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.BackupScreen
 import app.harpy.feature.backup.RestoreScreen
+import app.harpy.feature.bank.AddBankLinesScreen
 import app.harpy.feature.bank.BankCheckScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
 import app.harpy.feature.bookings.EditBookingScreen
+import app.harpy.feature.bookings.TimeOffScreen
 import app.harpy.feature.clients.ClientScreen
 import app.harpy.feature.clients.ClientsScreen
 import app.harpy.feature.clients.EditClientScreen
@@ -157,6 +159,7 @@ fun HarpyRoot(
             screen("emailPage/{id}") { latest.EmailPageScreen(it.id) }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
+            screen(Routes.TIME_OFF) { latest.TimeOffScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
             screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
                 latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])
@@ -217,6 +220,7 @@ fun HarpyRoot(
             screen(Routes.TAX) { latest.TaxScreen() }
             screen(Routes.HOME_HOURS) { latest.HomeHoursScreen() }
             screen("bankCheck/{id}") { latest.BankCheckScreen(it.id.toInt()) }
+            screen("addBankLines/{id}") { latest.AddBankLinesScreen(it.id) }
             screen("yearChecklist/{id}") { latest.YearChecklistScreen(FinancialYear(it.id.toInt())) }
         }
     }

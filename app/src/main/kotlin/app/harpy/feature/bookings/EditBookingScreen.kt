@@ -31,6 +31,7 @@ import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
+import app.harpy.feature.invoices.asDates
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.feature.undo.DELETED_NOTE
@@ -50,9 +51,11 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.SwitchRow
 import app.harpy.ui.TimeField
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
+import app.harpy.ui.strings
 
 /** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. */
 @Composable
@@ -157,12 +160,13 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             Panel {
                 DayPlan(booking)
                 if (form.needsDate) return@Panel
-                val clashes = remember(form, data.bookings) {
-                    if (booking.isActive) form.bookings().flatMap { data.bookings.clashesWith(it) }.distinct() else emptyList()
+                val clashes = remember(form, data.bookings, data.timeOff) {
+                    if (booking.isActive) form.bookings(data.timeOff).flatMap { data.bookings.clashesWith(it) }.distinct() else emptyList()
                 }
-                val blocks = form.bookings().map { it.timeBlock() }
+                val blocks = form.bookings(data.timeOff).map { it.timeBlock() }
                 val phoneEvents = phoneEvents(Math.floorDiv(blocks.first().leave, DAY.toLong()), Math.floorDiv(blocks.last().home, DAY.toLong()))
                 ClashText(clashes, if (booking.isActive) blocks.flatMap { phoneEvents.clashingWith(it) }.distinct() else emptyList())
+                if (booking.isActive) OffText(form)
             }
 
             SectionTitle("On the day")
@@ -271,8 +275,28 @@ private fun HarpyScope.Repeat(form: BookingForm, onChange: (BookingForm) -> Unit
     if (form.everyWeeks == 0) return
     IntField("How many bookings", form.times, { onChange(form.copy(times = it)) }, range = 2..52)
     Text(
-        (if (form.needsDate) "" else "The last one is on ${form.bookings().last().date.asShortDate(today)}. ") + "You can change or cancel one on its own, or all the later ones together.",
+        (if (form.needsDate) "" else "The last one is on ${form.bookings(data.timeOff).last().date.asShortDate(today)}. ") + "You can change or cancel one on its own, or all the later ones together.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val daysOff = if (form.needsDate) emptyList() else form.daysOff(data.timeOff)
+    if (daysOff.isNotEmpty()) SwitchRow(
+        "Skip my time off", form.skipTimeOff, { onChange(form.copy(skipTimeOff = it)) },
+        help = (if (form.skipTimeOff) "Nothing on " else "Includes ") + daysOff.asDates() + daysOff.mapNotNull { data.timeOff.on(it)?.name() }.distinct().joinToString(", ", " (", ")"),
+    )
+    var adding by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { adding = true }) { Text("Add holidays to skip") }
+    if (adding) TimeOffDialog(null, start = if (form.needsDate) today else form.booking.date) { adding = false }
+}
+
+/** Says when a booking falls on a day the harpist meant to have off. */
+@Composable
+private fun HarpyScope.OffText(form: BookingForm) {
+    val off = form.bookings(data.timeOff).mapNotNull { data.timeOff.on(it.date) }
+    if (off.isEmpty()) return
+    val name = off.first().name()
+    Text(
+        (if (form.everyWeeks == 0 || form.booking.id != 0L) "This is in your time off" else "${off.size} of these are in your time off") + if (name == "Time off") "." else ", $name.",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.strings.warning,
     )
 }
 

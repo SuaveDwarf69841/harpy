@@ -23,6 +23,8 @@ class ReminderRulesTest {
     private fun data(bookings: List<Booking> = emptyList(), packing: List<PackingItem> = emptyList(), invoices: List<Invoice> = emptyList(), payments: List<Payment> = emptyList()) = HarpyData(
         clients = listOf(Client(1, "Priya Nair")), bookings = bookings, packing = packing, invoices = invoices, payments = payments,
         invoiceLines = invoices.map { InvoiceLine(it.id, it.id, "Playing", 1, 50_000) },
+        // Every gig here is a wedding a few days away, which FollowUpsTest covers.
+        settings = Settings(followDetails = false),
     )
 
     private fun invoice(id: Long, due: Long, status: DocumentStatus = DocumentStatus.SENT, kind: DocumentKind = DocumentKind.INVOICE, bookingId: Long? = null) =

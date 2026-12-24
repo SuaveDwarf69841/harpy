@@ -74,9 +74,9 @@ class PlanningTest {
 
     @Test fun repeatsLandOnTheSameWeekday() {
         val form = BookingForm(Booking(date = friday), everyWeeks = 2, times = 3)
-        assertEquals(listOf(friday, friday + 14, friday + 28), form.bookings().map { it.date })
-        assertEquals(1, form.copy(everyWeeks = 0).bookings().size)
-        assertEquals("editing never adds more", 1, form.copy(booking = Booking(5, date = friday)).bookings().size)
+        assertEquals(listOf(friday, friday + 14, friday + 28), form.bookings(emptyList()).map { it.date })
+        assertEquals(1, form.copy(everyWeeks = 0).bookings(emptyList()).size)
+        assertEquals("editing never adds more", 1, form.copy(booking = Booking(5, date = friday)).bookings(emptyList()).size)
     }
 
     @Test fun pastVenueFillsInTheLatestDetails() {

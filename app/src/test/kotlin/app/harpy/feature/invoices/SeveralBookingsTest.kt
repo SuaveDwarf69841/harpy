@@ -79,6 +79,14 @@ class SeveralBookingsTest {
         assertEquals("two prices for lessons could be either", 0L, start(data.copy(packages = list + ServicePackage(3, "Lesson, 1 hour", "", 9_000))).lines.first().cents)
     }
 
+    @Test fun whatIsWaitingIsCountedApart() {
+        fun lessons(vararg ids: Long) = ids.map { data.booking(it)!! }
+        assertEquals("2 lessons aren't on an invoice yet", waitingToBill(lessons(1, 2), lessons(5, 6), lessons(1, 2, 5, 6)))
+        assertEquals("only the ones ahead", "2 lessons aren't on an invoice yet, all still to come", waitingToBill(emptyList(), lessons(5, 6), lessons(1, 2, 5, 6)))
+        assertEquals("1 lesson isn't on an invoice yet, still to come", waitingToBill(emptyList(), lessons(5), lessons(5)))
+        assertEquals("2 lessons from before your last invoice", waitingToBill(emptyList(), emptyList(), lessons(1, 2)))
+    }
+
     @Test fun changingTheLessonsKeepsThePriceAndTheWords() {
         val form = start().let { form -> form.editLine(form.lines.first().key) { copy(description = description.replace("Harp lesson, Isla, 45 min", "Isla's lessons") + "\nThanks for a great term", cents = 6_000) } }
         val more = data.withBookings(form, listOf(1L, 2L, 5L).map { data.booking(it)!! })

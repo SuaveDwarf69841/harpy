@@ -40,6 +40,13 @@ class TaxAgreementTest {
         assertEquals(where, tax.receivedCents - tax.income.sumOf { it.gstCents } + gear.incomeCents - running - car - home - gear.claimCents, tax.profitCents)
     }
 
+    @Test fun creditThatMovedIsNotCountedAgain() = everywhere { data, year, where ->
+        val (tax, without) = data.taxYear(year) to data.copy(payments = data.payments.filter { it.creditInvoiceId == null }).taxYear(year)
+        assertEquals(where, without.receivedCents, tax.receivedCents)
+        // GST follows the invoice that the money ends up on, so it only stays the same when nothing has any.
+        if (data.invoices.none { it.includesGst }) assertEquals(where, without.profitCents, tax.profitCents)
+    }
+
     @Test fun theReturnTheSummaryAndTheScreenAgree() = everywhere { data, year, where ->
         val tax = data.taxYear(year)
         val lines = tax.returnLines()

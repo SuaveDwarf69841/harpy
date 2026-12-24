@@ -39,5 +39,14 @@ fun madeUpBusiness(seed: Int, today: Long, years: List<FinancialYear>): HarpyDat
         homeHours = some(20) { HomeHours(it, day(), nextInt(0, 600)) },
         taxYearDetails = years.mapNotNull { if (chance(40)) TaxYearDetails(it.endYear, nextLong(0, 9_000_000), claimHomeHours = chance(60), homeRateCents = if (chance(30)) 75 else null) else null },
         settings = Settings(gstRegistered = registered, depreciation = DepreciationRules.entries.random(this)),
-    )
+    ).let { data ->
+        // Credit that moved between two of them is on both, for the same day.
+        val moves = if (invoices.size < 2) emptyList() else some(3) { id ->
+            val (from, to) = invoices.shuffled(this)
+            val cents = nextLong(1, 50_000)
+            val on = day()
+            listOf(Payment(100 + 2 * id, from.id, on, -cents, "Credit", to.id), Payment(101 + 2 * id, to.id, on, cents, "Credit", from.id))
+        }
+        data.copy(payments = data.payments + moves.flatten())
+    }
 }

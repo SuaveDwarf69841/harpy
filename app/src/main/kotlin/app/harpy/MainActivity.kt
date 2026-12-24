@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
             HarpyTheme {
                 val loaded = data
                 // Until the records arrive, the opening screen shows through, and it is dark green in both themes.
-                if (loaded == null) LightStatusBarIcons() else Locked { HarpyRoot(loaded, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
+                if (loaded == null) LightStatusBarIcons() else Locked(onPinRemoved = { viewModel.say("Your Harpy PIN is off. You can set a new one in Settings.") }) { HarpyRoot(loaded, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
             }
         }
     }

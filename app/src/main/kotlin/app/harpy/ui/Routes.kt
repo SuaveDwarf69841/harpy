@@ -129,8 +129,12 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
     /**
      * Changes the records, then calls [then] with the result. If that would alter a locked financial
      * year, nothing changes, Harpy says why, and [refused] is called instead: use it to let a form be saved again.
+     * Changes are made one after another, so keep [block] quick.
      */
     fun <T> write(then: (T) -> Unit = {}, refused: () -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.write(then, refused, block)
+
+    /** For something slow that keeps files and touches no money, such as copying in sheet music. Unlike [write], it holds up no other change. */
+    fun <T> keepFile(then: (T) -> Unit = {}, block: suspend HarpyDb.() -> T) = viewModel.keepFile(then, block)
 
     /**
      * Deletes a record so that it can be put back for a week. [title] names it, such as "Expense, Strings Direct".

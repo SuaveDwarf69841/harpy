@@ -54,12 +54,14 @@ data class Depreciation(val year: FinancialYear, val rules: DepreciationRules, v
     val toFillIn: List<ItemClaim> get() = items.filter { it.missing != null }
 }
 
-/** Every item owned for the business during [year], with its claim. */
+/** Every item owned for the business during [year], with its claim, and any sold earlier that still has a part in the pool. */
 fun HarpyData.depreciation(year: FinancialYear): Depreciation {
     val rules = settings.depreciation
-    val owned = equipment.filter { it.startYear != null && it.startYear!! <= year.endYear && (it.soldDate ?: Long.MAX_VALUE) >= year.firstDay }
     val claims = if (rules == DepreciationRules.SMALL_BUSINESS) smallBusinessClaims(year) else effectiveLifeClaims(year, rules == DepreciationRules.PRIME_COST)
-    return Depreciation(year, rules, owned.map { item -> claims[item.id] ?: ItemClaim(item, 0, 0, 0, 0, 0, 0, item.missingFor(rules)) })
+    val shown = equipment.filter {
+        it.startYear != null && it.startYear!! <= year.endYear && ((it.soldDate ?: Long.MAX_VALUE) >= year.firstDay || (claims[it.id]?.openingCents ?: 0L) != 0L)
+    }
+    return Depreciation(year, rules, shown.map { item -> claims[item.id] ?: ItemClaim(item, 0, 0, 0, 0, 0, 0, item.missingFor(rules)) })
 }
 
 /** First day it was used, or ready to use, for the business. */

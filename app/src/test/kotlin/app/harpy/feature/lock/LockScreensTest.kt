@@ -139,11 +139,28 @@ class LockScreensTest {
         compose.screenshot("locked-large-2")
     }
 
+    @Test fun aForgottenPinCanBeTakenOffInSettingsToo() {
+        runBlocking { lock.setPin("4821") }
+        compose.openHarpy(Routes.APP_LOCK)
+        compose.onNodeWithText("Change the PIN").performScrollTo().performClick()
+        compose.onNodeWithText("Forgot your PIN?").performClick()
+        compose.onNodeWithText("This phone has no screen lock", substring = true).assertIsDisplayed()
+        captureScreenRoboImage("build/screenshots/app-lock-forgot.png")
+        val guard = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        guard.setIsDeviceSecure(true)
+        guard.setIsKeyguardSecure(true)
+        compose.onNodeWithText("Forgot your PIN?").performClick()
+        compose.runOnUiThread { shadowOf(compose.activity).receiveResult(shadowOf(compose.activity).nextStartedActivityForResult.intent, Activity.RESULT_OK, Intent()) }
+        until { shown("Set a PIN") }
+        assertNull(lock.settings.value)
+    }
+
     @Test fun aForgottenPinNeedsThePhonesOwnLock() {
         runBlocking { lock.setPin("4821") }
         lock.setAfterMinutes(0)
         lock.left(); lock.returned()
-        compose.setContent { HarpyTheme { Locked { Text("Bookings") } } }
+        var told = false
+        compose.setContent { HarpyTheme { Locked({ told = true }) { Text("Bookings") } } }
         compose.onNodeWithText("Forgot your PIN?").performScrollTo().performClick()
         compose.onNodeWithText("This phone has no screen lock", substring = true).performScrollTo().assertIsDisplayed()
         val guard = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
@@ -159,5 +176,6 @@ class LockScreensTest {
         until { shown("Bookings") }
         assertNull(lock.settings.value)
         assertEquals(false, lock.locked.value)
+        assertTrue(told)
     }
 }

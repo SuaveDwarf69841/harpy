@@ -37,6 +37,9 @@ fun HarpyData.hoursIn(year: FinancialYear): List<HomeHours> = homeHours.filter {
 /** The last few different amounts of time for [work], for filling in the next one. */
 fun HarpyData.usualMinutes(work: HomeWork): List<Int> = homeHours.filter { it.work == work && it.minutes > 0 && it.bookingId == null }.map { it.minutes }.distinct().take(3)
 
+/** What the last entry was for, as a guess at the next one. Lessons add themselves, so they don't count. */
+fun HarpyData.usualWork(): HomeWork = homeHours.filter { it.minutes > 0 && it.bookingId == null }.maxByOrNull { it.id }?.work ?: HomeWork.PRACTICE
+
 /** Hours worked at home on [day] under other entries, to stop more than a day going into one. */
 fun HarpyData.otherMinutesOn(day: Long, except: Long): Int = homeHours.filter { it.date == day && it.id != except }.sumOf { it.minutes }
 

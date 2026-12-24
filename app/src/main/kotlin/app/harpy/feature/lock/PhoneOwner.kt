@@ -1,6 +1,8 @@
 package app.harpy.feature.lock
 
+import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +10,10 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.CancellationSignal
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 
 /* Asks Android whether the person holding the phone is its owner. */
 
@@ -37,7 +43,26 @@ internal fun askForFingerprint(context: Context, onOwner: () -> Unit): Cancellat
     return cancel
 }
 
+/**
+ * For a forgotten PIN: asks for the phone's own PIN, pattern or password, then calls [onOwner].
+ * What it returns gives false when the phone has none to ask for.
+ */
+@Composable
+internal fun rememberPhoneLock(onOwner: () -> Unit): () -> Boolean {
+    val context = LocalContext.current
+    val question = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) onOwner() }
+    return {
+        try {
+            phoneLockQuestion(context)?.let { question.launch(it); true } ?: false
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+}
+
+internal const val NO_PHONE_LOCK = "This phone has no screen lock of its own to check with. Add one in the phone's settings, then tap here again. Nothing in Harpy is lost."
+
 /** Android's own screen for the phone's PIN, pattern or password. Null when the phone doesn't have one. */
 @Suppress("DEPRECATION")
-internal fun phoneLockQuestion(context: Context): Intent? =
+private fun phoneLockQuestion(context: Context): Intent? =
     context.getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent("Forgot your Harpy PIN?", "Unlock with your phone's own PIN, pattern or password to take the Harpy PIN off.")

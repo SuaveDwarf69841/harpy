@@ -72,7 +72,7 @@ fun HarpyScope.StudentScreen(id: Long) {
         actions = { IconButton(onClick = { go(Routes.editStudent(id)) }) { Icon(Icons.Outlined.Edit, "Edit student") } },
         floatingAction = {
             ExtendedFloatingActionButton(
-                onClick = { go(Routes.editLessonNote(studentId = id)) }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add notes") },
+                onClick = { go(Routes.editLessonNote(studentId = id)) }, icon = { Icon(Icons.Filled.Add, "Add notes") }, text = { Text("Add notes") },
             )
         },
     ) { padding ->

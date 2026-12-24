@@ -6,6 +6,7 @@ import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
+import app.harpy.data.Student
 import app.harpy.domain.asDuration
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
@@ -116,9 +117,9 @@ fun Booking.atVenueOf(past: Booking): Booking = copy(
     accessNotes = accessNotes.ifBlank { past.accessNotes },
 )
 
-/** Everything on the booking form. A new client is saved together with the booking. */
+/** Everything on the booking form. A new client or student is saved together with the booking. */
 @Serializable
-data class BookingForm(val booking: Booking, val newClient: Client? = null, val everyWeeks: Int = 0, val times: Int = 8) {
+data class BookingForm(val booking: Booking, val newClient: Client? = null, val newStudent: String? = null, val everyWeeks: Int = 0, val times: Int = 8) {
     /** One booking, or a run of them on the same weekday. */
     fun bookings(): List<Booking> =
         if (booking.id != 0L || everyWeeks == 0) listOf(booking) else List(times) { booking.copy(date = booking.date + 7L * everyWeeks * it) }
@@ -126,16 +127,37 @@ data class BookingForm(val booking: Booking, val newClient: Client? = null, val 
     /** What has to be fixed before saving, or blank. */
     fun problem(): String = when {
         newClient != null && newClient.name.isBlank() -> "Add the new client's name, or choose no client."
+        booking.type == BookingType.LESSON && newStudent != null && newStudent.isBlank() -> "Add the student's name, or choose no student."
         booking.startMinute == booking.endMinute -> "The start and finish times are the same."
         else -> ""
     }
+
+    /** Another client means another student: theirs, when they have only one. */
+    fun withClient(id: Long?, students: List<Student>): BookingForm =
+        copy(booking = booking.copy(clientId = id, studentId = students.filter { it.clientId == id }.singleOrNull()?.id), newClient = null, newStudent = null)
 }
 
-/** Saves the form in one go, and returns the first booking's id. */
-suspend fun HarpyDb.save(form: BookingForm): Long = withTransaction {
+/** Saves the form in one go, and returns the first booking's id. With [wholeRun], the same change is made to the later bookings in its run. */
+suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false): Long = withTransaction {
     val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
-    form.bookings().map { bookings().save(it.copy(clientId = clientId).trimmed()) }.first()
+    val lesson = form.booking.type == BookingType.LESSON
+    val studentId = when {
+        !lesson -> null
+        form.newStudent != null && clientId != null -> students().save(Student(clientId = clientId, name = form.newStudent.trim()))
+        else -> form.booking.studentId
+    }
+    val booking = form.booking.copy(clientId = clientId, studentId = studentId).trimmed()
+    if (wholeRun) bookings().all().let { all ->
+        val before = all.first { it.id == booking.id }
+        all.laterInRun(before).forEach { bookings().save(it.withSameChange(before, booking)) }
+    }
+    val saved = form.copy(booking = booking).bookings().map { it.copy(id = bookings().save(it)) }
+    // The first one's id names the run, unless these were added to a run that already has a name.
+    if (saved.size > 1) saved.forEach { bookings().save(it.copy(seriesId = it.seriesId ?: saved.first().id)) }
+    saved.first().id
 }
+
+suspend fun HarpyDb.deleteBookings(bookings: List<Booking>) = withTransaction { bookings.forEach { bookings().delete(it) } }
 
 private fun Booking.trimmed() = copy(
     title = title.trim(), venue = venue.trim(), address = address.trim(), runningOrder = runningOrder.trim(),

@@ -1,7 +1,6 @@
 package app.harpy.feature.bookings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Edit
@@ -9,8 +8,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -19,15 +22,20 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.domain.asKm
+import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ActionButton
+import app.harpy.feature.clients.BillingButtons
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.phonecalendar.PhoneEventRow
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
+import app.harpy.feature.students.NoteCard
+import app.harpy.feature.students.noteOf
+import app.harpy.feature.students.practiceBefore
 import app.harpy.platform.directionsTo
 import app.harpy.feature.music.setListSummary
 import app.harpy.ui.ChoiceField
@@ -55,8 +63,13 @@ fun HarpyScope.BookingScreen(id: Long) {
             Column {
                 Text(data.titleOf(booking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(booking.date.asFullDate(today), style = MaterialTheme.typography.tempo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val run = remember(data.bookings, booking) { data.bookings.runOf(booking) }
+                if (run.size > 1) Text(
+                    "${booking.type.label} ${run.indexOfFirst { it.id == id } + 1} of ${run.size}, until ${run.last().date.asShortDate(today)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { status -> write<Long> { bookings().save(booking.copy(status = status)) } })
+            Status(booking)
 
             clashes.forEach { other ->
                 ListRow(
@@ -69,6 +82,7 @@ fun HarpyScope.BookingScreen(id: Long) {
                 phoneEvents(Math.floorDiv(block.leave, DAY.toLong()), Math.floorDiv(block.home, DAY.toLong())).clashingWith(block).forEach { PhoneEventRow(it, booking.date, clash = true) }
             }
             Panel { DayPlan(booking) }
+            Lesson(booking)
             Venue(booking)
             ClientPanel(booking)
 
@@ -96,17 +110,56 @@ fun HarpyScope.BookingScreen(id: Long) {
                 },
             )
 
-            SectionTitle("Money") {
-                Row {
-                    TextButton(onClick = { go(Routes.editInvoice(quote = true, bookingId = id, clientId = booking.clientId)) }) { Text("Add quote") }
-                    TextButton(onClick = { go(Routes.editInvoice(bookingId = id, clientId = booking.clientId)) }) { Text("Add invoice") }
-                }
-            }
+            SectionTitle("Money")
             val invoices = data.invoicesFor(id)
             invoices.forEach { InvoiceRow(it) }
             if (invoices.isEmpty()) Text("No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            BillingButtons(booking.clientId, id)
             Trip(booking)
+            val inRun = data.bookings.runOf(booking).size > 1
+            ListRow(
+                if (inRun) "Add more ${booking.things()}" else "Book again", detail = if (inRun) "Carries on from the last one in this run" else "The same details on another day",
+                onClick = { go(Routes.editBooking(again = id)) },
+            )
         }
+    }
+}
+
+/** Cancelling or confirming a booking in a run can take the later ones with it. */
+@Composable
+private fun HarpyScope.Status(booking: Booking) {
+    var asked by rememberSaveable { mutableStateOf<BookingStatus?>(null) }
+    fun change(to: BookingStatus, wholeRun: Boolean = false) = write<Long> { save(BookingForm(booking.copy(status = to)), wholeRun) }
+    ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { to ->
+        if (data.bookings.runChange(booking, booking.copy(status = to)).count > 0) asked = to else change(to)
+    })
+    asked?.let { to ->
+        ChangeRunDialog(
+            booking, data.bookings.runChange(booking, booking.copy(status = to)),
+            onOne = { asked = null; change(to) }, onLater = { asked = null; change(to, wholeRun = true) }, onDismiss = { asked = null },
+        )
+    }
+}
+
+/** Whose lesson it is, and the notes from it. Before the lesson, what they were asked to practise. */
+@Composable
+private fun HarpyScope.Lesson(booking: Booking) {
+    if (booking.type != BookingType.LESSON) return
+    SectionTitle("Student")
+    val student = data.student(booking.studentId)
+    if (student == null) {
+        ListRow("No student chosen", detail = "Choose one to keep notes on their progress", onClick = { go(Routes.editBooking(booking.id)) })
+        return
+    }
+    ListRow(student.name, detail = student.level, onClick = { go(Routes.student(student.id)) })
+    val note = data.noteOf(booking)
+    if (note != null) {
+        NoteCard(note)
+        return
+    }
+    data.practiceBefore(student.id, booking.date)?.let { Panel { LabelledText("Practice set on ${it.date.asShortDate(today)}", it.practice) } }
+    if (booking.isActive && booking.date <= today) {
+        ListRow("Add lesson notes", detail = "What you covered, and what to practise", onClick = { go(Routes.editLessonNote(studentId = student.id, bookingId = booking.id)) })
     }
 }
 

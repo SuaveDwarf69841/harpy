@@ -145,7 +145,7 @@ class BookingScreensTest {
     @Test fun choosingAClientNamesTheBooking() {
         compose.openHarpy(Routes.editBooking())
         compose.onNodeWithText("Choose a client").performClick()
-        compose.onNodeWithText("Tom Whitlam").performClick()
+        compose.onNodeWithText("Tom Whitlam (Isla)").performClick()
         compose.onNodeWithText("Leave empty to call it “Wedding, Tom Whitlam”").assertIsDisplayed()
     }
 

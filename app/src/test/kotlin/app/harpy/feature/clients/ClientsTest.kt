@@ -1,13 +1,17 @@
 package app.harpy.feature.clients
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import app.harpy.SampleData
+import app.harpy.data.Booking
+import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
 import app.harpy.ui.HarpyTheme
@@ -22,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class ClientsTest {
@@ -104,5 +109,22 @@ class ClientsTest {
         compose.onNodeWithText("Add client").performClick()
         compose.onNodeWithText("Add a name so you can find them again.").assertIsDisplayed()
         compose.screenshot("client-new")
+    }
+
+    @Test fun smallPhoneWithLargeText() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("w320dp-h640dp-xhdpi")
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        compose.openHarpy(Routes.client(2))
+        compose.screenshot("large-client")
+        compose.onNodeWithText("Add quote").performScrollTo()
+        compose.screenshot("large-client-lower")
+    }
+
+    @Test fun aLongListOfLessonsStartsShort() {
+        val lessons = (1L..12L).map { Booking(100 + it, "", BookingType.LESSON, clientId = 2, date = LocalDate.now().toEpochDay() + 7 * it, startMinute = 600, endMinute = 645, studentId = 1) }
+        compose.openHarpy(Routes.client(2), SampleData.create().copy(bookings = lessons))
+        compose.onAllNodesWithText("Lesson, Isla").assertCountEquals(5)
+        compose.onNodeWithText("Show all 12 coming up").performScrollTo().performClick()
+        compose.onAllNodesWithText("Lesson, Isla").assertCountEquals(12)
     }
 }

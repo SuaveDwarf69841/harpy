@@ -3,16 +3,18 @@ package app.harpy.feature.clients
 import app.harpy.data.Booking
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
+import app.harpy.data.Student
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
 
-/** Clients whose name, email or phone contains [text]. Spaces and brackets in phone numbers don't matter. */
-fun List<Client>.matching(text: String): List<Client> {
+/** Clients whose name, email, phone or student contains [text]. Spaces and brackets in phone numbers don't matter. */
+fun List<Client>.matching(text: String, students: List<Student> = emptyList()): List<Client> {
     val wanted = text.trim()
     if (wanted.isEmpty()) return this
     val digits = if (wanted.any { it.isLetter() }) "" else wanted.filter { it.isDigit() }
     return filter { client ->
         client.name.contains(wanted, ignoreCase = true) || client.email.contains(wanted, ignoreCase = true) ||
+            students.any { it.clientId == client.id && it.name.contains(wanted, ignoreCase = true) } ||
             (digits.isNotEmpty() && client.phone.filter { it.isDigit() }.contains(digits))
     }
 }

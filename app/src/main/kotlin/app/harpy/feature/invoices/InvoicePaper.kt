@@ -18,7 +18,7 @@ import app.harpy.feature.paper.filled
 import app.harpy.feature.paper.paperBrand
 
 /** The name of a public sort of event, such as "Christmas in the atrium". Other bookings go by their type. */
-private fun Booking.ownName(): String = if (type == BookingType.EVENT || type == BookingType.OTHER) title.trim() else ""
+internal fun Booking.ownName(): String = if (type == BookingType.EVENT || type == BookingType.OTHER) title.trim() else ""
 
 fun Booking.kindOfEvent(): String = ownName().ifEmpty { if (type == BookingType.OTHER) "Performance" else type.label }
 

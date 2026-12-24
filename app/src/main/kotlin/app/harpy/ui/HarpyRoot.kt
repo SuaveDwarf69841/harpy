@@ -42,6 +42,7 @@ import app.harpy.data.HarpyData
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.BackupScreen
 import app.harpy.feature.backup.RestoreScreen
+import app.harpy.feature.bank.AddBankLinesScreen
 import app.harpy.feature.bank.BankCheckScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
@@ -219,6 +220,7 @@ fun HarpyRoot(
             screen(Routes.TAX) { latest.TaxScreen() }
             screen(Routes.HOME_HOURS) { latest.HomeHoursScreen() }
             screen("bankCheck/{id}") { latest.BankCheckScreen(it.id.toInt()) }
+            screen("addBankLines/{id}") { latest.AddBankLinesScreen(it.id) }
             screen("yearChecklist/{id}") { latest.YearChecklistScreen(FinancialYear(it.id.toInt())) }
         }
     }

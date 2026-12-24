@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -109,10 +110,12 @@ class YearEndScreensTest {
         compose.screenshot("fix-receipt")
     }
 
+    /** The app may have put its own settings in already. */
+    private fun registerForGst() = runBlocking { ApplicationProvider.getApplicationContext<HarpyApp>().db.settings().run { insertIfMissing(Settings()); update(Settings(gstRegistered = true)) } }
+
     @Test fun savingAndGoingOnToTheNextGap() {
         val gst = Expense(1, today - 9, "Harp Strings Direct", amountCents = 11_000, gstCents = 1_000, receiptFile = "a.jpg")
-        // The app may have put its own settings in already.
-        runBlocking { ApplicationProvider.getApplicationContext<HarpyApp>().db.settings().run { insertIfMissing(Settings()); update(Settings(gstRegistered = true)) } }
+        registerForGst()
         val app = LiveApp(compose, Routes.editExpense(1, fix = "ABN"), HarpyData(expenses = listOf(gst, gst.copy(2, date = today - 5, supplier = "Wattle Audio"))))
         compose.screenshot("fix-abn")
         compose.onNodeWithText("Supplier's ABN", substring = true).performScrollTo().performTextInput("51824753556")
@@ -248,6 +251,32 @@ class YearEndScreensTest {
         assertEquals(listOf(today - 6, "City Parking Perth", ExpenseCategory.PARKING), listOf(saved.date, saved.supplier, saved.category))
         assertTrue(app.load().bankCheck(year).toCheck.isEmpty())
     }
+
+    private fun repeated(name: String, dark: Boolean = false) {
+        val monthly = (0..4).map { BankLine(50L + it, year.firstDay + 5 + it, "WEBFOLIO SITES SYDNEY", -2_900, loadedAt = 1) }
+        registerForGst()
+        val app = LiveApp(compose, Routes.bankCheck(year.endYear), live().let { it.copy(bankLines = it.bankLines + monthly) }, dark)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Webfolio Sites Sydney"))
+        compose.onNodeWithText("Webfolio Sites Sydney").performClick()
+        compose.onNodeWithText("Add several at once").assertIsDisplayed()
+        captureScreenRoboImage("build/screenshots/$name.png")
+        compose.onNodeWithText("Add several at once").performClick()
+        compose.onNodeWithText("Save 5 expenses").assertIsDisplayed()
+        compose.screenshot("$name-form")
+        compose.onNodeWithText("Bought from").performScrollTo().performTextReplacement("Webfolio")
+        compose.onNodeWithText("Business share").performScrollTo().performTextReplacement("50")
+        compose.onAllNodesWithText("$29.00").onLast().performScrollTo().performClick()
+        compose.screenshot("$name-form-2")
+        compose.onNodeWithText("Save 4 expenses").performClick()
+        val added = app.until { it.expenses.count { e -> e.supplier == "Webfolio" } == 4 }.expenses.filter { it.supplier == "Webfolio" }
+        assertEquals(setOf(Triple(2_900L, 50, 132L)), added.map { Triple(it.amountCents, it.businessPercent, it.gstCents) }.toSet())
+        assertEquals("the one left out is still there to answer", 1, app.load().bankCheck(year).toCheck.count { "WEBFOLIO" in it.description })
+        app.untilShown("Bank statement check")
+    }
+
+    @Test fun repeatedCostsAreAddedTogether() = repeated("bank-group")
+    @Test fun repeatedCostsAreAddedTogetherInTheDark() = repeated("bank-group-dark", dark = true)
+    @Test fun repeatedCostsAreAddedTogetherInLargeText() { large(); repeated("bank-group-large") }
 
     @Test fun aFileIsCheckedBeforeItIsAdded() {
         var added = listOf<FileLine>()

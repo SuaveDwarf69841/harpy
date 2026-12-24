@@ -146,21 +146,7 @@ private fun LineRow(line: BankLine, onClick: () -> Unit) = ListRow(
     placeName(line.description), detail = line.date.asLongDate(), trailing = abs(line.amountCents).asMoney(), trailingDetail = if (line.amountCents > 0) "in" else "out", onClick = onClick,
 )
 
-@Composable
-private fun HarpyScope.GroupDialog(group: LineGroup, onLine: (BankLine) -> Unit, onClose: () -> Unit) = AlertDialog(
-    onDismissRequest = onClose,
-    title = { Text(group.name) },
-    text = {
-        ScrollColumn {
-            Text("Tap one to add it to Harpy, or say that none of them are for the business.")
-            group.lines.forEach { line -> ListRow(line.date.asShortDate(today), trailing = abs(line.amountCents).asMoney(), onClick = { onLine(line) }) }
-        }
-    },
-    confirmButton = { TextButton(onClick = { answer(group.lines, BankLineAnswer.NOT_BUSINESS); onClose() }) { Text("None are for the business") } },
-    dismissButton = { TextButton(onClick = onClose) { Text("Close") } },
-)
-
-private fun HarpyScope.answer(lines: List<BankLine>, answer: BankLineAnswer) = write { bank().answerAll(lines.map { it.id }, answer) }
+internal fun HarpyScope.answer(lines: List<BankLine>, answer: BankLineAnswer) = write { bank().answerAll(lines.map { it.id }, answer) }
 
 /** What one line could be. */
 @Composable
@@ -202,7 +188,7 @@ private fun HarpyScope.MoneyInChoices(line: BankLine, onClose: () -> Unit) {
 }
 
 @Composable
-private fun LineChoice(text: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text, textAlign = TextAlign.Center) }
+internal fun LineChoice(text: String, onClick: () -> Unit) = OutlinedButton(onClick = onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text, textAlign = TextAlign.Center) }
 
 /** Opens a file, shows what was found in it, and adds it once the harpist agrees. */
 @Composable

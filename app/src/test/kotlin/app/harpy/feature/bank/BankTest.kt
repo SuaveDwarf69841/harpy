@@ -199,4 +199,15 @@ class BankTest {
         assertEquals(listOf(3L), data.invoicesPaidBy(line(1, today, 20_000), today).map { it.invoice.id })
         assertTrue(data.invoicesPaidBy(line(1, today, -50_000), today).isEmpty())
     }
+
+    @Test fun severalLinesBecomeExpensesLikeTheLastOne() {
+        val lines = listOf(line(1, today, -11_000, "WATTLE STUDIO PERTH"), line(2, today - 30, -5_501, "WATTLE STUDIO PERTH"))
+        val data = HarpyData(expenses = listOf(Expense(1, today - 60, "Wattle Studio", ExpenseCategory.TRAINING, 11_000, businessPercent = 50, supplierAbn = "51824753556")), bankLines = lines)
+        val like = data.usualExpense(lines.first())
+        assertEquals(listOf("Wattle Studio", ExpenseCategory.TRAINING, 50, "51824753556"), listOf(like.supplier, like.category, like.businessPercent, like.supplierAbn))
+        assertEquals(listOf(Triple(today, 11_000L, 500L), Triple(today - 30, 5_501L, 250L)), lines.toExpenses(like, gst = true).map { Triple(it.date, it.amountCents, it.gstCents) })
+        assertEquals(listOf(0L, 0L), lines.toExpenses(like, gst = false).map { it.gstCents })
+        val after = data.copy(expenses = data.expenses + lines.toExpenses(like, gst = false).mapIndexed { i, it -> it.copy(id = 10L + i) })
+        assertEquals("each new expense explains its line", emptyList<BankLine>(), after.bankCheck(year).toCheck)
+    }
 }

@@ -47,6 +47,8 @@ object Routes {
     /** These go by the year a financial year ends in. */
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"
     fun bankCheck(endYear: Int) = "bankCheck/$endYear"
+    /** [lineId] is any of several lines from one place on a bank statement. */
+    fun addBankLines(lineId: Long) = "addBankLines/$lineId"
 
     fun booking(id: Long) = "booking/$id"
 

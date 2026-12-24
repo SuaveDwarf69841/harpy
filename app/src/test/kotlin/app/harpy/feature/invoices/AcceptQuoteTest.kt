@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.data.*
+import app.harpy.domain.summarise
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,5 +59,25 @@ class AcceptQuoteTest {
         assertEquals(listOf(evenings[0], evenings[2]), now.bookingsOn(invoice).map { it.id })
         assertEquals(2 to 40_000L, now.linesOf(invoice).single().let { it.quantity to it.unitCents })
         assertEquals("what was offered stays as it was", 4, now.linesOf(quote).single().quantity)
+    }
+
+    @Test fun theDepositFollowsWhatIsLeftOfTheQuote() = runBlocking {
+        db.settings().insertIfMissing(Settings(paymentTermDays = 14))
+        val client = db.clients().save(Client(name = "Harbour View"))
+        val evenings = (0..3).map { db.bookings().save(Booking(title = "Lobby music", date = 160L + 7 * it, startMinute = 1080, endMinute = 1200, clientId = client, status = BookingStatus.ENQUIRY, seriesId = 5)) }
+        val form = db.load().newInvoiceForm(quote = true, bookingId = evenings[0], clientId = null, today = 90)
+            .let { form -> form.editLine(form.lines.single().key) { copy(cents = 40_000) } }.copy(asksDeposit = true).edit { copy(depositCents = 50_000) }
+        val quote = db.invoices().save(form.savedInvoice(), form.savedLines(), form.covers)
+        // Only the last is still going ahead, and the deposit alone would have been more than it costs.
+        evenings.take(3).forEach { db.bookings().save(db.load().booking(it)!!.copy(status = BookingStatus.CANCELLED)) }
+        val id = db.acceptQuote(quote, 100)
+
+        val data = db.load()
+        val invoice = data.invoice(id)!!
+        assertEquals(40_000L, data.summarise(invoice, 100).totalCents)
+        assertEquals("the same share as 500 of 1,600 dollars", 12_500L, invoice.depositCents)
+        assertEquals("by the usual time, and the rest on the evening that is left", 114L to 181L, invoice.depositDueDate to invoice.dueDate)
+        assertEquals("the quote stays as it was", 50_000L, data.invoice(quote)!!.depositCents)
+        assertEquals("", data.invoiceFormFor(invoice).problems().first.orEmpty())
     }
 }

@@ -22,6 +22,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
 import app.harpy.domain.toDate
+import app.harpy.domain.totalCents
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
 
@@ -286,9 +287,18 @@ fun HarpyData.withDeposit(form: InvoiceForm, wanted: Boolean): InvoiceForm {
 
 data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)
 
-/** The invoice for an accepted quote, dated today. GST follows the settings now, as this is a new document. */
-fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long): NewDocument =
-    copyOf(quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id), today, bookingsFor(quote).firstDay())
+/**
+ * The invoice for an accepted quote, dated today. GST follows the settings now, as this is a new
+ * document. When it is only for [some] of the quote's bookings, the deposit keeps its share of the total.
+ */
+fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long, some: List<Booking>? = null): NewDocument {
+    val invoice = quote.copy(kind = DocumentKind.INVOICE, quoteId = quote.id)
+    if (some == null) return copyOf(invoice, today, bookingsFor(quote).firstDay())
+    val lines = withBookings(invoiceFormFor(quote), some).savedLines()
+    val before = linesOf(quote.id).totalCents()
+    val deposit = if (before > 0) (quote.depositCents * lines.totalCents().coerceAtLeast(0) * 2 + before) / (before * 2) else 0
+    return copyOf(invoice.copy(depositCents = deposit), today, some.firstDay()).copy(lines = lines)
+}
 
 /** The same client and items again, for a repeat performance or another month of lessons. */
 fun HarpyData.repeatOf(invoice: Invoice, today: Long): NewDocument = copyOf(invoice.copy(bookingId = null, quoteId = null), today, null)
@@ -315,11 +325,11 @@ suspend fun HarpyDb.acceptQuote(quoteId: Long, today: Long): Long = withTransact
     now.invoiceMadeFrom(quote)?.let { return@withTransaction it.id }
     invoices().update(quote.copy(status = DocumentStatus.ACCEPTED))
     now.bookingsFor(quote).filter { it.status == BookingStatus.ENQUIRY }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
-    val (invoice, lines) = now.invoiceFromQuote(quote, today)
     val covered = now.bookingsOn(quoteId)
     // Since the quote went out, some may have been cancelled or put on an invoice of their own.
     val on = covered.filter { now.isOpen(it) }.ifEmpty { covered }
-    invoices().save(invoice, if (on.size == covered.size) lines else now.withBookings(now.invoiceFormFor(quote), on).savedLines(), on.map { it.id })
+    val (invoice, lines) = now.invoiceFromQuote(quote, today, some = on.takeIf { it.size < covered.size })
+    invoices().save(invoice, lines, on.map { it.id })
 }
 
 /** Details from Settings that a client will expect to see, for a warning before sending. */

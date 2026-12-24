@@ -35,7 +35,7 @@ fun FormDialog(
     modifier = Modifier.padding(horizontal = 24.dp),
     properties = DialogProperties(usePlatformDefaultWidth = false),
     title = { Text(title) },
-    text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) },
+    text = { InOrder { Column(Modifier.verticalScroll(rememberScrollState()).then(it), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) } },
     confirmButton = { TextButton(onClick = onSave, enabled = canSave) { Text(save) } },
     dismissButton = {
         Row {

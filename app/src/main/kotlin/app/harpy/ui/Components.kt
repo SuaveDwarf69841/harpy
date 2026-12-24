@@ -184,10 +184,12 @@ fun ScrollBody(padding: PaddingValues, top: @Composable () -> Unit = {}, content
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         top()
-        Column(
-            Modifier.widthIn(max = READING_WIDTH).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(ROW_GAP), content = content,
-        )
+        InOrder {
+            Column(
+                Modifier.widthIn(max = READING_WIDTH).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp).then(it),
+                verticalArrangement = Arrangement.spacedBy(ROW_GAP), content = content,
+            )
+        }
     }
 }
 

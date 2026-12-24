@@ -29,6 +29,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SwitchRow
 import app.harpy.ui.fieldColors
+import app.harpy.ui.step
 import kotlinx.coroutines.launch
 
 private enum class Asking { NOTHING, SET, CHANGE, REMOVE }
@@ -140,9 +141,10 @@ private fun NewPinDialog(lock: AppLock, onClose: () -> Unit) {
 @Composable
 private fun PinField(label: String, value: String, error: String, help: String = "", onChange: (String) -> Unit) {
     val under = error.ifEmpty { help }
+    val step = step()
     TextField(
-        value, { text -> onChange(text.filter { it in '0'..'9' }.take(PIN_LENGTH.last)) }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, colors = fieldColors(),
+        value, { text -> onChange(text.filter { it in '0'..'9' }.take(PIN_LENGTH.last)) }, Modifier.fillMaxWidth().then(step.modifier), label = { Text(label) }, singleLine = true, colors = fieldColors(),
         isError = error.isNotEmpty(), supportingText = if (under.isEmpty()) null else ({ Text(under) }),
-        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = step.button), keyboardActions = step.actions,
     )
 }

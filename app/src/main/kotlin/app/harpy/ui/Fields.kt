@@ -38,6 +38,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,8 +50,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asTime
@@ -94,14 +98,28 @@ fun Field(
     error: String = "",
 ) {
     val under = error.ifBlank { help }
+    val typing = typing(value, onChange) { TextRange(it.length) }
     TextField(
         colors = fieldColors(),
-        value = value, onValueChange = onChange, modifier = modifier.fillMaxWidth(), label = { Text(label) },
+        value = typing.value, onValueChange = typing.onChange, modifier = modifier.fillMaxWidth().then(typing.step.modifier), label = { Text(label) },
         singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else lines + 6,
         isError = error.isNotBlank(),
         supportingText = if (under.isBlank()) null else ({ Text(under) }),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = if (keyboard == KeyboardType.Text) capitals else KeyboardCapitalization.None),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, capitalization = if (keyboard == KeyboardType.Text) capitals else KeyboardCapitalization.None, imeAction = if (lines == 1) typing.step.button else ImeAction.Default),
+        keyboardActions = typing.step.actions,
     )
+}
+
+private class Typing(val value: TextFieldValue, val onChange: (TextFieldValue) -> Unit, val step: Step)
+
+/** Keeps the cursor beside the [text], so that [arrive] can put it somewhere useful when the keyboard's button brings someone here. */
+@Composable
+private fun typing(text: String, onChange: (String) -> Unit, arrive: (String) -> TextRange): Typing {
+    var typed by remember { mutableStateOf(TextFieldValue(text)) }
+    // Two quick key presses can both come before [text] catches up.
+    var last by remember(text) { mutableStateOf(text) }
+    val value = if (typed.text == text) typed else typed.copy(text = text)
+    return Typing(value, { typed = it; if (it.text != last) { last = it.text; onChange(it.text) } }, step { typed = value.copy(selection = arrive(text)) })
 }
 
 /** Keeps exactly what was typed while reporting the parsed value; unreadable text reports null. */
@@ -112,13 +130,15 @@ private fun NumberField(
 ) {
     var text by rememberSaveable { mutableStateOf(initial) }
     val under = error.ifBlank { help }
+    // All of a number is selected, because it is usually replaced and not added to.
+    val typing = typing(text, { text = it; onText(it) }) { TextRange(0, it.length) }
     TextField(
         colors = fieldColors(),
-        value = text, onValueChange = { text = it; onText(it) }, modifier = modifier.fillMaxWidth(), label = { Text(label) },
+        value = typing.value, onValueChange = typing.onChange, modifier = modifier.fillMaxWidth().then(typing.step.modifier), label = { Text(label) },
         singleLine = true, isError = error.isNotBlank(),
         prefix = if (prefix.isEmpty()) null else ({ Text(prefix) }), suffix = if (suffix.isEmpty()) null else ({ Text(suffix) }),
         supportingText = if (under.isBlank()) null else ({ Text(under) }),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = typing.step.button), keyboardActions = typing.step.actions,
     )
 }
 
@@ -161,7 +181,7 @@ fun KmField(label: String, tenths: Long, onChange: (Long) -> Unit, modifier: Mod
  */
 @Composable
 private fun PickerField(label: String, value: String, modifier: Modifier, error: String = "", icon: ImageVector = Icons.Filled.ArrowDropDown, onClick: () -> Unit) {
-    Box(modifier) {
+    Box(modifier.then(stop())) {
         TextField(
             colors = fieldColors(),
             value = value, onValueChange = {}, readOnly = true, label = { Text(label) }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
@@ -237,7 +257,7 @@ fun <T> ChoiceField(label: String, value: T, options: List<T>, text: (T) -> Stri
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> ChoiceChips(value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier.then(stop()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             FilterChip(selected = option == value, onClick = { onChange(option) }, label = { Text(text(option)) })
         }

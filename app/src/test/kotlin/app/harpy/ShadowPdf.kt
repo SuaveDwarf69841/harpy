@@ -1,4 +1,4 @@
-package app.harpy.feature.tax
+package app.harpy
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -12,7 +12,8 @@ import java.io.OutputStream
 
 /**
  * Robolectric has no PDF engine, so this draws each page on a bitmap instead. The layout is the
- * real one and can be looked at, but the bytes written are only a stand-in for a PDF.
+ * real one and can be looked at, but the bytes written are only a stand-in for a PDF. Turned on for
+ * every test in robolectric.properties.
  */
 @Implements(PdfDocument::class)
 class ShadowPdf {

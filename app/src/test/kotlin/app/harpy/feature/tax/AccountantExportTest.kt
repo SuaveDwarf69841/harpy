@@ -2,6 +2,7 @@ package app.harpy.feature.tax
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import app.harpy.ShadowPdf
 import app.harpy.data.*
 import app.harpy.domain.FinancialYear
 import org.junit.Assert.assertEquals
@@ -13,7 +14,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -21,7 +21,6 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [ShadowPdf::class])
 class AccountantExportTest {
     @get:Rule val folder = TemporaryFolder()
     private val context = ApplicationProvider.getApplicationContext<Context>()

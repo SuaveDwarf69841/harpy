@@ -67,9 +67,9 @@ private fun HarpyData.saleFrom(invoice: Invoice, today: Long): Sale? {
         // Money kept from a cancelled job, such as a deposit.
         invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.VOID && summary.paidCents > 0 ->
             Sale(invoice.issueDate, summary.paidCents - if (invoice.includesGst) gstIn(summary.paidCents) else 0)
-        // An accepted quote is work to come until an invoice for the same booking takes its place.
+        // An accepted quote is work to come until an invoice made from it, or for the same booking, takes its place.
         invoice.kind == DocumentKind.QUOTE && invoice.status == DocumentStatus.ACCEPTED && booking != null &&
-            invoicesFor(booking.id).none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT } -> Sale(booking.date, beforeGst)
+            invoices.none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT && (it.quoteId == invoice.id || it.bookingId == booking.id) } -> Sale(booking.date, beforeGst)
         else -> null
     }
 }

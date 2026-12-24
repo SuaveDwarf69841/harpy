@@ -146,6 +146,14 @@ class TaxSumsTest {
         assertEquals(101L, turnover.bookedCents)
     }
 
+    @Test fun aQuoteStopsCountingOnceItsInvoiceIsSent() {
+        val quote = invoice(today, booking = 1, kind = DocumentKind.QUOTE, status = DocumentStatus.ACCEPTED)
+        val bookings = listOf(Booking(1, date = day(2027, 3, 6)))
+        assertEquals(10L, business(quote to 10, bookings = bookings).gstTurnover(today)!!.bookedCents)
+        val made = invoice(day(2027, 1, 9)).copy(quoteId = quote.id)
+        assertEquals(12L, business(quote to 10, made to 12, bookings = bookings).gstTurnover(today)!!.bookedCents)
+    }
+
     @Test fun aDepositKeptFromAVoidInvoiceIsStillASale() {
         val void = invoice(day(2026, 8, 1), status = DocumentStatus.VOID)
         val data = business(void to 100_000).copy(payments = listOf(Payment(1, void.id, day(2026, 8, 2), 30_000)))

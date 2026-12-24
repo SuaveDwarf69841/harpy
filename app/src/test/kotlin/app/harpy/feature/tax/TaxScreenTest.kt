@@ -27,13 +27,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 import java.util.zip.ZipFile
 
 @RunWith(RobolectricTestRunner::class)
-@Config(shadows = [ShadowPdf::class])
 class TaxScreenTest {
     @get:Rule val compose = createComposeRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()

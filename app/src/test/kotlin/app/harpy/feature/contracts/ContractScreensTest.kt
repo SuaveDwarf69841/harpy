@@ -17,9 +17,7 @@ import androidx.test.espresso.IdlingPolicies
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
 import app.harpy.SampleData
-import app.harpy.data.ContractKind
-import app.harpy.data.ContractStatus
-import app.harpy.data.HarpyData
+import app.harpy.data.*
 import app.harpy.feature.music.LiveApp
 import app.harpy.feature.paper.Signature
 import app.harpy.ui.Routes
@@ -80,6 +78,19 @@ class ContractScreensTest {
         compose.openHarpy(Routes.contract(2), sample, dark = true)
         compose.onNodeWithText("Ready to sign").assertIsDisplayed()
         compose.screenshot("contract-ready-dark")
+    }
+
+    @Test fun oneForSeveralEveningsListsThem() {
+        val evenings = (0L..9L).map { Booking(50 + it, "Lobby music", BookingType.EVENT, BookingStatus.CONFIRMED, 1, today + 20 + 7 * it, 1080, 1200, venue = "Harbour View", seriesId = 50) }
+        val quote = Invoice(90, DocumentKind.QUOTE, "Q-0090", DocumentStatus.ACCEPTED, IncomeType.EVENTS, 1, null, today, today + 30)
+        val with = sample.copy(
+            bookings = sample.bookings + evenings, invoices = sample.invoices + quote, invoiceLines = sample.invoiceLines + InvoiceLine(900, 90, "Lobby music", 10, 40_000),
+            invoiceBookings = evenings.map { InvoiceBooking(90, it.id) },
+        ).let { it.copy(contracts = it.contracts + it.newContract(50, null, today).copy(id = 40)) }
+        compose.openHarpy(Routes.contract(40), with)
+        compose.screenshot("contract-several")
+        compose.onNodeWithText("Show all 10").performScrollTo().performClick()
+        compose.onAllNodesWithText("Lobby music", substring = true).fetchSemanticsNodes().let { assertTrue("${it.size}", it.size >= 10) }
     }
 
     @Test fun blanksComeFirst() {

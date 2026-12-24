@@ -25,6 +25,7 @@ open class HarpyApp : Application() {
             db.settings().setCalendarKey(newCalendarKey())
             Reminders.sync(this@HarpyApp, db.settings().get() ?: Settings())
             calendarCopy.start(scope)
+            Reminders.watch(this@HarpyApp, db)
         }
     }
 }

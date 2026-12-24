@@ -57,6 +57,11 @@ import app.harpy.feature.expenses.EditTripScreen
 import app.harpy.feature.expenses.EquipmentScreen
 import app.harpy.feature.expenses.ExpensesScreen
 import app.harpy.feature.expenses.TripsScreen
+import app.harpy.feature.harps.EditCareJobScreen
+import app.harpy.feature.harps.EditCareScreen
+import app.harpy.feature.harps.HarpScreen
+import app.harpy.feature.harps.HarpSetupScreen
+import app.harpy.feature.harps.HarpsScreen
 import app.harpy.feature.home.HomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
 import app.harpy.feature.invoices.InvoicePaperScreen
@@ -143,6 +148,12 @@ fun HarpyRoot(
             screen("setList/{id}") { latest.SetListScreen(it.id) }
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }
+
+            screen(Routes.HARPS) { latest.HarpsScreen() }
+            screen("harp/{id}") { latest.HarpScreen(it.id) }
+            screen("harpSetup/{id}") { latest.HarpSetupScreen(it.id) }
+            screen("editCare/{id}?harp={harp}&job={job}&string={string}") { latest.EditCareScreen(it.id, it["harp"], it["job"], it["string"]) }
+            screen("editCareJob/{id}?harp={harp}") { latest.EditCareJobScreen(it.id, it["harp"]) }
 
             screen(Routes.EXPENSES) { latest.ExpensesScreen() }
             screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}") {

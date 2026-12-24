@@ -85,6 +85,14 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
         if (nav.previousBackStackEntry != null) nav.popBackStack()
     }
 
+    /**
+     * Closes everything on top of Home. go(Routes.HOME) is for the tab bar: from any other screen it
+     * brings that screen straight back, because each tab remembers what was open on it.
+     */
+    fun closeAll() {
+        nav.popBackStack(nav.graph.findStartDestination().id, inclusive = false)
+    }
+
     /** Leaves the current screen and the one under it, for deleting from an edit form. */
     fun backTwice() {
         back()

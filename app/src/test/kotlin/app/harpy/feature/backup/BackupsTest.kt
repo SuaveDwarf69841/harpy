@@ -56,6 +56,9 @@ class BackupsTest {
 
     private fun fill() = runBlocking {
         app.db.insert(SampleData.create())
+        // The app may have put in blank settings by itself first.
+        app.db.settings().update(SampleData.create().settings)
+        app.db.expenses().save(app.db.load().expenses.first { it.id == 1L }.copy(receiptFile = "strings.jpg"))
         attach("receipts/strings.jpg", "receipt")
         attach("sheets/clair.pdf", "music")
         load()
@@ -101,6 +104,8 @@ class BackupsTest {
         fill()
         backups.keepIn(uri, "").finish()
         assertEquals("PK", file.readText(Charsets.ISO_8859_1).take(2))
+        // To copy into src/test/resources/backups when this database version ships.
+        file.copyTo(File("build/backups/version-${app.db.openHelper.readableDatabase.version}.harpybackup"), overwrite = true)
         assertEquals(file.length(), state.bytes)
         backups.openBackup(uri)
         assertTrue(settled(RestoreStep.Compare::class.java).losesNothing)

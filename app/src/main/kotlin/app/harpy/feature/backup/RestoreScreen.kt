@@ -42,7 +42,7 @@ fun HarpyScope.RestoreScreen() {
     val backups = backups()
     val step by backups.restore.collectAsStateWithLifecycle()
     // Screens opened before the restore may still hold old records, so never go back to them.
-    fun home() { backups.leaveRestore(); go(Routes.HOME) }
+    fun home() { backups.leaveRestore(); closeAll() }
     fun leave() { if (step is RestoreStep.Done) home() else { backups.leaveRestore(); back() } }
     val canLeave = (step as? RestoreStep.Working)?.canLeave != false
     BackHandler { if (canLeave) leave() }

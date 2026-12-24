@@ -39,7 +39,8 @@ fun HarpyData.summarise(invoice: Invoice, today: Long): InvoiceSummary {
     val depositDate = invoice.depositDueDate ?: invoice.dueDate
     val nextDue = when {
         !collectable || owing <= 0 -> null
-        paid < invoice.depositCents && depositDate < invoice.dueDate ->
+        // Once the final date passes, everything is owed, not just a deposit that was never paid.
+        paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate ->
             AmountDue(minOf(invoice.depositCents - paid, owing), depositDate, isDeposit = true)
         else -> AmountDue(owing, invoice.dueDate, isDeposit = false)
     }

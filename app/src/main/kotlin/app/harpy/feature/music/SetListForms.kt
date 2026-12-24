@@ -68,7 +68,7 @@ fun HarpyScope.SongPicker(bookingId: Long, onSet: Set<Long>, onDone: (List<Song>
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            SongBrowser(data.songs, bottom = 32.dp) { song ->
+            SongBrowser(data.songs, bottom = 32.dp, onAdd = { go(Routes.editSong(bookingId = bookingId, title = it)) }) { song ->
                 PickRow(song, song.id in ticked, song.id in onSet) { ticked = if (song.id in ticked) ticked - song.id else ticked + song.id }
             }
         }

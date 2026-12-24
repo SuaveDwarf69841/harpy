@@ -135,7 +135,7 @@ private fun YearTotals(expenses: List<Expense>, gear: List<Equipment>) = Panel {
 private val Expense.title: String get() = "${supplier.ifBlank { category.label }}, ${amountCents.asMoney()}"
 
 @Composable
-private fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
+internal fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
     expense.supplier.ifBlank { expense.category.label },
     detail = listOfNotNull(
         expense.date.asShortDate(today),

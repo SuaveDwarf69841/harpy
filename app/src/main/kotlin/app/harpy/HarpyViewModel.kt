@@ -7,6 +7,7 @@ import app.harpy.data.DeletedRecord
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
 import app.harpy.domain.FinancialYear
+import app.harpy.feature.invoices.sentCopies
 import app.harpy.feature.tax.YearLocked
 import app.harpy.feature.tax.keepingLockedYears
 import app.harpy.feature.undo.CantPutBack
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,9 +46,16 @@ class HarpyViewModel(app: Application) : AndroidViewModel(app) {
     private val current = MutableStateFlow<ScreenNotice?>(null)
     val notice: StateFlow<ScreenNotice?> = current.asStateFlow()
 
+    private val copies = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    val sentCopies: StateFlow<Map<Long, Int>> = copies.asStateFlow()
+
     init {
         viewModelScope.launch { data.filterNotNull().collect { NextUpWidget.refresh(app) } }
+        viewModelScope.launch(Dispatchers.Default) { data.filterNotNull().collect { now -> copies.update { now.sentCopies(it) } } }
     }
+
+    /** The client is about to get this one as it is now. */
+    fun sentAgain(invoiceId: Long) = copies.update { data.value?.sentCopies(it - invoiceId) ?: it }
 
     fun noticeSeen(seen: ScreenNotice) {
         current.compareAndSet(seen, null)

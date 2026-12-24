@@ -13,13 +13,14 @@ import app.harpy.domain.asDuration
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
+import app.harpy.feature.bookings.runOf
 import app.harpy.feature.homehours.minutes
 import app.harpy.feature.paper.filled
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /*
- * One invoice for several bookings, such as a month of lessons or a weekly residency. Bookings of
+ * One invoice or quote for several bookings, such as a month of lessons or a weekly residency. Bookings of
  * the same kind share a line with their dates on it, and the invoice remembers which ones it covers,
  * so that none is charged for twice or forgotten.
  */
@@ -36,12 +37,29 @@ private const val LOOK_BACK_DAYS = 180L
 /** A term ahead, for lessons that are paid for before they start. */
 private const val LOOK_AHEAD_DAYS = 84L
 
+/** A quote can be for a whole year of evenings. */
+private const val QUOTE_AHEAD_DAYS = 370L
+
 private val MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
 
 /** Nobody has been asked to pay for this booking yet, and somebody could be. */
-fun HarpyData.isUnbilled(booking: Booking, exceptInvoice: Long = 0): Boolean =
-    booking.isActive && booking.status != BookingStatus.ENQUIRY && !booking.noCharge &&
-        invoicesCovering(booking.id).none { it.id != exceptInvoice && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
+fun HarpyData.isUnbilled(booking: Booking, exceptInvoice: Long = 0): Boolean = booking.status != BookingStatus.ENQUIRY && isOpen(booking, exceptInvoice)
+
+/** Going ahead or might be, and not already on an invoice. */
+internal fun HarpyData.isOpen(booking: Booking, exceptInvoice: Long = 0): Boolean = booking.isActive && !booking.noCharge &&
+    invoicesCovering(booking.id).none { it.id != exceptInvoice && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
+
+/** What a quote to this client could be for, soonest first: anything still to come without an invoice, confirmed or not. */
+fun HarpyData.quotable(clientId: Long, today: Long): List<Booking> = bookings
+    .filter { it.clientId == clientId && it.date in today..today + QUOTE_AHEAD_DAYS && isOpen(it) }
+    .sortedBy { it.timeBlock().start }
+
+/** Which bookings a quote asked for on [booking] starts with. An enquiry about a run is about all of it. Nothing for a single event, which has its own way of being on a quote. */
+internal fun HarpyData.toQuote(booking: Booking, today: Long): List<Booking> = when {
+    booking.type != BookingType.LESSON && booking.seriesId == null -> emptyList()
+    booking.status != BookingStatus.ENQUIRY -> listOf(booking)
+    else -> bookings.runOf(booking).filter { it.id == booking.id || it.status == BookingStatus.ENQUIRY && it.clientId == booking.clientId && it.date >= today && isOpen(it) }
+}
 
 /**
  * What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, so
@@ -100,6 +118,11 @@ fun HarpyData.lessonsToBill(today: Long): List<LessonsToBill> = clients
     .filter { it.lessons.isNotEmpty() }
     .sortedBy { it.lessons.first().date }
 
+/** Lessons that have happened with nobody down to pay for them, oldest first. They aren't on any client's page, so they are easy to miss. */
+fun HarpyData.lessonsWithoutClient(today: Long): List<Booking> = bookings
+    .filter { it.type == BookingType.LESSON && it.clientId == null && it.date in today - LOOK_BACK_DAYS..<today && isUnbilled(it) }
+    .sortedBy { it.timeBlock().start }
+
 /** The ones worth a reminder, because they have waited a month or no more are booked for now. */
 fun HarpyData.lessonsWaiting(today: Long): List<LessonsToBill> = lessonsToBill(today).filter { waiting ->
     waiting.lessons.first().date <= today - LESSONS_WAIT_DAYS ||
@@ -155,7 +178,13 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
     val kept = loose.lines.filter { it.group.isEmpty() && !it.isBlank && (oldTravel == null || it.copy(key = 0) != oldTravel) }
     val groups = chosen.sortedBy { it.timeBlock().start }.groupBy(::lineName)
 
-    var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit { copy(clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId) }
+    var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit {
+        copy(
+            clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId,
+            // The dates of something already saved are the harpist's own choice.
+            dueDate = if (form.isQuote && id == 0L) quoteEnds(issueDate, chosen.minOfOrNull { it.date }) else dueDate,
+        )
+    }
     for ((name, group) in groups) {
         val line = old[name]
         // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.

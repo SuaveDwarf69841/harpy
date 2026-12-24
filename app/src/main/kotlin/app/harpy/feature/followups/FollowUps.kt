@@ -18,6 +18,8 @@ import app.harpy.feature.bookings.playingTimes
 import app.harpy.feature.bookings.weekday
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
+import app.harpy.feature.invoices.kindOfEvent
+import app.harpy.feature.invoices.ownName
 import app.harpy.feature.invoices.signOff
 
 /*
@@ -71,7 +73,7 @@ private fun HarpyData.letter(clientId: Long, body: String) = greeting(client(cli
 /** A run of bookings counts once, by the [pick]ed one. */
 private fun List<Booking>.oncePerRun(pick: (List<Booking>) -> Booking): List<Booking> = groupBy { it.seriesId ?: -it.id }.values.map(pick)
 
-private fun HarpyData.quotesFor(bookingId: Long) = invoicesFor(bookingId).filter { it.kind == DocumentKind.QUOTE }
+private fun HarpyData.quotesFor(bookingId: Long) = invoicesCovering(bookingId).filter { it.kind == DocumentKind.QUOTE }
 
 /** Once a quote has gone out, the quote is what to ask about. */
 private fun HarpyData.quietEnquiries(today: Long): List<ToFollowUp> = bookings
@@ -93,7 +95,7 @@ private fun HarpyData.quietEnquiries(today: Long): List<ToFollowUp> = bookings
 
 private fun HarpyData.quietQuotes(today: Long): List<ToFollowUp> = invoices
     .filter { it.kind == DocumentKind.QUOTE && it.status == DocumentStatus.SENT && it.issueDate <= today - QUIET_DAYS && it.dueDate >= today }
-    .filter { quote -> booking(quote.bookingId).let { it == null || it.status != BookingStatus.CANCELLED && it.type != BookingType.FUNERAL && it.date >= today } }
+    .filter { quote -> bookingsFor(quote).let { of -> of.isEmpty() || of.any { it.status != BookingStatus.CANCELLED && it.type != BookingType.FUNERAL && it.date >= today } } }
     .sortedBy { it.dueDate }
     .map { quote ->
         ToFollowUp(
@@ -102,20 +104,22 @@ private fun HarpyData.quietQuotes(today: Long): List<ToFollowUp> = invoices
             "Quote ${quote.number}",
             letter(
                 quote.clientId,
-                "I'm just checking that you received my quote${booking(quote.bookingId).forWhat()}. It's valid until ${quote.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions.",
+                "I'm just checking that you received my quote${forWhat(quote)}. It's valid until ${quote.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions.",
             ),
             doneUntil = today + QUIET_DAYS,
         )
     }
 
-/** A week before a wedding, so there is still time to sort out a door code or a missing song. */
+/** A week before, so there is still time to sort out a door code or a missing song. A regular booking is only checked before its first day. */
 private fun HarpyData.detailsToCheck(today: Long): List<ToFollowUp> = bookings
-    .filter { it.type == BookingType.WEDDING && it.status == BookingStatus.CONFIRMED && it.clientId != null && it.date - today in DETAILS_DAYS }
+    .filter { it.type != BookingType.LESSON && it.type != BookingType.FUNERAL && it.status != BookingStatus.CANCELLED }
+    .oncePerRun { run -> run.minBy { it.date } }
+    .filter { it.status == BookingStatus.CONFIRMED && it.clientId != null && it.date - today in DETAILS_DAYS }
     .sortedBy { it.date }
     .map { booking ->
         ToFollowUp(
             FollowUpKind.DETAILS, booking.id, booking.clientId!!, "Check the details with ${nameOf(booking.clientId)}",
-            "${titleOf(booking)}, ${booking.date.asShortDate(today)}", "Your wedding on ${booking.date.asLongDate()}",
+            "${titleOf(booking)}, ${booking.date.asShortDate(today)}", (if (booking.type == BookingType.WEDDING) "Your wedding" else booking.kindOfEvent()) + " on ${booking.date.asLongDate()}",
             letter(booking.clientId, detailsText(booking)), doneUntil = null,
         )
     }
@@ -136,7 +140,8 @@ internal fun HarpyData.detailsText(booking: Booking): String {
     val missing = listOfNotNull(
         "where it is".takeIf { place.isEmpty() },
         "the best way to bring the harp in, and where I can park".takeIf { booking.accessNotes.isBlank() },
-        "the order of the day".takeIf { booking.runningOrder.isBlank() },
+        // Few other events have one worth asking for.
+        "the order of the day".takeIf { booking.runningOrder.isBlank() && booking.type == BookingType.WEDDING },
         "any music you'd like".takeIf { music.isEmpty() },
     )
     val ask = when (missing.size) {
@@ -144,7 +149,12 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         1 -> "Could you also tell me ${missing.single()}? And please let me know if anything has changed."
         else -> "Could you also tell me:\n${missing.joinToString("\n") { "- $it" }}\n\nAnd please let me know if anything has changed."
     }
-    return "I'm looking forward to playing at your wedding on ${booking.date.weekday()} ${booking.date.asLongDate()}. Here is what I have written down.\n\n$known\n\n$ask"
+    val what = when {
+        booking.type == BookingType.WEDDING -> "at your wedding"
+        booking.ownName().isEmpty() -> "for you"
+        else -> "for ${booking.ownName()}"
+    }
+    return "I'm looking forward to playing $what on ${booking.date.weekday()} ${booking.date.asLongDate()}. Here is what I have written down.\n\n$known\n\n$ask"
 }
 
 /** One message to each client, about the last thing the harpist played for them. A regular booking gets one at the end of its run. */

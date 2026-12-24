@@ -17,6 +17,7 @@ import app.harpy.feature.expenses.purchasesWith
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.minutes
 import app.harpy.feature.invoices.lessonsToBill
+import app.harpy.feature.invoices.lessonsWithoutClient
 import app.harpy.feature.invoices.needsInvoice
 import app.harpy.ui.Routes
 
@@ -43,7 +44,7 @@ fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
 private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check> {
     val played = neverInvoiced(year, today)
     val unpaid = unpaidInvoices(today).filter { it.invoice.issueDate in year }
-    val lessons = lessonsToBill(today).sumOf { waiting -> waiting.lessons.count { it.date in year } }
+    val lessons = (lessonsToBill(today).flatMap { it.lessons } + lessonsWithoutClient(today)).count { it.date in year }
     return listOfNotNull(
         when (played.size) {
             0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "That's everything you've played. Lessons are counted apart.", Routes.MONEY) else null

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.RequestQuote
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +58,7 @@ fun HarpyScope.HomeScreen() = Screen(
     cover = true,
     actions = {
         EmailButton()
+        IconButton(onClick = { go(Routes.SEARCH) }) { Icon(Icons.Outlined.Search, "Search") }
         IconButton(onClick = { go(Routes.CLIENTS) }) { Icon(Icons.Outlined.People, "Clients") }
         IconButton(onClick = { go(Routes.SETTINGS) }) { Icon(Icons.Outlined.Settings, "Settings") }
     },

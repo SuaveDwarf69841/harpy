@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.IdlingPolicies
 import app.harpy.SampleData
 import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.DocumentKind
@@ -98,6 +99,61 @@ class LessonBillingScreensTest {
         assertEquals(listOf(13L), saved.lessonsToBill(today).single { it.client.id == 4L }.lessons.map { it.id })
         compose.onNodeWithContentDescription("Edit invoice").performClick()
         compose.onNodeWithText("For 4 lessons").assertIsDisplayed()
+    }
+
+    @Test fun aTermIsQuotedTogetherAndAccepted() {
+        val term = data.copy(
+            bookings = data.bookings + (0..3).map { i -> lesson(30L + i, today + 20 + 7 * i, 2, 4).copy(status = BookingStatus.ENQUIRY, seriesId = 7) },
+            students = data.students.map { if (it.id == 2L) it.copy(lessonCents = 6_000) else it },
+        )
+        val app = LiveApp(compose, Routes.booking(30), term)
+        compose.onNodeWithText("Add quote").performScrollTo().performClick()
+        compose.onNodeWithText("For 4 lessons").assertIsDisplayed()
+        compose.screenshot("term-quote")
+        compose.onNodeWithText("Change").performClick()
+        popup("term-quote-choice")
+        compose.onNodeWithText((today + 41).asShortDate(today), substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Use 3").performClick()
+        compose.onNodeWithText("Save draft").performClick()
+        val quote = app.until { it.invoices.size == 6 }.invoices.maxBy { it.id }
+        assertEquals(DocumentKind.QUOTE to listOf(30L, 31L, 32L), quote.kind to app.load().bookingsOn(quote.id).map { it.id })
+        app.untilShown(quote.number)
+        compose.onNodeWithText("Mark as sent").performClick()
+        app.untilShown("Accepted: make the invoice")
+        compose.screenshot("term-quote-sent")
+        compose.onNodeWithText("Accepted: make the invoice").performClick()
+        compose.onNodeWithText("and its 3 bookings as confirmed", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Make invoice").performClick()
+        val after = app.until { it.invoices.size == 7 }
+        val invoice = after.invoices.maxBy { it.id }
+        assertEquals(listOf(30L, 31L, 32L), after.bookingsOn(invoice.id).map { it.id })
+        assertEquals(listOf(BookingStatus.CONFIRMED, BookingStatus.CONFIRMED, BookingStatus.CONFIRMED, BookingStatus.ENQUIRY), (30L..33).map { after.booking(it)!!.status })
+        assertEquals(18_000L, after.linesOf(invoice.id).sumOf { it.quantity * it.unitCents })
+    }
+
+    @Test fun aClientsQuoteOffersWhatIsComingUp() {
+        compose.openHarpy(Routes.editInvoice(quote = true, clientId = 4), data)
+        compose.onNodeWithText("2 lessons coming up").assertIsDisplayed()
+        compose.screenshot("quote-for-client")
+        compose.onNodeWithText("Choose lessons").performClick()
+        compose.onNodeWithText("Use 2").performClick()
+        compose.onNodeWithText("For 2 lessons").assertIsDisplayed()
+    }
+
+    @Test fun lessonsWithNobodyToPayAreListedApart() {
+        val loose = data.copy(bookings = data.bookings + (0..1).map { i -> Booking(40L + i, "Trial lesson", BookingType.LESSON, date = today - 3 - i, startMinute = 600, endMinute = 630) })
+        assertEquals(listOf(41L, 40L), loose.lessonsWithoutClient(today).map { it.id })
+        val app = LiveApp(compose, Routes.MONEY, loose)
+        compose.onNodeWithText("2 with no client", substring = true).performClick()
+        compose.onNodeWithText("No client chosen").performScrollTo().assertIsDisplayed()
+        compose.screenshot("lessons-no-client")
+        compose.onAllNodesWithText("Trial lesson").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("Choose a client").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onAllNodesWithText("No invoice needed").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("No invoice for these 2 lessons?").assertIsDisplayed()
+        compose.onAllNodesWithText("No invoice needed").onLast().performClick()
+        assertTrue(app.until { it.booking(40)!!.noCharge && it.booking(41)!!.noCharge }.lessonsWithoutClient(today).isEmpty())
     }
 
     @Test fun theFieldsShowWhatWasChosen() {

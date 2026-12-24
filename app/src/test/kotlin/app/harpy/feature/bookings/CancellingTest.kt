@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -127,7 +128,16 @@ class CancellingTest {
         assertEquals("still sent, with the same number", DocumentStatus.SENT to "INV-0005", after.invoice(6)!!.let { it.status to it.number })
         // On to the invoice, ready to send again.
         app.untilShown("$120.00")
+        compose.onNodeWithText("Your client has the old one").assertIsDisplayed()
+        compose.screenshot("changed-since-sent")
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
+    }
+
+    @Test fun aLessonComesOffAQuoteForSeveralInsteadOfClosingIt() {
+        val quoted = lessons(DocumentStatus.SENT).let { d -> d.copy(invoices = d.invoices.map { if (it.id == 6L) it.copy(kind = DocumentKind.QUOTE, number = "Q-0002") else it }) }
+        assertEquals(listOf(LooseEnd.SHARED), quoted.steps(12))
+        val allOff = quoted.copy(bookings = quoted.bookings.map { if (it.id in 10L..12L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertEquals("nothing left to say yes to", listOf(LooseEnd.QUOTE), allOff.steps(12))
     }
 
     @Test fun aHolidayTakesSeveralOffAtOnce() {
@@ -149,6 +159,36 @@ class CancellingTest {
         assertEquals(listOf(LooseEnd.PAID), paid.steps(12))
     }
 
+    @Test fun changingASentInvoiceOffersToSendItAgain() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        app.write { invoices().save(Payment(invoiceId = 1, date = today, amountCents = 5_000)) }
+        app.untilShown("Payments")
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("Edit invoice").performClick()
+        app.untilShown("Edit INV-0001")
+        compose.onNodeWithText("Note to client").performScrollTo().performTextInput("See you there")
+        compose.onNodeWithText("Save").performClick()
+        app.untilShown("Your client has the old one")
+        // Putting it back as it was means they have the right one after all.
+        app.write { invoices().update(app.load().invoice(1)!!.copy(notes = "")) }
+        app.settle()
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+    }
+
+    @Test fun sendingItAgainFromThePreviewIsEnough() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        app.write { invoices().update(app.load().invoice(1)!!.copy(notes = "See you there")) }
+        app.untilShown("Your client has the old one")
+        compose.onNodeWithText("Preview").performClick()
+        app.untilShown("Send as PDF")
+        compose.onNodeWithText("Send as PDF").performClick()
+        app.settle()
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.untilShown("Preview")
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+    }
+
     @Test fun aLineWrittenByHandIsLeftForTheHarpistToChange() {
         val data = lessons(DocumentStatus.SENT).let { d -> d.copy(invoiceLines = d.invoiceLines.map { if (it.invoiceId == 6L) it.copy(description = "Isla's lessons", quantity = 1, unitCents = 12_000) else it } + InvoiceLine(8, 6, "Sheet music", 1, 1_500)) }
         val app = LiveApp(compose, Routes.booking(12), data)
@@ -156,6 +196,9 @@ class CancellingTest {
         val after = app.until { it.bookingsOn(6).size == 2 }
         assertEquals(listOf("Isla's lessons" to 12_000L, "Sheet music" to 1_500L), after.linesOf(6).map { it.description to it.unitCents })
         app.untilShown("Edit INV-0005")
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.untilShown("INV-0005")
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
     }
 
     @Test fun anUnsentInvoiceCanBeDeletedAndPutBack() {

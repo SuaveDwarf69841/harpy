@@ -104,6 +104,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     fun setStatus(status: DocumentStatus) = write { invoices().update(invoice.copy(status = status)) }
 
     val context = LocalContext.current
+    val outOfDate = isOutOfDate(invoice)
     val sharePdf = invoiceSender(invoice) { asking = Asking.SENT }
     val client = data.client(invoice.clientId)
     val emailed = canEmail(client)
@@ -122,10 +123,10 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
                     if (emailed) "Send with another app" to shareElsewhere else null,
                     // The dates on it have been charged for, so the next one starts from what hasn't.
-                    if (covered.isNotEmpty()) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
+                    if (covered.isNotEmpty() && !isQuote) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
                     else "Make a copy" to {
                         val copy = data.repeatOf(invoice, today)
-                        write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines) }
+                        write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines, covered.map { it.id }) }
                     },
                     data.booking(invoice.bookingId)?.takeIf { data.contractFor(it.id) == null && invoice.status != DocumentStatus.VOID }?.let {
                         "Write a contract" to { go(Routes.editContract(bookingId = it.id, clientId = invoice.clientId)) }
@@ -154,6 +155,12 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 ListRow(
                     "Before you send this", detail = "Add your ${missing.asSentence()} in Settings.",
                     string = MaterialTheme.strings.warning, onClick = { go(Routes.SETTINGS) },
+                )
+            }
+            if (outOfDate) {
+                ListRow(
+                    "Your client has the old one", detail = "You've changed this $noun since you sent it. Tap to send the new one.",
+                    string = MaterialTheme.strings.warning, onClick = sharePdf,
                 )
             }
             if (summary.nextDue != null && data.booking(invoice.bookingId)?.status == BookingStatus.CANCELLED) {
@@ -218,7 +225,11 @@ fun HarpyScope.InvoiceScreen(id: Long) {
         Asking.SENT -> SentDialog(invoice, close)
         Asking.ACCEPT -> ConfirmDialog(
             "Make an invoice from this quote?",
-            "The quote will be marked as accepted" + (if (data.booking(invoice.bookingId) != null) " and its booking as confirmed" else "") +
+            "The quote will be marked as accepted" + when (val count = data.bookingsFor(invoice).count { it.isActive }) {
+                0 -> ""
+                1 -> " and its booking as confirmed"
+                else -> " and its $count bookings as confirmed"
+            } +
                 ". You can check the invoice before you send it.",
             "Make invoice", { close(); write(then = { new: Long -> go(Routes.invoice(new)) }) { acceptQuote(id, today) } }, close,
         )
@@ -249,17 +260,20 @@ private fun HarpyScope.invoiceSender(invoice: Invoice, onDraftShared: () -> Unit
     val client = data.client(invoice.clientId)
     val email = paperEmailer(client, invoice.id)
     val share = invoiceSharer(invoice, onDraftShared)
-    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today)) }) else share
+    val again = isOutOfDate(invoice)
+    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today, again)); sentAgain(invoice.id) }) else share
 }
 
 /** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
 @Composable
 private fun HarpyScope.invoiceSharer(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
+    val again = isOutOfDate(invoice)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
-            context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.client(invoice.clientId)?.email.orEmpty(), data.coverMessage(invoice, today))
+            context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.client(invoice.clientId)?.email.orEmpty(), data.coverMessage(invoice, today, again))
+            sentAgain(invoice.id)
             if (invoice.status == DocumentStatus.DRAFT) onDraftShared()
         }
     }

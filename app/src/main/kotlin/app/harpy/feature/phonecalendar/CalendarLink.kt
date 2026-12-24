@@ -27,6 +27,7 @@ data class CalendarLink(
     val venue: Boolean = true,
     val phone: Boolean = false,
     val notes: Boolean = false,
+    val timeOff: Boolean = false,
     /** Show events from the phone's other calendars in Harpy. */
     val reading: Boolean = false,
     val hidden: Set<Long> = emptySet(),
@@ -42,7 +43,7 @@ fun CalendarLink.changedTo(new: CalendarLink, keepCopies: Boolean = false): Cale
     return new.copy(leaving = (leaving + setOfNotNull(left)) - setOfNotNull(after))
 }
 
-/** What was last written for a booking, so an event is only touched when something changed. */
+/** What was last written for a booking or time off, so an event is only touched when something changed. */
 @Serializable
 data class Copied(val content: Int, val start: Long, val end: Long)
 
@@ -68,7 +69,7 @@ class LinkStore(context: Context) {
         get() = prefs.getString("key", null).orEmpty()
         set(value) = prefs.edit { putString("key", value) }
 
-    var copied: Map<Long, Copied>
+    var copied: Map<SourceId, Copied>
         get() = read("copied") ?: emptyMap()
         set(value) = prefs.edit { putString("copied", Json.encodeToString(value)) }
 

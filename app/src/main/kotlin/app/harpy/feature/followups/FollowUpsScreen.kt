@@ -57,7 +57,7 @@ private val FollowUpKind.heading: String get() = when (this) {
     FollowUpKind.ENQUIRY, FollowUpKind.QUOTE -> "Gone quiet"
     FollowUpKind.THANKS -> "Say thank you"
     FollowUpKind.ANNIVERSARY -> "Anniversaries"
-    FollowUpKind.DETAILS -> "Weddings coming up"
+    FollowUpKind.DETAILS -> "Coming up soon"
 }
 
 @Composable
@@ -109,7 +109,7 @@ private fun HarpyScope.ChoicesDialog(onClose: () -> Unit) {
     ) {
         Text("Harpy always offers a message when you move or cancel a confirmed booking.", style = MaterialTheme.typography.bodyMedium)
         SwitchRow("Quiet enquiries and quotes", quiet, { quiet = it }, help = "After $QUIET_DAYS days with no answer")
-        SwitchRow("Checking the details of a wedding", details, { details = it }, help = "From a week before")
+        SwitchRow("Checking the details", details, { details = it }, help = "From a week before a wedding or event. Lessons and funerals are left out.")
         SwitchRow("Thank-you messages", thanks, { thanks = it }, help = "Two days after you've played. Lessons and funerals are left out.")
         if (thanks) Field("Review link", link, { link = it }, keyboard = KeyboardType.Uri, help = "Where clients can leave a review. It goes in the thank-you message.")
         SwitchRow("Wedding anniversaries", anniversaries, { anniversaries = it }, help = "From a week before")

@@ -11,6 +11,7 @@ import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
+import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 
 /**
@@ -25,6 +26,7 @@ object Routes {
     const val TAX = "tax"
 
     const val WELCOME = "welcome"
+    const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val BACKUP = "backup"
     const val RESTORE = "restore"
@@ -83,7 +85,7 @@ object Routes {
     fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
     /** A new song goes straight onto the set list of [bookingId], when there is one. */
-    fun editSong(id: Long = 0, bookingId: Long? = null) = "editSong/$id" + query("booking" to bookingId)
+    fun editSong(id: Long = 0, bookingId: Long? = null, title: String? = null) = "editSong/$id" + query("booking" to bookingId, "title" to title?.let(Uri::encode))
     fun song(id: Long) = "song/$id"
     fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"
@@ -150,6 +152,10 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
 
     fun putBack(record: DeletedRecord) = viewModel.putBack(record)
     fun forget(records: List<DeletedRecord>) = viewModel.forget(records)
+
+    /** What each client was last sent, for noticing that an invoice has changed since. */
+    val sentCopies: StateFlow<Map<Long, Int>> get() = viewModel.sentCopies
+    fun sentAgain(invoiceId: Long) = viewModel.sentAgain(invoiceId)
 
     fun go(route: String) = nav.open(route)
 

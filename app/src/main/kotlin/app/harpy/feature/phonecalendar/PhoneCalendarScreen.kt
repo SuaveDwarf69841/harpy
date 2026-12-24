@@ -170,6 +170,7 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
     SwitchRow("Venue and address", draft.venue, { onChange(draft.copy(venue = it)) })
     SwitchRow("Client's phone number", draft.phone, { onChange(draft.copy(phone = it)) })
     SwitchRow("Notes", draft.notes, { onChange(draft.copy(notes = it)) }, help = "Running order, dress code, getting the harp in and your notes")
+    SwitchRow("Time off", draft.timeOff, { onChange(draft.copy(timeOff = it)) }, help = "Such as school holidays, as whole days. Other calendars won't show you as busy.")
     if (!draft.ownCalendar) Quiet("If this calendar belongs to an online account, these details go there too, and anyone you share it with can see them.")
 
     val next = data.bookings.upcoming(today).firstOrNull() ?: return

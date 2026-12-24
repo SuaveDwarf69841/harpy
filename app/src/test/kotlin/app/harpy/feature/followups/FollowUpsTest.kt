@@ -74,13 +74,18 @@ class FollowUpsTest {
         assertEquals(1, again.found(LocalDate.of(2027, 9, 18).toEpochDay()).size)
     }
 
-    @Test fun aWeddingsDetailsAreCheckedTheWeekBefore() {
+    @Test fun theDetailsAreCheckedTheWeekBefore() {
         fun kinds(days: Long, type: BookingType = BookingType.WEDDING, status: BookingStatus = BookingStatus.CONFIRMED) = data(booking(1, today + days, type, status)).found()
         assertEquals(listOf(FollowUpKind.DETAILS to 1L), kinds(7))
         assertEquals(listOf(FollowUpKind.DETAILS to 1L), kinds(2))
         assertTrue(kinds(8).isEmpty())
         assertTrue("too late to change much", kinds(1).isEmpty())
+        assertEquals(listOf(FollowUpKind.DETAILS to 1L), kinds(5, type = BookingType.EVENT))
         assertTrue(kinds(5, type = BookingType.LESSON).isEmpty())
+        assertTrue(kinds(5, type = BookingType.FUNERAL).isEmpty())
+        val nights = (1L..3).map { booking(it, today - 8 + it * 7, BookingType.EVENT, series = 9) }
+        assertTrue("they already know how a regular night goes", data(*nights.toTypedArray()).found().none { it.first == FollowUpKind.DETAILS })
+        assertEquals("but not the first", listOf(FollowUpKind.DETAILS to 2L), data(nights[1], nights[2]).found())
         assertTrue(kinds(5, status = BookingStatus.ENQUIRY).isEmpty())
         val wedding = data(booking(1, today + 7))
         val item = wedding.toFollowUp(today).single()
@@ -102,6 +107,10 @@ class FollowUpsTest {
         )
         val full = message(bare.copy(accessNotes = "Lift at the back", runningOrder = "3:00 pm guests\n3:30 pm processional"), listOf("Canon in D", "Clair de Lune"))
         assertTrue(full, "Getting the harp in: Lift at the back\n\nOrder of the day:\n3:00 pm guests\n3:30 pm processional\n\nMusic:\nCanon in D\nClair de Lune\n\nPlease let me know if anything has changed." in full)
+        val event = message(bare.copy(type = BookingType.EVENT, title = "Christmas in the atrium"))
+        assertTrue(event, "I'm looking forward to playing for Christmas in the atrium on Monday 21 September 2026." in event)
+        assertTrue(event, "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- any music you'd like\n\n" in event)
+        assertTrue("I'm looking forward to playing for you on Monday" in message(bare.copy(type = BookingType.OTHER)))
         assertTrue("Could you also tell me any music you'd like?" in message(bare.copy(accessNotes = "Lift", runningOrder = "3 pm guests")))
     }
 

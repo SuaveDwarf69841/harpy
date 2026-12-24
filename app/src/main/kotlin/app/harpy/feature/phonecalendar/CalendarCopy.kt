@@ -94,22 +94,23 @@ internal fun copyBookings(data: HarpyData, store: LinkStore, calendars: PhoneCal
         store.copied = emptyMap()
     }
 
-    val there = calendars.own(target.id, key).associateBy { it.bookingId }
-    there.values.filter { data.booking(it.bookingId)?.isActive != true }.forEach(calendars::remove)
+    val there = calendars.own(target.id, key).associateBy { it.source }
+    val wanted = data.bookingsToCopy(there.keys, today).associate { it.id to data.eventFor(it, link) } +
+        data.timeOffToCopy(there.keys, today, link).associate { it.sourceId to data.eventFor(it, link) }
+    there.values.filter { it.source !in wanted }.forEach(calendars::remove)
 
     val before = store.copied
-    val after = mutableMapOf<Long, Copied>()
+    val after = mutableMapOf<SourceId, Copied>()
     var failed = false
-    data.bookingsToCopy(there.keys, today).forEach { booking ->
-        val event = data.eventFor(booking, link)
-        val own = there[booking.id]
-        val last = before[booking.id]
+    wanted.forEach { (source, event) ->
+        val own = there[source]
+        val last = before[source]
         val written = when {
-            own == null -> calendars.add(target.id, event)
+            own == null -> calendars.add(target.id, event, source.isTimeOff)
             last == null || last.content != event.hashCode() || last.start != own.start || last.end != own.end -> calendars.change(own, event)
             else -> last
         }
-        if (written == null) failed = true else after[booking.id] = written
+        if (written == null) failed = true else after[source] = written
     }
     store.copied = after
     return if (failed) CopyState.FAILED else CopyState.UP_TO_DATE

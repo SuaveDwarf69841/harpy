@@ -29,7 +29,7 @@ internal fun dataForEveryScreen() = SampleData.create().withContracts(today).let
 }
 
 internal val everyRoute = listOf(
-    Routes.HOME, Routes.CALENDAR, Routes.MONEY, Routes.MUSIC, Routes.TAX, Routes.WELCOME, Routes.SETTINGS, Routes.BACKUP, Routes.RESTORE, Routes.CLIENTS, Routes.PACKAGES, Routes.EXPENSES, Routes.TRIPS,
+    Routes.HOME, Routes.CALENDAR, Routes.MONEY, Routes.MUSIC, Routes.TAX, Routes.WELCOME, Routes.SEARCH, Routes.SETTINGS, Routes.BACKUP, Routes.RESTORE, Routes.CLIENTS, Routes.PACKAGES, Routes.EXPENSES, Routes.TRIPS,
     Routes.PHONE_CALENDAR, Routes.EQUIPMENT, Routes.HARPS, Routes.EMAIL_SETUP, Routes.DELETED, Routes.APP_LOCK, Routes.FOLLOW_UPS, Routes.OTHER_INCOME, Routes.HOME_HOURS, Routes.TIME_OFF, Routes.BRANDING, Routes.CONTRACTS,
     Routes.yearChecklist(year), Routes.bankCheck(year), Routes.addBankLines(2), Routes.booking(1), Routes.booking(2), Routes.booking(3), Routes.booking(5), Routes.editBooking(1), Routes.editBooking(), Routes.client(2), Routes.client(3), Routes.editClient(3), Routes.student(1),
     Routes.editStudent(1), Routes.editLessonNote(1), Routes.invoice(1), Routes.invoice(3), Routes.invoice(5), Routes.invoice(6), Routes.editInvoice(4), Routes.LESSONS_TO_BILL, Routes.editInvoice(clientId = 2, toBill = true), Routes.editInvoice(clientId = 2), Routes.invoicePaper(1), Routes.contract(1), Routes.editContract(1), Routes.signContract(1),

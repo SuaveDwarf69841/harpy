@@ -67,6 +67,14 @@ data class InvoiceForm(
 
     fun edit(change: Invoice.() -> Invoice): InvoiceForm = copy(invoice = invoice.change())
 
+    /** Puts a price list item on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
+    fun add(item: ServicePackage): InvoiceForm {
+        val line = packageLine(item)
+        // An untouched first line is only a starting point, so this takes its place.
+        val unpriced = lines.singleOrNull { it.group.isNotEmpty() && it.cents == 0L } ?: return copy(lines = lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line)
+        return copy(lines = lines - unpriced).add(unpriced.copy(description = unpriced.description + "\n" + line.description, cents = line.cents))
+    }
+
     fun editLine(key: Long, change: LineForm.() -> LineForm): InvoiceForm = copy(lines = lines.map { if (it.key == key) it.change() else it })
 
     /** Travel stays under what was played, and discounts stay last. */
@@ -157,7 +165,7 @@ fun dueDates(issued: Long, termDays: Int, bookingDate: Long?, hasDeposit: Boolea
     return DueDates(balance, if (usual < balance) usual else issued)
 }
 
-private fun quoteEnds(issued: Long, bookingDate: Long?): Long =
+internal fun quoteEnds(issued: Long, bookingDate: Long?): Long =
     if (bookingDate != null && bookingDate > issued) minOf(issued + QUOTE_DAYS, bookingDate) else issued + QUOTE_DAYS
 
 fun travelCents(kmTenths: Long, centsPerKm: Long): Long = (kmTenths * centsPerKm + 5) / 10
@@ -216,8 +224,9 @@ fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, 
     return when {
         several.isNotEmpty() -> withBookings(blank, several)
         booking == null -> blank
+        quote -> toQuote(booking, today).let { if (it.isEmpty()) withBooking(blank, booking) else withBookings(blank, it) }
         // A lesson says all that its line needs, and more of them can join it.
-        booking.type == BookingType.LESSON && !quote -> withBookings(blank, listOf(booking))
+        booking.type == BookingType.LESSON -> withBookings(blank, listOf(booking))
         else -> withBooking(blank, booking)
     }
 }
@@ -238,7 +247,7 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
     }
     val covers = bookingsOn(invoice.id).map { it.id }
     // An invoice from before Harpy could cover several lessons is for the one it was made from, and more can join it.
-    val lesson = booking(invoice.bookingId)?.takeIf { it.type == BookingType.LESSON && invoice.kind == DocumentKind.INVOICE }
+    val lesson = booking(invoice.bookingId)?.takeIf { it.type == BookingType.LESSON }
     return markCovered(if (lesson == null) InvoiceForm(invoice, lines, covers = covers) else InvoiceForm(invoice.copy(bookingId = null), lines, covers = covers + lesson.id))
 }
 
@@ -295,15 +304,18 @@ private fun HarpyData.copyOf(source: Invoice, today: Long, booking: Booking?): N
 
 fun HarpyData.invoiceMadeFrom(quote: Invoice): Invoice? = invoices.firstOrNull { it.quoteId == quote.id }
 
-/** Marks the quote accepted, confirms its booking and drafts the invoice. Doing it twice gives the same invoice. */
+/** Marks the quote accepted, confirms what it is for and drafts the invoice. Doing it twice gives the same invoice. */
 suspend fun HarpyDb.acceptQuote(quoteId: Long, today: Long): Long = withTransaction {
     val now = load()
     val quote = checkNotNull(now.invoice(quoteId))
     now.invoiceMadeFrom(quote)?.let { return@withTransaction it.id }
     invoices().update(quote.copy(status = DocumentStatus.ACCEPTED))
-    now.booking(quote.bookingId)?.takeIf { it.status == BookingStatus.ENQUIRY }?.let { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
+    now.bookingsFor(quote).filter { it.status == BookingStatus.ENQUIRY }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
     val (invoice, lines) = now.invoiceFromQuote(quote, today)
-    invoices().save(invoice, lines)
+    val covered = now.bookingsOn(quoteId)
+    // Since the quote went out, some may have been cancelled or put on an invoice of their own.
+    val on = covered.filter { now.isOpen(it) }.ifEmpty { covered }
+    invoices().save(invoice, if (on.size == covered.size) lines else now.withBookings(now.invoiceFormFor(quote), on).savedLines(), on.map { it.id })
 }
 
 /** Details from Settings that a client will expect to see, for a warning before sending. */
@@ -358,10 +370,15 @@ fun HarpyData.receivedByMonth(year: FinancialYear): List<MonthReceived> {
 
 /** Finds documents by client, number, occasion or amount. */
 fun HarpyData.matches(summary: InvoiceSummary, search: String): Boolean {
+    val text = searchText(summary)
+    return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }
+}
+
+/** Everything about a quote or invoice that someone might search for. */
+internal fun HarpyData.searchText(summary: InvoiceSummary): String {
     val invoice = summary.invoice
-    val text = listOf(
-        client(invoice.clientId)?.name, invoice.number, (listOfNotNull(booking(invoice.bookingId)) + bookingsOn(invoice.id)).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
+    return listOf(
+        client(invoice.clientId)?.name, invoice.number, bookingsFor(invoice).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
         summary.totalCents.asMoney(), summary.totalCents.asMoney().replace(",", ""), summary.state.label,
     ).joinToString(" ")
-    return search.split(' ').all { text.contains(it.trim(), ignoreCase = true) }
 }

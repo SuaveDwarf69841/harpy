@@ -33,7 +33,7 @@ data class PhoneEvent(
 )
 
 /** One of Harpy's own events, found by its mark. */
-data class OwnEvent(val eventId: Long, val bookingId: Long, val start: Long, val end: Long)
+data class OwnEvent(val eventId: Long, val source: SourceId, val start: Long, val end: Long)
 
 /**
  * The phone's own calendar store, which Google Calendar, Samsung Calendar and the rest all share.
@@ -76,7 +76,7 @@ class PhoneCalendars(private val context: Context) {
                 Instances.CALENDAR_DISPLAY_NAME, Instances.STATUS, Instances.SELF_ATTENDEE_STATUS, Instances.DESCRIPTION, Instances.CUSTOM_APP_PACKAGE, Instances.VISIBLE,
             ),
         ) {
-            val own = text(11) == context.packageName || bookingIdIn(getString(10), key) != null
+            val own = text(11) == context.packageName || sourceIn(getString(10), key) != null
             val off = getLong(6) in hidden || (!isNull(12) && getInt(12) == 0) || (!isNull(8) && getInt(8) == Events.STATUS_CANCELED) ||
                 getInt(9) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED
             if (own || off) return@query null
@@ -97,17 +97,17 @@ class PhoneCalendars(private val context: Context) {
         return query(
             Events.CONTENT_URI, arrayOf(Events._ID, Events.DESCRIPTION, Events.DTSTART, Events.DTEND),
             where = "${Events.CALENDAR_ID} = ? AND ${Events.DELETED} = 0 AND ${Events.DESCRIPTION} LIKE ?", args = arrayOf("$calendarId", "%[Harpy $key-%"), order = Events._ID,
-        ) { bookingIdIn(getString(1), key)?.let { OwnEvent(getLong(0), it, getLong(2), getLong(3)) } }.filterNotNull().distinctBy { it.bookingId }
+        ) { sourceIn(getString(1), key)?.let { OwnEvent(getLong(0), it, getLong(2), getLong(3)) } }.filterNotNull().distinctBy { it.source }
     }
 
     /** Returns what was written, or null if the calendar refused it. */
-    fun add(calendarId: Long, event: EventText): Copied? {
-        val values = values(event).apply { put(Events.CALENDAR_ID, calendarId) }
+    fun add(calendarId: Long, event: EventText, allDay: Boolean): Copied? {
+        val values = values(event, allDay).apply { put(Events.CALENDAR_ID, calendarId) }
         return resolver.insert(Events.CONTENT_URI, values)?.let { event.asCopied(values) }
     }
 
     fun change(own: OwnEvent, event: EventText): Copied? {
-        val values = values(event)
+        val values = values(event, own.source.isTimeOff)
         return event.asCopied(values).takeIf { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, own.eventId), values, null, null) > 0 }
     }
 
@@ -146,21 +146,22 @@ class PhoneCalendars(private val context: Context) {
         .appendQueryParameter(Calendars.ACCOUNT_NAME, OWN)
         .appendQueryParameter(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL).build()
 
-    private fun values(event: EventText): ContentValues {
-        val zone = ZoneId.systemDefault()
+    private fun values(event: EventText, allDay: Boolean): ContentValues {
+        // Android keeps whole days from midnight to midnight in UTC, whatever zone the phone is in.
+        val zone = if (allDay) ZoneOffset.UTC else ZoneId.systemDefault()
         return ContentValues().apply {
             put(Events.TITLE, event.title)
             put(Events.EVENT_LOCATION, event.location)
             put(Events.DESCRIPTION, event.description)
             put(Events.DTSTART, millis(event.start, zone))
             put(Events.DTEND, millis(event.end, zone))
-            put(Events.EVENT_TIMEZONE, zone.id)
-            // In case it was made all-day or repeating in the calendar, which these times would not fit.
-            put(Events.ALL_DAY, 0)
+            put(Events.EVENT_TIMEZONE, if (allDay) "UTC" else zone.id)
+            // In case a booking was made all-day or repeating in the calendar, which these times would not fit.
+            put(Events.ALL_DAY, if (allDay) 1 else 0)
             putNull(Events.RRULE)
             putNull(Events.DURATION)
             put(Events.STATUS, if (event.tentative) Events.STATUS_TENTATIVE else Events.STATUS_CONFIRMED)
-            put(Events.AVAILABILITY, Events.AVAILABILITY_BUSY)
+            put(Events.AVAILABILITY, if (allDay) Events.AVAILABILITY_FREE else Events.AVAILABILITY_BUSY)
             put(Events.CUSTOM_APP_PACKAGE, context.packageName)
         }
     }

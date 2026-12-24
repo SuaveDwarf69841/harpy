@@ -119,4 +119,14 @@ class RunScreensTest {
         compose.onNodeWithText("Add more lessons").performScrollTo()
         compose.screenshot("large-booking-lower")
     }
+
+    @Test fun timesFitInTheFormAtTheLargestTextSize() {
+        RuntimeEnvironment.setQualifiers("w320dp-h640dp-xhdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        LiveApp(compose, Routes.editBooking(21), lessons())
+        compose.onNodeWithText("Finish").performScrollTo()
+        compose.screenshot("large-booking-form")
+        compose.onNodeWithText("Setup").performScrollTo()
+        compose.screenshot("large-booking-form-lower")
+    }
 }

@@ -17,6 +17,7 @@ import app.harpy.R
 internal object Notifications {
     const val DAILY = "reminders"
     const val LEAVE = "leave"
+    const val EMAIL = "email"
 
     /** Without the permission, notifications count as off. */
     fun canPost(context: Context): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -34,6 +35,11 @@ internal object Notifications {
             build(context, LEAVE, notice).setCategory(NotificationCompat.CATEGORY_EVENT).setWhen(leaveAt).setShowWhen(true)
                 .setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(leaveAt - now + 30 * 60_000L),
         )
+    }
+
+    fun postMail(context: Context, notices: List<Notice>) {
+        channel(context, EMAIL, "New email", "Emails that arrive while Harpy is closed", NotificationManager.IMPORTANCE_DEFAULT)
+        notices.forEach { notify(context, it.route, build(context, EMAIL, it).setCategory(NotificationCompat.CATEGORY_EMAIL)) }
     }
 
     private fun channel(context: Context, id: String, name: String, about: String, importance: Int) =

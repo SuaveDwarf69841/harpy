@@ -31,6 +31,8 @@ import app.harpy.feature.clients.BillingButtons
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
+import app.harpy.feature.email.EmailSection
+import app.harpy.feature.music.setListSummary
 import app.harpy.feature.phonecalendar.PhoneEventRow
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
@@ -38,7 +40,6 @@ import app.harpy.feature.students.NoteCard
 import app.harpy.feature.students.noteOf
 import app.harpy.feature.students.practiceBefore
 import app.harpy.platform.directionsTo
-import app.harpy.feature.music.setListSummary
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
@@ -95,6 +96,8 @@ fun HarpyScope.BookingScreen(id: Long) {
                     LabelledText("Notes", booking.notes)
                 }
             }
+
+            data.client(booking.clientId)?.let { EmailSection(it, booking) }
 
             SectionTitle("Get ready")
             ListRow(

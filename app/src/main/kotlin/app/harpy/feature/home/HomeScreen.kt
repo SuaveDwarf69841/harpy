@@ -29,6 +29,8 @@ import app.harpy.domain.notOver
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
 import app.harpy.feature.backup.backupAttention
+import app.harpy.feature.email.EmailButton
+import app.harpy.feature.email.emailAttention
 import app.harpy.feature.harps.harpsSummary
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
@@ -51,6 +53,7 @@ fun HarpyScope.HomeScreen() = Screen(
     title = data.settings.businessName.ifBlank { "Harpy" },
     cover = true,
     actions = {
+        EmailButton()
         IconButton(onClick = { go(Routes.CLIENTS) }) { Icon(Icons.Outlined.People, "Clients") }
         IconButton(onClick = { go(Routes.SETTINGS) }) { Icon(Icons.Outlined.Settings, "Settings") }
     },
@@ -75,12 +78,14 @@ fun HarpyScope.HomeScreen() = Screen(
             })
         }
 
+        val emails = emailAttention()
         val attention = Reminders.attention(data, today) + listOfNotNull(backupAttention())
-        if (attention.isNotEmpty() || data.settings.businessName.isBlank()) {
+        if (attention.isNotEmpty() || emails.isNotEmpty() || data.settings.businessName.isBlank()) {
             SectionTitle("Needs attention")
             if (data.settings.businessName.isBlank()) {
                 ListRow("Add your business details", detail = "Your name, ABN and bank details go on every invoice.", onClick = { go(Routes.SETTINGS) })
             }
+            emails.forEach { ListRow(it.title, detail = it.detail, string = MaterialTheme.colorScheme.error, onClick = { go(it.route) }) }
             attention.forEach { item ->
                 ListRow(
                     item.title, detail = item.detail, onClick = { go(item.route) },

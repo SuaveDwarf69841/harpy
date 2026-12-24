@@ -34,6 +34,8 @@ object Routes {
     const val PHONE_CALENDAR = "phoneCalendar"
     const val EQUIPMENT = "equipment"
     const val HARPS = "harps"
+    const val EMAIL = "email"
+    const val EMAIL_SETUP = "emailSetup"
 
     fun booking(id: Long) = "booking/$id"
 
@@ -49,6 +51,11 @@ object Routes {
     fun invoice(id: Long) = "invoice/$id"
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null) =
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId)
+
+    /** [emailId] is any email in the conversation. */
+    fun conversation(emailId: Long) = "conversation/$emailId"
+    fun writeEmail(draftId: Long) = "writeEmail/$draftId"
+    fun emailPage(emailId: Long) = "emailPage/$emailId"
 
     fun invoicePaper(id: Long) = "invoicePaper/$id"
 

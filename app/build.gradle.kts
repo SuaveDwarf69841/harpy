@@ -47,7 +47,11 @@ android {
     buildFeatures { compose = true }
 
     // Harpy is downloaded as one file, so its native code is packed small rather than ready to run in place.
-    packaging { jniLibs.useLegacyPackaging = true }
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        // The mail library and the part it depends on each carry the same licence files.
+        resources.pickFirsts += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -85,6 +89,9 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.serialization.json)
     implementation(libs.mlkit.text)
+    implementation(libs.mail)
+    runtimeOnly(libs.mail.activation)
+    implementation(libs.jsoup)
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))
@@ -94,4 +101,5 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.work.testing)
+    testImplementation(libs.greenmail)
 }

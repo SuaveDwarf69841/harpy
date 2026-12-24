@@ -44,6 +44,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -103,7 +104,11 @@ fun HarpyScope.PaperScreen(title: String, paper: Paper, send: String, onSend: ()
 
 /** Makes the PDF and hands it to the person's choice of app, with [message] already written. */
 suspend fun Context.sendPaper(paper: Paper, logoFile: String?, email: String, message: String) {
+    shareFile(printPaper(paper, logoFile), "application/pdf", paper.subject, email, message)
+}
+
+/** The PDF by itself, in a folder that is cleared the next time Harpy starts. */
+suspend fun Context.printPaper(paper: Paper, logoFile: String?): File {
     val logo = Logo.load(this, logoFile)
-    val file = withContext(Dispatchers.IO) { newShareFile(paper.fileName).also { writePdf(paper, logo, it) } }
-    shareFile(file, "application/pdf", paper.subject, email, message)
+    return withContext(Dispatchers.IO) { newShareFile(paper.fileName).also { writePdf(paper, logo, it) } }
 }

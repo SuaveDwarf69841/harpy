@@ -34,6 +34,8 @@ import app.harpy.data.Contract
 import app.harpy.data.ContractKind
 import app.harpy.data.ContractStatus
 import app.harpy.domain.asShortDate
+import app.harpy.feature.email.canEmail
+import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.invoices.MoreMenu
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.sendPaper
@@ -223,6 +225,9 @@ fun ClauseText(clauses: List<Clause>) = Panel {
 
 @Composable
 private fun HarpyScope.contractSender(contract: Contract): () -> Unit {
+    val client = data.client(contract.clientId)
+    val email = paperEmailer(client)
+    if (canEmail(client)) return { email(data.paperFor(contract), data.coverMessage(contract)) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return {

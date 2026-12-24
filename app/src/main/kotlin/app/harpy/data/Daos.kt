@@ -177,6 +177,9 @@ abstract class InvoiceDao {
         }
     }
 
+    /** Once it has gone by email. Leaves one that is already further along as it is. */
+    @Query("UPDATE invoices SET status = 'SENT' WHERE id = :id AND status = 'DRAFT'") abstract suspend fun markSent(id: Long)
+
     /** For drafts and quotes. An invoice that was sent is a tax record: set it to VOID instead. */
     @Delete abstract suspend fun delete(invoice: Invoice)
 

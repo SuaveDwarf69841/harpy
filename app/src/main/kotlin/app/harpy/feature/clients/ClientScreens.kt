@@ -36,10 +36,11 @@ import app.harpy.domain.asTime
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.upcoming
-import app.harpy.platform.directionsTo
-import app.harpy.ui.ConfirmDialog
+import app.harpy.feature.email.EmailSection
 import app.harpy.feature.students.nextLesson
+import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceChips
+import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.EmptyState
 import app.harpy.ui.FactRow
 import app.harpy.ui.Field
@@ -134,6 +135,8 @@ fun HarpyScope.ClientScreen(id: Long) {
                 if (ahead.isNotEmpty()) SectionTitle("Past bookings")
                 FirstFew(past, "Show all ${past.size} past bookings") { ClientBooking(it) }
             }
+
+            EmailSection(client)
 
             SectionTitle("Quotes and invoices")
             val owed = data.owedBy(id, today)

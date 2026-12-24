@@ -82,7 +82,8 @@ fun HarpyData.fillIn(wording: List<Clause>, clientId: Long, booking: Booking?): 
 /** The invoice for the booking, or its quote if there is no invoice yet. */
 private fun HarpyData.priceFor(bookingId: Long?, clientId: Long): Invoice? {
     if (bookingId == null) return null
-    val documents = invoicesFor(bookingId).filter { it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
+    // One for several bookings doesn't say what this one costs.
+    val documents = invoicesCovering(bookingId).filter { bookingsOn(it.id).size < 2 && it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
     return documents.filter { it.kind == DocumentKind.INVOICE }.maxByOrNull { it.id } ?: documents.maxByOrNull { it.id }
 }
 

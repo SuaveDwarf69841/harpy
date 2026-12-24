@@ -73,7 +73,7 @@ private fun HarpyData.letter(clientId: Long, body: String) = greeting(client(cli
 /** A run of bookings counts once, by the [pick]ed one. */
 private fun List<Booking>.oncePerRun(pick: (List<Booking>) -> Booking): List<Booking> = groupBy { it.seriesId ?: -it.id }.values.map(pick)
 
-private fun HarpyData.quotesFor(bookingId: Long) = invoicesFor(bookingId).filter { it.kind == DocumentKind.QUOTE }
+private fun HarpyData.quotesFor(bookingId: Long) = invoicesCovering(bookingId).filter { it.kind == DocumentKind.QUOTE }
 
 /** Once a quote has gone out, the quote is what to ask about. */
 private fun HarpyData.quietEnquiries(today: Long): List<ToFollowUp> = bookings
@@ -95,7 +95,7 @@ private fun HarpyData.quietEnquiries(today: Long): List<ToFollowUp> = bookings
 
 private fun HarpyData.quietQuotes(today: Long): List<ToFollowUp> = invoices
     .filter { it.kind == DocumentKind.QUOTE && it.status == DocumentStatus.SENT && it.issueDate <= today - QUIET_DAYS && it.dueDate >= today }
-    .filter { quote -> booking(quote.bookingId).let { it == null || it.status != BookingStatus.CANCELLED && it.type != BookingType.FUNERAL && it.date >= today } }
+    .filter { quote -> bookingsFor(quote).let { of -> of.isEmpty() || of.any { it.status != BookingStatus.CANCELLED && it.type != BookingType.FUNERAL && it.date >= today } } }
     .sortedBy { it.dueDate }
     .map { quote ->
         ToFollowUp(
@@ -104,7 +104,7 @@ private fun HarpyData.quietQuotes(today: Long): List<ToFollowUp> = invoices
             "Quote ${quote.number}",
             letter(
                 quote.clientId,
-                "I'm just checking that you received my quote${booking(quote.bookingId).forWhat()}. It's valid until ${quote.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions.",
+                "I'm just checking that you received my quote${forWhat(quote)}. It's valid until ${quote.dueDate.asLongDate()}. Please let me know if you'd like to go ahead, or if you have any questions.",
             ),
             doneUntil = today + QUIET_DAYS,
         )

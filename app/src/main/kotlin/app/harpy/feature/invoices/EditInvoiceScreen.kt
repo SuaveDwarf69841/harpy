@@ -171,7 +171,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     }
     TextButton(onClick = addClient, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Add a new client") }
 
-    if (!form.isQuote && data.booking(invoice.bookingId) == null) SeveralBookings(form, onChange)
+    if (data.booking(invoice.bookingId) == null) SeveralBookings(form, onChange)
     if (form.covers.isNotEmpty()) return
 
     val bookings = data.bookings
@@ -186,27 +186,27 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     }
 }
 
-/** Which of the client's bookings the invoice is for, or how many could go on it. Nothing for a client with a single event, as the choice of one booking below is enough. */
+/** Which of the client's bookings the invoice or quote is for, or how many could go on it. Nothing for a client with a single event, as the choice of one booking below is enough. */
 @Composable
 private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm) -> Unit) {
     val invoice = form.invoice
     var choosing by rememberSaveable { mutableStateOf(false) }
     val covered = form.covers.mapNotNull(data::booking)
-    val open = remember(data, invoice.clientId, invoice.id) { data.billable(invoice.clientId, today, invoice.id) }
-    val now = remember(data, invoice.clientId) { data.toBillNow(invoice.clientId, today) }
-    if (covered.isEmpty() && open.size < 2 && open.none { it.type == BookingType.LESSON }) return
+    val open = remember(data, invoice.clientId, invoice.id) { if (form.isQuote) data.quotable(invoice.clientId, today) else data.billable(invoice.clientId, today, invoice.id) }
+    val now = remember(data, invoice.clientId) { if (form.isQuote) emptyList() else data.toBillNow(invoice.clientId, today) }
+    if (covered.isEmpty() && open.size < 2 && (form.isQuote || open.none { it.type == BookingType.LESSON })) return
 
     if (covered.isNotEmpty()) Panel {
         LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
         Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onClick = { choosing = true }) { Text("Change") } }
     } else Panel {
-        Text(waitingToBill(now, open.filter { it.date >= today }, open), style = MaterialTheme.typography.titleSmall)
+        Text(if (form.isQuote) "${bookingCount(open)} coming up" else waitingToBill(now, open.filter { it.date >= today }, open), style = MaterialTheme.typography.titleSmall)
         Text("Choose which ones this is for, and Harpy fills in the dates.", style = MaterialTheme.typography.bodyMedium)
         TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Choose ${if (open.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}") }
     }
     if (choosing) {
         BookingsDialog(
-            (open + covered).distinct(), now, ticked = covered.ifEmpty { now },
+            (open + covered).distinct(), now, form.isQuote, ticked = covered.ifEmpty { if (form.isQuote) open.filter { it.status == BookingStatus.ENQUIRY }.ifEmpty { open } else now },
             onDone = { choosing = false; onChange(data.withBookings(form, it)) }, onClose = { choosing = false },
         )
     }
@@ -214,10 +214,10 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking>, ticked: List<Booking>, onDone: (List<Booking>) -> Unit, onClose: () -> Unit) {
+private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking>, forQuote: Boolean, ticked: List<Booking>, onDone: (List<Booking>) -> Unit, onClose: () -> Unit) {
     val first = remember { ticked.map { it.id } }
     var chosen by rememberSaveable { mutableStateOf(first) }
-    val (ahead, been) = bookings.sortedBy { it.date }.partition { it.date > today }
+    val (ahead, been) = bookings.sortedBy { it.date }.partition { forQuote || it.date > today }
     // Older ones are only there in case an earlier invoice missed them.
     val (likely, older) = been.partition { it in now || it.id in first || it.date == today }
     FormDialog(
@@ -237,7 +237,7 @@ private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking
             }
         }
         Group(if (ahead.isEmpty() && older.isEmpty()) "" else "Not invoiced yet", likely)
-        Group("Still to come", ahead)
+        Group(if (forQuote) "Coming up" else "Still to come", ahead)
         Group(if (likely.isEmpty() && ahead.isEmpty()) "" else if (older.all { it.type == BookingType.LESSON }) "Before your last invoice for lessons" else "Others without an invoice", older)
     }
 }
@@ -282,7 +282,7 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
                 data.packages.forEach { item ->
                     DropdownMenuItem(
                         text = { Text(item.name, style = MaterialTheme.typography.bodyLarge) }, trailingIcon = { Text(item.priceCents.asMoney()) },
-                        onClick = { add(packageLine(item)); choosing = false },
+                        onClick = { onChange(form.add(item)); choosing = false },
                     )
                 }
                 if (data.packages.isNotEmpty()) HorizontalDivider()

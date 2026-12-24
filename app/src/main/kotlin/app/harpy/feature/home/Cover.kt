@@ -38,6 +38,7 @@ import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.domain.asTime
 import app.harpy.domain.blockTime
+import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.bookings.asFullDate
@@ -157,7 +158,8 @@ private fun HarpyScope.WeekAhead(upcoming: List<Booking>) = LimitTextSize(1.1f) 
         repeat(WEEK) { i ->
             val day = first + i
             val bookings = upcoming.filter { it.date == day }
-            val spoken = day.asFullDate(first) + ". " + if (bookings.isEmpty()) "Nothing booked" else bookings.joinToString(". ") { "${data.titleOf(it)}, ${it.startMinute.asTime()}" }
+            val done = i == 0 && data.bookings.any { it.date == day && it.isActive }
+            val spoken = day.asFullDate(first) + ". " + if (bookings.isEmpty()) (if (done) "Nothing more today" else "Nothing booked") else bookings.joinToString(". ") { "${data.titleOf(it)}, ${it.startMinute.asTime()}" }
             val only = bookings.singleOrNull()
             Column(
                 Modifier.weight(1f).clip(MaterialTheme.shapes.small)

@@ -136,10 +136,10 @@ fun HarpyScope.InvoiceScreen(id: Long, changed: Boolean = false) {
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
                     if (emailed) "Send with another app" to shareElsewhere else null,
                     // The dates on it have been charged for, so the next one starts from what hasn't.
-                    if (covered.isNotEmpty()) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
+                    if (covered.isNotEmpty() && !isQuote) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
                     else "Make a copy" to {
                         val copy = data.repeatOf(invoice, today)
-                        write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines) }
+                        write(then = { new: Long -> go(Routes.invoice(new)) }) { invoices().save(copy.invoice, copy.lines, covered.map { it.id }) }
                     },
                     data.booking(invoice.bookingId)?.takeIf { data.contractFor(it.id) == null && invoice.status != DocumentStatus.VOID }?.let {
                         "Write a contract" to { go(Routes.editContract(bookingId = it.id, clientId = invoice.clientId)) }
@@ -238,7 +238,11 @@ fun HarpyScope.InvoiceScreen(id: Long, changed: Boolean = false) {
         Asking.SENT -> SentDialog(invoice, close)
         Asking.ACCEPT -> ConfirmDialog(
             "Make an invoice from this quote?",
-            "The quote will be marked as accepted" + (if (data.booking(invoice.bookingId) != null) " and its booking as confirmed" else "") +
+            "The quote will be marked as accepted" + when (val count = data.bookingsFor(invoice).count { it.isActive }) {
+                0 -> ""
+                1 -> " and its booking as confirmed"
+                else -> " and its $count bookings as confirmed"
+            } +
                 ". You can check the invoice before you send it.",
             "Make invoice", { close(); write(then = { new: Long -> go(Routes.invoice(new)) }) { acceptQuote(id, today) } }, close,
         )

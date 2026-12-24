@@ -7,6 +7,7 @@ import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
+import app.harpy.data.FollowUpKind
 import app.harpy.data.HarpyData
 import app.harpy.data.IncomeType
 import app.harpy.data.Invoice
@@ -16,7 +17,9 @@ import app.harpy.data.ServicePackage
 import app.harpy.data.Settings
 import app.harpy.data.Student
 import app.harpy.domain.summarise
+import app.harpy.feature.followups.toFollowUp
 import app.harpy.feature.reminders.needsAttention
+import app.harpy.feature.tax.gstTurnover
 import app.harpy.ui.Routes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -96,6 +99,56 @@ class SeveralBookingsTest {
 
         val none = data.withBookings(more, emptyList())
         assertTrue(none.covers.isEmpty() && none.lines.single().isBlank)
+    }
+
+    /** Four Friday evenings that Harbour View has asked about, and one it has already said yes to. */
+    private val evenings = data.copy(
+        bookings = data.bookings + (0..4).map { i ->
+            Booking(20L + i, "Lobby music", BookingType.EVENT, if (i == 0) BookingStatus.CONFIRMED else BookingStatus.ENQUIRY, 2, today + 11 + 7 * i, 1080, 1200, venue = "Harbour View Hotel", seriesId = 5)
+        },
+    )
+    private fun HarpyData.quote(booking: Long? = null, client: Long? = null) = newInvoiceForm(quote = true, bookingId = booking, clientId = client, today = today)
+
+    @Test fun aQuoteForAnEnquiryIsForTheWholeRun() {
+        val form = evenings.quote(booking = 22)
+        assertEquals(listOf(21L, 22L, 23L, 24L), form.covers)
+        assertEquals("Lobby music, 2 hr\n8, 15, 22 and 29 January 2027" to 4, form.lines.single().let { it.description to it.quantity })
+        assertEquals("they have to answer before the first evening", today + 18, form.invoice.dueDate)
+        assertEquals(IncomeType.EVENTS to 2L, form.invoice.incomeType to form.invoice.clientId)
+
+        assertEquals("one they've confirmed is quoted for alone", listOf(20L), evenings.quote(booking = 20).covers)
+        assertEquals("a client starts with none", emptyList<Long>(), evenings.quote(client = 2).covers)
+        assertEquals(listOf(20L, 21L, 22L, 23L, 24L), evenings.quotable(2, today).map { it.id })
+        assertEquals("lessons already taught aren't quoted for", listOf(5L, 6L), evenings.quotable(1, today).map { it.id })
+
+        val single = evenings.copy(bookings = evenings.bookings.map { if (it.id == 22L) it.copy(seriesId = null) else it }).quote(booking = 22)
+        assertEquals(22L to emptyList<Long>(), single.invoice.bookingId to single.covers)
+    }
+
+    @Test fun aPriceListItemPricesTheEvenings() {
+        val priced = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours of background music", "Harp and amplifier", 40_000))
+        val line = priced.lines.single()
+        assertEquals("Lobby music, 2 hr\n8, 15, 22 and 29 January 2027\nTwo hours of background music\nHarp and amplifier" to 160_000L, line.description to line.totalCents)
+        val fewer = evenings.withBookings(priced, listOf(21L, 22L).map { evenings.booking(it)!! })
+        assertEquals("Lobby music, 2 hr\n8 and 15 January 2027\nTwo hours of background music\nHarp and amplifier" to 80_000L, fewer.lines.single().let { it.description to it.totalCents })
+        assertEquals("the next item gets a line of its own", 2, priced.add(ServicePackage(2, "Extra hour", "", 15_000)).lines.size)
+    }
+
+    @Test fun aQuoteForSeveralIsFollowedUpAndCounted() {
+        val form = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours", "", 40_000)).edit { copy(issueDate = today - 8) }
+        val sent = evenings.with(form)
+        val item = sent.toFollowUp(today).single()
+        assertEquals("instead of asking about the enquiry", FollowUpKind.QUOTE to 90L, item.kind to item.recordId)
+        assertTrue(item.message, "my quote for 4 bookings. It's valid until 8 January 2027." in item.message)
+        assertTrue("Here is my quote for 4 bookings, for $1,600.00." in sent.coverMessage(sent.invoice(90)!!, today))
+        val off = sent.copy(bookings = sent.bookings.map { if (it.seriesId == 5L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertTrue(off.toFollowUp(today).isEmpty())
+
+        assertEquals("nothing is sold until they say yes", 0L, sent.gstTurnover(today)!!.bookedCents)
+        val accepted = evenings.with(form, status = DocumentStatus.ACCEPTED)
+        assertEquals(160_000L, accepted.gstTurnover(today)!!.bookedCents)
+        val billed = accepted.copy(invoices = accepted.invoices + form.savedInvoice().copy(id = 91, kind = DocumentKind.INVOICE, number = "INV-0091", status = DocumentStatus.SENT, quoteId = 90), invoiceLines = accepted.invoiceLines + form.savedLines().map { it.copy(id = 9_100, invoiceId = 91) })
+        assertEquals("the invoice takes its place", 160_000L, billed.gstTurnover(today)!!.bookedCents)
     }
 
     @Test fun aSavedInvoiceStillKnowsItsLines() {

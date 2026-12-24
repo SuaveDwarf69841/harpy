@@ -75,7 +75,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
                 val rest = summary.owingCents - due.cents
                 add(PaperSection("When to pay", "Deposit of ${due.cents.asMoney()} by ${due.date.asLongDate()}\nBalance of ${rest.asMoney()} by ${invoice.dueDate.asLongDate()}"))
             }
-            if (isQuote && invoice.depositCents > 0) add(PaperSection("Deposit", "${invoice.depositCents.asMoney()} to confirm the booking"))
+            if (isQuote && invoice.depositCents > 0) add(PaperSection("Deposit", "${invoice.depositCents.asMoney()} to confirm the ${if (bookingsOn(invoice.id).size > 1) "bookings" else "booking"}"))
             if (due != null && settings.paymentDetails.isNotBlank()) {
                 add(PaperSection("How to pay", "${settings.paymentDetails.trim()}\nReference: ${invoice.number}"))
             }
@@ -94,7 +94,7 @@ fun HarpyData.coverMessage(invoice: Invoice, today: Long, again: Boolean = false
     val here = "Here is ${if (again) "an updated copy of " else ""}invoice ${invoice.number}$about"
     val body = when {
         invoice.kind == DocumentKind.QUOTE ->
-            "${if (again) "Here is an updated copy of" else "Thank you for getting in touch. Here is"} my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the date" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
+            "${if (again) "Here is an updated copy of" else "Thank you for getting in touch. Here is"} my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the ${if (bookingsOn(invoice.id).size > 1) "dates" else "date"}" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
         // Whatever else was paid came from another invoice, and saying thank you for it again would puzzle them.
         due == null && summary.paidCents > 0 && paymentsOf(invoice.id).all { it.creditInvoiceId != null } -> "$here. Your credit covers it, so there's nothing to pay."
         due == null && summary.paidCents > 0 -> "Thank you for your payment. $here, showing what you've paid."

@@ -133,6 +133,13 @@ class CancellingTest {
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
     }
 
+    @Test fun aLessonComesOffAQuoteForSeveralInsteadOfClosingIt() {
+        val quoted = lessons(DocumentStatus.SENT).let { d -> d.copy(invoices = d.invoices.map { if (it.id == 6L) it.copy(kind = DocumentKind.QUOTE, number = "Q-0002") else it }) }
+        assertEquals(listOf(LooseEnd.SHARED), quoted.steps(12))
+        val allOff = quoted.copy(bookings = quoted.bookings.map { if (it.id in 10L..12L) it.copy(status = BookingStatus.CANCELLED) else it })
+        assertEquals("nothing left to say yes to", listOf(LooseEnd.QUOTE), allOff.steps(12))
+    }
+
     @Test fun aHolidayTakesSeveralOffAtOnce() {
         val two = lessons(DocumentStatus.SENT).let { d -> d.copy(bookings = d.bookings.map { if (it.id == 11L) it.copy(status = BookingStatus.CANCELLED) else it }) }
         val app = LiveApp(compose, Routes.booking(12), two)

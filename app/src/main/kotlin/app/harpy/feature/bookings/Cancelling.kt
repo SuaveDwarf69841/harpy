@@ -47,8 +47,8 @@ fun HarpyData.toSettle(booking: Booking, today: Long): List<ToSettle> {
         val invoice = document.invoice
         val open = invoice.status == DocumentStatus.DRAFT || invoice.status == DocumentStatus.SENT
         val what = when {
-            invoice.kind == DocumentKind.QUOTE -> LooseEnd.QUOTE.takeIf { invoice.status == DocumentStatus.SENT }
             coversOthers(invoice.id) -> LooseEnd.SHARED.takeIf { open }
+            invoice.kind == DocumentKind.QUOTE -> LooseEnd.QUOTE.takeIf { invoice.status == DocumentStatus.SENT }
             invoice.status == DocumentStatus.DRAFT -> LooseEnd.DRAFT
             else -> LooseEnd.OWED.takeIf { document.nextDue != null }
         }
@@ -59,7 +59,7 @@ fun HarpyData.toSettle(booking: Booking, today: Long): List<ToSettle> {
     return (steps + signed + paid).sortedBy { it.what }
 }
 
-/** Whether an invoice for several bookings still has one that is going ahead. If it doesn't, the whole invoice is what to settle. */
+/** Whether an invoice or quote for several bookings still has one that is going ahead. If it doesn't, the whole invoice is what to settle. */
 private fun HarpyData.coversOthers(invoiceId: Long) = bookingsOn(invoiceId).any { it.status != BookingStatus.CANCELLED }
 
 /** Everything left over from a cancelled booking, each with a button to settle it. */
@@ -80,7 +80,7 @@ internal fun HarpyScope.Settling(booking: Booking) {
                 // A holiday often takes several off the same invoice.
                 val (off, on) = data.bookingsOn(invoice!!.id).partition { it.status == BookingStatus.CANCELLED }
                 Step(
-                    "${invoice.number} charges for this one too",
+                    "${invoice.number} ${if (invoice.kind == DocumentKind.QUOTE) "is" else "charges"} for this one too",
                     "It covers ${off.size + on.size} bookings" + (if (off.size > 1) ", and ${off.size} are cancelled. You can take those off and leave the rest." else ". You can take this one off and leave the rest.") +
                         if (invoice.status == DocumentStatus.SENT) " You've already sent it, so your client then needs the new one." else "",
                     if (off.size > 1) "Take the ${off.size} off" else "Take it off", { go(Routes.invoice(invoice.id)) },

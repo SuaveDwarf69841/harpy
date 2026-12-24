@@ -54,10 +54,10 @@ fun HarpyData.gstTurnover(today: Long): GstTurnover? {
     return GstTurnover(total(past), total(monthStart(today, 0)..<monthStart(today, 12)), reached?.date)
 }
 
-/** An invoice for several bookings counts as an equal part on each of their days. */
+/** An invoice or quote for several bookings counts as an equal part on each of their days. */
 private fun HarpyData.salesFrom(invoice: Invoice, today: Long): List<Sale> {
     val sale = saleFrom(invoice, today) ?: return emptyList()
-    val days = if (invoice.status == DocumentStatus.SENT) bookingsOn(invoice.id).filter { it.isActive }.map { it.date } else emptyList()
+    val days = if (invoice.status == DocumentStatus.SENT || invoice.status == DocumentStatus.ACCEPTED) bookingsOn(invoice.id).filter { it.isActive }.map { it.date } else emptyList()
     return if (days.isEmpty()) listOf(sale) else days.mapIndexed { i, day -> Sale(day, sale.cents * (i + 1) / days.size - sale.cents * i / days.size) }
 }
 
@@ -68,6 +68,7 @@ private fun HarpyData.salesFrom(invoice: Invoice, today: Long): List<Sale> {
 private fun HarpyData.saleFrom(invoice: Invoice, today: Long): Sale? {
     val summary = summarise(invoice, today)
     val booking = booking(invoice.bookingId)?.takeIf { it.isActive }
+    val ahead = bookingsFor(invoice).filter { it.isActive }
     val beforeGst = summary.totalCents - summary.gstCents
     return when {
         invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.SENT -> Sale(booking?.date ?: invoice.issueDate, beforeGst)
@@ -75,10 +76,12 @@ private fun HarpyData.saleFrom(invoice: Invoice, today: Long): Sale? {
         invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.VOID && summary.paidCents > 0 ->
             Sale(invoice.issueDate, summary.paidCents - if (invoice.includesGst) gstIn(summary.paidCents) else 0)
         // An accepted quote is work to come until an invoice made from it, or for the same booking, takes its place.
-        invoice.kind == DocumentKind.QUOTE && invoice.status == DocumentStatus.ACCEPTED && booking != null &&
-            invoices.none { it.kind == DocumentKind.INVOICE && it.status == DocumentStatus.SENT && (it.quoteId == invoice.id || it in invoicesCovering(booking.id)) } -> Sale(booking.date, beforeGst)
+        invoice.kind == DocumentKind.QUOTE && invoice.status == DocumentStatus.ACCEPTED && ahead.isNotEmpty() && invoices.none { it.isSent && it.quoteId == invoice.id } &&
+            ahead.any { booking -> invoicesCovering(booking.id).none { it.isSent } } -> Sale(ahead.first().date, beforeGst)
         else -> null
     }
 }
+
+private val Invoice.isSent: Boolean get() = kind == DocumentKind.INVOICE && status == DocumentStatus.SENT
 
 private fun monthStart(day: Long, monthsLater: Long): Long = day.toDate().withDayOfMonth(1).plusMonths(monthsLater).toEpochDay()

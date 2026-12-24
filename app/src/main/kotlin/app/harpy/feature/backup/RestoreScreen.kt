@@ -48,6 +48,8 @@ fun HarpyScope.RestoreScreen() {
     BackHandler { if (canLeave) leave() }
 
     var cantChoose by rememberSaveable { mutableStateOf(false) }
+    // Kept here so that a slip can be corrected instead of typed all over again.
+    var password by rememberSaveable { mutableStateOf("") }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) backups.openBackup(uri) }
     fun choose() { cantChoose = try { chooser.launch(arrayOf("*/*")); false } catch (_: ActivityNotFoundException) { true } }
 
@@ -61,7 +63,7 @@ fun HarpyScope.RestoreScreen() {
                     WideButton("Choose backup file", ::choose)
                 }
                 is RestoreStep.Working -> Working(now.text)
-                is RestoreStep.AskPassword -> AskPassword(now.wrong, backups::tryPassword)
+                is RestoreStep.AskPassword -> AskPassword(password, now.wrong, { password = it }, backups::tryPassword)
                 is RestoreStep.Failed -> {
                     Text("That didn't work", style = MaterialTheme.typography.titleMedium)
                     Quiet(now.text)
@@ -92,11 +94,10 @@ private fun Working(text: String) = Column(
 }
 
 @Composable
-private fun AskPassword(wrong: Boolean, onTry: (String) -> Unit) {
-    var password by rememberSaveable { mutableStateOf("") }
+private fun AskPassword(password: String, wrong: Boolean, onChange: (String) -> Unit, onTry: (String) -> Unit) {
     Text("This backup has a password", style = MaterialTheme.typography.titleMedium)
     Quiet("It's the one you chose when you set up backups.")
-    PasswordField("Password", password, tooShort = false, error = if (wrong) "That password doesn't open this backup" else "", help = "") { password = it }
+    PasswordField("Password", password, tooShort = false, error = if (wrong) "That password doesn't open this backup" else "", help = "", onChange = onChange)
     WideButton("Open backup") { if (password.isNotBlank()) onTry(password) }
 }
 

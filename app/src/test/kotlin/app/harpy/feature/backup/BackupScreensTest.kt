@@ -172,7 +172,7 @@ class BackupScreensTest {
         press("Open backup")
         waitFor("That password doesn't open this backup")
         compose.screenshot("restore-password")
-        compose.onNode(hasText("Password")).performTextInput("x")
+        compose.onNodeWithText("silver harps").assertExists("What was typed must still be there to correct")
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         press("Restore from a backup")

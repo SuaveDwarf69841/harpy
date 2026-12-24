@@ -8,7 +8,9 @@ import android.os.Build
 import app.harpy.HarpyApp
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
+import app.harpy.feature.reminders.LeaveAlerts
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.widget.NextUpWidget
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileNotFoundException
@@ -348,7 +350,9 @@ class Backups(private val app: HarpyApp) {
         val there = attachments(unpacked.files)
         unpacked.list(there)
         val here = attachments(app.filesDir)
-        return RestoreStep.Compare(info, app.db.compareWith(unpacked.database).lines(), here.size, there.size, (here - there.toSet()).size)
+        // Pencil marks are numbered, so two phones can have different marks under the same name.
+        val onlyHere = here.count { File(app.filesDir, it).length() != File(unpacked.files, it).length() }
+        return RestoreStep.Compare(info, app.db.compareWith(unpacked.database).lines(), here.size, there.size, onlyHere)
     }
 
     /** Opening a database with Room runs its migrations, so a backup from any older version ends up like today's. */
@@ -400,7 +404,10 @@ class Backups(private val app: HarpyApp) {
 
     /** Everything outside the database that has to follow when all the records have just been swapped for others. */
     private suspend fun afterRestore() {
-        Reminders.sync(app, app.db.settings().get() ?: Settings())
+        val data = app.db.load()
+        Reminders.sync(app, data.settings)
+        LeaveAlerts.schedule(app, data)
+        NextUpWidget.refresh(app)
         app.calendarCopy.afterRestore()
     }
 

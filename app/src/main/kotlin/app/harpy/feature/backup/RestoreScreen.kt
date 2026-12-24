@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.LARGE_TEXT
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.Screen
@@ -135,12 +137,16 @@ private fun Compare(step: RestoreStep.Compare, onRestore: () -> Unit) {
     }
 }
 
+/** What it is, then how many are here and in the backup. With large text the counts go on their own line, so that words stay whole. */
 @Composable
-private fun CompareRow(label: String, here: String, there: String, style: TextStyle = MaterialTheme.typography.bodyLarge) =
+private fun CompareRow(label: String, here: String, there: String, style: TextStyle = MaterialTheme.typography.bodyLarge) {
+    val large = LocalDensity.current.fontScale > LARGE_TEXT
+    if (large && label.isNotEmpty()) Text(label, style = style)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f), style = style)
-        listOf(here, there).forEach { Text(it, Modifier.width(88.dp), style = style, textAlign = TextAlign.End) }
+        if (!large) Text(label, Modifier.weight(1f), style = style)
+        listOf(here, there).forEach { Text(it, if (large) Modifier.weight(1f) else Modifier.width(88.dp), style = style, textAlign = TextAlign.End) }
     }
+}
 
 @Composable
 private fun HarpyScope.Done(step: RestoreStep.Done, onHome: () -> Unit, onContinue: () -> Unit) {

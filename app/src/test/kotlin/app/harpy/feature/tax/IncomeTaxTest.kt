@@ -70,6 +70,7 @@ class IncomeTaxTest {
         assertTrue(owed > 0)
         assertEquals(owed - 1_000_00, earning(payment, paid = 1_000_00).setAside(today).totalCents)
         assertEquals(0L, earning(payment, paid = 50_000_00).setAside(today).totalCents)
+        assertEquals(listOf("Nothing more yet", "Nothing yet"), listOf(earning(payment, paid = 50_000_00), earning()).map { it.setAside(today).headline() })
     }
 
     @Test fun eachPaymentKeepsItsGstUntilTheStatementIsDue() {

@@ -121,6 +121,12 @@ class TaxScreenTest {
         assertEquals(3, compose.onAllNodesWithText("Add effective life").fetchSemanticsNodes().size)
     }
 
+    @Test fun aSlowStartToTheYear() {
+        compose.openHarpy(Routes.TAX)
+        compose.onNodeWithText("Nothing yet").assertIsDisplayed()
+        compose.screenshot("tax-slow-start")
+    }
+
     @Test fun empty() {
         compose.openHarpy(Routes.TAX, HarpyData())
         compose.onNodeWithText("Nothing recorded", substring = true).assertIsDisplayed()

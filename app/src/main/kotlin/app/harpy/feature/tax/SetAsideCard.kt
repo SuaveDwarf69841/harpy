@@ -40,11 +40,11 @@ internal fun HarpyScope.SetAsideCard(setAside: SetAside) {
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Keep aside for tax", style = MaterialTheme.typography.titleSmall)
-            Text("About ${setAside.totalCents.asWholeDollars()}", style = MaterialTheme.typography.headlineLarge)
+            Text(setAside.headline(), style = MaterialTheme.typography.headlineLarge)
             Text(setAside.nextText(data.settings.gstRegistered), style = MaterialTheme.typography.bodyLarge)
             lastPaymentText()?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
             HorizontalDivider(Modifier.padding(vertical = 6.dp), color = ink.copy(alpha = 0.3f))
-            HeroRow("Income tax and Medicare so far", setAside.incomeTaxCents.asWholeDollars())
+            if (setAside.incomeTaxCents > 0) HeroRow("Income tax and Medicare so far", setAside.incomeTaxCents.asWholeDollars())
             if (setAside.alreadyPaidCents > 0) HeroRow("Instalments you've paid", (-setAside.alreadyPaidCents).asWholeDollars())
             if (setAside.gstCents != 0L) HeroRow(if (setAside.gstCents > 0) "GST not yet due" else "GST refund to come", setAside.gstCents.asWholeDollars())
             Text(
@@ -57,6 +57,12 @@ internal fun HarpyScope.SetAsideCard(setAside: SetAside) {
         }
     }
     if (editing) TaxDetailsDialog(setAside) { editing = false }
+}
+
+internal fun SetAside.headline(): String = when {
+    totalCents >= 1_00 -> "About ${totalCents.asWholeDollars()}"
+    alreadyPaidCents > 0 -> "Nothing more yet"
+    else -> "Nothing yet"
 }
 
 internal fun SetAside.nextText(gstRegistered: Boolean): String = when {

@@ -35,7 +35,7 @@ private const val SHORT_GAP_DAYS = 31
  */
 fun HarpyData.yearChecks(year: FinancialYear, today: Long, minute: Int, backedUpOn: Long?): List<Check> {
     val tax = taxYear(year)
-    return incomeChecks(year, today) + purchaseChecks(tax) + carChecks(tax, today) + homeChecks(tax, today, minute) + bankChecks(year, today) + listOfNotNull(backupCheck(year, today, backedUpOn))
+    return incomeChecks(year, today) + purchaseChecks(tax) + carChecks(tax, today) + homeChecks(tax, today, minute) + bankChecks(year, today) + listOfNotNull(returnNote(tax), backupCheck(year, today, backedUpOn))
 }
 
 fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
@@ -124,6 +124,22 @@ private fun HarpyData.bankChecks(year: FinancialYear, today: Long): List<Check> 
             else -> Check(CheckState.DONE, "Your bank statement is checked", "Up to ${check.lastDay!!.asLongDate()}.", route)
         },
     )
+}
+
+/** What the ATO counts a year of performing from. */
+private const val AVERAGING_FROM_CENTS = 250_000L
+
+/** Two rules for performers that are easy to miss on the return. Harpy only points them out, because it doesn't know enough about the harpist's other income. */
+private fun returnNote(tax: TaxYear): Check? = when {
+    tax.profitCents > AVERAGING_FROM_CENTS -> Check(
+        CheckState.NOTE, "Ask about income averaging",
+        "Performers can pay less tax on a good year that follows quieter ones. The return has to show your “taxable professional income” under Other income, or it isn't worked out. Ask if your teaching counts.", Routes.TAX,
+    )
+    tax.profitCents < 0 -> Check(
+        CheckState.NOTE, "This year made a loss",
+        "A performer can take it off their other income, if that comes to less than $40,000. If it's more, ask your accountant, because the loss may have to wait for a later year.", Routes.TAX,
+    )
+    else -> null
 }
 
 /** Only once the year is over, because a copy made before then leaves some of it out. */

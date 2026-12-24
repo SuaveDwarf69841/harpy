@@ -123,6 +123,7 @@ class HarpyMigrationTest {
         assertEquals("an enquiry's week starts at the update", java.time.LocalDate.now().toEpochDay(), data.booking(1)!!.addedOn)
         assertNull(data.booking(2)!!.addedOn)
         assertEquals("", data.expenses.single().supplierAbn)
+        assertEquals("", data.client(1)!!.greetingName)
         assertEquals(TaxYearDetails(2027, 3_000_000, 150_000), data.taxYearDetails.single())
         assertEquals(listOf(true, true, true, ""), data.settings.let { listOf(it.followQuiet, it.followThanks, it.followAnniversaries, it.reviewLink) })
     }

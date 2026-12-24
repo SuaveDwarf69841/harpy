@@ -164,6 +164,17 @@ abstract class InvoiceDao {
         return id
     }
 
+    @Query("SELECT * FROM invoice_bookings") abstract suspend fun bookings(): List<InvoiceBooking>
+    @Insert protected abstract suspend fun insertBookings(bookings: List<InvoiceBooking>)
+    @Query("DELETE FROM invoice_bookings WHERE invoiceId = :invoiceId") protected abstract suspend fun clearBookings(invoiceId: Long)
+
+    /** Says which bookings an invoice for several of them charges for, in place of any it had. */
+    @Transaction
+    open suspend fun cover(invoiceId: Long, bookingIds: List<Long>) {
+        clearBookings(invoiceId)
+        insertBookings(bookingIds.distinct().map { InvoiceBooking(invoiceId, it) })
+    }
+
     private suspend fun takeNumber(kind: DocumentKind): String {
         val settings = settings() ?: Settings()
         return when (kind) {

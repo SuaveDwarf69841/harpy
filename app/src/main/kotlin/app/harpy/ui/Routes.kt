@@ -68,8 +68,9 @@ object Routes {
     fun playSetList(bookingId: Long, itemId: Long? = null) = "playSetList/$bookingId" + query("item" to itemId)
     fun packing(bookingId: Long) = "packing/$bookingId"
 
-    fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null) =
-        "editExpense/$id" + query("category" to category?.ordinal?.toLong(), "date" to date, "supplier" to supplier?.let(Uri::encode))
+    /** [likeId] is an earlier expense to copy. [shared] is the address of a receipt that another app sent to Harpy. */
+    fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null, likeId: Long? = null, shared: Uri? = null) =
+        "editExpense/$id" + query("category" to category?.ordinal?.toLong(), "date" to date, "supplier" to supplier?.let(Uri::encode), "like" to likeId, "shared" to shared?.let { Uri.encode("$it") })
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
     fun editEquipment(id: Long = 0, kind: EquipmentKind? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong())

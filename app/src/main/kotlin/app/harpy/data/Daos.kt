@@ -196,6 +196,9 @@ abstract class ExpenseDao {
     @Query("SELECT * FROM trips ORDER BY date DESC, id DESC") abstract suspend fun trips(): List<Trip>
     @Upsert abstract suspend fun save(trip: Trip)
     @Upsert abstract suspend fun saveTrips(trips: List<Trip>)
+
+    /** The trip log stops asking about this booking. */
+    @Query("UPDATE bookings SET tripSkipped = 1 WHERE id = :bookingId") abstract suspend fun skipTrip(bookingId: Long)
     @Delete abstract suspend fun delete(trip: Trip)
 
     @Query("SELECT * FROM equipment ORDER BY name COLLATE NOCASE, id") abstract suspend fun equipment(): List<Equipment>

@@ -23,6 +23,7 @@ import app.harpy.data.EquipmentKind
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.data.Settings
 import app.harpy.data.Trip
 import app.harpy.platform.Receipts
 import app.harpy.ui.Routes
@@ -176,6 +177,46 @@ class ExpenseScreensTest {
         compose.screenshot("trip-new")
         compose.onNodeWithText("Rehearsal, Fremantle").performClick()
         compose.onNode(hasText("21.5")).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun aRegularBillIsCopiedFromTheLastOne() {
+        val month = LocalDate.now().let { now -> (1L..3L).map { now.minusMonths(it).toEpochDay() } }
+        val bills = month.mapIndexed { i, day -> Expense(i + 1L, day, "Wattle Mobile", ExpenseCategory.PHONE, 6_500, 236, businessPercent = 40, receiptFile = "sample.jpg", notes = "Old note") }
+        compose.openHarpy(Routes.EXPENSES, HarpyData(settings = Settings(gstRegistered = true), expenses = bills))
+        compose.onNodeWithText("Due again").assertIsDisplayed()
+        compose.screenshot("expenses-due")
+        compose.onNode(hasText("Usually monthly", substring = true)).performClick()
+        compose.onNodeWithText("New expense").assertIsDisplayed()
+        compose.onNodeWithText("Save expense").performClick()
+        val saved = compose.waitForRecords { it.expenses.isNotEmpty() }.expenses.single()
+        assertEquals(bills.first().copy(id = saved.id, date = LocalDate.ofEpochDay(month.first()).plusMonths(1).toEpochDay(), receiptFile = null, notes = ""), saved)
+    }
+
+    @Test fun aBookingNotDrivenToIsLeftAlone() {
+        runBlocking { app.db.bookings().save(Booking(9, "Aged care concert", BookingType.OTHER, date = today, venue = "Riverside Lodge")) }
+        compose.openHarpy(Routes.editTrip(bookingId = 8), data)
+        runBlocking { app.db.bookings().save(data.bookings.first { it.id == 8L }) }
+        compose.onNodeWithText("I didn't drive to this one").performClick()
+        val records = compose.waitForRecords { records -> records.bookings.any { it.tripSkipped } }
+        assertEquals(mapOf(8L to true, 9L to false), records.bookings.associate { it.id to it.tripSkipped })
+        assertEquals(emptyList<Trip>(), records.trips)
+    }
+
+    @Test fun oneWayDistancesCanBeDoubled() {
+        compose.openHarpy(Routes.editTrip(bookingId = 8), data)
+        compose.onNodeWithText("See how far it is in Maps").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Distance driven").performTextInput("15.5")
+        compose.screenshot("trip-distance")
+        compose.onNodeWithText("Double it for the way back").performScrollTo().performClick()
+        compose.onNode(hasText("31")).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Double it for the way back").assertCountEquals(0)
+    }
+
+    @Test fun theDistanceComesFromTheLastTripThere() {
+        val before = data.copy(trips = listOf(Trip(1, today - 30, "Aged care concert", toPlace = "Riverside Lodge", kmTenths = 315)))
+        compose.openHarpy(Routes.editTrip(bookingId = 8), before)
+        compose.onNodeWithText("The same as your trip there on", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Double it for the way back").assertCountEquals(0)
     }
 
     /** Waits for the app's own database, which the screens write to. */

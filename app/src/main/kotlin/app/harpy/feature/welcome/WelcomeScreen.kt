@@ -2,6 +2,7 @@ package app.harpy.feature.welcome
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,8 +47,8 @@ import app.harpy.ui.Harp
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.LightStatusBarIcons
-import app.harpy.ui.SaveBar
 import app.harpy.ui.Routes
+import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SwitchRow
@@ -149,11 +151,11 @@ private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> U
                 onStart, Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = strings.onHero, contentColor = strings.hero),
             ) { Text("Set up in three steps") }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val quiet = ButtonDefaults.textButtonColors(contentColor = strings.onHero)
-                TextButton(onRestore, Modifier.heightIn(min = 48.dp), colors = quiet) { Text("Restore from a backup") }
-                TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = quiet) { Text("Skip for now") }
-            }
+            OutlinedButton(
+                onRestore, Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = strings.onHero), border = BorderStroke(1.dp, strings.onHeroQuiet),
+            ) { Text("Restore from a backup") }
+            TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = strings.onHero)) { Text("Skip for now") }
         }
     }
 }

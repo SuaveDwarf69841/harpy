@@ -66,10 +66,12 @@ class InvoiceScreensTest {
     }
 
     @Test fun moneyChartShowsTheMonthYouTouch() {
-        val year = FinancialYear.of(LocalDate.now().toEpochDay())
-        val september = LocalDate.of(year.endYear - 1, 9, 10).toEpochDay()
-        compose.openHarpy(Routes.MONEY, sample.copy(payments = sample.payments + Payment(9, 3, september, 123_450)))
-        compose.onNodeWithContentDescription("September", substring = true).performScrollTo().performClick()
+        val now = LocalDate.now()
+        val year = FinancialYear.of(now.toEpochDay())
+        // A month the sample payments, all from the last few weeks, can't be in.
+        val quiet = if (now.monthValue in 9..10) LocalDate.of(year.endYear, 3, 10) else LocalDate.of(year.endYear - 1, 9, 10)
+        compose.openHarpy(Routes.MONEY, sample.copy(payments = sample.payments + Payment(9, 3, quiet.toEpochDay(), 123_450)))
+        compose.onNodeWithContentDescription("$1,234.50", substring = true).performScrollTo().performClick()
         compose.onNodeWithText("$1,234.50").assertIsDisplayed()
         compose.screenshot("money-chart")
     }
@@ -104,7 +106,7 @@ class InvoiceScreensTest {
 
     @Test fun aPaymentSaysWhatToKeepForTax() {
         // No other profit this year, so the $20 of GST inside $220 is all there is to keep.
-        compose.openHarpy(Routes.invoice(3), gst.copy(payments = gst.payments.filter { it.invoiceId == 3L }))
+        compose.openHarpy(Routes.invoice(3), gst.copy(payments = gst.payments.filter { it.invoiceId == 3L }.map { it.copy(date = LocalDate.now().toEpochDay()) }))
         compose.onNodeWithText("Set aside about $20 of the last payment for tax and GST.").performScrollTo().assertIsDisplayed()
         compose.screenshot("invoice-paid")
         compose.onNodeWithText("Send receipt").performScrollTo().assertIsDisplayed()

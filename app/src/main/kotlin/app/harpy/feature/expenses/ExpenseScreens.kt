@@ -18,6 +18,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import app.harpy.data.Equipment
 import app.harpy.data.EquipmentKind
 import app.harpy.data.Expense
@@ -48,6 +50,8 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
+import app.harpy.ui.QuickAction
+import app.harpy.ui.QuickActions
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -82,21 +86,26 @@ fun HarpyScope.ExpensesScreen() {
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconTextButton("Trip log", Icons.Outlined.DirectionsCar, Modifier.weight(1f)) { go(Routes.TRIPS) }
-                    IconTextButton("Equipment", Icons.Outlined.Inventory2, Modifier.weight(1f)) { go(Routes.EQUIPMENT) }
-                }
+                QuickActions(
+                    listOf(QuickAction("Trip log", Icons.Outlined.DirectionsCar) { go(Routes.TRIPS) }, QuickAction("Equipment", Icons.Outlined.Inventory2) { go(Routes.EQUIPMENT) }),
+                )
             }
             if (inYear.isNotEmpty() || gear.isNotEmpty()) item { YearTotals(inYear, gear) }
+            val bills = if (today in year) data.billsDue(today) else emptyList()
+            if (bills.isNotEmpty()) {
+                item { SectionTitle("Due again") }
+                items(bills, key = { "bill ${it.last.id}" }) { BillRow(it) }
+            }
             if (inYear.isEmpty()) {
                 item { EmptyState("No expenses in ${year.label}", "Add strings, repairs, insurance and anything else you buy for the business, with a photo of each receipt.") }
                 return@LazyColumn
             }
-            item {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (missing > 0 || missingOnly) FilterChip(missingOnly, { missingOnly = !missingOnly }, { Text("No receipt ($missing)") })
-                    ExpenseCategory.entries.filter { option -> option == category || inYear.any { it.category == option } }.forEach { option ->
-                        FilterChip(category == option, { category = option.takeIf { it != category } }, { Text(option.label) })
+            val categories = ExpenseCategory.entries.filter { option -> option == category || inYear.any { it.category == option } }
+            if (categories.size > 1 || missing > 0 || missingOnly) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (missing > 0 || missingOnly) FilterChip(missingOnly, { missingOnly = !missingOnly }, { Text("No receipt ($missing)") })
+                        categories.forEach { option -> FilterChip(category == option, { category = option.takeIf { it != category } }, { Text(option.label) }) }
                     }
                 }
             }
@@ -135,27 +144,66 @@ private fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
     onClick = { go(Routes.editExpense(expense.id)) },
 )
 
-/** Includes the receipt photo and business-use percentage. The other values start off a new expense. */
+/** Opens a copy of the last one, which only needs its price checked. */
 @Composable
-fun HarpyScope.EditExpenseScreen(id: Long, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null) {
+private fun HarpyScope.BillRow(bill: RegularBill) = ListRow(
+    bill.last.supplier,
+    detail = "${bill.howOften.label}, last on ${bill.last.date.asShortDate(today)}",
+    trailing = "Add", trailingDetail = bill.last.amountCents.asMoney(),
+    onClick = { go(Routes.editExpense(likeId = bill.last.id, date = bill.due)) },
+)
+
+/**
+ * Includes the receipt photo and business-use percentage. The other values start off a new expense:
+ * [likeId] is an earlier one to copy, and [shared] is the address of a photo or PDF that another app
+ * sent here.
+ */
+@Composable
+fun HarpyScope.EditExpenseScreen(
+    id: Long, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null, likeId: Long? = null, shared: String? = null,
+) {
     val stored = data.expenses.firstOrNull { it.id == id }
     if (id != 0L && stored == null) return
 
     val scope = rememberCoroutineScope()
     val registered = data.settings.gstRegistered
+    val like = data.expenses.firstOrNull { it.id == likeId }
     val original by rememberDraft {
-        stored ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty())
+        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty())
     }
     var draft by rememberDraft { original }
-    val originalGst = remember { if (id == 0L && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }
+    val originalGst = remember { if (id == 0L && like == null && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }
     var gst by rememberDraft { originalGst }
     // Only for a purchase that belongs in the equipment register.
     var gear by rememberDraft { Equipment(kind = EquipmentKind.OTHER) }
-    val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) })
+    var filledIn by rememberSaveable { mutableIntStateOf(0) }
+
+    fun fill(rows: List<ReceiptRow>): ReceiptFacts {
+        val read = readReceipt(rows, today, data.suppliers().map { it.supplier })
+        val past = data.suppliers().firstOrNull { it.supplier.equals(read.supplier, ignoreCase = true) }
+        val new = read.copy(category = past?.category ?: read.category).toFill(
+            draft.amountCents.takeIf { it != original.amountCents }, supplierTouched = draft.supplier.isNotBlank(), dayTouched = draft.date != original.date,
+            gstTouched = !registered || gst != originalGst, categoryTouched = category != null || like != null || draft.category != original.category,
+        )
+        // "Strings" is only where a blank form starts, and is a poor guess for a receipt that never mentions them.
+        val start = if (new.names.isEmpty() || category != null || like != null || draft.category != original.category) draft.category else ExpenseCategory.OTHER
+        draft = draft.copy(
+            amountCents = new.amountCents ?: draft.amountCents, date = new.day ?: draft.date, supplier = new.supplier ?: draft.supplier, category = new.category ?: start,
+            businessPercent = past?.businessPercent?.takeIf { new.supplier != null && draft.businessPercent == original.businessPercent } ?: draft.businessPercent,
+        )
+        new.gstCents?.let { gst = GstDraft.printed(draft.amountCents, it) }
+        filledIn++
+        return new
+    }
+    val receipt = rememberReceiptEditor(original.receiptFile, { draft.receiptFile }, { draft = draft.copy(receiptFile = it) }, if (id == 0L) ::fill else null)
+    var waiting by rememberSaveable { mutableStateOf(shared) }
+    LaunchedEffect(Unit) {
+        waiting?.let { receipt.add(it.toUri()) }
+        waiting = null
+    }
 
     var checked by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
-    var filledIn by rememberSaveable { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
 
     val isGear = draft.category == ExpenseCategory.EQUIPMENT
@@ -175,7 +223,8 @@ fun HarpyScope.EditExpenseScreen(id: Long, category: ExpenseCategory? = null, su
             val edited = draft.copy(
                 supplier = draft.supplier.trim(), notes = draft.notes.trim(), gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
             )
-            write(then = { _: Unit -> back() }) {
+            // Someone who came from another app is shown where their receipt went.
+            write(then = { _: Unit -> if (shared == null) back() else replaceWith(if (isGear) Routes.EQUIPMENT else Routes.EXPENSES) }) {
                 if (isGear) expenses().moveToEquipment(edited, gear.kind, gear.name.trim()) else expenses().save(edited)
                 receipt.finish(edited.receiptFile)
             }
@@ -190,9 +239,11 @@ fun HarpyScope.EditExpenseScreen(id: Long, category: ExpenseCategory? = null, su
     ) { padding ->
         ScrollBody(padding) {
             ReceiptPhotoField(draft.receiptFile, receipt)
-            MoneyField("Amount paid", draft.amountCents, { draft = draft.copy(amountCents = it) }, error = amountError, help = if (registered) "Including GST" else "")
+            key(filledIn) {
+                MoneyField("Amount paid", draft.amountCents, { draft = draft.copy(amountCents = it) }, error = amountError, help = if (registered) "Including GST" else "")
+            }
             Field("Bought from", draft.supplier, { draft = draft.copy(supplier = it) }, capitals = KeyboardCapitalization.Words)
-            if (id == 0L) {
+            if (id == 0L && like == null) {
                 Suggestions(data.pastSuppliers(draft.supplier), { it.supplier }) { past ->
                     draft = draft.copy(supplier = past.supplier, category = past.category, businessPercent = past.businessPercent)
                     filledIn++
@@ -210,7 +261,7 @@ fun HarpyScope.EditExpenseScreen(id: Long, category: ExpenseCategory? = null, su
                 BusinessShareField(draft.amountCents, draft.businessPercent, shareError) { draft = draft.copy(businessPercent = it) }
             }
             // An expense entered while registered keeps its GST after registration ends.
-            if (registered || original.gstCents > 0) GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it }
+            if (registered || original.gstCents > 0) key(filledIn) { GstSection(gst, draft.amountCents, draft.businessPercent) { gst = it } }
             Field("Notes", draft.notes, { draft = draft.copy(notes = it) }, lines = 2)
         }
     }

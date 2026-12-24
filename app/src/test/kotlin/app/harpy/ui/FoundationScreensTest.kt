@@ -59,6 +59,22 @@ class FoundationScreensTest {
         compose.screenshot("home-empty")
     }
 
+    @Test fun homeLeadsToTheHarps() {
+        val sample = SampleData.create()
+        var data by mutableStateOf(sample.copy(equipment = sample.equipment.filter { it.id == 2L }))
+        val viewModel = HarpyViewModel(ApplicationProvider.getApplicationContext())
+        compose.setContent { HarpyTheme { HarpyRoot(data, viewModel, null, {}) } }
+        compose.onNodeWithText("Your harp").performScrollTo().performClick()
+        compose.onNodeWithText("Celtic harp").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").performClick()
+        data = sample
+        compose.onNodeWithText("Your harps").performScrollTo()
+        compose.screenshot("home-lower")
+        compose.onNodeWithText("Your harps").performClick()
+        compose.onNodeWithText("Concert grand harp").assertIsDisplayed()
+        compose.onNodeWithText("Celtic harp").assertIsDisplayed()
+    }
+
     @Test fun settingsWarnsBeforeLosingEdits() {
         compose.openHarpy(Routes.SETTINGS)
         compose.screenshot("settings")

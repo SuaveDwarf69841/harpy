@@ -94,6 +94,12 @@ Checked in December 2026; each must be checked again every July.
 
 Harpy organises records; it does not give tax advice.
 
+## Receipts
+
+`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). The manifest takes out the internet permission that its library asks for, along with the parts that send usage statistics, so nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+
 ## Credits
+
+Text recognition by [ML Kit](https://developers.google.com/ml-kit/terms), under Google's own terms.
 
 Alegreya and Alegreya Sans by Juan Pablo del Peral, Huerta Tipográfica, under the SIL Open Font License (`FONT-LICENSE.txt`).

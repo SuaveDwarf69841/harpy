@@ -284,7 +284,7 @@ private fun HarpyScope.AccountScreen(account: MailAccount, onAgain: () -> Unit) 
         }
     }
     if (disconnecting) {
-        val drafts = mail.state.value.waiting.size
+        val drafts = mail.state.collectAsState().value.waiting.size
         ConfirmDialog(
             "Disconnect ${account.address}?",
             "Its email will be taken off this phone. Nothing is deleted from your provider." + if (drafts > 0) " ${if (drafts == 1) "One email that hasn't been sent" else "$drafts emails that haven't been sent"} will be lost." else "",

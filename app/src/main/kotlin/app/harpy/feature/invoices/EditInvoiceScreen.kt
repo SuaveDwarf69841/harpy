@@ -98,12 +98,7 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
     Screen(
         if (stored == null) "New $noun" else "Edit ${stored.number}",
         rememberDiscardGuard(form != original && !saving, ::back),
-        bottomBar = {
-            Column {
-                shown.first?.let { Problem(it) }
-                SaveBar(if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save") { save() }
-            }
-        },
+        bottomBar = { SaveBar(if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save", problem = shown.first.orEmpty()) { save() } },
     ) { padding ->
         ScrollBody(padding) {
             if (form.invoice.status == DocumentStatus.SENT) {
@@ -135,13 +130,6 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
             SectionTitle("For your tax records")
             ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
         }
-    }
-}
-
-@Composable
-private fun Problem(text: String) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
-        Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
 }
 

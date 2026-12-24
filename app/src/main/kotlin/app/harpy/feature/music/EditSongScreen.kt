@@ -16,12 +16,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import app.harpy.data.SetListItem
 import app.harpy.data.Song
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
@@ -36,12 +38,13 @@ import app.harpy.ui.rememberDraft
 
 /** [id] 0 is a new song. */
 @Composable
-fun HarpyScope.EditSongScreen(id: Long) {
+fun HarpyScope.EditSongScreen(id: Long, bookingId: Long? = null) {
     val saved = if (id == 0L) Song() else data.song(id) ?: return
     val original by rememberDraft { saved }
     var draft by rememberDraft { saved }
     var ownTag by rememberSaveable { mutableStateOf("") }
     var triedToSave by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
 
     fun setTags(tags: List<String>) { draft = draft.copy(tags = cleanTags(tags).joinToString(", ")) }
@@ -49,17 +52,20 @@ fun HarpyScope.EditSongScreen(id: Long) {
 
     fun save() {
         triedToSave = true
-        if (draft.title.isBlank()) return
+        if (draft.title.isBlank() || saving) return
+        saving = true
         // A tag that was typed but not added yet was still meant to be kept.
         addOwnTag()
         val song = draft.copy(title = draft.title.trim(), composer = draft.composer.trim(), notes = draft.notes.trim())
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.song(saved)) else back() }) { music().save(song) }
+        write(then = { saved: Long -> if (id == 0L && bookingId == null) replaceWith(Routes.song(saved)) else back() }) {
+            music().save(song).also { if (bookingId != null) music().addItems(bookingId, listOf(SetListItem(bookingId = bookingId, songId = it, title = song.title))) }
+        }
     }
 
     Screen(
         if (id == 0L) "Add song" else "Edit song", rememberDiscardGuard(draft != original || ownTag.isNotBlank(), ::back),
         actions = { if (id != 0L) IconButton(onClick = { deleting = true }) { Icon(Icons.Outlined.Delete, "Delete song") } },
-        bottomBar = { SaveBar { save() } },
+        bottomBar = { SaveBar(if (bookingId != null) "Add to set list" else "Save") { save() } },
     ) { padding ->
         ScrollBody(padding) {
             val twin = data.songs.titled(draft.title).firstOrNull { it.id != id }

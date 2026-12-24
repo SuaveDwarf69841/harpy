@@ -79,7 +79,8 @@ object Routes {
     fun contractPaper(id: Long) = "contractPaper/$id"
     fun wording(kind: ContractKind) = "wording/${kind.ordinal}"
 
-    fun editSong(id: Long = 0) = "editSong/$id"
+    /** A new song goes straight onto the set list of [bookingId], when there is one. */
+    fun editSong(id: Long = 0, bookingId: Long? = null) = "editSong/$id" + query("booking" to bookingId)
     fun song(id: Long) = "song/$id"
     fun playSong(id: Long) = "playSong/$id"
     fun setList(bookingId: Long) = "setList/$bookingId"

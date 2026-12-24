@@ -64,8 +64,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -208,7 +210,14 @@ fun listPadding(padding: PaddingValues) = PaddingValues(
 
 /** Save button that stays in reach at the bottom of a form. Pass it as [Screen]'s bottomBar. */
 @Composable
-fun SaveBar(label: String = "Save", onSave: () -> Unit) {
+fun SaveBar(label: String = "Save", onSave: () -> Unit) = SaveBar(label, problem = "", onSave)
+
+/** With the [problem] that stopped the last save above the button, if there was one. */
+@Composable
+fun SaveBar(label: String = "Save", problem: String, onSave: () -> Unit) = Column {
+    if (problem.isNotEmpty()) Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Text(problem, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
     Surface(Modifier.testTag(BOTTOM_BAR), color = MaterialTheme.colorScheme.surfaceContainer) {
         Box(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),

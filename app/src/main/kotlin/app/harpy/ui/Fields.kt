@@ -165,10 +165,11 @@ private fun PickerField(label: String, value: String, modifier: Modifier, error:
     }
 }
 
+/** With [chosen] false, [day] is only where the calendar opens. */
 @Composable
-fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun DateField(label: String, day: Long, onChange: (Long) -> Unit, modifier: Modifier = Modifier, chosen: Boolean = true) {
     var open by rememberSaveable { mutableStateOf(false) }
-    PickerField(label, day.asLongDate(), modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
+    PickerField(label, if (chosen) day.asLongDate() else "Not chosen yet", modifier, icon = Icons.Outlined.CalendarMonth) { open = true }
     if (open) DayDialog(day, onPick = { onChange(it); open = false }, onDismiss = { open = false })
 }
 

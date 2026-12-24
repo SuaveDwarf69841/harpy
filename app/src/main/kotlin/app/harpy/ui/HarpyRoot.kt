@@ -186,7 +186,7 @@ fun HarpyRoot(
             screen("wording/{id}") { args -> latest.WordingScreen(ContractKind.entries[args.id.toInt()]) }
 
             screen(Routes.MUSIC) { latest.MusicScreen() }
-            screen("editSong/{id}") { latest.EditSongScreen(it.id) }
+            screen("editSong/{id}?booking={booking}") { latest.EditSongScreen(it.id, it["booking"]) }
             screen("song/{id}") { latest.SongScreen(it.id) }
             screen("playSong/{id}") { latest.PlaySongScreen(it.id) }
             screen("playSetList/{id}?item={item}") { latest.PlaySetListScreen(it.id, it["item"]) }

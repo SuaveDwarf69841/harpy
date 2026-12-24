@@ -140,7 +140,12 @@ data class ServicePackage(
     val priceCents: Long = 0,
 )
 
-enum class DocumentKind(val label: String) { QUOTE("Quote"), INVOICE("Invoice") }
+enum class DocumentKind(val label: String, val numberPrefix: String) {
+    QUOTE("Quote", "Q-"), INVOICE("Invoice", "INV-");
+
+    /** "INV-0012". */
+    fun number(n: Int): String = numberPrefix + "%04d".format(n)
+}
 
 /** ACCEPTED and DECLINED apply to quotes, VOID to invoices. "Paid" and "overdue" are worked out, not stored. */
 enum class DocumentStatus(val label: String) {

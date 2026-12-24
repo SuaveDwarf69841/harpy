@@ -4,10 +4,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import app.harpy.data.DocumentKind
 import app.harpy.data.Settings
 import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.email.emailSummary
@@ -43,16 +47,21 @@ fun HarpyScope.SettingsScreen() {
     var draft by rememberDraft { data.settings }
     val abnError = if (draft.abn.isBlank() || isValidAbn(draft.abn)) "" else "Check this ABN. It should have 11 digits."
 
+    val quoteProblem = if (draft.nextQuoteNumber == original.nextQuoteNumber) "" else data.numberProblem(DocumentKind.QUOTE, draft.nextQuoteNumber)
+    val invoiceProblem = if (draft.nextInvoiceNumber == original.nextInvoiceNumber) "" else data.numberProblem(DocumentKind.INVOICE, draft.nextInvoiceNumber)
+    val problem = invoiceProblem.ifEmpty { quoteProblem }
+    var tried by rememberSaveable { mutableStateOf(false) }
+
     fun save() {
+        tried = true
+        if (problem.isNotEmpty()) return
         val edited = draft
         write(then = { saved: Settings -> Reminders.sync(context, saved); back() }) {
-            // Invoice numbers may have moved on while this form was open.
-            val current = settings().get() ?: Settings()
-            edited.copy(nextQuoteNumber = current.nextQuoteNumber, nextInvoiceNumber = current.nextInvoiceNumber).also { settings().update(it) }
+            edited.withNumbers(before = original, now = settings().get() ?: Settings()).also { settings().update(it) }
         }
     }
 
-    Screen("Settings", rememberDiscardGuard(draft != original, ::back), bottomBar = { SaveBar { save() } }) { padding ->
+    Screen("Settings", rememberDiscardGuard(draft != original, ::back), bottomBar = { SaveBar(problem = if (tried) problem else "") { save() } }) { padding ->
         ScrollBody(padding) {
             SectionTitle("Your business")
             Text("These details are printed on quotes and invoices.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -71,6 +80,10 @@ fun HarpyScope.SettingsScreen() {
             SwitchRow(
                 "Registered for GST", draft.gstRegistered, { draft = draft.copy(gstRegistered = it) },
                 help = "New invoices will show GST. Invoices you already have won't change.",
+            )
+            FieldPair(
+                { NextNumber("Next invoice", DocumentKind.INVOICE, draft.nextInvoiceNumber, invoiceProblem, it) { next -> draft = draft.copy(nextInvoiceNumber = next) } },
+                { NextNumber("Next quote", DocumentKind.QUOTE, draft.nextQuoteNumber, quoteProblem, it) { next -> draft = draft.copy(nextQuoteNumber = next) } },
             )
             ListRow("Packages and prices", detail = "What you offer, ready to add to a quote", onClick = { go(Routes.PACKAGES) })
 
@@ -103,6 +116,11 @@ fun HarpyScope.SettingsScreen() {
         }
     }
 }
+
+/** For carrying on from the numbers someone used before they had Harpy. */
+@Composable
+private fun NextNumber(label: String, kind: DocumentKind, next: Int, problem: String, modifier: Modifier, onChange: (Int) -> Unit) =
+    IntField(label, next, onChange, modifier, range = 1..999_999, help = "It will be ${kind.number(next)}", error = problem)
 
 /** The ATO's check: take 1 from the first digit, weight every digit, and the sum divides by 89. */
 fun isValidAbn(text: String): Boolean {

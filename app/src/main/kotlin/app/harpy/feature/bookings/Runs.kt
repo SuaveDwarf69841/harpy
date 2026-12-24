@@ -46,7 +46,7 @@ fun List<Booking>.runChange(before: Booking, after: Booking): RunChange {
 fun List<Booking>.again(booking: Booking, today: Long): BookingForm {
     val run = runOf(booking)
     val fresh = booking.copy(id = 0, status = BookingStatus.CONFIRMED, tripSkipped = false, noCharge = false)
-    if (run.size < 2) return BookingForm(fresh.copy(date = maxOf(today, booking.date + 7), seriesId = null))
+    if (run.size < 2) return BookingForm(fresh.copy(date = maxOf(today, booking.date + 7), seriesId = null), needsDate = true)
     val gap = (run.last().date - run[run.size - 2].date) / 7
     val weeks = if (gap in listOf(1L, 2L, 4L)) gap.toInt() else 1
     // The day of the week this one is on, in case the last one was moved.

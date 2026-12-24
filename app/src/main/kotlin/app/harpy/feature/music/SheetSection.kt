@@ -61,6 +61,8 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.QuickAction
 import app.harpy.ui.QuickActions
 import app.harpy.ui.SectionTitle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** The files the song is played from, and the ways to add more. */
 @Composable
@@ -75,7 +77,7 @@ fun HarpyScope.SheetSection(song: Song) {
         if (sources.isEmpty()) return
         adding = true
         problem = ""
-        write(then = { failed: List<SheetFiles.Failed> ->
+        keepFile(then = { failed: List<SheetFiles.Failed> ->
             adding = false
             problem = failed.distinct().joinToString("\n") { it.message }
         }) {
@@ -83,7 +85,7 @@ fun HarpyScope.SheetSection(song: Song) {
             val results = sources.map { source ->
                 SheetFiles.import(context, source).also { if (it is SheetFiles.Added) music().addSheets(song.id, listOf(Sheet(songId = song.id, file = it.file, pages = it.pages))) }
             }
-            if (temporary != null) SheetFiles.delete(context, listOf(temporary))
+            if (temporary != null) withContext(Dispatchers.IO) { SheetFiles.delete(context, listOf(temporary)) }
             results.filterIsInstance<SheetFiles.Failed>()
         }
     }

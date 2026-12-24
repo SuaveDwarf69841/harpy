@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Something to say over whichever screen is showing once a change has been made, or refused. */
@@ -54,18 +56,29 @@ class HarpyViewModel(app: Application) : AndroidViewModel(app) {
         current.value = ScreenNotice.Said(text)
     }
 
+    /** Changes are made one at a time and in the order they were asked for, so the last one is what stays. */
+    private val writing = Mutex()
+
     /** Runs a write that outlives the screen, then calls [then] on the main thread with its result, or [refused] if it would have changed a locked year. */
     fun <T> write(then: (T) -> Unit = {}, refused: () -> Unit = {}, block: suspend HarpyDb.() -> T) {
         viewModelScope.launch {
             val result = try {
                 // Away from the main thread, so a change is never left half done while the screen is busy.
-                withContext(Dispatchers.IO) { db.keepingLockedYears(block) }
+                writing.withLock { withContext(Dispatchers.IO) { db.keepingLockedYears(block) } }
             } catch (e: YearLocked) {
                 current.value = ScreenNotice.Locked(e.year)
                 return@launch refused()
             }
             then(result)
         }
+    }
+
+    /**
+     * Runs something that outlives the screen and changes only files, such as copying in sheet music
+     * from the internet. It holds up no other change, and isn't checked against locked years.
+     */
+    fun <T> keepFile(then: (T) -> Unit = {}, block: suspend HarpyDb.() -> T) {
+        viewModelScope.launch { then(db.block()) }
     }
 
     /** Deletes something in a way that can be undone for a week. [files] are paths inside filesDir that belong to it. */

@@ -180,7 +180,7 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
                     fillWidth, shownPart, options.darkPaper, pencil,
                     onMarks = { changed ->
                         marks[key] = changed
-                        write { SheetFiles.saveMarks(context, current.sheet.file, current.page, changed.asText()) }
+                        keepFile { SheetFiles.saveMarks(context, current.sheet.file, current.page, changed.asText()) }
                     },
                 )
                 if (loaded[index] != null && page == null) {
@@ -206,7 +206,7 @@ private fun HarpyScope.MusicStand(pieces: List<StandPiece>, startPiece: Int) {
                         val sheet = current.sheet ?: return@StandControls
                         val fewer = marks[markKey(current)].orEmpty().dropLast(1)
                         marks[markKey(current)] = fewer
-                        write { SheetFiles.saveMarks(context, sheet.file, current.page, fewer.asText()) }
+                        keepFile { SheetFiles.saveMarks(context, sheet.file, current.page, fewer.asText()) }
                     },
                     onTurn = { turn(it, keepControls = true) }, onHeights = { top, bottom -> topBar = top; bottomBar = bottom },
                 )

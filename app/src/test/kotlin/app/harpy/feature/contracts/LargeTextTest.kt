@@ -2,8 +2,11 @@ package app.harpy.feature.contracts
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.harpy.SampleData
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -31,6 +34,11 @@ class LargeTextTest {
     }
 
     @Test fun invoice() = look(Routes.invoice(1), "large-invoice", "Record a payment")
+    @Test fun invoiceForm() {
+        look(Routes.editInvoice(1), "large-invoice-form", "Save")
+        compose.onAllNodesWithText("Quantity").onFirst().performScrollTo()
+        compose.screenshot("large-invoice-lines")
+    }
     @Test fun contract() = look(Routes.contract(2), "large-contract", "Sign now, on this phone")
     @Test fun branding() = look(Routes.BRANDING, "large-branding", "Save")
     @Test fun signing() {

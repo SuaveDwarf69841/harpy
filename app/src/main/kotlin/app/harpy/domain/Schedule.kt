@@ -36,3 +36,6 @@ fun List<Booking>.clashesWith(booking: Booking): List<Booking> {
 /** Bookings still ahead of us, soonest first. */
 fun List<Booking>.upcoming(today: Long): List<Booking> =
     filter { it.isActive && it.status != BookingStatus.COMPLETED && it.date >= today }.sortedBy { it.timeBlock().start }
+
+/** Leaves out bookings whose playing has finished by [minute] of [today]. */
+fun List<Booking>.notOver(today: Long, minute: Int): List<Booking> = filter { it.timeBlock().end > today * DAY + minute }

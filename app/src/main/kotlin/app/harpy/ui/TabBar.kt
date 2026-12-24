@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -97,7 +98,7 @@ private fun TabBar(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit) 
             Modifier.fillMaxWidth()
                 .drawBehind {
                     drawRect(colors.surfaceContainer)
-                    string(tabs.size, pluck.position, pluck.depth, vertical = false, colors.outline, colors.primary)
+                    string(tabs.size, pluck.position, pluck.depth, vertical = false, colors.outline, colors.primary, size.width)
                 }
                 .windowInsetsPadding(WindowInsets.navigationBars).selectableGroup(),
         ) {
@@ -113,15 +114,20 @@ private fun TabBar(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit) 
 private fun TabRail(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val pluck = rememberPluck(tabs.indexOfFirst { it.route == current }.coerceAtLeast(0))
+    val scroll = rememberScrollState()
     Column(
         Modifier.fillMaxHeight().drawBehind { drawRect(colors.surfaceContainer) }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
         verticalArrangement = Arrangement.Center,
     ) {
         Column(
-            Modifier.width(RAIL_WIDTH).verticalScroll(rememberScrollState())
-                .drawBehind { string(tabs.size, pluck.position, pluck.depth, vertical = true, colors.outline, colors.primary) }
-                .selectableGroup(),
+            Modifier.width(RAIL_WIDTH)
+                .drawBehind {
+                    translate(top = -scroll.value.toFloat()) {
+                        string(tabs.size, pluck.position, pluck.depth, vertical = true, colors.outline, colors.primary, size.height + scroll.maxValue)
+                    }
+                }
+                .verticalScroll(scroll).selectableGroup(),
         ) {
             FitLabels(tabs.map { it.label }, RAIL_WIDTH - 4.dp) {
                 tabs.forEach { tab -> TabItem(tab, tab.route == current, Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = 8.dp)) { onOpen(tab.route) } }
@@ -146,8 +152,7 @@ private fun rememberPluck(index: Int): Pluck {
 }
 
 /** Draws the string along the top edge, or down the right edge, bent toward the chosen tab. */
-private fun DrawScope.string(count: Int, position: Float, depth: Float, vertical: Boolean, rest: Color, pressed: Color) {
-    val length = if (vertical) size.height else size.width
+private fun DrawScope.string(count: Int, position: Float, depth: Float, vertical: Boolean, rest: Color, pressed: Color, length: Float) {
     val edge = if (vertical) size.width - 1.dp.toPx() else 1.dp.toPx()
     val inward = if (vertical) -1f else 1f
     val at = length * (position + 0.5f) / count
@@ -159,8 +164,10 @@ private fun DrawScope.string(count: Int, position: Float, depth: Float, vertical
         val (p, q, r) = listOf(point(a1, c1), point(a2, c2), point(a3, c3))
         cubicTo(p.x, p.y, q.x, q.y, r.x, r.y)
     }
-    drawLine(rest, point(0f, edge), point(at - reach, edge), 1.dp.toPx())
-    drawLine(rest, point(at + reach, edge), point(length, edge), 1.dp.toPx())
+    // Down the side the tabs sit in the middle, and the string runs on past them to the top and bottom of the window.
+    val past = if (vertical) 2_000.dp.toPx() else 0f
+    drawLine(rest, point(-past, edge), point(at - reach, edge), 1.dp.toPx())
+    drawLine(rest, point(at + reach, edge), point(length + past, edge), 1.dp.toPx())
     val bent = Path().apply {
         point(at - reach, edge).let { moveTo(it.x, it.y) }
         curve(at - reach * 0.45f, edge, at - reach * 0.35f, edge + dip, at, edge + dip)

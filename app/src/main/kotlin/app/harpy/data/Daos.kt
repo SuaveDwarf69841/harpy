@@ -123,6 +123,7 @@ abstract class ExpenseDao {
 
     @Query("SELECT * FROM trips ORDER BY date DESC, id DESC") abstract suspend fun trips(): List<Trip>
     @Upsert abstract suspend fun save(trip: Trip)
+    @Upsert abstract suspend fun saveTrips(trips: List<Trip>)
     @Delete abstract suspend fun delete(trip: Trip)
 }
 

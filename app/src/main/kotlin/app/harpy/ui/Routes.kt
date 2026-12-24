@@ -22,6 +22,7 @@ object Routes {
     const val MUSIC = "music"
     const val TAX = "tax"
 
+    const val WELCOME = "welcome"
     const val SETTINGS = "settings"
     const val CLIENTS = "clients"
     const val PACKAGES = "packages"

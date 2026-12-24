@@ -6,12 +6,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.harpy.feature.welcome.Welcome
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
+import app.harpy.ui.Routes
 
 class MainActivity : ComponentActivity() {
     private val viewModel: HarpyViewModel by viewModels()
@@ -23,6 +26,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openRoute = routeFrom(intent)
         setContent {
             val data by viewModel.data.collectAsStateWithLifecycle()
+            LaunchedEffect(data != null) {
+                val loaded = data ?: return@LaunchedEffect
+                if (savedInstanceState == null && openRoute == null && Welcome.isNeeded(this@MainActivity, loaded)) openRoute = Routes.WELCOME
+            }
             HarpyTheme {
                 data?.let { HarpyRoot(it, viewModel, openRoute, onRouteOpened = { openRoute = null }) }
             }

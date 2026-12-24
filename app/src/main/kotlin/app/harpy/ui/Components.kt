@@ -116,7 +116,7 @@ fun Screen(
 
 /** The clock and battery sit on dark green while this is shown, so they have to be pale even in the light theme. */
 @Composable
-private fun LightStatusBarIcons() {
+fun LightStatusBarIcons() {
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(view, window) {

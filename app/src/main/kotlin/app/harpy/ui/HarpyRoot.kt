@@ -61,6 +61,7 @@ import app.harpy.feature.music.SetListScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.settings.SettingsScreen
 import app.harpy.feature.tax.TaxScreen
+import app.harpy.feature.welcome.WelcomeScreen
 
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
 const val BOTTOM_BAR = "bottomBar"
@@ -100,6 +101,7 @@ fun HarpyRoot(
             popEnterTransition = { arrive(initialState, targetState, forward = false) }, popExitTransition = { fadeOut(tween(90)) },
         ) {
             screen(Routes.HOME) { latest.HomeScreen() }
+            screen(Routes.WELCOME) { latest.WelcomeScreen() }
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }

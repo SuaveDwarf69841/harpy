@@ -3,8 +3,6 @@ package app.harpy.feature.lock
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,10 +75,11 @@ internal fun appLock(): AppLock = (LocalContext.current.applicationContext as Ha
 /**
  * Shows [content] unless Harpy is waiting for its PIN. Once shown, the content stays underneath, so
  * a half-filled form or a photo being taken isn't lost. The PIN goes in a window of its own,
- * because a dialog that was already open would otherwise stay on top of it.
+ * because a dialog that was already open would otherwise stay on top of it. [onPinRemoved] is called
+ * when a forgotten PIN has been taken off.
  */
 @Composable
-fun Locked(content: @Composable () -> Unit) {
+fun Locked(onPinRemoved: () -> Unit = {}, content: @Composable () -> Unit) {
     val lock = appLock()
     val locked by lock.locked.collectAsStateWithLifecycle()
     var shown by rememberSaveable { mutableStateOf(!locked) }
@@ -98,15 +97,15 @@ fun Locked(content: @Composable () -> Unit) {
         Dialog(
             onDismissRequest = { activity?.moveTaskToBack(true) },
             DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) { LockScreen(lock) }
+        ) { LockScreen(lock, onPinRemoved) }
     } else {
         BackHandler { activity?.moveTaskToBack(true) }
-        LockScreen(lock)
+        LockScreen(lock, onPinRemoved)
     }
 }
 
 @Composable
-internal fun LockScreen(lock: AppLock) {
+internal fun LockScreen(lock: AppLock, onPinRemoved: () -> Unit) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -145,7 +144,7 @@ internal fun LockScreen(lock: AppLock) {
             onDispose { question?.cancel() }
         }
     }
-    val phoneLock = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { if (it.resultCode == Activity.RESULT_OK) lock.remove() }
+    val askPhone = rememberPhoneLock { lock.remove(); onPinRemoved() }
 
     // The clock and battery sit on dark green, in this window or in the dialog's own.
     val dialog = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -174,14 +173,11 @@ internal fun LockScreen(lock: AppLock) {
                     onFingerprint = if (fingerprint && activity != null) ({ asks++ }) else null,
                 )
                 TextButton(
-                    onClick = { phoneLockQuestion(context)?.let(phoneLock::launch) ?: run { forgot = true } },
+                    onClick = { forgot = !askPhone() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.strings.onHero),
                 ) { Text("Forgot your PIN?") }
                 if (forgot) {
-                    Text(
-                        "This phone has no screen lock of its own to check with. Add one in the phone's settings, then tap here again. Nothing in Harpy is lost.",
-                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-                    )
+                    Text(NO_PHONE_LOCK, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -199,7 +195,7 @@ internal fun waitText(seconds: Long): String = when {
 private fun Dots(filled: Int, length: Int) {
     val ink = LocalContentColor.current
     Row(
-        Modifier.padding(vertical = 8.dp).clearAndSetSemantics { contentDescription = "$filled of $length digits" },
+        Modifier.padding(vertical = 8.dp).clearAndSetSemantics { contentDescription = "$filled of $length digits"; liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         repeat(length) { i -> Box(Modifier.size(14.dp).background(ink.copy(alpha = if (i < filled) 1f else 0.28f), CircleShape)) }

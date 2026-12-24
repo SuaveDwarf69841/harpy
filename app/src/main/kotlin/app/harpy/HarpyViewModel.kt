@@ -50,6 +50,10 @@ class HarpyViewModel(app: Application) : AndroidViewModel(app) {
         current.compareAndSet(seen, null)
     }
 
+    fun say(text: String) {
+        current.value = ScreenNotice.Said(text)
+    }
+
     /** Runs a write that outlives the screen, then calls [then] on the main thread with its result, or [refused] if it would have changed a locked year. */
     fun <T> write(then: (T) -> Unit = {}, refused: () -> Unit = {}, block: suspend HarpyDb.() -> T) {
         viewModelScope.launch {

@@ -9,6 +9,7 @@ import app.harpy.data.HarpyDb
 import app.harpy.feature.backup.parentsFirst
 import app.harpy.feature.backup.rows
 import app.harpy.feature.backup.tables
+import app.harpy.feature.invoices.isOverdrawn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 
 /*
@@ -133,6 +135,10 @@ suspend fun HarpyDb.putBack(record: DeletedRecord): Unit = try {
                 "UPDATE `${link.table}` SET `${link.column}` = ? WHERE $key AND `${link.column}` IS ?",
                 (listOf(link.before) + link.key.values + link.after).map { it.asValue() }.toTypedArray(),
             )
+        }
+        val creditFrom = removal.rows["payments"].orEmpty().filter { it["creditInvoiceId"]?.longOrNull != null && it.getValue("amountCents").long < 0 }.map { it.getValue("invoiceId").long }
+        if (creditFrom.isNotEmpty()) load().run { invoices.firstOrNull { it.id in creditFrom && isOverdrawn(it) } }?.let {
+            throw CantPutBack("The credit it used from ${it.number} has gone to something else since then. Put that back first.")
         }
         undo().forget(listOf(record))
     }

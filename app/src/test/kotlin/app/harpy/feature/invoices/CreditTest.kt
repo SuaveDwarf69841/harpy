@@ -19,12 +19,14 @@ import app.harpy.domain.summarise
 import app.harpy.feature.bank.moneyRecords
 import app.harpy.feature.tax.setAsideFrom
 import app.harpy.feature.tax.taxYear
+import app.harpy.feature.undo.CantPutBack
 import app.harpy.feature.undo.deleting
 import app.harpy.feature.undo.putBack
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +128,22 @@ class CreditTest {
         db.putBack(record)
         assertEquals(used.payments, db.load().payments)
         assertEquals(used.invoices.toSet(), db.load().invoices.toSet())
+    }
+
+    @Test fun creditThatWentElsewhereCannotComeBackTwice() = runBlocking {
+        fill()
+        val used = use(1, 2)
+        val draft = db.deleting("Draft") { invoices().delete(used.invoice(2)!!) }!!
+        db.invoices().save(used.invoice(2)!!.copy(id = 0, number = ""), listOf(InvoiceLine(invoiceId = 0, description = "Harp lesson", quantity = 1, unitCents = 9_000)))
+        val newer = db.load().invoices.maxOf { it.id }
+        val before = use(1, newer)
+        assertThrows(CantPutBack::class.java) { runBlocking { db.putBack(draft) } }
+        assertEquals("nothing is put back by halves", before.copy(deleted = emptyList()), db.load().copy(deleted = emptyList()))
+        // Once the credit is free again, the draft can have it back.
+        db.takeBackCredit(before.paymentsOf(newer).single())
+        db.putBack(draft)
+        assertEquals(0L, db.load().owing(1))
+        assertEquals(12_000L, db.load().owing(2))
     }
 
     @Test fun theClientSeesIt() {

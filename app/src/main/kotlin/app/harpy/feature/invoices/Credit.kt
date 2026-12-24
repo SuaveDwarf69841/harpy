@@ -32,6 +32,9 @@ fun HarpyData.creditOn(invoice: Invoice): Long {
     return maxOf(0, if (invoice.status == DocumentStatus.VOID) summary.paidCents else -summary.owingCents)
 }
 
+/** More credit has been taken from this invoice than there was on it. */
+fun HarpyData.isOverdrawn(invoice: Invoice): Boolean = summarise(invoice, 0).run { if (invoice.status == DocumentStatus.VOID) paidCents < 0 else owingCents > 0 }
+
 /** Everything a client could have put towards something else. What they are owed comes first, then the oldest. */
 fun HarpyData.creditsFor(clientId: Long): List<Credit> = invoices.filter { it.clientId == clientId }
     .map { Credit(it, creditOn(it)) }.filter { it.cents > 0 }

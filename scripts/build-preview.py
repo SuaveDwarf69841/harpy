@@ -14,18 +14,25 @@ out = root / "build/preview-page"
 shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 screens = {}
+# Pressing a save button makes a new record, whose number can differ from one tour to the next. Those pages are left out.
+tours = {theme: json.loads((root / "app/build/preview" / theme / "tour.json").read_text()) for theme in ("light", "dark")}
+shared = {shot["route"] for shot in tours["light"]} & {shot["route"] for shot in tours["dark"]}
+if len(shared) < max(map(len, tours.values())) - 10:
+    raise SystemExit("The light and dark tours went to different places")
 for theme in ("light", "dark"):
     source = root / "app/build/preview" / theme
     pictures = {}
-    for shot in json.loads((source / "tour.json").read_text()):
+    for shot in tours[theme]:
+        if shot["route"] not in shared:
+            continue
         name = shot["image"].replace(".png", ".webp")
         packed = io.BytesIO()
         Image.open(source / shot["image"]).convert("RGB").save(packed, "WEBP", quality=70, method=4)
         pictures[name] = "data:image/webp;base64," + base64.b64encode(packed.getvalue()).decode()
         if theme == "light":
             screens[shot["route"]] = {"image": name, "height": round(shot["height"], 1), "bar": round(shot["bar"], 1), "spots": [
-                [round(s["x"], 1), round(s["y"], 1), round(s["w"], 1), round(s["h"], 1), s["label"], s["to"]] for s in shot["spots"]]}
-        elif shot["route"] not in screens or abs(screens[shot["route"]]["height"] - shot["height"]) > 1:
+                [round(s["x"], 1), round(s["y"], 1), round(s["w"], 1), round(s["h"], 1), s["label"], s["to"]] for s in shot["spots"] if s["to"] == "back" or s["to"] in shared]}
+        elif abs(screens[shot["route"]]["height"] - shot["height"]) > 1:
             raise SystemExit(f"{shot['route']} differs between light and dark")
     # One file of pictures per theme, a line each, so there is little to publish.
     lines = ",\n".join(f"{json.dumps(k)}:{json.dumps(v)}" for k, v in pictures.items())

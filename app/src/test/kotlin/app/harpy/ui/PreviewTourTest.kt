@@ -22,9 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import app.harpy.HarpyApp
 import app.harpy.HarpyViewModel
 import app.harpy.SampleData
+import app.harpy.insert
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assume.assumeTrue
@@ -61,6 +64,8 @@ class PreviewTourTest {
         val out = File("build/preview/$theme").apply { deleteRecursively(); mkdirs() }
         val viewModel = HarpyViewModel(ApplicationProvider.getApplicationContext())
         val data = SampleData.create()
+        // The tour also presses save buttons, and a booking can't be saved for a client who isn't there.
+        runBlocking { ApplicationProvider.getApplicationContext<HarpyApp>().db.insert(data) }
         compose.setContent {
             key(visit) {
                 nav = rememberNavController()

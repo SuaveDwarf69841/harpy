@@ -48,7 +48,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Look a record up with `HarpyData`'s own functions, such as `invoicesCovering(bookingId)`, and never search a whole list for each record of another. `yearsOfWork()` in the tests is five busy years, and `YearsOfWorkTest` times the sums with it.
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 and 2 are on people's phones and never change. Version 3 goes out in 1.6 and is final. Version 4 is being built and can still change until it ships. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 to 3 are on people's phones and never change. Version 4 goes out in 1.7 and is final, so the next change to a table needs version 5. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 

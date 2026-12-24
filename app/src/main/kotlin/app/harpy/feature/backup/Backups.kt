@@ -85,8 +85,13 @@ class Backups(private val app: HarpyApp) {
         saved.edit().putString("state", STORED.encodeToString(current.value)).apply()
     }
 
-    /** Called when the app starts. */
-    suspend fun start() = alone { BackupSchedule.sync(app, current.value) }
+    /** Called when the app starts. Someone may choose a place at the same moment, and that has to win, so this looks again. */
+    suspend fun start() = alone {
+        do {
+            val state = current.value
+            BackupSchedule.sync(app, state)
+        } while (state != current.value)
+    }
 
     /** One backup or restore at a time, after clearing up anything left behind if the phone stopped Harpy half way. */
     private suspend fun <T> alone(work: suspend () -> T): T = turn.withLock {

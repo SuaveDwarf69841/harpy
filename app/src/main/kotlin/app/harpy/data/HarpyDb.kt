@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /**
- * Version 1 shipped in Harpy 1.0, version 2 in 1.1 and version 3 in 1.6. Raising the version needs a migration, because people's tax records
+ * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6 and version 4 in 1.7. Raising the version needs a migration, because people's tax records
  * live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */

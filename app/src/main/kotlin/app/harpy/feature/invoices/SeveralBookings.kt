@@ -113,8 +113,13 @@ fun List<Long>.asDates(): String {
     }.joinToString(", ")
 }
 
-/** What the harpist charged this client for the same thing last time, or their only price for a lesson. 0 when there is nothing to go by. */
-private fun HarpyData.usualPrice(clientId: Long, name: String, lesson: Boolean): Long {
+/**
+ * The price kept with the student, or what the harpist charged this client for the same thing last
+ * time, or their only price for a lesson. 0 when there is nothing to go by.
+ */
+private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): Long {
+    val lesson = like.type == BookingType.LESSON
+    student(like.studentId)?.lessonCents?.takeIf { lesson && it > 0 }?.let { return it }
     val theirs = invoices.filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
     val same = theirs.flatMap { linesOf(it.id) }.firstOrNull { it.unitCents > 0 && it.description.firstLine() == name }
     if (same != null) return same.unitCents
@@ -152,7 +157,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
         changed = changed.add(
             LineForm(
                 0, description = description, quantity = theirs.size,
-                cents = line?.cents ?: usualPrice(changed.invoice.clientId, name, theirs.first().type == BookingType.LESSON), group = name,
+                cents = line?.cents ?: usualPrice(changed.invoice.clientId, name, theirs.first()), group = name,
             ),
         )
     }

@@ -28,7 +28,8 @@ private const val DAYS_APART = 7
 data class MoneyRecord(val date: Long, val cents: Long, val title: String, val route: String, val inCash: Boolean = false)
 
 fun HarpyData.moneyRecords(): List<MoneyRecord> =
-    payments.map { payment ->
+    // Credit that moved between two invoices never went through the bank.
+    payments.filter { it.creditInvoiceId == null }.map { payment ->
         val invoice = invoice(payment.invoiceId)
         val who = client(invoice?.clientId)?.name.orEmpty()
         MoneyRecord(payment.date, payment.amountCents, "$who, ${invoice?.number}", Routes.invoice(payment.invoiceId), payment.method == "Cash")

@@ -11,7 +11,11 @@ import app.harpy.data.HarpyData
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
+import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
+import app.harpy.feature.bookings.clock
+import app.harpy.feature.bookings.playingTimes
+import app.harpy.feature.bookings.weekday
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.signOff
@@ -25,6 +29,8 @@ import app.harpy.feature.invoices.signOff
 const val QUIET_DAYS = 7
 private val THANKS_DAYS = 2..30
 private const val ANNIVERSARY_NOTICE_DAYS = 7
+/** The day before is for packing, and too late to change much. */
+private val DETAILS_DAYS = 2L..7L
 
 data class ToFollowUp(
     val kind: FollowUpKind,
@@ -44,6 +50,7 @@ fun HarpyData.toFollowUp(today: Long): List<ToFollowUp> {
     val answered = followUps.associateBy { it.kind to it.recordId }
     val all = buildList {
         if (settings.followQuiet) { addAll(quietEnquiries(today)); addAll(quietQuotes(today)) }
+        if (settings.followDetails) addAll(detailsToCheck(today))
         if (settings.followThanks) addAll(thanks(today))
         if (settings.followAnniversaries) addAll(anniversaries(today))
     }
@@ -54,7 +61,8 @@ fun HarpyData.toFollowUp(today: Long): List<ToFollowUp> {
 }
 
 fun ToFollowUp.done() = FollowUp(kind, recordId, doneUntil)
-fun ToFollowUp.askLater(today: Long) = FollowUp(kind, recordId, today + QUIET_DAYS)
+/** A week is too long to wait when the wedding is that close. */
+fun ToFollowUp.askLater(today: Long) = FollowUp(kind, recordId, today + if (kind == FollowUpKind.DETAILS) 1 else QUIET_DAYS)
 fun ToFollowUp.stop() = FollowUp(kind, recordId, null)
 
 private fun HarpyData.nameOf(clientId: Long?): String = client(clientId)?.name.orEmpty().ifBlank { "a client" }
@@ -99,6 +107,45 @@ private fun HarpyData.quietQuotes(today: Long): List<ToFollowUp> = invoices
             doneUntil = today + QUIET_DAYS,
         )
     }
+
+/** A week before a wedding, so there is still time to sort out a door code or a missing song. */
+private fun HarpyData.detailsToCheck(today: Long): List<ToFollowUp> = bookings
+    .filter { it.type == BookingType.WEDDING && it.status == BookingStatus.CONFIRMED && it.clientId != null && it.date - today in DETAILS_DAYS }
+    .sortedBy { it.date }
+    .map { booking ->
+        ToFollowUp(
+            FollowUpKind.DETAILS, booking.id, booking.clientId!!, "Check the details with ${nameOf(booking.clientId)}",
+            "${titleOf(booking)}, ${booking.date.asShortDate(today)}", "Your wedding on ${booking.date.asLongDate()}",
+            letter(booking.clientId, detailsText(booking)), doneUntil = null,
+        )
+    }
+
+/** What the harpist has written down for the day, and then a question about anything that is still missing. */
+internal fun HarpyData.detailsText(booking: Booking): String {
+    val block = booking.timeBlock()
+    val music = setListFor(booking.id).map { it.title.trim() }.filter { it.isNotEmpty() }
+    val place = listOf(booking.venue, booking.address).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
+    val known = listOf(
+        "Where" to place,
+        "When I'll arrive" to if (booking.setupMinutes > 0) "${booking.clock(block.arrive)}, to set up" else "",
+        "When I'll play" to booking.playingTimes(),
+        "Getting the harp in" to booking.accessNotes.trim(),
+        "Order of the day" to booking.runningOrder.trim(),
+        "Music" to music.joinToString("\n"),
+    ).filter { it.second.isNotEmpty() }.joinToString("\n\n") { (label, text) -> if ('\n' in text) "$label:\n$text" else "$label: $text" }
+    val missing = listOfNotNull(
+        "where it is".takeIf { place.isEmpty() },
+        "the best way to bring the harp in, and where I can park".takeIf { booking.accessNotes.isBlank() },
+        "the order of the day".takeIf { booking.runningOrder.isBlank() },
+        "any music you'd like".takeIf { music.isEmpty() },
+    )
+    val ask = when (missing.size) {
+        0 -> "Please let me know if anything has changed."
+        1 -> "Could you also tell me ${missing.single()}? And please let me know if anything has changed."
+        else -> "Could you also tell me:\n${missing.joinToString("\n") { "- $it" }}\n\nAnd please let me know if anything has changed."
+    }
+    return "I'm looking forward to playing at your wedding on ${booking.date.weekday()} ${booking.date.asLongDate()}. Here is what I have written down.\n\n$known\n\n$ask"
+}
 
 /** One message to each client, about the last thing the harpist played for them. A regular booking gets one at the end of its run. */
 private fun HarpyData.thanks(today: Long): List<ToFollowUp> = bookings

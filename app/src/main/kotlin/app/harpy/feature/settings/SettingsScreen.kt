@@ -106,7 +106,7 @@ fun HarpyScope.SettingsScreen() {
             if (draft.remindersOn) TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
             ChoiceField("Time to leave alert", draft.leaveAlertMinutes, LEAVE_ALERT_CHOICES, ::leaveAlertLabel, { draft = draft.copy(leaveAlertMinutes = it) })
             if (draft.remindersOn || draft.leaveAlertMinutes > 0) ReminderPermissionCard()
-            ListRow("Follow-ups with clients", detail = "Quiet enquiries, thank-you messages and anniversaries", onClick = { go(Routes.FOLLOW_UPS) })
+            ListRow("Follow-ups with clients", detail = "Messages before a wedding, after you've played, and when someone goes quiet", onClick = { go(Routes.FOLLOW_UPS) })
             WidgetOffer()
 
             SectionTitle("Keeping your records safe")

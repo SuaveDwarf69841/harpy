@@ -65,7 +65,7 @@ data class StringColors(
 }
 
 private val LightStrings = StringColors(
-    wedding = Color(0xFFB0386A), event = Color(0xFF9C6A12), funeral = Color(0xFF6A5A96),
+    wedding = Color(0xFFB0386A), event = Color(0xFF946411), funeral = Color(0xFF6A5A96),
     lesson = Color(0xFF2A66AE), other = Color(0xFF5F6F68), good = Color(0xFF38701A), warning = Color(0xFF8A5800),
     hero = Color(0xFF123B33), onHero = Color(0xFFF6F1E4), onHeroQuiet = Color(0xFFBFD0C8),
     gilt = Color(0xFFE2B75E), cString = Color(0xFFFF8272), fString = Color(0xFF78B6FF),

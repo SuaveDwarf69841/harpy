@@ -1,6 +1,7 @@
 package app.harpy.feature.followups
 
 import app.harpy.data.*
+import app.harpy.feature.bookings.toTell
 import app.harpy.feature.reminders.needsAttention
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,7 +64,7 @@ class FollowUpsTest {
         assertTrue(wedding(LocalDate.of(2025, 9, 22)).found().isEmpty())
         assertTrue(wedding(LocalDate.of(2025, 9, 13)).found().isEmpty())
         assertEquals("Second wedding anniversary, Priya", wedding(LocalDate.of(2024, 9, 14)).toFollowUp(today).single().title)
-        assertTrue("not for the wedding itself", wedding(LocalDate.of(2026, 9, 16)).found().isEmpty())
+        assertTrue("not for the wedding itself", wedding(LocalDate.of(2026, 9, 16)).found().none { it.first == FollowUpKind.ANNIVERSARY })
         // Across New Year, and on a day that most years don't have.
         assertEquals(1, wedding(LocalDate.of(2025, 1, 2)).found(LocalDate.of(2026, 12, 29).toEpochDay()).size)
         assertEquals(1, wedding(LocalDate.of(2024, 2, 29)).found(LocalDate.of(2027, 2, 28).toEpochDay()).size)
@@ -71,6 +72,45 @@ class FollowUpsTest {
         val again = wedding(LocalDate.of(2025, 9, 21)).copy(followUps = listOf(item.done()))
         assertTrue(again.found().isEmpty())
         assertEquals(1, again.found(LocalDate.of(2027, 9, 18).toEpochDay()).size)
+    }
+
+    @Test fun aWeddingsDetailsAreCheckedTheWeekBefore() {
+        fun kinds(days: Long, type: BookingType = BookingType.WEDDING, status: BookingStatus = BookingStatus.CONFIRMED) = data(booking(1, today + days, type, status)).found()
+        assertEquals(listOf(FollowUpKind.DETAILS to 1L), kinds(7))
+        assertEquals(listOf(FollowUpKind.DETAILS to 1L), kinds(2))
+        assertTrue(kinds(8).isEmpty())
+        assertTrue("too late to change much", kinds(1).isEmpty())
+        assertTrue(kinds(5, type = BookingType.LESSON).isEmpty())
+        assertTrue(kinds(5, status = BookingStatus.ENQUIRY).isEmpty())
+        val wedding = data(booking(1, today + 7))
+        val item = wedding.toFollowUp(today).single()
+        assertEquals("Check the details with Priya", item.title)
+        assertEquals("a week is too long to wait", 1, wedding.copy(followUps = listOf(item.askLater(today))).found(today + 1).size)
+        assertTrue(wedding.copy(followUps = listOf(item.done())).found(today + 1).isEmpty())
+        assertTrue(wedding.copy(settings = Settings(followDetails = false)).found().isEmpty())
+    }
+
+    @Test fun theDetailsMessageSaysWhatIsKnownAndAsksForTheRest() {
+        val bare = Booking(1, type = BookingType.WEDDING, clientId = 1, date = today + 7, startMinute = 900, endMinute = 1050, setupMinutes = 45, travelMinutes = 30, venue = "Rose Hall", address = "2 Hill St")
+        fun message(booking: Booking, songs: List<String> = emptyList()) =
+            data(booking).copy(setListItems = songs.mapIndexed { i, title -> SetListItem(id = i + 1L, bookingId = 1, title = title, position = i) }).toFollowUp(today).single().message
+        assertEquals(
+            "Hi Priya,\n\nI'm looking forward to playing at your wedding on Monday 21 September 2026. Here is what I have written down.\n\n" +
+                "Where: Rose Hall, 2 Hill St\n\nWhen I'll arrive: 2:15 pm, to set up\n\nWhen I'll play: 3:00 pm to 5:30 pm\n\n" +
+                "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- the order of the day\n- any music you'd like\n\nAnd please let me know if anything has changed.\n\nKind regards,\nWillow Harp",
+            message(bare),
+        )
+        val full = message(bare.copy(accessNotes = "Lift at the back", runningOrder = "3:00 pm guests\n3:30 pm processional"), listOf("Canon in D", "Clair de Lune"))
+        assertTrue(full, "Getting the harp in: Lift at the back\n\nOrder of the day:\n3:00 pm guests\n3:30 pm processional\n\nMusic:\nCanon in D\nClair de Lune\n\nPlease let me know if anything has changed." in full)
+        assertTrue("Could you also tell me any music you'd like?" in message(bare.copy(accessNotes = "Lift", runningOrder = "3 pm guests")))
+    }
+
+    @Test fun aChangeToPassOnIsListedToo() {
+        val moved = data(booking(1, today + 40)).copy(untoldChanges = listOf(UntoldChange(1, today + 33, 900, "Rose Hall")))
+        assertEquals(listOf("Let Priya know"), moved.needsAttention(today, 600).map { it.title })
+        val funeral = data(booking(1, today + 5, BookingType.FUNERAL)).copy(untoldChanges = listOf(UntoldChange(1, today + 4, 900, "Rose Hall")))
+        assertTrue("a funeral is only offered on the booking", funeral.needsAttention(today, 600).isEmpty())
+        assertEquals(1, funeral.toTell(today).size)
     }
 
     @Test fun answersAreRemembered() {
@@ -95,7 +135,7 @@ class FollowUpsTest {
         val one = data(booking(1, today + 60, status = BookingStatus.ENQUIRY, added = today - 9))
         assertEquals(listOf("No answer yet from Priya"), titles(one))
         val two = one.copy(bookings = one.bookings + booking(3, LocalDate.of(2025, 9, 16).toEpochDay()))
-        assertEquals(listOf("2 clients to follow up"), titles(two))
+        assertEquals(listOf("2 clients to write to"), titles(two))
         assertEquals("only listed once when it's about to expire", listOf("Q-0004 for Priya is about to expire"), titles(data(quotes = listOf(quote(4, today - 20, today + 1)))))
     }
 }

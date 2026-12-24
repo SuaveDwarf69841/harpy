@@ -46,6 +46,7 @@ import app.harpy.feature.bank.BankCheckScreen
 import app.harpy.feature.bookings.BookingScreen
 import app.harpy.feature.bookings.CalendarScreen
 import app.harpy.feature.bookings.EditBookingScreen
+import app.harpy.feature.bookings.TimeOffScreen
 import app.harpy.feature.clients.ClientScreen
 import app.harpy.feature.clients.ClientsScreen
 import app.harpy.feature.clients.EditClientScreen
@@ -157,6 +158,7 @@ fun HarpyRoot(
             screen("emailPage/{id}") { latest.EmailPageScreen(it.id) }
 
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
+            screen(Routes.TIME_OFF) { latest.TimeOffScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
             screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
                 latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])

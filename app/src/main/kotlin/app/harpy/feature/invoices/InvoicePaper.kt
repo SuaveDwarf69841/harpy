@@ -67,7 +67,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
         totals = buildList {
             add(PaperFact("Total", summary.totalCents.asMoney(), strong = true))
             if (invoice.includesGst) add(PaperFact("Includes GST of", summary.gstCents.asMoney()))
-            payments.forEach { add(PaperFact("${if (it.amountCents < 0) "Refunded" else "Paid"} ${it.date.asLongDate()}", it.amountCents.asMoney())) }
+            payments.forEach { add(PaperFact(creditLabel(it) ?: "${if (it.amountCents < 0) "Refunded" else "Paid"} ${it.date.asLongDate()}", it.amountCents.asMoney())) }
             if (payments.isNotEmpty() && invoice.status != DocumentStatus.VOID) add(PaperFact("Still to pay", maxOf(0, summary.owingCents).asMoney(), strong = true))
         },
         sections = buildList {
@@ -90,13 +90,16 @@ fun HarpyData.coverMessage(invoice: Invoice, today: Long): String {
     val summary = summarise(if (invoice.status == DocumentStatus.DRAFT) invoice.copy(status = DocumentStatus.SENT) else invoice, today)
     val about = forWhat(invoice)
     val due = summary.nextDue
+    val credit = paymentsOf(invoice.id).filter { it.creditInvoiceId != null }.sumOf { it.amountCents }.takeIf { it > 0 }
     val body = when {
         invoice.kind == DocumentKind.QUOTE ->
             "Thank you for getting in touch. Here is my quote$about, for ${summary.totalCents.asMoney()}. It's valid until ${invoice.dueDate.asLongDate()}${if (invoice.depositCents > 0) ", and a deposit of ${invoice.depositCents.asMoney()} holds the date" else ""}. Please let me know if you'd like to go ahead, or if you have any questions."
+        // Whatever else was paid came from another invoice, and saying thank you for it again would puzzle them.
+        due == null && summary.paidCents > 0 && paymentsOf(invoice.id).all { it.creditInvoiceId != null } -> "Here is invoice ${invoice.number}$about. Your credit covers it, so there's nothing to pay."
         due == null && summary.paidCents > 0 -> "Thank you for your payment. Here is invoice ${invoice.number}$about, showing what you've paid."
         due == null -> "Here is invoice ${invoice.number}$about."
         due.isDeposit -> "Here is invoice ${invoice.number}$about. A deposit of ${due.cents.asMoney()} is due by ${due.date.asLongDate()}, and the balance by ${invoice.dueDate.asLongDate()}."
-        else -> "Here is invoice ${invoice.number}$about. ${due.cents.asMoney()} is due by ${due.date.asLongDate()}."
+        else -> "Here is invoice ${invoice.number}$about. ${due.cents.asMoney()} is due by ${due.date.asLongDate()}${credit?.let { ", after your credit of ${it.asMoney()}" }.orEmpty()}."
     }
     return greeting(client(invoice.clientId)) + "\n\n" + body + "\n\n" + signOff()
 }

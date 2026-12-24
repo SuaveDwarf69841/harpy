@@ -72,7 +72,7 @@ internal fun SetAside.nextText(gstRegistered: Boolean): String = when {
 
 /** "Of the $650.00 you were paid on 12 December 2026, that's about $190." Null when there is nothing to keep. */
 private fun HarpyScope.lastPaymentText(): String? {
-    val last = data.payments.filter { it.amountCents > 0 && it.date <= today }.maxWithOrNull(compareBy({ it.date }, { it.id })) ?: return null
+    val last = data.payments.filter { it.amountCents > 0 && it.creditInvoiceId == null && it.date <= today }.maxWithOrNull(compareBy({ it.date }, { it.id })) ?: return null
     val share = data.setAsideFrom(last, today)?.totalCents ?: return null
     return if (share < 1_00) null else "About ${share.asWholeDollars()} of the ${last.amountCents.asMoney()} you got on ${last.date.asLongDate()} is for tax."
 }

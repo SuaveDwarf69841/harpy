@@ -24,6 +24,7 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.Payment
 import app.harpy.data.Settings
+import app.harpy.data.TaxYearDetails
 import app.harpy.domain.FinancialYear
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -102,6 +103,15 @@ class InvoiceScreensTest {
         compose.screenshot("invoice")
         compose.onNodeWithText("Record a payment").performClick()
         popup("payment")
+    }
+
+    @Test fun aPaymentInALockedYearIsStoppedBeforeItsFormCloses() {
+        val year = FinancialYear.of(LocalDate.now().toEpochDay())
+        compose.openHarpy(Routes.invoice(1), gst.copy(taxYearDetails = listOf(TaxYearDetails(year.endYear, locked = true))))
+        compose.onNodeWithText("Record a payment").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("${year.label} is locked.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Amount").assertIsDisplayed()
     }
 
     @Test fun aPaymentSaysWhatToKeepForTax() {

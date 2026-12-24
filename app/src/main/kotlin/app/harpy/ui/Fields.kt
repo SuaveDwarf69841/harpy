@@ -211,7 +211,8 @@ fun TimeField(label: String, minute: Int, onChange: (Int) -> Unit, modifier: Mod
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(label) },
-            text = { TimePicker(state) },
+            // Its clock and its am and pm buttons don't grow, so neither may the words in them.
+            text = { LimitTextSize(1.3f) { TimePicker(state) } },
             confirmButton = { TextButton(onClick = { onChange(state.hour * 60 + state.minute); open = false }) { Text("OK") } },
             dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
         )

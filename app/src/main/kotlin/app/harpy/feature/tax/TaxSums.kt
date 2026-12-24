@@ -16,6 +16,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.byCar
 import app.harpy.domain.deductibleCents
 import app.harpy.domain.gstIn
+import app.harpy.feature.invoices.creditLabel
 import java.util.SortedMap
 
 /*
@@ -80,10 +81,11 @@ fun HarpyData.homeClaim(year: FinancialYear): HomeClaim =
  * One amount received: a [payment] on an [invoice], or [other] income that had no invoice.
  * @property gstCents the GST inside it, which is owed to the ATO and isn't income
  * @property source what it is listed under, such as "Lessons"
+ * @property method how it was paid, or which invoice the credit came from or went to
  */
 data class IncomeEntry(
     val date: Long, val amountCents: Long, val gstCents: Long, val source: String, val payer: String,
-    val payment: Payment? = null, val invoice: Invoice? = null, val other: OtherIncome? = null,
+    val payment: Payment? = null, val invoice: Invoice? = null, val other: OtherIncome? = null, val method: String = "",
 ) {
     val netCents: Long get() = amountCents - gstCents
 }
@@ -166,7 +168,8 @@ internal fun HarpyData.incomeEntries(): List<IncomeEntry> =
 
 /**
  * GST is worked out on the running total of an invoice's payments, so a deposit and a balance
- * always add up to the GST printed on the invoice, to the cent.
+ * always add up to the GST printed on the invoice, to the cent. Credit that moves to another invoice
+ * is on both of them for the same day, so it changes no income, and takes its GST along.
  */
 private fun HarpyData.incomeFrom(invoice: Invoice): List<IncomeEntry> {
     var paid = 0L
@@ -175,7 +178,7 @@ private fun HarpyData.incomeFrom(invoice: Invoice): List<IncomeEntry> {
         paid += payment.amountCents
         IncomeEntry(
             payment.date, payment.amountCents, if (invoice.includesGst) gstIn(paid) - gstIn(before) else 0,
-            invoice.incomeType.label, client(invoice.clientId)?.name.orEmpty(), payment, invoice,
+            invoice.incomeType.label, client(invoice.clientId)?.name.orEmpty(), payment, invoice, method = creditLabel(payment) ?: payment.method,
         )
     }
 }

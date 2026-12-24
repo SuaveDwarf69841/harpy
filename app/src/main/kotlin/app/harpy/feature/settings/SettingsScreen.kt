@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import app.harpy.data.Settings
+import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.reminders.LEAVE_ALERT_CHOICES
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.phonecalendar.calendarLinkSummary
@@ -87,6 +88,9 @@ fun HarpyScope.SettingsScreen() {
             ChoiceField("Time to leave alert", draft.leaveAlertMinutes, LEAVE_ALERT_CHOICES, ::leaveAlertLabel, { draft = draft.copy(leaveAlertMinutes = it) })
             if (draft.remindersOn || draft.leaveAlertMinutes > 0) ReminderPermissionCard()
             WidgetOffer()
+
+            SectionTitle("Keeping your records safe")
+            ListRow("Backup and restore", detail = backupSummary(), onClick = { go(Routes.BACKUP) })
         }
     }
 }

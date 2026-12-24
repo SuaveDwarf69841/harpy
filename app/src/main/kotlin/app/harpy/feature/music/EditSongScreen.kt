@@ -35,6 +35,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
+import app.harpy.ui.stop
 
 /** [id] 0 is a new song, which can start with a [title]. */
 @Composable
@@ -113,7 +114,7 @@ fun HarpyScope.EditSongScreen(id: Long, bookingId: Long? = null, title: String? 
 @Composable
 private fun TagChips(label: String, options: List<String>, chosen: List<String>, onToggle: (String) -> Unit) {
     if (options.isEmpty()) return
-    Column {
+    Column(stop()) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { tag -> FilterChip(selected = tag in chosen, onClick = { onToggle(tag) }, label = { Text(tag) }) }

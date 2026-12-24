@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.harpy.data.Client
 import app.harpy.data.ContractStatus
 import app.harpy.data.DocumentStatus
@@ -128,6 +130,10 @@ private fun HarpyScope.Writing(draft: MailDraft, state: MailState, left: Boolean
         }
     }
     BackHandler { close() }
+    // Android can close Harpy at any time once another app is in front.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (!sending && !left && letter != Letter(draft.sendTo, draft.subject, draft.text)) scope.launch { mail.save(draft.id, letter.sendTo, letter.subject, letter.text) }
+    }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch { fileProblem = mail.attach(draft.id, uri)?.text.orEmpty() }

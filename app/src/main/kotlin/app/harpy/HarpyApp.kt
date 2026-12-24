@@ -34,7 +34,7 @@ open class HarpyApp : Application() {
             backups.start()
             calendarCopy.start(scope)
             Reminders.watch(this@HarpyApp, db)
-            mail.start()
         }
+        scope.launch { mail.start() }
     }
 }

@@ -262,7 +262,7 @@ class Mailbox(
             val known = mail.find(folder, message.messageId)
             if (known == null) message.copy(id = mail.insert(message)).takeIf { it.id > 0 } else {
                 // What was sent from here is fetched back once, because the provider's copy lists its files.
-                mail.update(known.copy(uid = message.uid, seen = message.seen, date = message.date, downloaded = known.downloaded && known.uid > 0))
+                mail.update(known.copy(uid = message.uid, seen = message.seen, date = message.date, downloaded = known.downloaded && (known.uid > 0 || arrived.startAgain)))
                 null
             }
         }

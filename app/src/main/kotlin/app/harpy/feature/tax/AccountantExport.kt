@@ -2,6 +2,7 @@ package app.harpy.feature.tax
 
 import app.harpy.data.DepreciationRules
 import app.harpy.data.Equipment
+import app.harpy.data.Expense
 import app.harpy.data.Settings
 import app.harpy.domain.asDuration
 import app.harpy.domain.asLongDate
@@ -15,8 +16,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /*
- * One zip for the accountant: the year on a page as a PDF, every record as a spreadsheet, and the
- * receipt photos, named so each one can be matched to its row.
+ * One zip for the accountant: a PDF with the totals, every record and the receipts, and the same
+ * records as a spreadsheet. A quarter's activity statement is sent the same way, from QuarterExport.kt.
  */
 
 data class SummaryLine(val label: String, val cents: Long, val total: Boolean = false)
@@ -25,38 +26,49 @@ data class SummarySection(val title: String, val lines: List<SummaryLine>, val n
 /** What the PDF and the first sheet both show. */
 data class SummaryDocument(val title: String, val business: List<String>, val sections: List<SummarySection>, val notes: List<String>)
 
-/** Where a purchase's receipt is: [photo] goes into the zip as [name], or [name] says why there isn't one. */
-private class ExportReceipt(val photo: File?, val name: String)
+/** A receipt with pages of its own in the PDF. The lists call it by its [name]. */
+class ReceiptPage(val name: String, val detail: String, val photo: Jpeg)
 
-private data class Purchase(val date: Long, val supplier: String, val receiptFile: String?)
+/** All that goes into the PDF. [lists] are the spreadsheet's own sheets, so the two can't disagree. */
+class TaxPack(val summary: SummaryDocument, val lists: List<Sheet>, val receipts: List<ReceiptPage>)
+
+internal data class Purchase(val date: Long, val supplier: String, val amountCents: Long, val receiptFile: String?)
+
+internal fun purchaseOf(expense: Expense) = Purchase(expense.date, expense.supplier, expense.amountCents, expense.receiptFile)
+internal fun purchaseOf(item: Equipment) = Purchase(item.boughtDate!!, item.supplier.ifBlank { item.name }, item.amountCents, item.receiptFile)
 
 /**
- * Writes the zip to [target]. [receiptFile] finds a photo from the name saved with the expense, and
- * [renderPdf] turns the summary into a PDF.
+ * Writes the zip for a financial year to [target]. [receiptFile] finds a photo from the name saved with
+ * the expense, and [makePdf] draws the PDF, or returns null if it can't put the photos in it.
  */
 fun writeAccountantExport(
-    target: File, tax: TaxYear, bas: List<Bas>, settings: Settings, today: Long, receiptFile: (String) -> File, renderPdf: (SummaryDocument) -> ByteArray,
+    target: File, tax: TaxYear, bas: List<Bas>, settings: Settings, today: Long, receiptFile: (String) -> File, makePdf: (TaxPack) -> TaxPdf?,
+) = writeExport(target, "Tax records ${tax.year.label}", tax.expenses.map(::purchaseOf) + tax.bought.map(::purchaseOf), receiptFile, makePdf) { receipts ->
+    tax.document(settings, today, receipts).let { it to sheets(tax, bas, receipts) }
+}
+
+/** Writes the PDF and the spreadsheet, both called [name], from the summary and lists that [contents] makes. */
+internal fun writeExport(
+    target: File, name: String, purchases: List<Purchase>, receiptFile: (String) -> File, makePdf: (TaxPack) -> TaxPdf?, contents: (FiledReceipts) -> Pair<SummaryDocument, List<Sheet>>,
 ) {
-    val label = tax.year.label
-    val finder = ReceiptFinder(receiptFile)
-    val receipts = (tax.expenses.map { Purchase(it.date, it.supplier, it.receiptFile) } + tax.bought.map(::purchaseOf))
-        .sortedBy { it.date }.associateWith(finder::find)
-    val document = tax.document(settings, today, photosMissing = receipts.count { (purchase, receipt) -> receipt.photo == null && purchase.receiptFile != null })
+    fun pack(receipts: FiledReceipts) = contents(receipts).let { (summary, lists) -> TaxPack(summary, lists, receipts.pages) }
     try {
+        var receipts = FiledReceipts(purchases, receiptFile, inPdf = true)
+        var pack = pack(receipts)
+        val pdf = makePdf(pack) ?: run {
+            receipts = FiledReceipts(purchases, receiptFile, inPdf = false)
+            pack = pack(receipts)
+            makePdf(pack) ?: throw IOException("The PDF couldn't be made")
+        }
         ZipOutputStream(target.outputStream().buffered()).use { zip ->
-            fun add(path: String, bytes: ByteArray) {
+            fun add(path: String, write: () -> Unit) {
                 zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
+                write()
                 zip.closeEntry()
             }
-            add("Tax summary $label.pdf", renderPdf(document))
-            add("Tax records $label.xlsx", workbook(sheets(tax, bas, document) { receipts.getValue(it).name }))
-            receipts.values.forEach { receipt ->
-                if (receipt.photo == null) return@forEach
-                zip.putNextEntry(ZipEntry("Receipts/${receipt.name}"))
-                receipt.photo.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
-            }
+            add("$name.pdf") { pdf.writeTo(zip) }
+            add("$name.xlsx") { zip.write(workbook(listOf(summarySheet(pack.summary)) + pack.lists)) }
+            receipts.files.forEach { (path, photo) -> add("Receipts/$path") { photo.inputStream().use { it.copyTo(zip) } } }
         }
     } catch (e: IOException) {
         target.delete()
@@ -64,25 +76,50 @@ fun writeAccountantExport(
     }
 }
 
-private fun purchaseOf(item: Equipment) = Purchase(item.boughtDate!!, item.supplier.ifBlank { item.name }, item.receiptFile)
+/**
+ * Numbers the receipts from the oldest, and finds each photo. They go into the PDF, unless [inPdf] is
+ * false or the photo isn't one that a PDF can hold. Those become files in a folder.
+ */
+internal class FiledReceipts(purchases: List<Purchase>, receiptFile: (String) -> File, inPdf: Boolean) {
+    val pages = mutableListOf<ReceiptPage>()
+    val files = mutableListOf<Pair<String, File>>()
+    var missing = 0
+        private set
+    private val names: Map<Purchase, String>
 
-/** Numbers the photos it finds, so each can be matched to its row. */
-private class ReceiptFinder(private val receiptFile: (String) -> File) {
-    private var found = 0
-
-    fun find(purchase: Purchase): ExportReceipt {
-        val saved = purchase.receiptFile ?: return ExportReceipt(null, "No receipt")
-        val photo = receiptFile(File(saved).name)
-        if (!photo.isFile) return ExportReceipt(null, "Photo missing")
-        found++
-        val name = listOf("R%03d".format(found), "${purchase.date.toDate()}", safeName(purchase.supplier).take(40)).filter { it.isNotBlank() }.joinToString(" ").trim()
-        return ExportReceipt(photo, name + "." + photo.extension.ifBlank { "jpg" })
+    init {
+        var found = 0
+        names = purchases.sortedBy { it.date }.distinct().associateWith { purchase ->
+            val saved = purchase.receiptFile ?: return@associateWith "No receipt"
+            val photo = receiptFile(File(saved).name)
+            if (!photo.isFile) { missing++; return@associateWith "Photo missing" }
+            val number = "R%03d".format(++found)
+            val jpeg = if (inPdf) readJpeg(photo) else null
+            if (jpeg != null) {
+                val detail = listOf(purchase.date.asLongDate(), purchase.supplier, purchase.amountCents.asMoney()).filter { it.isNotBlank() }.joinToString(", ")
+                pages += ReceiptPage(number, detail, jpeg)
+                number
+            } else {
+                val name = listOf(number, "${purchase.date.toDate()}", safeName(purchase.supplier).take(40)).filter { it.isNotBlank() }.joinToString(" ").trim()
+                "$name.${photo.extension.ifBlank { "jpg" }}".also { files += it to photo }
+            }
+        }
     }
+
+    fun nameOf(purchase: Purchase): String = names.getValue(purchase)
+
+    /** What to say about them under the summary. */
+    val notes: List<String>
+        get() = listOfNotNull(
+            "${count(pages.size, "receipt is", "receipts are")} at the end of the PDF, numbered to match the lists.".takeIf { pages.isNotEmpty() },
+            "${count(files.size, "receipt photo is", "receipt photos are")} in the Receipts folder that came with it, numbered to match the lists.".takeIf { files.isNotEmpty() },
+            "${count(missing, "receipt photo", "receipt photos")} could not be found on the phone. The lists show which.".takeIf { missing > 0 },
+        )
 }
 
 private fun safeName(text: String): String = text.replace(Regex("[^\\p{L}\\p{N} ._-]"), " ").replace(Regex("\\s+"), " ").trim().trimEnd('.')
 
-fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): SummaryDocument {
+internal fun TaxYear.document(settings: Settings, today: Long, receipts: FiledReceipts? = null): SummaryDocument {
     val sections = buildList {
         add(
             SummarySection(
@@ -150,19 +187,17 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         if (homeCents > 0 && home.rate.isOwn) add("The home hourly rate of ${home.rate.cents}c was entered by hand.")
         if (coveredExpenses.isNotEmpty()) add("${coveredExpenses.sumOf { it.deductibleCents }.asMoney()} of phone and internet is left out of the running costs, because the home hourly rate covers it.")
         depreciation.toFillIn.forEach { add("${it.item.name.ifBlank { it.item.kind.label }} is not claimed here, because ${it.missing!!.reason}.") }
-        if (withoutReceipt > 0) add("${count(withoutReceipt, "purchase has", "purchases have")} no receipt photo. The spreadsheet shows which.")
-        if (photosMissing > 0) add("${count(photosMissing, "receipt photo", "receipt photos")} could not be found on the phone. The spreadsheet shows which.")
+        if (withoutReceipt > 0) add("${count(withoutReceipt, "purchase has", "purchases have")} no receipt photo. The lists show which.")
+        receipts?.let { addAll(it.notes) }
         add("Prepared with Harpy on ${today.asLongDate()} from the business's own records. It is not tax advice.")
     }
     return SummaryDocument(
-        "Tax summary ${year.label}",
-        listOf(
-            listOf(settings.businessName, settings.abn.trim().let { if (it.isEmpty()) "" else "ABN $it" }).filter { it.isNotBlank() }.joinToString(", "),
-            "${year.firstDay.asLongDate()} to ${year.lastDay.asLongDate()}",
-        ).filter { it.isNotBlank() },
-        sections, notes,
+        "Tax summary ${year.label}", listOf(settings.describe(), "${year.firstDay.asLongDate()} to ${year.lastDay.asLongDate()}").filter { it.isNotBlank() }, sections, notes,
     )
 }
+
+/** "Willow Harp, ABN 51 824 753 556" */
+internal fun Settings.describe(): String = listOf(businessName, abn.trim().let { if (it.isEmpty()) "" else "ABN $it" }).filter { it.isNotBlank() }.joinToString(", ")
 
 /** Reads after "Estimated with". */
 val DepreciationRules.phrase: String
@@ -185,32 +220,34 @@ fun CarClaim.describe(): String =
 
 fun count(number: Int, one: String, many: String) = "$number ${if (number == 1) one else many}"
 
-private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, receiptName: (Purchase) -> String): List<Sheet> {
-    fun text(value: String, bold: Boolean = false) = Cell.Text(value, bold)
-    fun money(cents: Long) = Cell.Money(cents)
-    fun total(cents: Long) = Cell.ColumnTotal(Cell.Money(cents, bold = true))
+private fun text(value: String, bold: Boolean = false) = Cell.Text(value, bold)
+private fun money(cents: Long) = Cell.Money(cents)
+internal fun total(cents: Long) = Cell.ColumnTotal(Cell.Money(cents, bold = true))
 
-    /** Leaves out the total when there is nothing above it to add up. */
-    fun table(name: String, widths: List<Int>, heading: List<String>, rows: List<List<Cell>>, totals: List<Cell>) =
-        Sheet(name, widths, listOf(heading.map { text(it) }) + rows + if (rows.isEmpty()) emptyList() else listOf(totals), headingRow = 0)
+/** Leaves out the total when there is nothing above it to add up. */
+internal fun listSheet(name: String, widths: List<Int>, heading: List<String>, rows: List<List<Cell>>, totals: List<Cell>) =
+    Sheet(name, widths, listOf(heading.map { Cell.Text(it) }) + rows + if (rows.isEmpty()) emptyList() else listOf(totals), headingRow = 0)
 
-    val summary = Sheet(
-        "Summary", listOf(58, 18),
-        buildList {
-            add(listOf(text(document.title, bold = true)))
-            document.business.forEach { add(listOf(text(it))) }
-            document.sections.forEach { section ->
-                add(emptyList())
-                add(listOf(text(section.title, bold = true)))
-                section.lines.forEach { add(listOf(text(it.label, it.total), Cell.Money(it.cents, it.total))) }
-                if (section.note.isNotBlank()) add(listOf(text(section.note)))
-            }
+private fun summarySheet(document: SummaryDocument) = Sheet(
+    "Summary", listOf(58, 18),
+    buildList {
+        add(listOf(text(document.title, bold = true)))
+        document.business.forEach { add(listOf(text(it))) }
+        document.sections.forEach { section ->
             add(emptyList())
-            add(listOf(text("Notes", bold = true)))
-            document.notes.forEach { add(listOf(text(it))) }
-        },
-    )
-    val income = table(
+            add(listOf(text(section.title, bold = true)))
+            section.lines.forEach { add(listOf(text(it.label, it.total), Cell.Money(it.cents, it.total))) }
+            if (section.note.isNotBlank()) add(listOf(text(section.note)))
+        }
+        add(emptyList())
+        add(listOf(text("Notes", bold = true)))
+        document.notes.forEach { add(listOf(text(it))) }
+    },
+)
+
+/** Every list for a year. The summary sheet goes in front of them. */
+private fun sheets(tax: TaxYear, bas: List<Bas>, receipts: FiledReceipts): List<Sheet> {
+    val income = listSheet(
         "Income", listOf(14, 12, 28, 24, 16, 16, 12, 16, 40),
         listOf("Received", "Invoice", "From", "Type", "Method", "Amount received", "GST", "Income", "Notes"),
         tax.income.map {
@@ -221,13 +258,13 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         },
         listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, total(tax.receivedCents), total(tax.income.sumOf { it.gstCents }), total(tax.incomeCents)),
     )
-    val running = table(
+    val running = listSheet(
         "Running costs", listOf(14, 28, 24, 14, 14, 14, 14, 44, 40, 18),
         listOf("Date", "Supplier", "Category", "Amount paid", "Business use", "GST claimed", "Deduction", "Receipt", "Notes", "Supplier ABN"),
         tax.expenses.map {
             listOf(
                 Cell.Date(it.date), text(it.supplier), text(it.category.label), money(it.amountCents), Cell.Percent(it.businessPercent),
-                money(it.gstCents), money(tax.deductionFor(it)), text(receiptName(Purchase(it.date, it.supplier, it.receiptFile))),
+                money(it.gstCents), money(tax.deductionFor(it)), text(receipts.nameOf(purchaseOf(it))),
                 text(listOf(if (tax.home.covers(it)) "Covered by the home hourly rate." else "", it.notes).filter(String::isNotBlank).joinToString(" ")), text(it.supplierAbn),
             )
         },
@@ -237,7 +274,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         ),
     )
     val claims = tax.depreciation.items
-    val equipment = table(
+    val equipment = listSheet(
         "Equipment", listOf(30, 24, 14, 14, 14, 14, 16, 14, 14, 14, 16, 16, 44),
         listOf(
             "Item", "Supplier", "Bought", "Price paid", "Business use", "GST claimed", "Value at start", "Added", "Sold for", "Claim", "Added to income", "Value at end", "Receipt",
@@ -248,7 +285,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
                 text(item.name.ifBlank { item.kind.label }), text(item.supplier), item.boughtDate?.let { day -> Cell.Date(day) } ?: Cell.Empty, money(item.amountCents),
                 Cell.Percent(item.businessPercent), money(item.gstCents), money(it.openingCents), money(it.addedCents), money(it.soldForCents), money(it.claimCents),
                 money(it.incomeCents), money(it.closingCents),
-                text(it.missing?.let { missing -> "Not claimed, because ${missing.reason}" } ?: if (item in tax.bought) receiptName(purchaseOf(item)) else ""),
+                text(it.missing?.let { missing -> "Not claimed, because ${missing.reason}" } ?: if (item in tax.bought) receipts.nameOf(purchaseOf(item)) else ""),
             )
         },
         listOf(
@@ -256,7 +293,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
             total(claims.sumOf { it.soldForCents }), total(tax.equipmentCents), total(tax.equipmentIncomeCents), total(tax.depreciation.closingCents),
         ),
     )
-    val statements = table(
+    val statements = listSheet(
         "BAS", listOf(32, 16, 18, 18, 20, 14),
         listOf("Quarter", "Due", "G1 Total sales", "1A GST on sales", "1B GST on purchases", "To pay"),
         bas.sortedBy { it.quarter.number }.map {
@@ -264,20 +301,20 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         },
         listOf(text("Total", bold = true), Cell.Empty, total(bas.sumOf { it.g1 * 100 }), total(bas.sumOf { it.a1 * 100 }), total(bas.sumOf { it.b1 * 100 }), total(bas.sumOf { it.toPayCents })),
     )
-    val trips = table(
+    val trips = listSheet(
         "Trips", listOf(14, 32, 24, 28, 22, 12),
         listOf("Date", "Purpose", "From", "To", "Car", "Km"),
         tax.trips.map { listOf(Cell.Date(it.date), text(it.purpose), text(it.fromPlace), text(it.toPlace), text(it.car), Cell.Number(it.kmTenths / 10.0)) },
         listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.trips.sumOf { it.kmTenths } / 10.0, bold = true))),
     )
-    val hours = table(
+    val hours = listSheet(
         "Home hours", listOf(14, 24, 12, 40),
         listOf("Date", "Work", "Hours", "Notes"),
         tax.homeHours.filter { it.minutes > 0 }.map { listOf(Cell.Date(it.date), text(it.work.label), Cell.Number(it.minutes / 60.0), text(it.notes)) },
         listOf(text("Total", bold = true), Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.home.minutes / 60.0, bold = true))),
     )
     return listOfNotNull(
-        summary, returnSheet(tax), income, running, equipment.takeIf { claims.isNotEmpty() }, statements.takeIf { bas.isNotEmpty() }, trips, hours.takeIf { tax.home.minutes > 0 },
+        returnSheet(tax), income, running, equipment.takeIf { claims.isNotEmpty() }, statements.takeIf { bas.isNotEmpty() }, trips, hours.takeIf { tax.home.minutes > 0 },
     )
 }
 
@@ -294,7 +331,7 @@ private fun returnSheet(tax: TaxYear): Sheet {
             listOf(listOf(Cell.Text("Income", bold = true))) + lines.income.map(::row) +
             listOf(listOf(Cell.Text("Expenses", bold = true))) + lines.costs.map(::row) +
             listOf(
-                listOf(Cell.Empty, Cell.Text("Income less costs", bold = true), Cell.Money(lines.resultCents, bold = true), Cell.Text("The same as the Result on the Summary sheet")),
+                listOf(Cell.Empty, Cell.Text("Income less costs", bold = true), Cell.Money(lines.resultCents, bold = true), Cell.Text("The same as the Result in the summary")),
                 emptyList(),
                 listOf(Cell.Empty, Cell.Text("Item P8 of the Business and professional items schedule. The letters are from the $RETURN_FORM_YEAR form, so check them against this year's.")),
             ),

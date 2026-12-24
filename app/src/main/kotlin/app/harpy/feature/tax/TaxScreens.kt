@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -90,7 +92,7 @@ fun HarpyScope.TaxScreen() {
                 ExportButton(tax, statements, data.settings, today)
                 // A warning goes near the top. Until there is one, the tracker stays out of the way below.
                 if (gst != null && gst.level != GstLevel.CLEAR) GstTracker(gst, today)
-                BasSection(statements, today)
+                BasSection(statements, tax, data.settings, today)
                 Costs(tax)
                 EquipmentClaims(tax)
                 CarTravel(tax)
@@ -126,47 +128,61 @@ private fun YearResult(tax: TaxYear) = Panel {
 }
 
 @Composable
-internal fun ExportButton(tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long) {
+internal fun ExportButton(tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long) = SendButton(
+    "Send to accountant", "One file with your totals, lists and receipts as a PDF, and the lists as a spreadsheet.", "Tax records ${tax.year.label}", tax,
+) { context ->
+    context.newShareFile("${settings.businessName.ifBlank { "Harpy" }} tax ${tax.year.label}.zip").also { file ->
+        writeAccountantExport(file, tax, statements, settings, today, { Receipts.file(context, it) }) { taxPdf(context, it) }
+    }
+}
+
+/** Sends the figures and records behind one activity statement. */
+@Composable
+internal fun QuarterButton(tax: TaxYear, bas: Bas, settings: Settings, today: Long) = SendButton(
+    "Send this quarter", "The same kind of file, with only what was received and paid in these three months.", "BAS ${bas.quarter.label}", bas, filled = false,
+) { context ->
+    context.newShareFile("${settings.businessName.ifBlank { "Harpy" }} BAS ${bas.quarter.label}.zip").also { file ->
+        writeQuarterExport(file, tax, bas, settings, today, { Receipts.file(context, it) }) { taxPdf(context, it) }
+    }
+}
+
+/** Makes a file away from the main thread, then offers it to other apps. A warning about it goes once [records] change. */
+@Composable
+private fun SendButton(label: String, note: String, subject: String, records: Any, filled: Boolean = true, make: (Context) -> File) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
-    var message by remember(tax) { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Button(
-            onClick = {
-                working = true
-                message = ""
-                scope.launch {
-                    try {
-                        val file = withContext(Dispatchers.IO) { makeExport(context.applicationContext, tax, statements, settings, today) }
-                        if (file.length() > EMAIL_LIMIT_BYTES) {
-                            message = "This export is ${Formatter.formatShortFileSize(context, file.length())}, which may be too big to email. Saving it to a shared drive will work."
-                        }
-                        context.shareFile(file, "application/zip", "Tax records ${tax.year.label}")
-                    } catch (_: IOException) {
-                        message = "The export couldn't be made. Check that this phone has free space, then try again."
-                    } finally {
-                        working = false
-                    }
+    var message by remember(records) { mutableStateOf("") }
+    val onClick: () -> Unit = {
+        working = true
+        message = ""
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { make(context.applicationContext) }
+                if (file.length() > EMAIL_LIMIT_BYTES) {
+                    message = "This export is ${Formatter.formatShortFileSize(context, file.length())}, which may be too big to email. Saving it to a shared drive will work."
                 }
-            },
-            Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !working,
-        ) {
-            if (working) CircularProgressIndicator(Modifier.padding(end = 10.dp).size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
-            Text(if (working) "Preparing the export" else "Send to accountant")
+                context.shareFile(file, "application/zip", subject)
+            } catch (_: IOException) {
+                message = "The export couldn't be made. Check that this phone has free space, then try again."
+            } finally {
+                working = false
+            }
         }
-        Note(message.ifBlank { "One file with a summary, a spreadsheet and your receipts." })
+    }
+    val content: @Composable RowScope.() -> Unit = {
+        if (working) CircularProgressIndicator(Modifier.padding(end = 10.dp).size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+        Text(if (working) "Preparing the export" else label)
+    }
+    val shape = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (filled) Button(onClick, shape, enabled = !working, content = content) else OutlinedButton(onClick, shape, enabled = !working, content = content)
+        Note(message.ifBlank { note })
     }
 }
 
 /** Gmail and Outlook refuse attachments from about 20 to 25 MB. */
 private const val EMAIL_LIMIT_BYTES = 18_000_000L
-
-private fun makeExport(context: Context, tax: TaxYear, statements: List<Bas>, settings: Settings, today: Long): File {
-    val file = context.newShareFile("${settings.businessName.ifBlank { "Harpy" }} tax ${tax.year.label}.zip")
-    writeAccountantExport(file, tax, statements, settings, today, { Receipts.file(context, it) }) { summaryPdf(context, it) }
-    return file
-}
 
 @Composable
 private fun HarpyScope.Costs(tax: TaxYear) {

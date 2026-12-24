@@ -23,6 +23,7 @@ import app.harpy.HarpyViewModel
 import app.harpy.SampleData
 import app.harpy.data.Client
 import app.harpy.data.Settings
+import app.harpy.feature.welcome.Welcome
 import app.harpy.insert
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
@@ -31,9 +32,12 @@ import app.harpy.ui.screenshot
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -237,6 +241,32 @@ class BackupScreensTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Leave 1:30 pm").assertExists()
+    }
+
+    @Test fun theWelcomeLeadsStraightToRestoring() {
+        fill()
+        // Made by the old phone. This one has never been used.
+        runBlocking {
+            Backups(app).keepIn(uri, "").join()
+            withContext(Dispatchers.IO) { app.db.clearAllTables() }
+            app.db.settings().insertIfMissing(Settings())
+        }
+        File(app.filesDir, "receipts").deleteRecursively()
+        open(Routes.WELCOME)
+        waitFor("Welcome to Harpy")
+        press("Restore from a backup")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("Welcome to Harpy")
+        press("Restore from a backup")
+        press("Choose backup file")
+        pick(uri)
+        waitFor("There are no records on this phone yet")
+        press("Restore this backup")
+        waitFor("Your records are back")
+        press("Not now")
+        waitFor("Leave 1:30 pm")
+        compose.onNodeWithText("Welcome to Harpy").assertDoesNotExist()
+        assertFalse(Welcome.isNeeded(app, runBlocking { app.db.load() }))
     }
 
     @Test fun refusesOtherFiles() {

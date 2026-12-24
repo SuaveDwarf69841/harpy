@@ -2,6 +2,7 @@ package app.harpy.feature.welcome
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import app.harpy.ui.Harp
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.LightStatusBarIcons
+import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
@@ -96,7 +99,7 @@ fun HarpyScope.WelcomeScreen() {
 
     BackHandler { if (step > 0) step-- else finish() }
     when (step) {
-        0 -> Greeting(onStart = { step = 1 }, onSkip = ::finish)
+        0 -> Greeting(onStart = { step = 1 }, onRestore = { go(Routes.RESTORE) }, onSkip = ::finish)
         1 -> Page(step, "Your business", "Printed at the top of your quotes and invoices.", { step-- }, { step++ }, ::finish) {
             Field("Business or trading name", draft.businessName, { draft = draft.copy(businessName = it) }, capitals = KeyboardCapitalization.Words)
             Field(
@@ -127,7 +130,7 @@ fun HarpyScope.WelcomeScreen() {
 }
 
 @Composable
-private fun Greeting(onStart: () -> Unit, onSkip: () -> Unit) {
+private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> Unit) {
     val strings = MaterialTheme.strings
     LightStatusBarIcons()
     Box(Modifier.fillMaxSize().background(strings.hero).safeDrawingPadding(), contentAlignment = Alignment.Center) {
@@ -148,6 +151,10 @@ private fun Greeting(onStart: () -> Unit, onSkip: () -> Unit) {
                 onStart, Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = strings.onHero, contentColor = strings.hero),
             ) { Text("Set up in three steps") }
+            OutlinedButton(
+                onRestore, Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = strings.onHero), border = BorderStroke(1.dp, strings.onHeroQuiet),
+            ) { Text("Restore from a backup") }
             TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = strings.onHero)) { Text("Skip for now") }
         }
     }

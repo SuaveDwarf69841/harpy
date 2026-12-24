@@ -29,6 +29,7 @@ import app.harpy.domain.notOver
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.upcoming
 import app.harpy.feature.backup.backupAttention
+import app.harpy.feature.harps.harpsSummary
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.ui.Figure
@@ -106,5 +107,11 @@ fun HarpyScope.HomeScreen() = Screen(
                 Figure("Received in ${year.label}", data.payments.filter { it.date in year }.sumOf { it.amountCents }.asMoney())
             }
         }
+
+        val onlyHarp = data.harps().singleOrNull()
+        ListRow(
+            if (onlyHarp != null) "Your harp" else "Your harps", detail = data.harpsSummary(today),
+            onClick = { go(if (onlyHarp != null) Routes.harp(onlyHarp.id) else Routes.HARPS) },
+        )
     }
 }

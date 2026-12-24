@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +33,15 @@ class LargeTextTest {
             assertTrue("$label is cut off", layout.single().multiParagraph.maxIntrinsicWidth <= node.size.width + 1)
         }
         compose.screenshot("large-home")
+    }
+
+    @Test fun longTitlesShrinkToFitTheBar() {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.openHarpy(Routes.BRANDING)
+        val title = compose.onNodeWithText("Look of your paperwork").assertIsDisplayed().fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>()
+        assertTrue(title.config[SemanticsActions.GetTextLayoutResult].action!!(layout))
+        assertFalse("The title is cut off", layout.single().isLineEllipsized(0))
     }
 
     @Test fun calendar() = look(Routes.CALENDAR, "large-calendar")

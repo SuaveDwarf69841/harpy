@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
 import androidx.core.view.WindowCompat
 
@@ -130,7 +132,7 @@ fun LightStatusBarIcons() {
 /** Above this text size, things that sit side by side go one under the other. */
 internal const val LARGE_TEXT = 1.4f
 
-/** A top bar has one line, so its title follows the phone's text size only part of the way. */
+/** A top bar has one line, so its title follows the phone's text size only part of the way, and a long one shrinks to fit. */
 private const val BAR_TEXT_LIMIT = 1.4f
 
 @Composable
@@ -138,9 +140,10 @@ internal fun barHeight(): Dp = 64.dp * minOf(LocalDensity.current.fontScale, BAR
 
 @Composable
 internal fun BarTitle(title: String, big: Boolean, modifier: Modifier = Modifier) = LimitTextSize(BAR_TEXT_LIMIT) {
+    val style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge
     Text(
-        title, modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+        title, modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style,
+        autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
     )
 }
 

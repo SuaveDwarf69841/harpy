@@ -64,11 +64,14 @@ class Tab(val route: String, val label: String, val icon: ImageVector, val selec
 internal val LocalRailWidth = compositionLocalOf { 0.dp }
 private val RAIL_WIDTH = 92.dp
 
+/** A window at least this wide has room for things side by side. */
+internal val WIDE = 600.dp
+
 /** Puts the tabs around [content] while it shows one of them: along the bottom, or down the side when there is width to spare. */
 @Composable
 fun TabFrame(tabs: List<Tab>, current: String?, onOpen: (String) -> Unit, content: @Composable (PaddingValues) -> Unit) {
     val atTab = tabs.any { it.route == current }
-    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= WIDE
     Row(Modifier.fillMaxSize()) {
         if (wide && atTab) TabRail(tabs, current, onOpen)
         CompositionLocalProvider(LocalRailWidth provides if (wide && atTab) RAIL_WIDTH else 0.dp) {

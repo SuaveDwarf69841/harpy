@@ -101,6 +101,7 @@ private class SummaryPages(private val pdf: PdfDocument, private val regular: Ty
         textSize = size
         this.color = color
         this.typeface = typeface
-        fontFeatureSettings = "'lnum', 'tnum'"
+        // A joined "ff" can't be copied out of a PDF.
+        fontFeatureSettings = "'liga' 0"
     }
 }

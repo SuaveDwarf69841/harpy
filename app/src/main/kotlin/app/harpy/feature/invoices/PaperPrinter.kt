@@ -52,8 +52,8 @@ class PaperPrinter(context: Context, private val nextPage: () -> Canvas) {
         textSize = size
         typeface = face
         this.color = color
-        // Figures of equal width, so amounts line up.
-        fontFeatureSettings = "lnum, tnum"
+        // A joined "ff" can't be copied out of a PDF.
+        fontFeatureSettings = "'liga' 0"
     }
 
     fun print(paper: Paper) {

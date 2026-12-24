@@ -24,7 +24,7 @@ Everything is under `app/src/main/kotlin/app/harpy`.
 | `data` | Tables (`Entities.kt`), one DAO per feature (`Daos.kt`), and `HarpyData`, a snapshot of every record |
 | `domain` | Shared sums and formats, with no Android code: money, dates, financial years, invoice totals and status, time blocks and clashes |
 | `ui` | Theme, tabs, `Screen` frame, list rows, form fields, `Routes`, and `HarpyRoot`, which maps routes to screens |
-| `platform` | Sharing files, phone, email, maps, receipt photo storage |
+| `platform` | Sharing files, phone, email, maps, receipt photo storage, and the shortcuts on a long press of the app icon |
 | `feature/*` | One folder per feature |
 
 ## How a screen works

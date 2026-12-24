@@ -24,6 +24,12 @@ class HarpyMigrationTest {
         /** Not the app's own file, which the app opens by itself. */
         const val OLD = "old.db"
 
+        /** In each table: more than a solo harpist is likely to collect in ten years. */
+        const val ROWS = 3_000L
+
+        /** Text that no two rows can share. */
+        val ONE_OF_EACH = setOf("number", "kind")
+
         /** The schemas people have on their phones, which must never change. */
         val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4", 3 to "afaf1190f601f2187b3c0907aeb3fc61")
     }
@@ -77,32 +83,51 @@ class HarpyMigrationTest {
         assertEquals(20700L, harp.boughtDate)
     }
 
-    /** One row in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
-    @Test fun version2KeepsEveryColumn() {
-        lateinit var before: Map<String, List<Any?>>
+    @Test fun version2KeepsEveryColumn() = keepsEveryColumn(version = 2, tables = 24)
+    @Test fun version3KeepsEveryColumn() = keepsEveryColumn(version = 3, tables = 30)
+
+    /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
+    private fun keepsEveryColumn(version: Int, tables: Int) {
+        lateinit var before: Map<String, List<List<Any?>>>
         lateinit var columns: Map<String, List<String>>
-        oldDatabase(2) {
+        oldDatabase(version) {
             columns = rawQuery("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('room_master_table', 'android_metadata')", null).use { tables ->
                 generateSequence { if (tables.moveToNext()) tables.getString(0) else null }.toList()
             }.associateWith { table -> rawQuery("SELECT * FROM `$table`", null).use { it.columnNames.toList() } }
             columns.forEach { (table, names) ->
-                val types = rawQuery("PRAGMA table_info(`$table`)", null).use { info -> names.map { info.moveToNext(); info.getString(2) } }
-                // Every id is 7, so every link between tables is a good one.
-                execSQL("INSERT INTO `$table` VALUES (${names.joinToString { "?" }})", names.indices.map<Int, Any> { if (types[it] == "INTEGER") 7L else "text in ${names[it]}" }.toTypedArray())
+                val info = rawQuery("PRAGMA table_info(`$table`)", null).use { info -> names.map { info.moveToNext(); info.getString(2) to (info.getInt(3) == 0) } }
+                val insert = compileStatement("INSERT INTO `$table` VALUES (${names.joinToString { "?" }})")
+                beginTransaction()
+                // Every number in a row is that row's own, so every link between tables is a good one.
+                for (row in 1L..ROWS) {
+                    insert.clearBindings()
+                    info.forEachIndexed { i, (type, nullable) ->
+                        if (nullable && (row + i) % 3 == 0L) insert.bindNull(i + 1)
+                        else if (type == "INTEGER") insert.bindLong(i + 1, row)
+                        else insert.bindString(i + 1, if (row % 5 == 0L && names[i] !in ONE_OF_EACH) "" else "${names[i]} $row, \"it's\" café\n\uD83C\uDFB5")
+                    }
+                    insert.executeInsert()
+                }
+                setTransactionSuccessful()
+                endTransaction()
             }
-            before = columns.mapValues { (table, names) -> row(table, names) }
+            before = columns.mapValues { (table, names) -> rows(table, names) }
         }
-        assertEquals("tables in version 2", 24, columns.size)
+        assertEquals("tables in version $version", tables, columns.size)
         HarpyDb.open(context, OLD).run { openHelper.writableDatabase; close() }
         SQLiteDatabase.openDatabase(context.getDatabasePath(OLD).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-            assertEquals(before, columns.mapValues { (table, names) -> db.row(table, names) })
+            columns.forEach { (table, names) -> assertEquals(table, before.getValue(table), db.rows(table, names)) }
+            assertEquals("broken links", 0, db.rawQuery("PRAGMA foreign_key_check", null).use { it.count })
+            assertEquals("ok", db.rawQuery("PRAGMA integrity_check", null).use { it.moveToFirst(); it.getString(0) })
         }
     }
 
-    private fun SQLiteDatabase.row(table: String, names: List<String>): List<Any?> = rawQuery("SELECT ${names.joinToString { "`$it`" }} FROM `$table`", null).use { rows ->
-        assertEquals(table, 1, rows.count)
-        rows.moveToFirst()
-        names.indices.map { if (rows.getType(it) == android.database.Cursor.FIELD_TYPE_INTEGER) rows.getLong(it) else rows.getString(it) }
+    private fun SQLiteDatabase.rows(table: String, names: List<String>): List<List<Any?>> = rawQuery("SELECT ${names.joinToString { "`$it`" }} FROM `$table` ORDER BY rowid", null).use { rows ->
+        assertEquals(table, ROWS, rows.count.toLong())
+        List(rows.count) {
+            rows.moveToNext()
+            names.indices.map { if (rows.getType(it) == android.database.Cursor.FIELD_TYPE_INTEGER) rows.getLong(it) else rows.getString(it) }
+        }
     }
 
     @Test fun version2GetsSensibleStartingValues() = runBlocking {
@@ -127,5 +152,21 @@ class HarpyMigrationTest {
         assertEquals("", data.client(1)!!.greetingName)
         assertEquals(TaxYearDetails(2027, 3_000_000, 150_000), data.taxYearDetails.single())
         assertEquals(listOf(true, true, true, ""), data.settings.let { listOf(it.followQuiet, it.followThanks, it.followAnniversaries, it.reviewLink) })
+    }
+
+    @Test fun version3GetsSensibleStartingValues() = runBlocking {
+        oldDatabase(3) {
+            execSQL("INSERT INTO clients (id, name, phone, email, address, notes, greetingName) VALUES (1, 'Tom', '', '', '', '', '')")
+            execSQL("INSERT INTO students (id, clientId, name, level, goals) VALUES (1, 1, 'Isla', '', '')")
+            execSQL("INSERT INTO invoices (id, kind, number, status, incomeType, clientId, issueDate, dueDate, depositCents, includesGst, notes) VALUES (3, 'INVOICE', 'INV-0001', 'SENT', 'LESSONS', 1, 20800, 20814, 0, 0, '')")
+            execSQL("INSERT INTO payments VALUES (1, 3, 20801, 30000, 'Cash')")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals(0L, data.student(1)!!.lessonCents)
+        assertNull("no payment is taken for credit", data.payments.single().creditInvoiceId)
+        assertEquals(true, data.settings.followDetails)
+        assertEquals(emptyList<Any>(), data.timeOff + data.untoldChanges)
     }
 }

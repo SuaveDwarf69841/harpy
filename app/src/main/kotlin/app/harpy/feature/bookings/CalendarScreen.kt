@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
@@ -139,7 +140,7 @@ private fun HarpyScope.WeekList(selected: Long, phoneEvents: List<PhoneEvent>, g
     if (before) TextButton(onClick = { all = true }) { Text("Show earlier this week") }
     if ((first..monday + 6).all { isEmpty(it, first) }) {
         val off = (first..monday + 6).map { data.timeOff.on(it) }
-        if (off.all { it != null }) EmptyState(if (before) "Off for the rest of the week" else "You're off this week", off.first()!!.let { "${it.name()}, ${it.days()}." }, "See time off") { go(Routes.TIME_OFF) }
+        if (off.all { it != null }) EmptyState(if (before) "Off for the rest of the week" else "You're off this week", off.first()!!.let { "${it.name()}, ${it.days()}." })
         else EmptyState(if (before) "Nothing more this week" else "Nothing on this week", "Touch a day above to choose it, then add a booking.")
         return
     }
@@ -165,7 +166,8 @@ private fun HarpyScope.FreeDay(day: Long) = Row(
 ) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Text(day.asFullDate(today), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = quiet)
-    Text(data.timeOff.on(day)?.name() ?: "Nothing on", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = quiet)
+    val off = data.timeOff.on(day)?.name()
+    Text(off ?: "Nothing on", if (off == null) Modifier else Modifier.weight(0.7f), style = MaterialTheme.typography.bodyMedium, color = quiet, textAlign = TextAlign.End)
 }
 
 @Composable

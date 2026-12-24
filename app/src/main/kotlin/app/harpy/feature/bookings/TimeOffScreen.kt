@@ -1,6 +1,7 @@
 package app.harpy.feature.bookings
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -68,7 +69,7 @@ private fun HarpyScope.Off(timeOff: TimeOff, onEdit: () -> Unit) {
     val booked = data.bookingsIn(timeOff, today)
     val lessons = booked.lessons()
     Panel(onClick = onEdit) {
-        Text(timeOff.name(), style = MaterialTheme.typography.titleMedium)
+        Text(timeOff.name(), Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
         Text(timeOff.days(), style = MaterialTheme.typography.bodyLarge)
         if (booked.isNotEmpty()) Text("${bookingCount(booked)} still in your calendar", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.strings.warning)
         if (lessons.isNotEmpty()) TextButton(onClick = { cancelling = true }, Modifier.align(Alignment.End)) { Text("Cancel ${if (lessons.size == 1) "the lesson" else "the ${lessons.size} lessons"}") }

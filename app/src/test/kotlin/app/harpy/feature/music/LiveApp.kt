@@ -3,6 +3,9 @@ package app.harpy.feature.music
 import android.os.Looper
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
@@ -54,7 +57,13 @@ class LiveApp(private val compose: ComposeContentTestRule, route: String, start:
         return load()
     }
 
-    fun untilShown(text: String) = waitUntil { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** Says what was on the screen if [text] never comes, because a test that seldom fails is hard to look into later. */
+    fun untilShown(text: String) = try {
+        waitUntil { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        val shown = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString(" ") + " at " + it.boundsInRoot }
+        throw AssertionError("\"$text\" never came. On the screen: $shown", e)
+    }
 
     /** Database results come back through the main looper, which Compose's own waiting doesn't run. */
     private fun waitUntil(check: () -> Boolean) = compose.waitUntil(10_000) {

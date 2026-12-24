@@ -45,9 +45,10 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Income counts when a payment is received (cash basis). Only invoices with status `SENT` are owed money; quotes and drafts never count.
 - Take totals and status from `HarpyData.summarise(invoice, today)`, times from `Booking.timeBlock()`, and financial years from `FinancialYear`. Don't repeat those sums.
 - Put calculations in plain functions of `HarpyData` and test them. Test screens with `compose.openHarpy(route)` and look at `compose.screenshot(name)`.
+- Look a record up with `HarpyData`'s own functions, such as `invoicesCovering(bookingId)`, and never search a whole list for each record of another. `yearsOfWork()` in the tests is five busy years, and `YearsOfWorkTest` times the sums with it.
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 and 2 are on people's phones and never change. Version 3 is being built and can still change until it ships. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 and 2 are on people's phones and never change. Version 3 goes out in 1.6 and is final. Version 4 is being built and can still change until it ships. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 
@@ -99,6 +100,9 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 - Moving a booking leaves its balance due date and its unsigned contract behind, so `followOn` in `feature/bookings/FollowOn.kt` works out what should move too, and the form asks first. Use it for any other way of moving a booking.
 - An invoice is for one booking (`bookingId`) or for several chosen together (`invoice_bookings`), never both. Ask `invoicesCovering(bookingId)` who charges for a booking, and `bookingsOn(invoiceId)` what an invoice covers. `withBookings` in `feature/invoices/SeveralBookings.kt` is the only thing that should write the lines for them, because it keeps the dates, the quantity and the travel fee in step.
 - When a booking is cancelled, `toSettle` in `feature/bookings/Cancelling.kt` lists what is left over. Nothing there happens by itself: only the harpist knows what was agreed.
+- Credit is money paid on an invoice beyond what it asks for. `useCredit` in `feature/invoices/Credit.kt` moves it to another invoice as two payments on the same day that point at each other (`creditInvoiceId`). Sums by invoice or by year need nothing special, because the two cancel out. Anything that goes through payments one by one, such as the bank check, must leave them out.
+- When a confirmed booking moves or is cancelled, `toRemember` in `feature/bookings/Changes.kt` keeps what the client was told, and `toTell` writes them a message until the harpist says that they know. Save changes through `save(BookingForm)` or `cancelBookings`, which do this.
+- `BookingForm.bookings(timeOff)` makes a run of bookings that steps over the harpist's time off.
 - `greeting(client)` starts every message, so that it uses the name the harpist calls them by.
 - Signatures are stored as strokes (`Signature`), not pictures.
 - `StartingWording.kt` is a starting point, not legal advice, and the app says so. It was written in December 2026 with [Consumer Affairs Victoria's guidance](https://www.consumer.vic.gov.au/consumers-and-businesses/products-and-services/business-practices/contracts/guidance-for-tourism-businesses) in mind: keep only reasonable costs when someone cancels.

@@ -1,5 +1,6 @@
 package app.harpy.feature.invoices
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +40,7 @@ internal fun HarpyScope.CreditOffers(invoice: Invoice) {
         val places = data.placesForCredit(invoice)
         val owed = invoice.status != DocumentStatus.VOID
         if (owed || places.isNotEmpty()) Panel {
-            Text(if (owed) "${spare.asMoney()} in credit" else "They paid ${spare.asMoney()} on this", style = MaterialTheme.typography.titleSmall)
+            Text(if (owed) "${spare.asMoney()} in credit" else "They paid ${spare.asMoney()} on this", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
             Text(
                 if (places.isEmpty()) "Harpy offers it on their next invoice. If you give it back instead, record a refund."
                 else if (owed) "You can put it towards another invoice, or give it back and record a refund." else "If you aren't keeping it, you can put it towards another invoice, or give it back and record a refund.",
@@ -62,7 +63,7 @@ internal fun HarpyScope.CreditOffers(invoice: Invoice) {
 
 @Composable
 private fun Offer(title: String, detail: String, action: String, onAction: () -> Unit) = Panel {
-    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall)
     Text(detail, style = MaterialTheme.typography.bodyMedium)
     TextButton(onAction, Modifier.align(Alignment.End)) { Text(action) }
 }

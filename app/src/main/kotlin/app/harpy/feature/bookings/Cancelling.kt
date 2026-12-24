@@ -20,7 +20,9 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asMoney
+import app.harpy.domain.isActive
 import app.harpy.domain.summarise
+import app.harpy.feature.contracts.bookingsUnder
 import app.harpy.feature.invoices.PaymentDialog
 import app.harpy.feature.invoices.invoiceFormFor
 import app.harpy.feature.invoices.withBookings
@@ -54,7 +56,8 @@ fun HarpyData.toSettle(booking: Booking, today: Long): List<ToSettle> {
         }
         what?.let { ToSettle(it, document) }
     }
-    val signed = contractsFor(booking.id).filter { it.status == ContractStatus.SIGNED }.map { ToSettle(LooseEnd.CONTRACT, contractId = it.id) }
+    // One for several evenings still stands while any of them is going ahead.
+    val signed = contractsFor(booking.id).filter { it.status == ContractStatus.SIGNED && bookingsUnder(it).none { other -> other.isActive } }.map { ToSettle(LooseEnd.CONTRACT, contractId = it.id) }
     val paid = documents.filter { it.paidCents > 0 && !coversOthers(it.invoice.id) }.map { ToSettle(LooseEnd.PAID, it) }
     return (steps + signed + paid).sortedBy { it.what }
 }

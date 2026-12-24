@@ -2,11 +2,13 @@ package app.harpy.platform
 
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import app.harpy.MainActivity
 import java.io.File
 
 /** An empty folder for a file about to be shared. Earlier shared files are cleared on app start. */
@@ -33,7 +35,8 @@ fun Context.shareFile(file: File, mimeType: String, subject: String, emailTo: St
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    open(Intent.createChooser(send, subject))
+    // Harpy takes shared receipts, and would otherwise offer to save the harpist's own invoice as an expense.
+    open(Intent.createChooser(send, subject).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, MainActivity::class.java))))
 }
 
 fun Context.shareText(text: String, subject: String) {

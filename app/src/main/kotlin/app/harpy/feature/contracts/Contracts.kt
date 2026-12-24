@@ -16,9 +16,12 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asTime
 import app.harpy.domain.blockTime
+import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.feature.invoices.addressLines
+import app.harpy.feature.invoices.asDates
+import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.kindOfEvent
@@ -30,6 +33,10 @@ import app.harpy.feature.paper.PaperSection
 import app.harpy.feature.paper.PaperSignature
 import app.harpy.feature.paper.Signature
 import app.harpy.feature.paper.paperBrand
+import java.time.LocalDate
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -62,42 +69,64 @@ enum class Detail(val label: String) {
 /** [wording] with the words in brackets replaced by what is known about this booking. */
 fun HarpyData.fillIn(wording: List<Clause>, clientId: Long, booking: Booking?): List<Clause> {
     val block = booking?.timeBlock()
+    val together = booking?.let(::agreedWith).orEmpty()
+    /** Left blank when the days differ, because one time can't be right for all of them. */
+    fun same(detail: (Booking) -> String): String = together.map(detail).distinct().singleOrNull().orEmpty()
     val values = Detail.entries.associate { detail ->
         detail.token to when (detail) {
             Detail.BUSINESS -> settings.businessName.trim()
             Detail.CLIENT -> client(clientId)?.name?.trim().orEmpty()
             Detail.EVENT -> booking?.kindOfEvent().orEmpty()
-            Detail.DATE -> booking?.date?.asLongDate().orEmpty()
-            Detail.START -> booking?.startMinute?.asTime().orEmpty()
-            Detail.FINISH -> booking?.endMinute?.asTime().orEmpty()
-            Detail.ARRIVAL -> block?.arrive?.blockTime().orEmpty()
-            Detail.VENUE -> booking?.let { listOf(it.venue, it.address).filter(String::isNotBlank).joinToString(", ") { part -> part.trim() } }.orEmpty()
-            Detail.PAYMENT -> paymentText(priceFor(booking?.id, clientId))
+            Detail.DATE -> together.map { it.date }.asDates()
+            Detail.START -> same { it.startMinute.asTime() }
+            Detail.FINISH -> same { it.endMinute.asTime() }
+            Detail.ARRIVAL -> same { it.timeBlock().arrive.blockTime() }
+            Detail.VENUE -> same { listOf(it.venue, it.address).filter(String::isNotBlank).joinToString(", ") { part -> part.trim() } }
+            Detail.PAYMENT -> paymentText(booking?.let { priceFor(it, clientId) }, together.size)
         }.ifEmpty { BLANK }
     }
     val token = Regex("\\[[^\\[\\]]+]")
     return wording.map { clause -> clause.copy(text = token.replace(clause.text) { values[it.value.lowercase()] ?: it.value }) }
 }
 
-/** The invoice for the booking, or its quote if there is no invoice yet. */
-private fun HarpyData.priceFor(bookingId: Long?, clientId: Long): Invoice? {
-    if (bookingId == null) return null
-    // One for several bookings doesn't say what this one costs.
-    val documents = invoicesCovering(bookingId).filter { bookingsOn(it.id).size < 2 && it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
-    return documents.filter { it.kind == DocumentKind.INVOICE }.maxByOrNull { it.id } ?: documents.maxByOrNull { it.id }
+/**
+ * The invoice for the booking, or its quote if there is no invoice yet. Without one of its own, an event
+ * goes by the one that covers the most others with it, such as a quote for a month of evenings. Lessons
+ * don't, because their agreement goes on after the ones that are paid for.
+ */
+private fun HarpyData.priceFor(booking: Booking, clientId: Long): Invoice? {
+    val (shared, own) = invoicesCovering(booking.id)
+        .filter { it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
+        .partition { bookingsOn(it.id).size > 1 }
+    val newest = compareBy<Invoice>({ it.kind == DocumentKind.INVOICE }, { it.id })
+    return own.maxWithOrNull(newest) ?: shared.takeIf { booking.type != BookingType.LESSON }?.maxWithOrNull(compareBy<Invoice> { bookingsOn(it.id).size }.then(newest))
 }
 
-private fun HarpyData.paymentText(price: Invoice?): String {
+/** The bookings that one agreement is for: this one, and any others with the same price that are going ahead. */
+internal fun HarpyData.agreedWith(booking: Booking): List<Booking> {
+    val shared = booking.clientId?.let { priceFor(booking, it) }?.let { bookingsOn(it.id) }.orEmpty()
+    return (listOf(booking) + shared.filter { it.isActive && it.type != BookingType.LESSON }).distinctBy { it.id }.sortedBy { it.timeBlock().start }
+}
+
+/** The bookings that [contract] covers. Others agreed with its own only count while it gives their dates. */
+fun HarpyData.bookingsUnder(contract: Contract): List<Booking> {
+    val booking = booking(contract.bookingId) ?: return emptyList()
+    val dates = datesIn(contract)
+    return agreedWith(booking).filter { it.id == booking.id || it.date in dates }
+}
+
+private fun HarpyData.paymentText(price: Invoice?, days: Int): String {
     if (price == null) return "The fee is $BLANK, due by $BLANK."
     val total = summarise(price, price.issueDate).totalCents
     val fee = "The fee is ${total.asMoney()}${if (price.includesGst) ", including GST" else ""}"
+    val dates = if (days > 1) "dates" else "date"
     val deposit = price.depositCents
     val depositDate = price.depositDueDate
     val isQuote = price.kind == DocumentKind.QUOTE
     return when {
         deposit > 0 && depositDate != null ->
-            "$fee. A deposit of ${deposit.asMoney()} is due by ${depositDate.asLongDate()} to hold the date. The balance of ${(total - deposit).asMoney()} is due by ${price.dueDate.asLongDate()}."
-        deposit > 0 -> "$fee. A deposit of ${deposit.asMoney()} holds the date. The balance of ${(total - deposit).asMoney()} is due by the date on the invoice."
+            "$fee. A deposit of ${deposit.asMoney()} is due by ${depositDate.asLongDate()} to hold the $dates. The balance of ${(total - deposit).asMoney()} is due by ${price.dueDate.asLongDate()}."
+        deposit > 0 -> "$fee. A deposit of ${deposit.asMoney()} holds the $dates. The balance of ${(total - deposit).asMoney()} is due by the date on the invoice."
         isQuote -> "$fee, due by the date on the invoice."
         else -> "$fee, due by ${price.dueDate.asLongDate()}."
     }
@@ -131,26 +160,46 @@ fun HarpyData.refilled(contract: Contract, before: HarpyData): Contract? {
     return contract.copy(clauses = clauses).takeIf { it.clauses != contract.clauses }
 }
 
-private val LONG_DATE = Regex("\\b\\d{1,2} \\p{L}+ \\d{4}\\b")
+private val MONTHS = Month.entries.associateBy { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }
+private val DATES = Regex("\\b(\\d{1,2}(?:(?:, | and )\\d{1,2})*) (${MONTHS.keys.joinToString("|")})\\b(?: (\\d{4})\\b)?")
+
+/** Every day that a contract gives, including the ones in "5, 12 and 19 March, 2 April 2027", where the year is only at the end. */
+private fun datesIn(contract: Contract): Set<Long> = clausesOf(contract.clauses).flatMap { clause ->
+    var year: Int? = null
+    DATES.findAll(clause.text).toList().asReversed().flatMap { match ->
+        val (days, month, own) = match.destructured
+        year = own.toIntOrNull() ?: year
+        Regex("\\d+").findAll(days).mapNotNull { day -> year?.let { runCatching { LocalDate.of(it, MONTHS.getValue(month), day.value.toInt()).toEpochDay() }.getOrNull() } }.toList()
+    }
+}.toSet()
 
 /** Whether the booking is on a day that its contract doesn't mention, though it mentions others. Only for bookings still to come. */
 fun HarpyData.missesDate(contract: Contract, today: Long): Boolean {
     val booking = booking(contract.bookingId) ?: return false
     if (contract.status == ContractStatus.CANCELLED || booking.status == BookingStatus.CANCELLED || booking.date < today) return false
     if (wordingFor(contract.kind).none { Detail.DATE.token in it.text.lowercase() }) return false
-    val dates = clausesOf(contract.clauses).flatMap { clause -> LONG_DATE.findAll(clause.text).map { it.value } }
-    return dates.isNotEmpty() && booking.date.asLongDate() !in dates
+    val dates = datesIn(contract)
+    return dates.isNotEmpty() && booking.date !in dates
 }
 
-/** What is on file for a booking, for a one-line summary. The newest that wasn't cancelled counts. */
-fun HarpyData.contractFor(bookingId: Long): Contract? = contractsFor(bookingId).filter { it.status != ContractStatus.CANCELLED }.maxByOrNull { it.id }
+/** What is on file for a booking, for a one-line summary. The newest that wasn't cancelled counts, or one that covers it with others. */
+fun HarpyData.contractFor(bookingId: Long): Contract? {
+    fun newest(contracts: List<Contract>) = contracts.filter { it.status != ContractStatus.CANCELLED }.maxByOrNull { it.id }
+    return newest(contractsFor(bookingId)) ?: newest(contractsCovering(bookingId))
+}
 
-/** Records both signatures and confirms the booking. Does nothing if the contract was signed already. */
+/** Contracts that give this booking's date, whether they were written from it or from another agreed with it. */
+internal fun HarpyData.contractsCovering(bookingId: Long): List<Contract> {
+    val others = booking(bookingId)?.let(::agreedWith).orEmpty().flatMap { contractsFor(it.id) }
+    return (contractsFor(bookingId) + others.filter { contract -> bookingsUnder(contract).any { it.id == bookingId } }).distinct()
+}
+
+/** Records both signatures and confirms what it is for. Does nothing if the contract was signed already. */
 suspend fun HarpyDb.signContract(signed: Contract) = withTransaction {
     val now = load()
     if (now.contract(signed.id)?.status != ContractStatus.DRAFT) return@withTransaction
     contracts().save(signed.copy(status = ContractStatus.SIGNED))
-    now.booking(signed.bookingId)?.takeIf { it.status == BookingStatus.ENQUIRY }?.let { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
+    now.bookingsUnder(signed).filter { it.status == BookingStatus.ENQUIRY }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
 }
 
 fun Contract.signedText(): String {
@@ -168,7 +217,8 @@ fun HarpyData.paperFor(contract: Contract): Paper {
         brand = paperBrand(),
         facts = listOf(PaperFact("Date", contract.date.asLongDate())),
         client = client.addressLines(),
-        occasion = booking(contract.bookingId)?.occasion().orEmpty(),
+        // The first part of the agreement gives the dates when there are several.
+        occasion = bookingsUnder(contract).singleOrNull()?.occasion().orEmpty(),
         sections = clausesOf(contract.clauses).mapIndexed { i, clause -> PaperSection("${i + 1}. ${clause.heading}".trim(), clause.text) },
         signatures = listOf(
             PaperSignature("Client", contract.signerName.ifBlank { if (signed) client?.name.orEmpty() else "" }, Signature.decode(contract.signature), date),
@@ -178,7 +228,7 @@ fun HarpyData.paperFor(contract: Contract): Paper {
 }
 
 fun HarpyData.coverMessage(contract: Contract): String {
-    val about = booking(contract.bookingId).forWhat()
+    val about = bookingsUnder(contract).let { if (it.size > 1) " for ${bookingCount(it)}" else it.singleOrNull().forWhat() }
     val body = if (contract.status == ContractStatus.SIGNED) "Thank you for signing. Here is your copy of our agreement$about."
     else "Here is our agreement$about. Please read it and let me know if you have any questions. If you're happy with it, sign it and send me a copy, or we can sign it together when we meet."
     return greeting(client(contract.clientId)) + "\n\n" + body + "\n\n" + signOff()

@@ -170,6 +170,7 @@ class TaxScreenTest {
         var chooser: Intent? = null
         compose.waitUntil(20_000) { application.nextStartedActivity?.also { chooser = it } != null }
         assertEquals(Intent.ACTION_CHOOSER, chooser!!.action)
+        assertEquals("Harpy isn't a place to send it", "app.harpy.MainActivity", (chooser!!.getParcelableArrayExtra(Intent.EXTRA_EXCLUDE_COMPONENTS)!!.single() as android.content.ComponentName).className)
         compose.waitUntil { compose.onAllNodes(hasText("Send to accountant")).fetchSemanticsNodes().isNotEmpty() }
         val zip = File(context.cacheDir, "shared").walk().single { it.extension == "zip" }
         assertEquals("Willow Harp tax ${FinancialYear.of(today).label}.zip", zip.name)

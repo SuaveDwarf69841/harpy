@@ -136,6 +136,7 @@ data class BookingForm(val booking: Booking, val newClient: Client? = null, val 
 suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn: FollowOn = FollowOn()): Long = withTransaction {
     followOn.invoices.forEach { invoices().update(it) }
     followOn.contracts.forEach { contracts().save(it) }
+    followOn.dates.forEach { invoices().save(it.savedInvoice(), it.savedLines(), it.covers) }
     val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
     val lesson = form.booking.type == BookingType.LESSON
     val studentId = when {

@@ -103,7 +103,14 @@ fun InvoiceForm.problems(): FormProblems {
     val deposit = invoice.depositDueDate
     return FormProblems(
         client = if (invoice.clientId == 0L) "Choose a client" else "",
-        lines = filled.filter { it.description.isBlank() }.associate { it.key to "Say what this is for" },
+        lines = filled.mapNotNull {
+            when {
+                it.description.isBlank() -> it.key to "Say what this is for"
+                // Harpy put this line here, so one without a price is easy to miss.
+                it.group.isNotEmpty() && it.cents == 0L -> it.key to "Add the price"
+                else -> null
+            }
+        }.toMap(),
         total = when {
             filled.isEmpty() -> "Add at least one item"
             totalCents <= 0 -> "The total has to be more than $0"

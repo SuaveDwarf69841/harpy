@@ -75,9 +75,7 @@ fun HarpyScope.BookingScreen(id: Long) {
                 )
             }
             Status(booking)
-            data.owedAfterCancelling(booking, today).forEach { owed ->
-                ListRow(owed.stillOwed(), detail = STILL_OWED, string = MaterialTheme.strings.warning, onClick = { go(Routes.invoice(owed.invoice.id)) })
-            }
+            Settling(booking)
 
             clashes.forEach { other ->
                 ListRow(

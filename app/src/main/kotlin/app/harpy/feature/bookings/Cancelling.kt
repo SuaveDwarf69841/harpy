@@ -1,0 +1,107 @@
+package app.harpy.feature.bookings
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.ContractStatus
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.domain.InvoiceSummary
+import app.harpy.domain.asMoney
+import app.harpy.domain.summarise
+import app.harpy.feature.invoices.PaymentDialog
+import app.harpy.feature.invoices.invoiceFormFor
+import app.harpy.feature.invoices.withBookings
+import app.harpy.ui.HarpyScope
+import app.harpy.ui.Panel
+import app.harpy.ui.Routes
+import app.harpy.ui.SectionTitle
+
+/*
+ * What is left to settle once a booking is called off. Each is the harpist's own choice, because
+ * only they know what was agreed: nothing here is voided, refunded or closed by itself.
+ */
+
+enum class LooseEnd { OWED, SHARED, DRAFT, QUOTE, CONTRACT, PAID }
+
+/** [document] is the invoice or quote, for all but a contract. */
+data class ToSettle(val what: LooseEnd, val document: InvoiceSummary? = null, val contractId: Long = 0)
+
+/** In the order to deal with them. What was paid comes last, since keeping it means doing nothing. */
+fun HarpyData.toSettle(booking: Booking, today: Long): List<ToSettle> {
+    if (booking.status != BookingStatus.CANCELLED) return emptyList()
+    val documents = invoicesCovering(booking.id).map { summarise(it, today) }
+    val steps = documents.mapNotNull { document ->
+        val invoice = document.invoice
+        val open = invoice.status == DocumentStatus.DRAFT || invoice.status == DocumentStatus.SENT
+        val what = when {
+            invoice.kind == DocumentKind.QUOTE -> LooseEnd.QUOTE.takeIf { invoice.status == DocumentStatus.SENT }
+            bookingsOn(invoice.id).size > 1 -> LooseEnd.SHARED.takeIf { open }
+            invoice.status == DocumentStatus.DRAFT -> LooseEnd.DRAFT
+            else -> LooseEnd.OWED.takeIf { document.nextDue != null }
+        }
+        what?.let { ToSettle(it, document) }
+    }
+    val signed = contractsFor(booking.id).filter { it.status == ContractStatus.SIGNED }.map { ToSettle(LooseEnd.CONTRACT, contractId = it.id) }
+    val paid = documents.filter { it.paidCents > 0 && bookingsOn(it.invoice.id).size <= 1 }.map { ToSettle(LooseEnd.PAID, it) }
+    return (steps + signed + paid).sortedBy { it.what }
+}
+
+/** Everything left over from a cancelled booking, each with a button to settle it. */
+@Composable
+internal fun HarpyScope.Settling(booking: Booking) {
+    val steps = data.toSettle(booking, today)
+    if (steps.isEmpty()) return
+    var refunding by rememberSaveable { mutableStateOf<Long?>(null) }
+    SectionTitle("Now it's cancelled")
+    steps.forEach { step ->
+        val document = step.document
+        val invoice = document?.invoice
+        when (step.what) {
+            LooseEnd.OWED -> Step(document!!.stillOwed(), "Void it if they no longer have to pay. Leave it if you're charging them for cancelling.", "Void it", { go(Routes.invoice(invoice!!.id)) }) {
+                write<Unit> { invoices().update(invoice!!.copy(status = DocumentStatus.VOID)) }
+            }
+            LooseEnd.SHARED -> Step(
+                "${invoice!!.number} charges for this one too",
+                "It covers ${data.bookingsOn(invoice.id).size} bookings. You can take this one off and leave the rest." + if (invoice.status == DocumentStatus.SENT) " You've already sent it, so send your client the new PDF." else "",
+                "Take it off", { go(Routes.invoice(invoice.id)) },
+            ) {
+                val form = data.withBookings(data.invoiceFormFor(invoice), data.bookingsOn(invoice.id) - booking)
+                write<Long> { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
+            }
+            LooseEnd.DRAFT -> Step("${invoice!!.number} was never sent", "Delete it, unless you're charging them for cancelling.", "Delete it", { go(Routes.invoice(invoice.id)) }) {
+                delete("Invoice ${invoice.number}, ${data.client(invoice.clientId)?.name.orEmpty()}") { invoices().delete(invoice) }
+            }
+            LooseEnd.QUOTE -> Step("${invoice!!.number} is still open", "Close it, so that Harpy stops waiting for an answer.", "Close it", { go(Routes.invoice(invoice.id)) }) {
+                write<Unit> { invoices().update(invoice.copy(status = DocumentStatus.DECLINED)) }
+            }
+            LooseEnd.CONTRACT -> Step("The contract is still signed", "It stays in your records if you mark it as cancelled.", "Mark as cancelled", { go(Routes.contract(step.contractId)) }) {
+                data.contract(step.contractId)?.let { write<Long> { contracts().save(it.copy(status = ContractStatus.CANCELLED)) } }
+            }
+            LooseEnd.PAID -> Step(
+                "They've paid you ${document!!.paidCents.asMoney()}", "If you're keeping it, there's nothing to do: it counts as income. If you give any back, record it here.",
+                "Record a refund", { go(Routes.invoice(invoice!!.id)) },
+            ) { refunding = invoice!!.id }
+        }
+    }
+    steps.firstOrNull { it.what == LooseEnd.PAID && it.document?.invoice?.id == refunding }?.document?.let { PaymentDialog(it, null, refund = true) { refunding = null } }
+}
+
+@Composable
+private fun Step(title: String, detail: String, action: String, onOpen: () -> Unit, onAction: () -> Unit) = Panel(onClick = onOpen) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    Text(detail, style = MaterialTheme.typography.bodyMedium)
+    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onAction) { Text(action) } }
+}

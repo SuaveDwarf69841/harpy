@@ -208,7 +208,7 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
 
     if (covered.isNotEmpty()) Panel {
         LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
-        TextButton(onClick = { choosing = true }, Modifier.align(Alignment.End)) { Text("Change") }
+        Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onClick = { choosing = true }) { Text("Change") } }
     } else Panel {
         val waiting = now.ifEmpty { open }
         Text(
@@ -226,6 +226,7 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking>, ticked: List<Booking>, onDone: (List<Booking>) -> Unit, onClose: () -> Unit) {
     val first = remember { ticked.map { it.id } }
@@ -241,8 +242,8 @@ private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking
         fun Group(title: String, group: List<Booking>) {
             if (group.isEmpty()) return
             val ids = group.map { it.id }
-            if (title.isNotEmpty()) Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+            if (title.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = { chosen = if (chosen.containsAll(ids)) chosen - ids.toSet() else (chosen + ids).distinct() }) { Text(if (chosen.containsAll(ids)) "Untick all" else "Tick all") }
             }
             group.forEach { booking ->

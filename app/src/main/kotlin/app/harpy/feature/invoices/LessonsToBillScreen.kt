@@ -46,7 +46,7 @@ fun HarpyScope.LessonsToBillScreen() {
     waiting.firstOrNull { it.client.id == settling }?.let {
         ConfirmDialog(
             "No invoice for ${if (it.lessons.size == 1) "this lesson" else "these ${it.count}"}?",
-            "Choose this if they were free, or ${it.client.name} has already paid you another way. If you were paid, add it to Tips and other income on the Tax tab, so that it counts. Harpy won't ask about them again, and you can change your mind on each booking.",
+            "Choose this if they were free, or ${it.client.name} has already paid you another way. If you were paid, add it under Other income on the Tax tab, so that it counts. Harpy won't ask about them again, and you can change your mind on each booking.",
             "No invoice needed", onConfirm = { settling = null; write { bookings().setNoCharge(it.lessons.map { lesson -> lesson.id }, true) } }, onDismiss = { settling = null },
         )
     }

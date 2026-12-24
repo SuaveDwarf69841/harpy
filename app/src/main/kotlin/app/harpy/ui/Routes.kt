@@ -62,7 +62,7 @@ object Routes {
     fun invoice(id: Long) = "invoice/$id"
     /** [toBill] fills in the lessons and other bookings that the client hasn't been invoiced for. */
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null, toBill: Boolean = false) =
-        "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId, "toBill" to if (toBill) 1L else 0L)
+        "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId, "toBill" to if (toBill) 1L else null)
 
     /** [emailId] is any email in the conversation. */
     fun conversation(emailId: Long) = "conversation/$emailId"

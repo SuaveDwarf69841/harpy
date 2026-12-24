@@ -1,0 +1,168 @@
+package app.harpy.feature.bookings
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.IdlingPolicies
+import app.harpy.SampleData
+import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
+import app.harpy.data.Contract
+import app.harpy.data.ContractStatus
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceBooking
+import app.harpy.data.InvoiceLine
+import app.harpy.domain.summarise
+import app.harpy.feature.invoices.asDates
+import app.harpy.feature.music.LiveApp
+import app.harpy.ui.Routes
+import app.harpy.ui.openHarpy
+import app.harpy.ui.screenshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+class CancellingTest {
+    @get:Rule val compose = createComposeRule()
+    @Before fun impatient() = IdlingPolicies.setMasterPolicyTimeout(10, TimeUnit.SECONDS)
+
+    private val today = LocalDate.now().toEpochDay()
+
+    /** Priya's wedding, with a deposit paid, a signed contract, and a second quote for an extra hour that she never answered. */
+    private val wedding = SampleData.create().let {
+        it.copy(
+            bookings = it.bookings.map { b -> if (b.id == 1L) b.copy(status = BookingStatus.CANCELLED) else b },
+            invoices = it.invoices + Invoice(6, DocumentKind.QUOTE, "Q-0002", DocumentStatus.SENT, IncomeType.EVENTS, 1, 1, today - 3, today + 1),
+            invoiceLines = it.invoiceLines + InvoiceLine(7, 6, "An extra hour", 1, 20_000),
+            contracts = listOf(Contract(1, 1, 1, status = ContractStatus.SIGNED, date = today - 30, signerName = "Priya Nair", signedDate = today - 29)),
+        )
+    }
+
+    /** Three lessons on one invoice, the last of them still to come. */
+    private val days = listOf(today - 8, today - 1, today + 6)
+    private fun lessons(status: DocumentStatus, last: BookingStatus = BookingStatus.CANCELLED) = SampleData.create().let {
+        it.copy(
+            bookings = it.bookings + days.mapIndexed { i, day ->
+                Booking(10L + i, type = BookingType.LESSON, clientId = 2, date = day, startMinute = 960, endMinute = 1005, studentId = 1, status = if (i == 2) last else BookingStatus.CONFIRMED)
+            },
+            invoices = it.invoices + Invoice(6, DocumentKind.INVOICE, "INV-0005", status, IncomeType.LESSONS, 2, null, today - 1, today + 13),
+            invoiceLines = it.invoiceLines + InvoiceLine(7, 6, "Harp lesson, Isla, 45 min\n${days.asDates()}", 3, 6_000),
+            invoiceBookings = listOf(InvoiceBooking(6, 10), InvoiceBooking(6, 11), InvoiceBooking(6, 12)),
+        )
+    }
+
+    private fun HarpyData.steps(id: Long) = toSettle(booking(id)!!, today).map { it.what }
+
+    @Test fun everyLooseEndIsListedAndNothingElse() {
+        assertEquals(listOf(LooseEnd.OWED, LooseEnd.QUOTE, LooseEnd.CONTRACT, LooseEnd.PAID), wedding.steps(1))
+        val booked = wedding.copy(bookings = SampleData.create().bookings)
+        assertTrue("only once it's cancelled", booked.steps(1).isEmpty())
+        val settled = wedding.copy(
+            invoices = wedding.invoices.map { if (it.id == 1L) it.copy(status = DocumentStatus.VOID) else if (it.id == 6L) it.copy(status = DocumentStatus.DECLINED) else it },
+            contracts = wedding.contracts.map { it.copy(status = ContractStatus.CANCELLED) },
+        )
+        assertEquals("a deposit that's kept stays in view", listOf(LooseEnd.PAID), settled.steps(1))
+        val draft = SampleData.create().let { d -> d.copy(bookings = d.bookings.map { it.copy(status = BookingStatus.CANCELLED) }) }
+        assertEquals(listOf(LooseEnd.DRAFT), draft.steps(3))
+        assertEquals(listOf(LooseEnd.SHARED), lessons(DocumentStatus.SENT).steps(12))
+        assertTrue(lessons(DocumentStatus.VOID).steps(12).isEmpty())
+    }
+
+    @Test fun aWeddingIsSettledOneChoiceAtATime() {
+        val app = LiveApp(compose, Routes.booking(1), wedding)
+        compose.onNodeWithText("INV-0001 still asks for $893.00").assertIsDisplayed()
+        compose.screenshot("cancelled")
+        compose.onNodeWithText("Record a refund").performScrollTo()
+        compose.screenshot("cancelled-2")
+        compose.onNodeWithText("Void it").performScrollTo().performClick()
+        val voided = app.until { it.invoice(1)!!.status == DocumentStatus.VOID }
+        assertEquals("one tap settles one thing", DocumentStatus.SENT, voided.invoices.single { it.number == "Q-0002" }.status)
+        assertEquals(1, voided.paymentsOf(1).size)
+
+        compose.onNodeWithText("Close it").performScrollTo().performClick()
+        app.until { data -> data.invoices.single { it.number == "Q-0002" }.status == DocumentStatus.DECLINED }
+        compose.onNodeWithText("Mark as cancelled").performScrollTo().performClick()
+        app.until { it.contracts.single().status == ContractStatus.CANCELLED }
+
+        compose.onNodeWithText("They've paid you $300.00").performScrollTo()
+        compose.screenshot("cancelled-kept")
+        compose.onNodeWithText("Record a refund").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Amount")).performTextInput("200")
+        compose.onNodeWithText("Save").performClick()
+        val refunded = app.until { it.paymentsOf(1).size == 2 }
+        assertEquals(10_000L, refunded.summarise(refunded.invoice(1)!!, today).paidCents)
+        app.untilShown("They've paid you $100.00")
+    }
+
+    @Test fun oneLessonComesOffAnInvoiceForSeveral() {
+        val app = LiveApp(compose, Routes.booking(12), lessons(DocumentStatus.SENT))
+        compose.onNodeWithText("INV-0005 charges for this one too").assertIsDisplayed()
+        compose.screenshot("cancelled-lesson")
+        compose.onNodeWithText("Take it off").performClick()
+        val after = app.until { it.bookingsOn(6).size == 2 }
+        val line = after.linesOf(6).single()
+        assertEquals("Harp lesson, Isla, 45 min\n${days.take(2).asDates()}", line.description)
+        assertEquals(2 to 6_000L, line.quantity to line.unitCents)
+        assertEquals("still sent, with the same number", DocumentStatus.SENT to "INV-0005", after.invoice(6)!!.let { it.status to it.number })
+        app.until { true }
+        compose.onAllNodesWithText("Take it off").assertCountEquals(0)
+    }
+
+    @Test fun anUnsentInvoiceCanBeDeletedAndPutBack() {
+        val data = SampleData.create().let { d -> d.copy(bookings = d.bookings.map { if (it.id == 3L) it.copy(status = BookingStatus.CANCELLED) else it }) }
+        val app = LiveApp(compose, Routes.booking(3), data)
+        compose.onNodeWithText("Delete it").performScrollTo().performClick()
+        app.until { it.invoice(4) == null }
+        app.untilShown("Put back")
+        compose.onNodeWithText("Put back").performClick()
+        app.until { it.invoice(4) != null }
+    }
+
+    @Test fun movingALessonChangesTheDayOnItsInvoice() {
+        val data = lessons(DocumentStatus.DRAFT, last = BookingStatus.CONFIRMED)
+        val lesson = data.booking(12)!!
+        val moved = listOf(lesson to lesson.copy(date = today + 8))
+        val follow = data.followOn(moved, today)
+        val form = follow.dates.single()
+        assertEquals("Harp lesson, Isla, 45 min\n${(days.take(2) + (today + 8)).asDates()}", form.savedLines().single().description)
+        assertEquals("INV-0005 lists the days it's for, so it would get the new date.", data.describe(follow))
+        assertTrue(lessons(DocumentStatus.SENT, BookingStatus.CONFIRMED).let { it.describe(it.followOn(moved, today)) }.endsWith("You've already sent it, so send it again afterwards."))
+
+        assertTrue("only the time changed", data.followOn(listOf(lesson to lesson.copy(startMinute = 900, endMinute = 945)), today).isEmpty)
+        val reworded = data.copy(invoiceLines = data.invoiceLines.map { if (it.invoiceId == 6L) it.copy(description = "Isla's December lessons") else it })
+        assertTrue("the harpist's own words are left alone", reworded.followOn(moved, today).isEmpty)
+    }
+
+    @Test fun inTheDark() {
+        compose.openHarpy(Routes.booking(1), wedding, dark = true)
+        compose.screenshot("cancelled-dark")
+    }
+
+    @Test fun largestText() {
+        RuntimeEnvironment.setFontScale(2f)
+        RuntimeEnvironment.setQualifiers("+w320dp-h640dp-xhdpi")
+        compose.openHarpy(Routes.booking(1), wedding)
+        compose.onNodeWithText("Void it").performScrollTo()
+        compose.screenshot("cancelled-large")
+    }
+}

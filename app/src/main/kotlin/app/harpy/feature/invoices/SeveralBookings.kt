@@ -95,8 +95,9 @@ fun HarpyData.lessonsWaiting(today: Long): List<LessonsToBill> = lessonsToBill(t
 /** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. */
 fun HarpyData.lineName(booking: Booking): String {
     val lesson = booking.type == BookingType.LESSON
-    val student = student(booking.studentId)?.name?.trim()?.takeIf { it != client(booking.clientId)?.name?.trim() }
-    return listOfNotNull(booking.title.trim().ifEmpty { if (lesson) "Harp lesson" else booking.kindOfEvent() }, student, booking.minutes.asDuration()).filled().joinToString(", ")
+    val what = booking.title.trim().ifEmpty { if (lesson) "Harp lesson" else booking.kindOfEvent() }
+    val student = student(booking.studentId)?.name?.trim()?.takeIf { it != client(booking.clientId)?.name?.trim() && it !in what }
+    return listOfNotNull(what, student, booking.minutes.asDuration()).filled().joinToString(", ")
 }
 
 /** "26 November, 3 and 10 December 2026". The year comes once, after its last month. */
@@ -150,6 +151,8 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
     }
     travelLineFor(chosen)?.takeIf { changed.lines.none { it.kind == LineKind.TRAVEL } }?.let { changed = changed.add(it) }
     if (chosen.isEmpty()) return if (changed.lines.isEmpty() && packages.isEmpty()) changed.add(LineForm(0)) else changed
+    // Once there are some, the kind of income may be the harpist's own choice.
+    if (form.covers.isNotEmpty()) return changed
     return changed.edit { copy(incomeType = if (chosen.all { it.type == BookingType.LESSON }) IncomeType.LESSONS else IncomeType.EVENTS) }
 }
 

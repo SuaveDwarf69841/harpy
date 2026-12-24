@@ -32,6 +32,7 @@ dialog small{font-size:14px;color:light-dark(#4b5865,#b6c1cc)}
 <button id="back">Back</button><button id="all">Screens</button></header>
 <main id="phone"><div id="scroll"></div><div id="top"></div><div id="bar"></div></main>
 <dialog id="list"><h2>All screens</h2><div id="names"></div></dialog>
+<script src="light.js"></script><script src="dark.js"></script>
 <script>{
 const S=/*SCREENS*/{};
 const W=411,TOP=64,$=i=>document.getElementById(i),phone=$('phone'),scroll=$('scroll');
@@ -42,7 +43,7 @@ let trail=['home'];
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
 function slice(host,s,from,to,k,first=from,last=to){
   host.replaceChildren();const d=document.createElement('div');d.className='pic';d.style.height=(to-from)*k+'px';
-  const img=new Image();img.alt='';img.src=(dark()?'dark/':'light/')+s.image;img.style.top=-from*k+'px';img.style.height=s.height*k+'px';d.append(img);
+  const img=new Image();img.alt='';img.src=window[dark()?'dark':'light'][s.image];img.style.top=-from*k+'px';img.style.height=s.height*k+'px';d.append(img);
   for(const [x,y,w,h,label,go] of s.spots){const mid=y+h/2;if(mid<first||mid>last)continue;
     const b=document.createElement('button');b.className='spot';b.setAttribute('aria-label',label||'Open');
     Object.assign(b.style,{left:x*k+'px',top:(y-from)*k+'px',width:w*k+'px',height:h*k+'px'});b.onclick=e=>{e.stopPropagation();open(go)};d.append(b)}

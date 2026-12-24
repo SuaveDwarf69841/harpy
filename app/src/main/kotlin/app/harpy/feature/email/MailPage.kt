@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -67,6 +68,11 @@ fun HarpyScope.EmailPageScreen(emailId: Long) {
     var link by rememberSaveable { mutableStateOf<String?>(null) }
     Screen(state.messages.firstOrNull { it.id == emailId }?.subject?.ifBlank { null } ?: "Email", ::back) { padding ->
         val source = html ?: return@Screen
+        // Rare, but Android has none while it is being updated, and some phones let people turn it off.
+        if (WebView.getCurrentWebViewPackage() == null) {
+            Text("This phone can't show the original layout at the moment. Go back to read the words.", Modifier.padding(padding).padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+            return@Screen
+        }
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (!pictures && remember(source) { hasRemotePictures(source) }) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -76,7 +82,8 @@ fun HarpyScope.EmailPageScreen(emailId: Long) {
             }
             val page = remember(source, pictures) { safePage(source, pictures) }
             AndroidView(
-                factory = { quietWebView(it) { address -> link = address } }, Modifier.fillMaxSize(),
+                // Without the clip its white background covers what is above it.
+                factory = { quietWebView(it) { address -> link = address } }, Modifier.fillMaxSize().clipToBounds(),
                 update = {
                     if (it.tag != page) {
                         it.tag = page

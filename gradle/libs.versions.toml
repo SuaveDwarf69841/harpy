@@ -16,6 +16,7 @@ mail = "2.0.5"
 activation = "2.0.3"
 jsoup = "1.24.1"
 greenmail = "2.1.18"
+conscrypt = "2.8.0"
 robolectric = "4.18.1"
 roborazzi = "1.83.0"
 junit = "4.13.2"
@@ -41,6 +42,7 @@ mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlki
 mail = { module = "org.eclipse.angus:jakarta.mail", version.ref = "mail" }
 mail-activation = { module = "org.eclipse.angus:angus-activation", version.ref = "activation" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+conscrypt = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }
 greenmail = { module = "com.icegreen:greenmail", version.ref = "greenmail" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit = { module = "junit:junit", version.ref = "junit" }

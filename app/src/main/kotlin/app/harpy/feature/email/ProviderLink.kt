@@ -32,8 +32,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetAddress
-import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.nio.ByteBuffer
@@ -42,8 +40,9 @@ import java.nio.charset.Charset
 import java.security.cert.CertificateException
 import java.util.Date
 import java.util.Properties
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
-import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import org.eclipse.angus.mail.imap.IMAPFolder
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException
@@ -63,16 +62,21 @@ private const val LONGEST_TEXT = 400_000
  * Talks to an email provider over IMAP and SMTP. The connection is always encrypted, and the server
  * has to prove its name before the password is sent. There is no setting to turn that off.
  */
-class ProviderLink(private val login: MailLogin, trusted: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory) : MailLink {
+class ProviderLink(
+    private val login: MailLogin,
+    private val sockets: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+    /** Whether a certificate is for the server that was asked for. This is Android's own check, the one a browser makes. */
+    private val names: HostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier(),
+) : MailLink {
     private val account = login.account
     private val own = account.address.lowercase()
     private val incoming = if (account.incoming.upgrades) "imap" else "imaps"
     private val outgoing = if (account.outgoing.upgrades) "smtp" else "smtps"
-    private val session = Session.getInstance(settings(CheckedSockets(trusted)))
+    private val session = Session.getInstance(settings())
     private var store: Store? = null
     private val open = HashMap<String, IMAPFolder>()
 
-    private fun settings(sockets: SSLSocketFactory) = Properties().apply {
+    private fun settings() = Properties().apply {
         listOf(incoming, outgoing).forEach { protocol ->
             fun set(name: String, value: Any) { put("mail.$protocol.$name", value) }
             set("connectiontimeout", "20000")
@@ -81,6 +85,9 @@ class ProviderLink(private val login: MailLogin, trusted: SSLSocketFactory = SSL
             set("ssl.socketFactory", sockets)
             // Otherwise a failure is tried again with the phone's ordinary sockets.
             set("socketFactory.fallback", "false")
+            // The library's own check of the server's name does nothing on Android, which doesn't know the rule it asks for.
+            // This one is made as soon as the connection is encrypted, before anything is said on it.
+            set("ssl.hostnameverifier", names)
             set("ssl.checkserveridentity", "true")
             set("ssl.protocols", "TLSv1.3 TLSv1.2")
             set("starttls.enable", "true")
@@ -386,22 +393,6 @@ internal fun tidy(answer: String): String =
 
 private val ID = Regex("<([^<>\\s]+)>")
 internal fun ids(header: String): List<String> = ID.findAll(header).map { it.groupValues[1] }.toList().ifEmpty { header.trim().takeIf { it.isNotEmpty() && ' ' !in it }?.let(::listOf).orEmpty() }
-
-/** Makes every encrypted connection check that the certificate belongs to the server that was asked for, as a browser does. */
-private class CheckedSockets(private val real: SSLSocketFactory) : SSLSocketFactory() {
-    private fun Socket.checked(): Socket = apply {
-        (this as SSLSocket).sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-    }
-
-    override fun getDefaultCipherSuites(): Array<String> = real.defaultCipherSuites
-    override fun getSupportedCipherSuites(): Array<String> = real.supportedCipherSuites
-    override fun createSocket(): Socket = real.createSocket().checked()
-    override fun createSocket(socket: Socket, host: String, port: Int, autoClose: Boolean): Socket = real.createSocket(socket, host, port, autoClose).checked()
-    override fun createSocket(host: String, port: Int): Socket = real.createSocket(host, port).checked()
-    override fun createSocket(host: String, port: Int, from: InetAddress, fromPort: Int): Socket = real.createSocket(host, port, from, fromPort).checked()
-    override fun createSocket(host: InetAddress, port: Int): Socket = real.createSocket(host, port).checked()
-    override fun createSocket(host: InetAddress, port: Int, from: InetAddress, fromPort: Int): Socket = real.createSocket(host, port, from, fromPort).checked()
-}
 
 /** Finds the words and the files in an email, however many layers they are wrapped in. */
 internal class BodyReader {

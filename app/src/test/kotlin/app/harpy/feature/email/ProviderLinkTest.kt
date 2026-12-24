@@ -2,6 +2,7 @@ package app.harpy.feature.email
 
 import app.harpy.feature.email.LocalMailServer.Companion.ADDRESS
 import app.harpy.feature.email.ScriptedSmtp.Act
+import org.conscrypt.Conscrypt
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -13,16 +14,29 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
+import java.security.Security
 import javax.net.ssl.SSLSocketFactory
 
-/** The real connection against real servers on this computer, encryption and all. */
+/**
+ * The real connection against real servers on this computer, encryption and all. It is encrypted by
+ * Conscrypt, as it is on Android, because the desktop's own version is stricter and would hide a mistake.
+ */
 class ProviderLinkTest {
     @get:Rule val folder = TemporaryFolder()
     private lateinit var server: LocalMailServer
     private val monthAgo get() = System.currentTimeMillis() - 30 * 86_400_000L
 
-    @Before fun start() { server = LocalMailServer() }
-    @After fun stop() = server.close()
+    private var added = -1
+
+    @Before fun start() {
+        added = Security.insertProviderAt(Conscrypt.newProvider(), 1)
+        server = LocalMailServer()
+    }
+
+    @After fun stop() {
+        server.close()
+        if (added > 0) Security.removeProvider("Conscrypt")
+    }
 
     private fun problem(work: () -> Unit): MailTrouble? = try { work(); null } catch (e: MailTrouble) { e }
 
@@ -213,14 +227,14 @@ class ProviderLinkTest {
     @Test fun aServerThatCannotProveWhoItIsNeverGetsThePassword() {
         // Nobody the phone trusts signed for it.
         ScriptedSmtp(act = Act.ACCEPT).use { smtp ->
-            val stranger = ProviderLink(server.login(outgoing = smtp.host), SSLSocketFactory.getDefault() as SSLSocketFactory)
+            val stranger = ProviderLink(server.login(outgoing = smtp.host), SSLSocketFactory.getDefault() as SSLSocketFactory, TestCertificates.names)
             assertEquals(MailProblem.NOT_SAFE, stranger.use { problem { it.checkOutgoing() } }?.problem)
             assertEquals(MailProblem.NOT_SAFE, stranger.use { problem { it.checkIncoming() } }?.problem)
             assertTrue(smtp.heard.isEmpty())
         }
         // Properly signed, but for somebody else's name.
         ScriptedSmtp(certificate = TestCertificates.wrongName, act = Act.ACCEPT).use { smtp ->
-            val link = ProviderLink(server.login(outgoing = smtp.host), TestCertificates.trusting(TestCertificates.wrongName))
+            val link = server.link(server.login(outgoing = smtp.host), TestCertificates.wrongName)
             assertEquals(MailProblem.NOT_SAFE, link.use { problem { it.checkOutgoing() } }?.problem)
             assertTrue(smtp.heard.isEmpty())
         }
@@ -238,7 +252,7 @@ class ProviderLinkTest {
             assertTrue(smtp.heard.none { it.first.startsWith("AUTH") || it.first.startsWith("MAIL") })
         }
         ScriptedSmtp(encrypted = false, certificate = TestCertificates.wrongName, act = Act.ACCEPT).use { smtp ->
-            val link = ProviderLink(server.login(outgoing = smtp.host), TestCertificates.trusting(TestCertificates.wrongName))
+            val link = server.link(server.login(outgoing = smtp.host), TestCertificates.wrongName)
             assertEquals(MailProblem.NOT_SAFE, link.use { problem { it.send(letter()) } }?.problem)
             assertTrue(smtp.heard.none { it.first.startsWith("AUTH") })
         }

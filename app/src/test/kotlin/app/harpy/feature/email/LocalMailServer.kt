@@ -11,11 +11,14 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
 import java.security.KeyStore
+import java.security.cert.X509Certificate
+import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.TrustManagerFactory
 import kotlin.concurrent.thread
+import org.conscrypt.OkHostnameVerifier
 
 /** Certificates made for the tests, so that the real checks run against servers on this computer. */
 object TestCertificates {
@@ -26,6 +29,11 @@ object TestCertificates {
     val good: File by lazy { make("good", "localhost") }
     /** Just as well signed, but for another name. */
     val wrongName: File by lazy { make("other", "mail.elsewhere.example") }
+
+    /** Android's own check of a server's name comes from here. A desktop computer has none that can be asked. */
+    val names = HostnameVerifier { host, session ->
+        OkHostnameVerifier.strictInstance().verify(session.peerCertificates.map { it as X509Certificate }.toTypedArray(), host, session)
+    }
 
     private fun make(name: String, host: String): File {
         val file = File(folder, "$name.p12")
@@ -77,7 +85,8 @@ class LocalMailServer : Closeable {
     fun login(password: String = PASSWORD, outgoing: MailHost = this.outgoing, incoming: MailHost = this.incoming) =
         MailLogin(MailAccount(ADDRESS, MailProvider.OTHER, incoming, outgoing, name = "Willow Harp"), password)
 
-    fun link(login: MailLogin = login()) = ProviderLink(login, TestCertificates.trusting(TestCertificates.good))
+    /** On a phone that trusts whoever signed [trusted]. */
+    fun link(login: MailLogin = login(), trusted: File = TestCertificates.good) = ProviderLink(login, TestCertificates.trusting(trusted), TestCertificates.names)
 
     /** Puts an email, written out in full, in a folder. */
     fun deliver(raw: String, folder: String = "INBOX", seen: Boolean = false) {

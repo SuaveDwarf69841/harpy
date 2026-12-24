@@ -102,4 +102,5 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.work.testing)
     testImplementation(libs.greenmail)
+    testImplementation(libs.conscrypt)
 }

@@ -89,6 +89,11 @@ abstract class MusicDao {
     @Upsert abstract suspend fun saveItems(items: List<SetListItem>)
     @Delete abstract suspend fun delete(item: SetListItem)
 
+    @Query("SELECT * FROM sheets ORDER BY position, id") abstract suspend fun sheets(): List<Sheet>
+    @Upsert protected abstract suspend fun upsert(sheet: Sheet): Long
+    suspend fun save(sheet: Sheet): Long = upsert(sheet).let { if (sheet.id == 0L) it else sheet.id }
+    @Delete abstract suspend fun delete(sheet: Sheet)
+
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM set_list_items WHERE bookingId = :bookingId")
     protected abstract suspend fun nextPosition(bookingId: Long): Int
 
@@ -171,6 +176,63 @@ abstract class ExpenseDao {
     @Upsert abstract suspend fun save(trip: Trip)
     @Upsert abstract suspend fun saveTrips(trips: List<Trip>)
     @Delete abstract suspend fun delete(trip: Trip)
+
+    @Query("SELECT * FROM equipment ORDER BY name COLLATE NOCASE, id") abstract suspend fun equipment(): List<Equipment>
+    @Upsert protected abstract suspend fun upsert(equipment: Equipment): Long
+    suspend fun save(equipment: Equipment): Long = upsert(equipment).let { if (equipment.id == 0L) it else equipment.id }
+    @Delete abstract suspend fun delete(equipment: Equipment)
+}
+
+@Dao
+abstract class StudentDao {
+    @Query("SELECT * FROM students ORDER BY name COLLATE NOCASE") abstract suspend fun students(): List<Student>
+    @Upsert protected abstract suspend fun upsert(student: Student): Long
+    suspend fun save(student: Student): Long = upsert(student).let { if (student.id == 0L) it else student.id }
+    @Delete protected abstract suspend fun remove(student: Student)
+    @Query("UPDATE bookings SET studentId = NULL WHERE studentId = :studentId") protected abstract suspend fun unlinkBookings(studentId: Long)
+
+    /** Their lesson notes go too. Their lessons stay, without the name. */
+    @Transaction
+    open suspend fun delete(student: Student) {
+        unlinkBookings(student.id)
+        remove(student)
+    }
+
+    @Query("SELECT * FROM lesson_notes ORDER BY date DESC, id DESC") abstract suspend fun notes(): List<LessonNote>
+    @Upsert protected abstract suspend fun upsert(lessonNote: LessonNote): Long
+    suspend fun save(lessonNote: LessonNote): Long = upsert(lessonNote).let { if (lessonNote.id == 0L) it else lessonNote.id }
+    @Delete abstract suspend fun delete(lessonNote: LessonNote)
+}
+
+@Dao
+abstract class ContractDao {
+    @Query("SELECT * FROM contracts ORDER BY date DESC, id DESC") abstract suspend fun all(): List<Contract>
+    @Upsert protected abstract suspend fun upsert(contract: Contract): Long
+    suspend fun save(contract: Contract): Long = upsert(contract).let { if (contract.id == 0L) it else contract.id }
+    @Delete abstract suspend fun delete(contract: Contract)
+
+    @Query("SELECT * FROM contract_wordings") abstract suspend fun wordings(): List<ContractWording>
+    @Upsert abstract suspend fun save(wording: ContractWording)
+    @Delete abstract suspend fun delete(wording: ContractWording)
+
+    @Query("SELECT * FROM branding WHERE id = 1") abstract suspend fun branding(): Branding?
+    @Upsert abstract suspend fun save(branding: Branding)
+}
+
+@Dao
+abstract class HarpDao {
+    @Query("SELECT * FROM harp_profiles") abstract suspend fun profiles(): List<HarpProfile>
+    @Upsert abstract suspend fun save(profile: HarpProfile)
+
+    @Query("SELECT * FROM care_jobs ORDER BY id") abstract suspend fun jobs(): List<CareJob>
+    @Upsert protected abstract suspend fun upsert(careJob: CareJob): Long
+    suspend fun save(careJob: CareJob): Long = upsert(careJob).let { if (careJob.id == 0L) it else careJob.id }
+    @Delete abstract suspend fun delete(careJob: CareJob)
+
+    @Query("SELECT * FROM care_entries ORDER BY date DESC, id DESC") abstract suspend fun entries(): List<CareEntry>
+    @Upsert protected abstract suspend fun upsert(careEntry: CareEntry): Long
+    suspend fun save(careEntry: CareEntry): Long = upsert(careEntry).let { if (careEntry.id == 0L) it else careEntry.id }
+    @Delete abstract suspend fun delete(careEntry: CareEntry)
 }
 
 @Dao
@@ -178,6 +240,9 @@ abstract class TaxDao {
     @Query("SELECT * FROM km_rates") abstract suspend fun kmRates(): List<KmRate>
     @Upsert abstract suspend fun save(rate: KmRate)
     @Delete abstract suspend fun delete(rate: KmRate)
+
+    @Query("SELECT * FROM tax_years") abstract suspend fun taxYears(): List<TaxYearDetails>
+    @Upsert abstract suspend fun save(details: TaxYearDetails)
 }
 
 @Dao

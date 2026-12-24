@@ -1,9 +1,12 @@
 package app.harpy.ui
 
+import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import app.harpy.HarpyViewModel
+import app.harpy.data.EquipmentKind
+import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
 import java.time.LocalDate
@@ -24,6 +27,7 @@ object Routes {
     const val PACKAGES = "packages"
     const val EXPENSES = "expenses"
     const val TRIPS = "trips"
+    const val EQUIPMENT = "equipment"
 
     fun booking(id: Long) = "booking/$id"
     fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null) = "editBooking/$id" + query("date" to date, "client" to clientId)
@@ -38,12 +42,15 @@ object Routes {
     fun setList(bookingId: Long) = "setList/$bookingId"
     fun packing(bookingId: Long) = "packing/$bookingId"
 
-    fun editExpense(id: Long = 0) = "editExpense/$id"
+    fun editExpense(id: Long = 0, category: ExpenseCategory? = null, supplier: String? = null, date: Long? = null) =
+        "editExpense/$id" + query("category" to category?.ordinal?.toLong(), "date" to date, "supplier" to supplier?.let(Uri::encode))
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
+
+    fun editEquipment(id: Long = 0, kind: EquipmentKind? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong())
 
     val TABS = setOf(HOME, CALENDAR, MONEY, MUSIC, TAX)
 
-    private fun query(vararg values: Pair<String, Long?>): String =
+    private fun query(vararg values: Pair<String, Any?>): String =
         values.filter { it.second != null }.joinToString("&") { "${it.first}=${it.second}" }.let { if (it.isEmpty()) "" else "?$it" }
 }
 

@@ -1,0 +1,71 @@
+package app.harpy.data
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+/** Opens a database exactly as a released version left it, and checks nothing is lost. */
+@RunWith(RobolectricTestRunner::class)
+class HarpyMigrationTest {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    private companion object { /** Not the app's own file, which the app opens by itself. */ const val OLD = "old.db" }
+
+    /** Builds the tables from the schema Room exported for [version]. */
+    private fun oldDatabase(version: Int, fill: SQLiteDatabase.() -> Unit) {
+        val schema = Json.parseToJsonElement(File("schemas/app.harpy.data.HarpyDb/$version.json").readText()).jsonObject.getValue("database").jsonObject
+        val file = context.getDatabasePath(OLD).apply { parentFile!!.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            schema.getValue("entities").jsonArray.map { it.jsonObject }.forEach { table ->
+                val name = table.getValue("tableName").jsonPrimitive.content
+                fun run(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", name))
+                run(table.getValue("createSql").jsonPrimitive.content)
+                table["indices"]?.jsonArray?.forEach { run(it.jsonObject.getValue("createSql").jsonPrimitive.content) }
+            }
+            schema.getValue("setupQueries").jsonArray.forEach { db.execSQL(it.jsonPrimitive.content) }
+            db.fill()
+            db.version = version
+        }
+    }
+
+    @Test fun version1KeepsEverything() = runBlocking {
+        oldDatabase(1) {
+            execSQL("INSERT INTO clients VALUES (1, 'Priya', '04', 'p@example.com', '', 'likes Debussy')")
+            execSQL("INSERT INTO bookings VALUES (7, 'Wedding', 'WEDDING', 'CONFIRMED', 1, 20812, 900, 1020, 45, 45, 'Estate', '', 620, '', '', '', '')")
+            execSQL("INSERT INTO invoices (id, kind, number, status, incomeType, clientId, bookingId, issueDate, dueDate, depositCents, includesGst, notes) VALUES (3, 'INVOICE', 'INV-0001', 'SENT', 'EVENTS', 1, 7, 20800, 20814, 0, 0, '')")
+            execSQL("INSERT INTO payments VALUES (1, 3, 20801, 30000, 'Cash')")
+            execSQL("INSERT INTO expenses VALUES (1, 20800, 'Strings Direct', 'STRINGS', 18450, 0, 100, NULL, '')")
+            execSQL("INSERT INTO expenses VALUES (2, 20700, 'Harp shop', 'EQUIPMENT', 2500000, 0, 90, 'r.jpg', 'Lyon & Healy 85')")
+            execSQL(
+                "INSERT INTO settings VALUES (1, 'Willow Harp', '', '', '', '', '', 1, 14, 150, 30, 45, '', 'Harp', 1, 1020, 2, 5)",
+            )
+        }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals("likes Debussy", data.client(1)!!.notes)
+        assertEquals(620L, data.booking(7)!!.returnKmTenths)
+        assertNull(data.booking(7)!!.studentId)
+        assertEquals(30_000L, data.paymentsOf(3).single().amountCents)
+        assertEquals("Willow Harp", data.settings.businessName)
+        assertEquals(5, data.settings.nextInvoiceNumber)
+        assertEquals(60, data.settings.leaveAlertMinutes)
+        assertEquals(DepreciationRules.SMALL_BUSINESS, data.settings.depreciation)
+        // The harp is now in the register and the strings are still an expense.
+        assertEquals(listOf(1L), data.expenses.map { it.id })
+        val harp = data.equipment.single()
+        assertEquals(listOf("Bought from Harp shop", "Harp shop", 2_500_000L, 90, "r.jpg"), listOf(harp.name, harp.supplier, harp.amountCents, harp.businessPercent, harp.receiptFile))
+        assertEquals(20700L, harp.boughtDate)
+    }
+}

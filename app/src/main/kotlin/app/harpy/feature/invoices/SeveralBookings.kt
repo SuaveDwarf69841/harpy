@@ -45,7 +45,8 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
 /** Nobody has been asked to pay for this booking yet, and somebody could be. */
 fun HarpyData.isUnbilled(booking: Booking, exceptInvoice: Long = 0): Boolean = booking.status != BookingStatus.ENQUIRY && isOpen(booking, exceptInvoice)
 
-private fun HarpyData.isOpen(booking: Booking, exceptInvoice: Long = 0): Boolean = booking.isActive && !booking.noCharge &&
+/** Going ahead or might be, and not already on an invoice. */
+internal fun HarpyData.isOpen(booking: Booking, exceptInvoice: Long = 0): Boolean = booking.isActive && !booking.noCharge &&
     invoicesCovering(booking.id).none { it.id != exceptInvoice && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
 
 /** What a quote to this client could be for, soonest first: anything still to come without an invoice, confirmed or not. */
@@ -177,7 +178,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
     val kept = loose.lines.filter { it.group.isEmpty() && !it.isBlank && (oldTravel == null || it.copy(key = 0) != oldTravel) }
     val groups = chosen.sortedBy { it.timeBlock().start }.groupBy(::lineName)
 
-    var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit { 
+    var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit {
         copy(
             clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId,
             // The dates of something already saved are the harpist's own choice.

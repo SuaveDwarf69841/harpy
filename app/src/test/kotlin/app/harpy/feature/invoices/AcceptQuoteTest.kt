@@ -43,18 +43,20 @@ class AcceptQuoteTest {
 
     @Test fun acceptingAQuoteForSeveralConfirmsThemAllOnOneInvoice() = runBlocking {
         val client = db.clients().save(Client(name = "Harbour View"))
-        val evenings = (0..2).map { db.bookings().save(Booking(title = "Lobby music", date = 160L + 7 * it, startMinute = 1080, endMinute = 1200, clientId = client, status = BookingStatus.ENQUIRY, seriesId = 5)) }
+        val evenings = (0..3).map { db.bookings().save(Booking(title = "Lobby music", date = 160L + 7 * it, startMinute = 1080, endMinute = 1200, clientId = client, status = BookingStatus.ENQUIRY, seriesId = 5)) }
         val form = db.load().newInvoiceForm(quote = true, bookingId = evenings[0], clientId = null, today = 90).let { form -> form.editLine(form.lines.single().key) { copy(cents = 40_000) } }
         assertEquals(evenings, form.covers)
         val quote = db.invoices().save(form.savedInvoice(), form.savedLines(), form.covers)
         // One of them fell through before they answered.
         db.bookings().save(db.load().booking(evenings[1])!!.copy(status = BookingStatus.CANCELLED))
+        // And the last was already paid for on its own.
+        db.invoices().save(Invoice(status = DocumentStatus.SENT, clientId = client, issueDate = 95, dueDate = 109), listOf(InvoiceLine(description = "Lobby music", unitCents = 40_000)), listOf(evenings[3]))
         val invoice = db.acceptQuote(quote, 100)
 
         val now = db.load()
-        assertEquals(listOf(BookingStatus.CONFIRMED, BookingStatus.CANCELLED, BookingStatus.CONFIRMED), evenings.map { now.booking(it)!!.status })
+        assertEquals(listOf(BookingStatus.CONFIRMED, BookingStatus.CANCELLED, BookingStatus.CONFIRMED, BookingStatus.CONFIRMED), evenings.map { now.booking(it)!!.status })
         assertEquals(listOf(evenings[0], evenings[2]), now.bookingsOn(invoice).map { it.id })
         assertEquals(2 to 40_000L, now.linesOf(invoice).single().let { it.quantity to it.unitCents })
-        assertEquals("what was offered stays as it was", 3, now.linesOf(quote).single().quantity)
+        assertEquals("what was offered stays as it was", 4, now.linesOf(quote).single().quantity)
     }
 }

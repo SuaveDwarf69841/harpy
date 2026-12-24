@@ -20,7 +20,6 @@ import app.harpy.domain.asKm
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
-import app.harpy.domain.isActive
 import app.harpy.domain.toDate
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
@@ -314,8 +313,8 @@ suspend fun HarpyDb.acceptQuote(quoteId: Long, today: Long): Long = withTransact
     now.bookingsFor(quote).filter { it.status == BookingStatus.ENQUIRY }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
     val (invoice, lines) = now.invoiceFromQuote(quote, today)
     val covered = now.bookingsOn(quoteId)
-    // Some may have been cancelled since the quote went out.
-    val on = covered.filter { it.isActive }.ifEmpty { covered }
+    // Since the quote went out, some may have been cancelled or put on an invoice of their own.
+    val on = covered.filter { now.isOpen(it) }.ifEmpty { covered }
     invoices().save(invoice, if (on.size == covered.size) lines else now.withBookings(now.invoiceFormFor(quote), on).savedLines(), on.map { it.id })
 }
 

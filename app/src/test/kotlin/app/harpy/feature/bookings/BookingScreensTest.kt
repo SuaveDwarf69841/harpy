@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -94,16 +95,17 @@ class BookingScreensTest {
         compose.screenshot("calendar-past")
     }
 
-    @Test fun choosingADayInAnotherMonthMovesTheCalendar() {
+    @Test fun turningTheWeek() {
         compose.openHarpy(Routes.CALENDAR, HarpyData())
-        compose.onNodeWithContentDescription("Next month").performClick()
-        val next = LocalDate.now().plusMonths(1)
-        compose.onNodeWithText(next.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))).assertIsDisplayed()
-        compose.onNodeWithText(next.withDayOfMonth(1).toEpochDay().asFullDate(today)).assertIsDisplayed()
-        compose.onNodeWithText("Today").performClick()
-        compose.onNodeWithText("Nothing booked.").assertIsDisplayed()
-        compose.onAllNodesWithText("Today").fetchSemanticsNodes().let { assertTrue("no Today button once there", it.isEmpty()) }
+        compose.onNodeWithText("Nothing on this week").assertIsDisplayed()
         compose.screenshot("calendar-empty")
+        compose.onNodeWithContentDescription("Next week").performClick()
+        compose.onNodeWithText(weekName(today.monday + 7, today)).assertIsDisplayed()
+        compose.onNodeWithContentDescription((today.monday + 7).asFullDate(today)).assertIsSelected()
+        compose.onNodeWithText("Today").performClick()
+        compose.onNodeWithText(weekName(today.monday, today)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(today.asFullDate(today)).assertIsSelected()
+        compose.onNodeWithText("Today").assertDoesNotExist()
     }
 
     @Test fun booking() {

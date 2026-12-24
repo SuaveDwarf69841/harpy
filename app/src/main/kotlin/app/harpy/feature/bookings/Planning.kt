@@ -14,7 +14,6 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.clients.trimmed
 import kotlinx.serialization.Serializable
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -23,13 +22,6 @@ import java.util.Locale
 internal const val DAY = 24 * 60
 private const val LESSON_MINUTES = 45
 private const val EVENT_MINUTES = 120
-
-/** Six full weeks starting on a Monday, so the calendar never changes height between months. */
-fun daysShown(month: YearMonth): List<Long> {
-    val first = month.atDay(1)
-    val monday = first.toEpochDay() - (first.dayOfWeek.value - 1)
-    return List(42) { monday + it }
-}
 
 /**
  * What to show for [day]: bookings that start on it, and any other whose travel, setup or late

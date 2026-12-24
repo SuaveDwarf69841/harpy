@@ -6,7 +6,9 @@ import app.harpy.domain.unpaidInvoices
 import app.harpy.feature.bank.bankCheck
 import app.harpy.feature.followups.toFollowUp
 import app.harpy.feature.invoices.lessonsToBill
+import app.harpy.feature.invoices.lessonsWithoutClient
 import app.harpy.feature.invoices.receivedByMonth
+import app.harpy.feature.invoices.sentCopies
 import app.harpy.feature.reminders.dailyNotices
 import app.harpy.feature.reminders.needsAttention
 import app.harpy.feature.tax.gstTurnover
@@ -28,6 +30,8 @@ class YearsOfWorkTest {
         val sums = mapOf<String, () -> Any?>(
             "gst" to { data.copy().gstTurnover(today) },
             "lessons" to { data.copy().lessonsToBill(today) },
+            "lessons with no client" to { data.copy().lessonsWithoutClient(today) },
+            "sent copies" to { data.copy().sentCopies(emptyMap()) },
             "follow-ups" to { data.copy().toFollowUp(today) },
             "attention" to { data.copy().needsAttention(today, 600) },
             "notices" to { data.copy().dailyNotices(today, 600) },

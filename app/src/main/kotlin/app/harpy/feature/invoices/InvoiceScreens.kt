@@ -38,8 +38,6 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
-import app.harpy.data.HarpyData
-import app.harpy.data.IncomeType
 import app.harpy.data.Invoice
 import app.harpy.data.Payment
 import app.harpy.domain.FinancialYear
@@ -87,15 +85,9 @@ import kotlinx.coroutines.launch
 /** What is open over the invoice screen. */
 private enum class Asking { NOTHING, SENT, ACCEPT, VOID, DELETE }
 
-/** Everything on the client's copy that the harpist can change, to notice when they have. Payments don't make a copy out of date, but credit does. */
-private fun HarpyData.contentsOf(invoice: Invoice): Int = listOf(
-    invoice.copy(status = DocumentStatus.SENT, incomeType = IncomeType.EVENTS, quoteId = null), linesOf(invoice.id).map { listOf(it.description, it.quantity, it.unitCents) },
-    paymentsOf(invoice.id).filter { it.creditInvoiceId != null }.map { it.creditInvoiceId to it.amountCents },
-).toString().hashCode()
-
-/** One quote or invoice: lines, payments, share as PDF, turn a quote into an invoice. [changed] when the client has an older copy of it. */
+/** One quote or invoice: lines, payments, share as PDF, turn a quote into an invoice. */
 @Composable
-fun HarpyScope.InvoiceScreen(id: Long, changed: Boolean = false) {
+fun HarpyScope.InvoiceScreen(id: Long) {
     val invoice = data.invoice(id) ?: return
     val summary = data.summarise(invoice, today)
     val isQuote = invoice.kind == DocumentKind.QUOTE
@@ -109,19 +101,14 @@ fun HarpyScope.InvoiceScreen(id: Long, changed: Boolean = false) {
     var payment by rememberSaveable { mutableStateOf<Long?>(null) }
     var refunding by rememberSaveable { mutableStateOf(false) }
 
-    // What the client has, as far as this screen knows: how it was when it was opened, or last sent from here.
-    var theirs by rememberSaveable { mutableStateOf(if (changed) null else data.contentsOf(invoice)) }
-    if (isDraft) theirs = data.contentsOf(invoice)
-    val outOfDate = invoice.status == DocumentStatus.SENT && theirs != data.contentsOf(invoice)
-
     fun setStatus(status: DocumentStatus) = write { invoices().update(invoice.copy(status = status)) }
 
     val context = LocalContext.current
-    val sender = invoiceSender(invoice, outOfDate) { asking = Asking.SENT }
-    val sharePdf = { theirs = data.contentsOf(invoice); sender() }
+    val outOfDate = isOutOfDate(invoice)
+    val sharePdf = invoiceSender(invoice) { asking = Asking.SENT }
     val client = data.client(invoice.clientId)
     val emailed = canEmail(client)
-    val shareElsewhere = invoiceSharer(invoice, outOfDate) { asking = Asking.SENT }
+    val shareElsewhere = invoiceSharer(invoice) { asking = Asking.SENT }
     val writeEmail = emailWriter()
 
     Screen(
@@ -269,21 +256,24 @@ private fun HarpyScope.Covered(booking: Booking) = ListRow(
 
 /** Makes the PDF and opens an email with it in Harpy, or the person's choice of app when Harpy can't email this client. */
 @Composable
-private fun HarpyScope.invoiceSender(invoice: Invoice, again: Boolean = false, onDraftShared: () -> Unit): () -> Unit {
+private fun HarpyScope.invoiceSender(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
     val client = data.client(invoice.clientId)
     val email = paperEmailer(client, invoice.id)
-    val share = invoiceSharer(invoice, again, onDraftShared)
-    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today, again)) }) else share
+    val share = invoiceSharer(invoice, onDraftShared)
+    val again = isOutOfDate(invoice)
+    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today, again)); sentAgain(invoice.id) }) else share
 }
 
 /** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
 @Composable
-private fun HarpyScope.invoiceSharer(invoice: Invoice, again: Boolean, onDraftShared: () -> Unit): () -> Unit {
+private fun HarpyScope.invoiceSharer(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
+    val again = isOutOfDate(invoice)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
             context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.client(invoice.clientId)?.email.orEmpty(), data.coverMessage(invoice, today, again))
+            sentAgain(invoice.id)
             if (invoice.status == DocumentStatus.DRAFT) onDraftShared()
         }
     }

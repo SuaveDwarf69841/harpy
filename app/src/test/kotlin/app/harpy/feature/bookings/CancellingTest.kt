@@ -170,8 +170,22 @@ class CancellingTest {
         compose.onNodeWithText("Note to client").performScrollTo().performTextInput("See you there")
         compose.onNodeWithText("Save").performClick()
         app.untilShown("Your client has the old one")
-        compose.onNodeWithText("Your client has the old one").performClick()
+        // Putting it back as it was means they have the right one after all.
+        app.write { invoices().update(app.load().invoice(1)!!.copy(notes = "")) }
         app.settle()
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
+    }
+
+    @Test fun sendingItAgainFromThePreviewIsEnough() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        app.write { invoices().update(app.load().invoice(1)!!.copy(notes = "See you there")) }
+        app.untilShown("Your client has the old one")
+        compose.onNodeWithText("Preview").performClick()
+        app.untilShown("Send as PDF")
+        compose.onNodeWithText("Send as PDF").performClick()
+        app.settle()
+        compose.onNodeWithContentDescription("Back").performClick()
+        app.untilShown("Preview")
         compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
     }
 
@@ -183,7 +197,8 @@ class CancellingTest {
         assertEquals(listOf("Isla's lessons" to 12_000L, "Sheet music" to 1_500L), after.linesOf(6).map { it.description to it.unitCents })
         app.untilShown("Edit INV-0005")
         compose.onNodeWithContentDescription("Back").performClick()
-        app.untilShown("Your client has the old one")
+        app.untilShown("INV-0005")
+        compose.onAllNodesWithText("Your client has the old one").assertCountEquals(0)
     }
 
     @Test fun anUnsentInvoiceCanBeDeletedAndPutBack() {

@@ -11,6 +11,7 @@ import app.harpy.data.EquipmentKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
+import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 
 /**
@@ -62,8 +63,7 @@ object Routes {
     fun editLessonNote(id: Long = 0, studentId: Long? = null, bookingId: Long? = null) = "editLessonNote/$id" + query("student" to studentId, "booking" to bookingId)
 
     const val LESSONS_TO_BILL = "lessonsToBill"
-    /** [changed] is for one that the client has an older copy of. */
-    fun invoice(id: Long, changed: Boolean = false) = "invoice/$id" + query("changed" to if (changed) 1L else null)
+    fun invoice(id: Long) = "invoice/$id"
     /** [toBill] fills in the lessons and other bookings that the client hasn't been invoiced for. */
     fun editInvoice(id: Long = 0, quote: Boolean = false, bookingId: Long? = null, clientId: Long? = null, toBill: Boolean = false) =
         "editInvoice/$id" + query("quote" to if (quote) 1L else 0L, "booking" to bookingId, "client" to clientId, "toBill" to if (toBill) 1L else null)
@@ -151,6 +151,10 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
 
     fun putBack(record: DeletedRecord) = viewModel.putBack(record)
     fun forget(records: List<DeletedRecord>) = viewModel.forget(records)
+
+    /** What each client was last sent, for noticing that an invoice has changed since. */
+    val sentCopies: StateFlow<Map<Long, Int>> get() = viewModel.sentCopies
+    fun sentAgain(invoiceId: Long) = viewModel.sentAgain(invoiceId)
 
     fun go(route: String) = nav.open(route)
 

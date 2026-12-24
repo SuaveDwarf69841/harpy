@@ -46,6 +46,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Take totals and status from `HarpyData.summarise(invoice, today)`, times from `Booking.timeBlock()`, and financial years from `FinancialYear`. Don't repeat those sums.
 - Put calculations in plain functions of `HarpyData` and test them. Test screens with `compose.openHarpy(route)` and look at `compose.screenshot(name)`.
 - Look a record up with `HarpyData`'s own functions, such as `invoicesCovering(bookingId)`, and never search a whole list for each record of another. `yearsOfWork()` in the tests is five busy years, and `YearsOfWorkTest` times the sums with it.
+- What an invoice or quote is for is `bookingsFor(invoice)`: one booking through `Invoice.bookingId`, or several through `invoice_bookings`. `SentCopies.kt` notices when a sent one has changed, however that came about, so nothing else has to say so.
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
 - Database versions 1 to 3 are on people's phones and never change. Version 4 goes out in 1.7 and is final, so the next change to a table needs version 5. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.

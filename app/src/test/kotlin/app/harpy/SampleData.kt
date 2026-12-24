@@ -1,6 +1,7 @@
 package app.harpy
 
 import app.harpy.data.*
+import app.harpy.domain.FinancialYear
 import java.time.LocalDate
 
 /** A made-up harpist's business, with dates relative to [today] so every screen has something to show. */
@@ -62,6 +63,11 @@ object SampleData {
             Expense(3, today - 40, "Phone plan", ExpenseCategory.PHONE, 5_500, businessPercent = 40),
         ),
         trips = listOf(Trip(1, today - 40, "Rehearsal", "Home", "Fremantle", 215, "Subaru Outback")),
+        equipment = listOf(
+            Equipment(1, EquipmentKind.HARP, "Concert grand harp", "CG-47-0193", "Lever and Pedal Harps", today - 900, 3_850_000, lastValueCents = 2_290_000, lastValueYear = FinancialYear.of(today).endYear - 1),
+            Equipment(2, EquipmentKind.HARP, "Celtic harp", "", "Lever and Pedal Harps", today - 60, 389_000, businessPercent = 80),
+            Equipment(3, EquipmentKind.SOUND, "Battery amp", "", "Fremantle Music", today - 200, 64_900),
+        ),
     )
 }
 
@@ -79,4 +85,5 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.payments.forEach { invoices().save(it) }
     data.expenses.forEach { expenses().save(it) }
     data.trips.forEach { expenses().save(it) }
+    data.equipment.forEach { expenses().save(it) }
 }

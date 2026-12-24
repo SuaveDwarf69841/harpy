@@ -1,5 +1,6 @@
 package app.harpy.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -12,6 +13,7 @@ import kotlinx.serialization.Serializable
  *  - a date is a Long epoch day (LocalDate.toEpochDay()); a time is an Int of minutes after midnight
  *  - distance is a Long in tenths of a kilometre
  *  - id 0 means "not saved yet"
+ *  - a column added after version 1.0 is nullable or has @ColumnInfo(defaultValue), so old records can be carried over
  * Entities are @Serializable so a half-filled form can survive rotation (see ui/Draft.kt).
  */
 
@@ -38,7 +40,7 @@ enum class BookingStatus(val label: String) {
 @Entity(
     tableName = "bookings",
     foreignKeys = [ForeignKey(Client::class, ["id"], ["clientId"], onDelete = ForeignKey.RESTRICT)],
-    indices = [Index("clientId"), Index("date")],
+    indices = [Index("clientId"), Index("date"), Index("seriesId")],
 )
 data class Booking(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -63,6 +65,12 @@ data class Booking(
     /** Stairs, lifts, parking, shade for the harp. */
     val accessNotes: String = "",
     val notes: String = "",
+    /** Shared by bookings that were added together as a run. */
+    val seriesId: Long? = null,
+    /** Whose lesson it is. Not a foreign key, because SQLite can't add one to a table that already has records: StudentDao.delete clears it. */
+    val studentId: Long? = null,
+    /** There is no car trip to log, such as when someone else drove. Stops the trip log asking. */
+    @ColumnInfo(defaultValue = "0") val tripSkipped: Boolean = false,
 )
 
 @Serializable
@@ -210,7 +218,7 @@ enum class ExpenseCategory(val label: String) {
     TRAINING("Training"),
     ADMIN("Fees and software"),
 
-    /** Reported apart from the other categories, because it may have to be depreciated. */
+    /** Never stored with an expense: the form saves these purchases as [Equipment] instead. */
     EQUIPMENT("Harps and equipment"),
     OTHER("Other"),
 }
@@ -255,6 +263,219 @@ data class Trip(
 @Entity(tableName = "km_rates")
 data class KmRate(@PrimaryKey val financialYear: Int, val cents: Int)
 
+/** Someone who has lessons. The client is whoever books and pays, often a parent. */
+@Serializable
+@Entity(
+    tableName = "students",
+    foreignKeys = [ForeignKey(Client::class, ["id"], ["clientId"], onDelete = ForeignKey.RESTRICT)],
+    indices = [Index("clientId")],
+)
+data class Student(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientId: Long,
+    val name: String = "",
+    val level: String = "",
+    val goals: String = "",
+)
+
+@Serializable
+@Entity(
+    tableName = "lesson_notes",
+    foreignKeys = [
+        ForeignKey(Student::class, ["id"], ["studentId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("studentId"), Index("bookingId")],
+)
+data class LessonNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val studentId: Long,
+    val bookingId: Long? = null,
+    val date: Long,
+    val covered: String = "",
+    val practice: String = "",
+)
+
+/** Sheet music for a song: one PDF or one photo. */
+@Serializable
+@Entity(
+    tableName = "sheets",
+    foreignKeys = [ForeignKey(Song::class, ["id"], ["songId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("songId")],
+)
+data class Sheet(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songId: Long,
+    /** File name inside filesDir/sheets. */
+    val file: String,
+    val pages: Int = 1,
+    val position: Int = 0,
+)
+
+enum class PaperStyle(val label: String) { CLASSIC("Classic"), BAND("Colour band"), CENTRED("Centred"), STRINGS("Harp strings") }
+
+/** How documents look. One row at most, apart from Settings so that saving that form can't overwrite it. */
+@Serializable
+@Entity(tableName = "branding")
+data class Branding(
+    @PrimaryKey val id: Int = 1,
+    /** File name inside filesDir/brand. */
+    val logoFile: String? = null,
+    val style: PaperStyle = PaperStyle.CLASSIC,
+    /** ARGB. */
+    val colour: Int = 0xFF1E4E86.toInt(),
+    val tagline: String = "",
+    /** The harpist's own signature, as strokes. */
+    val signature: String = "",
+)
+
+enum class ContractKind(val label: String) { PERFORMANCE("Performance"), LESSONS("Lessons") }
+enum class ContractStatus(val label: String) { DRAFT("Draft"), SIGNED("Signed"), CANCELLED("Cancelled") }
+
+/** An agreement signed on this phone. Once signed, what it says must not change. */
+@Serializable
+@Entity(
+    tableName = "contracts",
+    foreignKeys = [
+        ForeignKey(Client::class, ["id"], ["clientId"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("clientId"), Index("bookingId")],
+)
+data class Contract(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientId: Long,
+    val bookingId: Long? = null,
+    val kind: ContractKind = ContractKind.PERFORMANCE,
+    val status: ContractStatus = ContractStatus.DRAFT,
+    val date: Long,
+    val clauses: String = "",
+    val signerName: String = "",
+    val signature: String = "",
+    val signedDate: Long? = null,
+    val signedMinute: Int = 0,
+    val harpistName: String = "",
+    val harpistSignature: String = "",
+)
+
+/** The harpist's own standard wording, used for new contracts of that kind. */
+@Serializable
+@Entity(tableName = "contract_wordings")
+data class ContractWording(@PrimaryKey val kind: ContractKind, val clauses: String)
+
+enum class EquipmentKind(val label: String) {
+    HARP("Harp"), SOUND("Amp or microphone"), COMPUTER("Computer or tablet"), ACCESSORY("Stool, stand or trolley"), OTHER("Other")
+}
+
+/**
+ * Something the business owns and keeps using, and the only record of buying it. The price, GST and
+ * business share mean what they do on [Expense]. Care entries for a harp point here too, so a harp
+ * may have no price or date.
+ */
+@Serializable
+@Entity(tableName = "equipment")
+data class Equipment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val kind: EquipmentKind = EquipmentKind.HARP,
+    val name: String = "",
+    val serial: String = "",
+    val supplier: String = "",
+    /** Null when it isn't known. */
+    val boughtDate: Long? = null,
+    val amountCents: Long = 0,
+    val gstCents: Long = 0,
+    val businessPercent: Int = 100,
+    /** File name inside Receipts.dir, or null. */
+    val receiptFile: String? = null,
+    /** First day used for the business, when that is later than [boughtDate]. */
+    val businessFrom: Long? = null,
+    /** The business part still to be claimed on 30 June [lastValueYear], if an accountant was already depreciating it. */
+    val lastValueCents: Long? = null,
+    val lastValueYear: Int? = null,
+    /** Effective life. Only needed by a business that doesn't use the small business depreciation rules. */
+    val lifeYears: Int? = null,
+    /** The day it was sold, lost or scrapped. Null while it is still owned. */
+    val soldDate: Long? = null,
+    val soldCents: Long = 0,
+    /** GST inside [soldCents], owed to the ATO. */
+    val soldGstCents: Long = 0,
+    val notes: String = "",
+)
+
+enum class HarpType(val label: String) { PEDAL("Pedal harp"), LEVER("Lever harp"), OTHER("Other harp") }
+
+/** What only a harp has, added to its [Equipment] record. */
+@Serializable
+@Entity(
+    tableName = "harp_profiles",
+    foreignKeys = [ForeignKey(Equipment::class, ["id"], ["equipmentId"], onDelete = ForeignKey.CASCADE)],
+)
+data class HarpProfile(
+    @PrimaryKey val equipmentId: Long,
+    val type: HarpType = HarpType.PEDAL,
+    val topString: Int = 0,
+    val bottomString: Int = 46,
+    /** Spare strings to order. */
+    val toBuy: String = "",
+)
+
+enum class CareKind(val label: String) { STRINGS("Strings"), REGULATION("Regulation"), REPAIR("Repair"), OTHER("Other") }
+
+/** Work that comes round again, such as a yearly regulation. */
+@Serializable
+@Entity(
+    tableName = "care_jobs",
+    foreignKeys = [ForeignKey(Equipment::class, ["id"], ["equipmentId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("equipmentId")],
+)
+data class CareJob(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val equipmentId: Long,
+    val title: String = "",
+    val kind: CareKind = CareKind.REGULATION,
+    val everyMonths: Int = 12,
+    val countFrom: Long,
+    val bookedFor: Long? = null,
+    val strings: String = "",
+)
+
+/** Work done on a harp. */
+@Serializable
+@Entity(
+    tableName = "care_entries",
+    foreignKeys = [
+        ForeignKey(Equipment::class, ["id"], ["equipmentId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(CareJob::class, ["id"], ["jobId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("equipmentId"), Index("jobId"), Index("date")],
+)
+data class CareEntry(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val equipmentId: Long,
+    val jobId: Long? = null,
+    val date: Long,
+    val kind: CareKind = CareKind.STRINGS,
+    val title: String = "",
+    val strings: String = "",
+    val doneBy: String = "",
+    val notes: String = "",
+)
+
+enum class DepreciationRules(val label: String) {
+    SMALL_BUSINESS("Small business rules"), DIMINISHING("Effective life, diminishing value"), PRIME_COST("Effective life, prime cost")
+}
+
+/** What only the harpist can tell us about a financial year. */
+@Serializable
+@Entity(tableName = "tax_years")
+data class TaxYearDetails(
+    @PrimaryKey val financialYear: Int,
+    /** Wages and other taxable income from outside the business. */
+    val otherIncomeCents: Long = 0,
+    /** PAYG instalments paid so far. */
+    val taxPaidCents: Long = 0,
+)
+
 /** Always exactly one row, with id 1. */
 @Serializable
 @Entity(tableName = "settings")
@@ -279,6 +500,11 @@ data class Settings(
     val reminderMinute: Int = 17 * 60,
     val nextQuoteNumber: Int = 1,
     val nextInvoiceNumber: Int = 1,
+    /** Written into the phone calendar events Harpy adds, to know them again after a sync or on a new phone. */
+    @ColumnInfo(defaultValue = "") val calendarKey: String = "",
+    /** How long before leaving to be told. 0 is off. */
+    @ColumnInfo(defaultValue = "60") val leaveAlertMinutes: Int = 60,
+    @ColumnInfo(defaultValue = "SMALL_BUSINESS") val depreciation: DepreciationRules = DepreciationRules.SMALL_BUSINESS,
 )
 
 const val DEFAULT_PACKING = """Harp and cover

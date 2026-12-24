@@ -18,6 +18,8 @@ import app.harpy.HarpyApp
 import app.harpy.SampleData
 import app.harpy.data.Booking
 import app.harpy.data.BookingType
+import app.harpy.data.Equipment
+import app.harpy.data.EquipmentKind
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
@@ -51,8 +53,8 @@ class ExpenseScreensTest {
             Expense(1, today, "Harp Strings Direct", ExpenseCategory.STRINGS, 18_450, 1_677, receiptFile = "sample.jpg"),
             Expense(2, today, "Musicians' Insurance", ExpenseCategory.INSURANCE, 42_000, receiptFile = "sample.jpg"),
             Expense(3, today, "Phone plan", ExpenseCategory.PHONE, 5_500, 200, businessPercent = 40),
-            Expense(4, today, "Lever Harp Workshop", ExpenseCategory.EQUIPMENT, 389_000, 35_364, receiptFile = "sample.jpg"),
         ),
+        equipment = listOf(Equipment(4, EquipmentKind.HARP, "Celtic harp", supplier = "Lever Harp Workshop", boughtDate = today, amountCents = 389_000, gstCents = 35_364, receiptFile = "sample.jpg")),
         bookings = sample.bookings + listOf(
             Booking(6, "Gallery opening", BookingType.EVENT, clientId = 3, date = today, venue = "Gallery on the Quay", returnKmTenths = 184),
             Booking(7, "", BookingType.WEDDING, clientId = 1, date = today, venue = "Sandalford Estate", returnKmTenths = 620),
@@ -71,8 +73,8 @@ class ExpenseScreensTest {
         compose.onNodeWithText("No receipt (1)").performClick()
         compose.onAllNodesWithText("Harp Strings Direct").assertCountEquals(0)
         compose.onNodeWithText("Phone plan").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Trip log").performClick()
-        compose.onNodeWithText("Trip log").assertIsDisplayed()
+        compose.onNodeWithText("Trip log").performClick()
+        compose.onNodeWithText("Bookings without a trip").assertIsDisplayed()
     }
 
     @Test fun expensesDark() {

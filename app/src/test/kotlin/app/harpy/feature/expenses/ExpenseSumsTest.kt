@@ -13,6 +13,8 @@ import app.harpy.domain.byCar
 import app.harpy.domain.deductibleCents
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExpenseSumsTest {
@@ -26,22 +28,22 @@ class ExpenseSumsTest {
     }
 
     @Test fun gstIsTheBusinessShareAndComesOffTheExpense() {
-        val phone = Expense(date = 0, amountCents = 5_500, businessPercent = 40).withGst(GstOnReceipt.ALL, 0)
-        assertEquals(200L, phone.gstCents)
-        assertEquals(2_000L, phone.deductibleCents)
-        assertEquals(0L, phone.withGst(GstOnReceipt.NONE, 500).gstCents)
-        assertEquals(128L, phone.withGst(GstOnReceipt.SOME, 320).gstCents)
+        assertEquals(200L, GstDraft(GstOnReceipt.ALL).claimable(5_500, 40))
+        assertEquals(0L, GstDraft(GstOnReceipt.NONE, 500).claimable(5_500, 40))
+        assertEquals(128L, GstDraft(GstOnReceipt.SOME, 320).claimable(5_500, 40))
+        assertEquals(2_000L, Expense(date = 0, amountCents = 5_500, businessPercent = 40, gstCents = 200).deductibleCents)
+        assertTrue(GstDraft(GstOnReceipt.SOME, 501).tooMuch(5_500))
+        assertFalse(GstDraft(GstOnReceipt.SOME, 500).tooMuch(5_500))
     }
 
     @Test fun gstOpensTheWayItWasEntered() {
-        val expense = Expense(date = 0, amountCents = 9_999, businessPercent = 37)
-        assertEquals(GstOnReceipt.ALL, expense.withGst(GstOnReceipt.ALL, 0).gstOnReceipt())
-        assertEquals(GstOnReceipt.NONE, expense.withGst(GstOnReceipt.NONE, 0).gstOnReceipt())
-        for (percent in 1..100) for (receiptGst in listOf(1L, 99L, 320L, 777L)) {
-            val saved = expense.copy(businessPercent = percent).withGst(GstOnReceipt.SOME, receiptGst)
-            assertEquals("saving again must not drift", saved.gstCents, saved.withGst(GstOnReceipt.SOME, saved.receiptGstCents()).gstCents)
+        for (percent in 1..100) for (entered in listOf(GstDraft(GstOnReceipt.ALL), GstDraft(GstOnReceipt.NONE), GstDraft(GstOnReceipt.SOME, 320), GstDraft(GstOnReceipt.SOME, 777))) {
+            val stored = entered.claimable(9_999, percent)
+            val opened = GstDraft.from(9_999, percent, stored)
+            if (stored > 0) assertEquals("$percent%", entered.on, opened.on)
+            assertEquals("saving again must not drift, $percent%", stored, opened.claimable(9_999, percent))
         }
-        assertEquals(0L, expense.copy(businessPercent = 0).receiptGstCents())
+        assertEquals(GstDraft(GstOnReceipt.NONE), GstDraft.from(0, 0, 0))
     }
 
     @Test fun eachCarHasItsOwnLimitWhateverTheSpelling() {

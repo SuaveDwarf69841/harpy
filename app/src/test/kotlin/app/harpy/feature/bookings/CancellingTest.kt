@@ -124,7 +124,8 @@ class CancellingTest {
         assertEquals("Harp lesson, Isla, 45 min\n${days.take(2).asDates()}", line.description)
         assertEquals(2 to 6_000L, line.quantity to line.unitCents)
         assertEquals("still sent, with the same number", DocumentStatus.SENT to "INV-0005", after.invoice(6)!!.let { it.status to it.number })
-        app.until { true }
+        // On to the invoice, ready to send again.
+        app.untilShown("$120.00")
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
     }
 

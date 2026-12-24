@@ -224,7 +224,7 @@ private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking
     val (likely, older) = been.partition { it in now || it.id in first || it.date == today }
     FormDialog(
         "Which ${if (bookings.all { it.type == BookingType.LESSON }) "lessons" else "bookings"}?",
-        onSave = { onDone(bookings.filter { it.id in chosen }) }, onClose = onClose, save = if (chosen.isEmpty()) "Use none" else "Use ${chosen.size}",
+        onSave = { onDone(bookings.filter { it.id in chosen }) }, onClose = onClose, save = if (chosen.isNotEmpty()) "Use ${chosen.size}" else if (first.isEmpty()) "Use" else "Use none", canSave = chosen.isNotEmpty() || first.isNotEmpty(),
     ) {
         @Composable
         fun Group(title: String, group: List<Booking>) {

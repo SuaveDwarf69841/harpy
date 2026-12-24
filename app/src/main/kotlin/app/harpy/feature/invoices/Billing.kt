@@ -59,6 +59,8 @@ data class InvoiceForm(
     val asksDeposit: Boolean = invoice.depositCents > 0,
     /** The bookings it charges for, when they were chosen together. [Invoice.bookingId] is then empty. */
     val covers: List<Long> = emptyList(),
+    /** The highest key given out. A key is never used again, because number fields keep their own text for as long as their key stays. */
+    private val lastKey: Long = lines.maxOfOrNull { it.key } ?: 0,
 ) {
     val isQuote: Boolean get() = invoice.kind == DocumentKind.QUOTE
     val totalCents: Long get() = lines.sumOf { it.totalCents }
@@ -69,9 +71,9 @@ data class InvoiceForm(
 
     /** Travel stays under what was played, and discounts stay last. */
     fun add(line: LineForm): InvoiceForm {
-        val keyed = line.copy(key = (lines.maxOfOrNull { it.key } ?: 0) + 1)
+        val keyed = line.copy(key = lastKey + 1)
         val at = lines.indexOfFirst { it.kind > line.kind }.let { if (it < 0) lines.size else it }
-        return copy(lines = lines.take(at) + keyed + lines.drop(at))
+        return copy(lines = lines.take(at) + keyed + lines.drop(at), lastKey = keyed.key)
     }
 
     /** What to store, once [problems] is empty. */

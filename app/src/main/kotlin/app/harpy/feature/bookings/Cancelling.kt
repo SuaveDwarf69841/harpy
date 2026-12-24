@@ -81,7 +81,7 @@ internal fun HarpyScope.Settling(booking: Booking) {
                 val form = data.withBookings(data.invoiceFormFor(invoice), data.bookingsOn(invoice.id) - booking)
                 // With lines the harpist wrote by hand, only they can say what comes off.
                 val byHand = form.totalCents == document.totalCents
-                write(then = { _: Long -> if (byHand) go(Routes.editInvoice(invoice.id)) }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
+                write(then = { _: Long -> if (byHand) go(Routes.editInvoice(invoice.id)) else if (invoice.status == DocumentStatus.SENT) go(Routes.invoice(invoice.id)) }) { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
             }
             LooseEnd.DRAFT -> Step("${invoice!!.number} was never sent", "Delete it, unless you're charging them for cancelling.", "Delete it", { go(Routes.invoice(invoice.id)) }) {
                 delete("Invoice ${invoice.number}, ${data.client(invoice.clientId)?.name.orEmpty()}") { invoices().delete(invoice) }

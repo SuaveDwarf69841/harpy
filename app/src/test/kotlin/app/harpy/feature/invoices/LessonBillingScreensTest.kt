@@ -1,5 +1,6 @@
 package app.harpy.feature.invoices
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,6 +20,12 @@ import app.harpy.SampleData
 import app.harpy.data.Booking
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceLine
+import app.harpy.data.ServicePackage
 import app.harpy.data.Student
 import app.harpy.domain.asShortDate
 import app.harpy.feature.music.LiveApp
@@ -91,6 +98,29 @@ class LessonBillingScreensTest {
         assertEquals(listOf(13L), saved.lessonsToBill(today).single { it.client.id == 4L }.lessons.map { it.id })
         compose.onNodeWithContentDescription("Edit invoice").performClick()
         compose.onNodeWithText("For 4 lessons").assertIsDisplayed()
+    }
+
+    @Test fun theFieldsShowWhatWasChosen() {
+        val priced = data.copy(packages = listOf(ServicePackage(1, "45 minute lesson", "", 6_000)))
+        compose.openHarpy(Routes.editInvoice(clientId = 4, toBill = true), priced)
+        fun quantity(n: String) = compose.onNode(hasSetTextAction() and hasText("Quantity")).performScrollTo().assert(hasText(n))
+        quantity("4")
+        compose.onNodeWithText("Change").performScrollTo().performClick()
+        compose.onNodeWithText((today - 2).asShortDate(today), substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Use 3").performClick()
+        quantity("3")
+        compose.onAllNodesWithText("$180.00").onFirst().performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun anUntouchedLineMakesWayForTheLessons() {
+        val priced = data.copy(packages = emptyList(), invoices = data.invoices.filter { it.clientId != 2L }, invoiceLines = data.invoiceLines + InvoiceLine(90, 90, "Harp lesson, 45 min", 1, 6_000)).let {
+            it.copy(invoices = it.invoices + Invoice(90, DocumentKind.INVOICE, "INV-0090", DocumentStatus.SENT, IncomeType.LESSONS, 4, 10, today - 23, today - 9))
+        }
+        compose.openHarpy(Routes.editInvoice(clientId = 4), priced)
+        compose.onNodeWithText("Choose lessons").performScrollTo().performClick()
+        compose.onNodeWithText("Use 3").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Quantity")).performScrollTo().assert(hasText("3"))
+        compose.onNode(hasSetTextAction() and hasText("Price each")).performScrollTo().assert(hasText("60.00"))
     }
 
     @Test fun lessonsPaidAnotherWayStopAsking() {

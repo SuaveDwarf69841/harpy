@@ -1,12 +1,12 @@
 package app.harpy.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,9 +23,12 @@ import app.harpy.R
 import app.harpy.data.BookingType
 
 /*
- * The look comes from the harp itself. Harpists find their place by coloured strings: every C is
- * red and every F is blue. Blue leads, red is for what needs attention, and each kind of booking
- * has its own string colour.
+ * A harp in its green-lined case. Deep green leads and gilt is kept for the harp itself. Harpists
+ * find their place by coloured strings, every C red and every F blue, so those two colours are used
+ * the same way: an octave is seven strings, a week is seven days, and red marks where each begins.
+ *
+ * Alegreya, a serif with a pen's movement, sets names, headings and large amounts, like a concert
+ * programme. Alegreya Sans sets everything that is read quickly or typed.
  */
 
 @Immutable
@@ -38,9 +42,16 @@ data class StringColors(
     val good: Color,
     /** Needs a look soon. */
     val warning: Color,
-    /** The next-booking card on Home. */
+    /** The deep green cover at the top of Home, and anything else that is always dark. */
     val hero: Color,
     val onHero: Color,
+    /** Less important text on [hero]. */
+    val onHeroQuiet: Color,
+    /** The harp's gilding, on [hero] only. */
+    val gilt: Color,
+    /** The harp's C and F strings, on [hero] only. */
+    val cString: Color,
+    val fString: Color,
 ) {
     fun of(type: BookingType): Color = when (type) {
         BookingType.WEDDING -> wedding
@@ -52,66 +63,87 @@ data class StringColors(
 }
 
 private val LightStrings = StringColors(
-    wedding = Color(0xFFC23B32), event = Color(0xFFA9711A), funeral = Color(0xFF6B5B95),
-    lesson = Color(0xFF2C69B0), other = Color(0xFF6A7683), good = Color(0xFF25704A), warning = Color(0xFF8F5B00),
-    hero = Color(0xFF1E4E86), onHero = Color.White,
+    wedding = Color(0xFFB0386A), event = Color(0xFF9C6A12), funeral = Color(0xFF6A5A96),
+    lesson = Color(0xFF2A66AE), other = Color(0xFF5F6F68), good = Color(0xFF38701A), warning = Color(0xFF8A5800),
+    hero = Color(0xFF123B33), onHero = Color(0xFFF6F1E4), onHeroQuiet = Color(0xFFBFD0C8),
+    gilt = Color(0xFFE2B75E), cString = Color(0xFFFF8272), fString = Color(0xFF78B6FF),
 )
-private val DarkStrings = StringColors(
-    wedding = Color(0xFFF2867C), event = Color(0xFFE3B261), funeral = Color(0xFFB9A8E0),
-    lesson = Color(0xFF8CBBF2), other = Color(0xFFA9B4C0), good = Color(0xFF84D3A6), warning = Color(0xFFF0BE6A),
-    hero = Color(0xFF214A78), onHero = Color(0xFFE8F0FA),
+private val DarkStrings = LightStrings.copy(
+    wedding = Color(0xFFF291BB), event = Color(0xFFE3B55F), funeral = Color(0xFFBBA9E6),
+    lesson = Color(0xFF8DBDF5), other = Color(0xFFA6B5AE), good = Color(0xFFA3D67C), warning = Color(0xFFF0BE6A),
 )
+
+/** Booking colours that stay readable on the green cover, whichever theme is on. */
+val StringColors.onHeroTypes: StringColors get() = DarkStrings
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1E4E86), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6E5F7), onPrimaryContainer = Color(0xFF0E2A4A),
-    secondary = Color(0xFF4A5D73), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDDE6F0), onSecondaryContainer = Color(0xFF1B2B3C),
-    tertiary = Color(0xFFA9711A), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF6E6C8), onTertiaryContainer = Color(0xFF3D2700),
-    error = Color(0xFFB3261E), onError = Color.White,
+    primary = Color(0xFF17493F), onPrimary = Color.White,
+    primaryContainer = Color(0xFF17493F), onPrimaryContainer = Color(0xFFF6F1E4),
+    inversePrimary = Color(0xFF92D3BF),
+    secondary = Color(0xFF45594F), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD9E6DF), onSecondaryContainer = Color(0xFF12332B),
+    tertiary = Color(0xFF85600F), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF3E3BC), onTertiaryContainer = Color(0xFF3A2800),
+    error = Color(0xFFB3271E), onError = Color.White,
     errorContainer = Color(0xFFFADCD8), onErrorContainer = Color(0xFF5C110B),
-    background = Color(0xFFF4F6F8), onBackground = Color(0xFF17212B),
-    surface = Color(0xFFF4F6F8), onSurface = Color(0xFF17212B),
-    surfaceVariant = Color(0xFFE1E7ED), onSurfaceVariant = Color(0xFF4B5865),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFFFFFFF),
-    surfaceContainer = Color(0xFFEAEEF2), surfaceContainerHigh = Color(0xFFE4E9EE), surfaceContainerHighest = Color(0xFFDDE3E9),
-    outline = Color(0xFF75828F), outlineVariant = Color(0xFFCBD3DB),
+    background = Color(0xFFF1F4F1), onBackground = Color(0xFF14211C),
+    surface = Color(0xFFF1F4F1), onSurface = Color(0xFF14211C),
+    surfaceVariant = Color(0xFFDFE6E1), onSurfaceVariant = Color(0xFF4B5A53),
+    surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFE6ECE8), surfaceContainerHigh = Color(0xFFF7F9F7), surfaceContainerHighest = Color(0xFFD7DFDA),
+    surfaceTint = Color(0xFF17493F), inverseSurface = Color(0xFF25332D), inverseOnSurface = Color(0xFFEDF2EE),
+    outline = Color(0xFF6F7F77), outlineVariant = Color(0xFFC6D1CB),
 )
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF9CC4F2), onPrimary = Color(0xFF0B2A4B),
-    primaryContainer = Color(0xFF214A78), onPrimaryContainer = Color(0xFFD6E5F7),
-    secondary = Color(0xFFB5C4D4), onSecondary = Color(0xFF203040),
-    secondaryContainer = Color(0xFF33445A), onSecondaryContainer = Color(0xFFDDE6F0),
-    tertiary = Color(0xFFE3B261), onTertiary = Color(0xFF3D2700),
-    tertiaryContainer = Color(0xFF5A3E0A), onTertiaryContainer = Color(0xFFF6E6C8),
-    error = Color(0xFFF2B8B2), onError = Color(0xFF5C110B),
+    primary = Color(0xFF92D3BF), onPrimary = Color(0xFF00382D),
+    primaryContainer = Color(0xFF2A6455), onPrimaryContainer = Color(0xFFE6F4ED),
+    inversePrimary = Color(0xFF17493F),
+    secondary = Color(0xFFB4C8BE), onSecondary = Color(0xFF20342B),
+    secondaryContainer = Color(0xFF2B3D36), onSecondaryContainer = Color(0xFFDCE9E2),
+    tertiary = Color(0xFFE2B75E), onTertiary = Color(0xFF3A2800),
+    tertiaryContainer = Color(0xFF573E08), onTertiaryContainer = Color(0xFFF3E3BC),
+    error = Color(0xFFFFB4A9), onError = Color(0xFF5C110B),
     errorContainer = Color(0xFF7D241C), onErrorContainer = Color(0xFFFADCD8),
-    background = Color(0xFF10161D), onBackground = Color(0xFFE1E7ED),
-    surface = Color(0xFF10161D), onSurface = Color(0xFFE1E7ED),
-    surfaceVariant = Color(0xFF3A4652), onSurfaceVariant = Color(0xFFB6C1CC),
-    surfaceContainerLowest = Color(0xFF0B1016), surfaceContainerLow = Color(0xFF19212A),
-    surfaceContainer = Color(0xFF1D2630), surfaceContainerHigh = Color(0xFF26313C), surfaceContainerHighest = Color(0xFF303C48),
-    outline = Color(0xFF8593A0), outlineVariant = Color(0xFF3A4652),
+    background = Color(0xFF0D1412), onBackground = Color(0xFFE2EAE5),
+    surface = Color(0xFF0D1412), onSurface = Color(0xFFE2EAE5),
+    surfaceVariant = Color(0xFF3A4943), onSurfaceVariant = Color(0xFFB1BFB8),
+    surfaceContainerLowest = Color(0xFF090E0C), surfaceContainerLow = Color(0xFF17211D),
+    surfaceContainer = Color(0xFF1B2622), surfaceContainerHigh = Color(0xFF24312C), surfaceContainerHighest = Color(0xFF2E3C36),
+    surfaceTint = Color(0xFF92D3BF), inverseSurface = Color(0xFFE2EAE5), inverseOnSurface = Color(0xFF25332D),
+    outline = Color(0xFF82938B), outlineVariant = Color(0xFF3A4943),
 )
 
-private val Alegreya = FontFamily(
+private val Sans = FontFamily(
     Font(R.font.alegreya_sans_regular, FontWeight.Normal),
     Font(R.font.alegreya_sans_medium, FontWeight.Medium),
     Font(R.font.alegreya_sans_bold, FontWeight.Bold),
 )
+private val Serif = FontFamily(
+    Font(R.font.alegreya_medium, FontWeight.Medium),
+    Font(R.font.alegreya_bold, FontWeight.Bold),
+    Font(R.font.alegreya_medium_italic, FontWeight.Medium, FontStyle.Italic),
+)
 
 // Lining, equal-width figures, so amounts and times line up in lists.
-private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = Alegreya, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, fontFeatureSettings = "lnum, tnum")
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = Sans) =
+    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, fontFeatureSettings = "lnum, tnum")
+
+private fun serif(size: Int, line: Int, weight: FontWeight = FontWeight.Medium) = type(size, line, weight, Serif)
 
 private val HarpyType = Typography(
-    displayLarge = type(52, 58, FontWeight.Bold), displayMedium = type(44, 50, FontWeight.Bold), displaySmall = type(36, 42, FontWeight.Bold),
-    headlineLarge = type(32, 38, FontWeight.Bold), headlineMedium = type(28, 34, FontWeight.Bold), headlineSmall = type(25, 30, FontWeight.Bold),
-    titleLarge = type(23, 28, FontWeight.Bold), titleMedium = type(19, 24, FontWeight.Bold), titleSmall = type(17, 22, FontWeight.Medium),
-    bodyLarge = type(18, 25), bodyMedium = type(16, 22), bodySmall = type(14, 19),
-    labelLarge = type(16, 20, FontWeight.Medium), labelMedium = type(14, 18, FontWeight.Medium), labelSmall = type(13, 16, FontWeight.Medium),
+    displayLarge = serif(54, 58), displayMedium = serif(46, 50), displaySmall = serif(38, 42),
+    headlineLarge = serif(34, 38), headlineMedium = serif(30, 34), headlineSmall = serif(27, 31),
+    titleLarge = serif(25, 30, FontWeight.Bold), titleMedium = serif(21, 26, FontWeight.Bold), titleSmall = type(18, 23, FontWeight.Medium),
+    bodyLarge = type(18, 25), bodyMedium = type(16, 22), bodySmall = type(15, 20),
+    labelLarge = type(17, 21, FontWeight.Medium), labelMedium = type(15, 19, FontWeight.Medium), labelSmall = type(13, 16, FontWeight.Medium),
 )
+
+/**
+ * When something happens, in the slanted hand a score uses for "a tempo" or "rit.": "Tomorrow, Friday
+ * 25 December". Use it for that and nothing else, so the slant keeps its meaning.
+ */
+val Typography.tempo: TextStyle
+    get() = titleMedium.copy(fontWeight = FontWeight.Medium, fontStyle = FontStyle.Italic)
 
 private val LocalStringColors = staticCompositionLocalOf { LightStrings }
 
@@ -123,7 +155,10 @@ fun HarpyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
             typography = HarpyType,
-            shapes = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)),
+            shapes = Shapes(
+                extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp),
+                large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(24.dp),
+            ),
             content = content,
         )
     }

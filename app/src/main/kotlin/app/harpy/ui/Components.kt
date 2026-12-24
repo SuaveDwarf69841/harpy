@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -38,16 +41,34 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 
 /** Every screen uses this frame. Pass [onBack] on all screens except the five tabs. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,37 +81,77 @@ fun Screen(
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { BarTitle(title, big = onBack == null, Modifier.padding(start = if (onBack == null) sideMargin() - 16.dp else 0.dp)) },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
                 actions = actions,
+                expandedHeight = barHeight(),
+                colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+                scrollBehavior = scroll,
             )
         },
-        floatingActionButton = floatingAction,
+        floatingActionButton = { LimitTextSize(1.3f, floatingAction) },
         bottomBar = bottomBar,
         content = content,
     )
 }
+
+/** Above this text size, things that sit side by side go one under the other. */
+internal const val LARGE_TEXT = 1.4f
+
+/** A top bar has one line, so its title follows the phone's text size only part of the way. */
+private const val BAR_TEXT_LIMIT = 1.4f
+
+@Composable
+internal fun barHeight(): Dp = 64.dp * minOf(LocalDensity.current.fontScale, BAR_TEXT_LIMIT).coerceAtLeast(1f)
+
+@Composable
+internal fun BarTitle(title: String, big: Boolean, modifier: Modifier = Modifier) = LimitTextSize(BAR_TEXT_LIMIT) {
+    Text(
+        title, modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+    )
+}
+
+/** For the few places with no room to grow, such as a bar. Everything else follows the phone's text size in full. */
+@Composable
+fun LimitTextSize(most: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, most)), content = content)
+}
+
+/** Lines of text stop being comfortable to read past this width, so tablets get margins instead. */
+private val READING_WIDTH = 680.dp
 
 /** Scrolling body for forms and detail pages, given the padding from [Screen]. */
 @Composable
 fun ScrollBody(padding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
-            .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max = READING_WIDTH).fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
         content = content,
     )
+}
+
+/** The space either side of a screen's content: 16 dp, or more on a window wider than [READING_WIDTH]. */
+@Composable
+internal fun sideMargin(): Dp {
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - LocalRailWidth.current
+    return maxOf(16.dp, (window - READING_WIDTH) / 2 + 16.dp)
 }
 
 /** Padding for a LazyColumn inside [Screen]: leaves room to scroll past a floating button. */
 @Composable
 fun listPadding(padding: PaddingValues) = PaddingValues(
-    start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp,
+    start = sideMargin(), end = sideMargin(), top = padding.calculateTopPadding() + 4.dp, bottom = padding.calculateBottomPadding() + 96.dp,
 )
 
 /** Save button that stays in reach at the bottom of a form. Pass it as [Screen]'s bottomBar. */
@@ -100,14 +161,14 @@ fun SaveBar(label: String = "Save", onSave: () -> Unit) {
         Box(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Button(onClick = onSave, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(label) }
+            Button(onClick = onSave, Modifier.align(Alignment.Center).widthIn(max = READING_WIDTH).fillMaxWidth().heightIn(min = 52.dp)) { Text(label) }
         }
     }
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         action()
     }
@@ -122,7 +183,11 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
 }
 
-/** List row. [string] draws a coloured harp string down the left edge, used for bookings. */
+/**
+ * List row, ruled off from the next one like a line in a programme. Cards are for facts; rows are for
+ * going somewhere. [string] hangs the row on a harp string in that colour, used for bookings and for
+ * things that need attention; [open] leaves its bead hollow, for a booking that isn't confirmed.
+ */
 @Composable
 fun ListRow(
     title: String,
@@ -132,39 +197,130 @@ fun ListRow(
     trailingDetail: String = "",
     trailingDetailColor: Color = Color.Unspecified,
     string: Color? = null,
+    open: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    Card(
-        modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
-        Row(
-            Modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .fillMaxWidth().heightIn(min = 56.dp).height(IntrinsicSize.Min).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (string != null) Box(Modifier.width(3.dp).fillMaxHeight().background(string, RoundedCornerShape(2.dp)))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    val hasTrailing = trailing.isNotBlank() || trailingDetail.isNotBlank()
+    // Beside large text a second column leaves no room for the first, so it goes underneath.
+    val stacked = hasTrailing && LocalDensity.current.fontScale > LARGE_TEXT
+    Row(
+        modifier.fillMaxWidth()
+            .drawBehind {
+                val y = size.height + ROW_GAP.toPx() / 2
+                val from = if (string != null) 23.dp.toPx() else 0f
+                drawLine(rule, Offset(from, y), Offset(size.width, y), 1.dp.toPx())
             }
-            if (trailing.isNotBlank() || trailingDetail.isNotBlank()) {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (trailing.isNotBlank()) Text(trailing, style = MaterialTheme.typography.titleSmall)
-                    if (trailingDetail.isNotBlank()) Text(trailingDetail, style = MaterialTheme.typography.labelMedium, color = trailingDetailColor)
+            .outset(8.dp).clip(MaterialTheme.shapes.medium)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .heightIn(min = 52.dp).height(IntrinsicSize.Min).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (string != null) StringBead(string, open = open)
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (stacked) Trailing(trailing, trailingDetail, trailingDetailColor)
+        }
+        if (hasTrailing && !stacked) {
+            Column(horizontalAlignment = Alignment.End) { Trailing(trailing, trailingDetail, trailingDetailColor) }
+        } else if (!hasTrailing && onClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+@Composable
+private fun Trailing(text: String, detail: String, detailColor: Color) {
+    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.titleSmall)
+    if (detail.isNotBlank()) {
+        Text(detail, style = MaterialTheme.typography.labelMedium, color = detailColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant })
+    }
+}
+
+/** Lets a row's touch highlight reach past its text without moving the text out of line. */
+private fun Modifier.outset(by: Dp) = layout { measurable, constraints ->
+    val extra = by.roundToPx() * 2
+    val placeable = measurable.measure(constraints.offset(horizontal = extra))
+    layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
+}
+
+/** An amount or count worth seeing from across the room, over what it is. */
+@Composable
+fun Figure(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = Color.Unspecified) {
+    Column(modifier.semantics(mergeDescendants = true) {}) {
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+class QuickAction(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+
+/**
+ * Two to four things to do or places to go, side by side with a string between each. They change to
+ * a list when the labels don't fit, so nothing is cut off at large text sizes.
+ */
+@Composable
+fun QuickActions(actions: List<QuickAction>, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLarge
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        BoxWithConstraints {
+            val widest = with(LocalDensity.current) { actions.maxOf { measurer.measure(it.label, style, softWrap = false).size.width }.toDp() }
+            if (widest + 12.dp <= maxWidth / actions.size) {
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    actions.forEachIndexed { i, action ->
+                        if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(rule))
+                        Column(
+                            Modifier.weight(1f).clickable(role = Role.Button, onClick = action.onClick).heightIn(min = 72.dp).padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                        ) {
+                            Icon(action.icon, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(action.label, style = style, maxLines = 1)
+                        }
+                    }
+                }
+            } else {
+                Column {
+                    actions.forEachIndexed { i, action ->
+                        if (i > 0) Box(Modifier.height(1.dp).fillMaxWidth().background(rule))
+                        Row(
+                            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = action.onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Icon(action.icon, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(action.label, style = style)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-/** A label with its value on the right, such as a total. */
+/** A label with its value on the right, such as a total. With large text the value drops to its own line if it has to. */
 @Composable
 fun FactRow(label: String, value: String, strong: Boolean = false, valueColor: Color = Color.Unspecified) {
     val style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(label, Modifier.weight(1f), style = style, color = if (strong) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = style, color = valueColor, textAlign = TextAlign.End)
+    val large = LocalDensity.current.fontScale > LARGE_TEXT
+    Layout(
+        content = {
+            Text(label, style = style, color = if (strong) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = style, color = valueColor, textAlign = TextAlign.End)
+        },
+    ) { (labelPart, valuePart), constraints ->
+        val gap = 16.dp.roundToPx()
+        val width = constraints.maxWidth
+        val valueBox = valuePart.measure(Constraints(maxWidth = width))
+        val beside = (width - valueBox.width - gap).coerceAtLeast(0)
+        val stack = large && labelPart.maxIntrinsicWidth(Constraints.Infinity) > beside || beside < width / 5
+        val labelBox = labelPart.measure(Constraints(maxWidth = if (stack) width else beside))
+        val height = if (stack) labelBox.height + valueBox.height else maxOf(labelBox.height, valueBox.height)
+        layout(width, height) {
+            labelBox.place(0, 0)
+            valueBox.place(width - valueBox.width, if (stack) labelBox.height else 0)
+        }
     }
 }
 
@@ -185,6 +341,7 @@ fun EmptyState(title: String, text: String, action: String? = null, onAction: ()
         Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Octave(Modifier.padding(bottom = 8.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         if (action != null) Button(onClick = onAction, Modifier.padding(top = 8.dp)) { Text(action) }

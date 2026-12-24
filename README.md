@@ -48,6 +48,17 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Wording: plain Australian English, sentence case, buttons that say what they do.
 - Changing a table after the first release needs a Room migration. Never add a destructive fallback.
 
+## Look
+
+A harp in its green-lined case: deep green leads, gilt belongs to the harp, and the strings are the motif. The reasons are at the top of `ui/Theme.kt`.
+
+- `Panel` is a card for facts. `ListRow` is a ruled line for going somewhere; give it a `string` colour for a booking (`MaterialTheme.strings.of(type)`) or something that needs attention, and `open = true` for an enquiry.
+- `headline*`, `titleLarge` and `titleMedium` are the serif, for names, headings and totals. Everything else is the sans. `typography.tempo`, the slanted serif, is only for when something happens.
+- `Figure` is a large amount over its label. `QuickActions` is two to four buttons side by side that turn into a list when they don't fit. Don't put your own buttons in a fixed row.
+- Use `TextField` with `fieldColors()` when `Field` doesn't fit, not `OutlinedTextField`.
+- Red text means overdue or wrong. Always say it in words as well as colour.
+- Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. `LimitTextSize` is only for places that can't grow.
+
 ## Tax facts used
 
 Checked in December 2026; each must be checked again every July.
@@ -66,4 +77,4 @@ Harpy organises records; it does not give tax advice.
 
 ## Credits
 
-Alegreya Sans by Juan Pablo del Peral, Huerta Tipográfica, under the SIL Open Font License (`FONT-LICENSE.txt`).
+Alegreya and Alegreya Sans by Juan Pablo del Peral, Huerta Tipográfica, under the SIL Open Font License (`FONT-LICENSE.txt`).

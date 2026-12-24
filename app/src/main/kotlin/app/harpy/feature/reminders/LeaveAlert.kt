@@ -65,8 +65,8 @@ class LeaveAlertReceiver : BroadcastReceiver() {
 
     internal suspend fun handle(app: HarpyApp, action: String?) {
         val data = app.db.load()
-        // A phone that was off when the alert was due still gets it.
-        if (action == LeaveAlerts.ACTION || action == Intent.ACTION_BOOT_COMPLETED) LeaveAlerts.post(app, data)
+        // A phone that was off when the alert was due still gets it, and an update to Harpy clears the one that was showing.
+        if (action in setOf(LeaveAlerts.ACTION, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) LeaveAlerts.post(app, data)
         LeaveAlerts.schedule(app, data)
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Settings
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.widget.WidgetOffer
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
@@ -80,6 +81,7 @@ fun HarpyScope.SettingsScreen() {
                 ReminderPermissionCard()
                 TimeField("Remind me at", draft.reminderMinute, { draft = draft.copy(reminderMinute = it) })
             }
+            WidgetOffer()
         }
     }
 }

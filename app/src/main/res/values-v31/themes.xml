@@ -1,4 +1,5 @@
 <resources>
+    <dimen name="widget_corner">@android:dimen/system_app_widget_background_radius</dimen>
     <style name="Theme.Harpy" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/launch</item>
         <item name="android:windowSplashScreenBackground">@color/case_green</item>

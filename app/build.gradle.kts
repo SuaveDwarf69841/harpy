@@ -21,6 +21,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        // Every phone, and the emulator. Leaving out 32-bit PCs saves the text reader's copy for them.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -37,12 +39,15 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
     }
 
     buildFeatures { compose = true }
+
+    // Harpy is downloaded as one file, so its native code is packed small rather than ready to run in place.
+    packaging { jniLibs.useLegacyPackaging = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -79,6 +84,7 @@ dependencies {
     ksp(libs.room.compiler)
     implementation(libs.work.runtime)
     implementation(libs.serialization.json)
+    implementation(libs.mlkit.text)
 
     debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(platform(libs.compose.bom))

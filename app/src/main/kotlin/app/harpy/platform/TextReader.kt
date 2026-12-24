@@ -11,6 +11,6 @@ fun interface TextReader {
 
     companion object {
         /** A test may put its own reader here, because the real one only runs on a phone. */
-        var current: TextReader = TextReader { emptyList() }
+        var current: TextReader = PhoneTextReader
     }
 }

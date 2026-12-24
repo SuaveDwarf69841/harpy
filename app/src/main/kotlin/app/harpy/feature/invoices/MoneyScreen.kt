@@ -63,6 +63,7 @@ import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.EmptyState
+import app.harpy.ui.FactRow
 import app.harpy.ui.Figure
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LimitTextSize
@@ -184,10 +185,7 @@ private fun HarpyScope.Received() = Panel(Modifier.padding(top = 8.dp)) {
     val most = months.maxOf { it.cents }.coerceAtLeast(1)
 
     Figure("Received in ${year.label}", months.sumOf { it.cents }.asMoney())
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(months[picked].month.format(MONTH_YEAR), Modifier.alignByBaseline(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(months[picked].cents.asMoney(), Modifier.alignByBaseline(), style = MaterialTheme.typography.titleSmall)
-    }
+    Box(Modifier.padding(top = 8.dp)) { FactRow(months[picked].month.format(MONTH_YEAR), months[picked].cents.asMoney()) }
     Row(Modifier.fillMaxWidth()) {
         months.forEachIndexed { i, month ->
             val color = MaterialTheme.colorScheme.primary.copy(alpha = if (i == picked) 1f else 0.6f)

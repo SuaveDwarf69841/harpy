@@ -7,6 +7,7 @@ import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.Invoice
+import app.harpy.data.InvoiceBooking
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
@@ -83,6 +84,16 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
             if (!invoice.includesGst) add(PaperSection("", "No GST has been charged."))
         },
     )
+}
+
+/** The quote or invoice as it would be if [form] was saved now, with the number it would get. */
+fun HarpyData.paperFor(form: InvoiceForm): Paper {
+    val invoice = form.savedInvoice().let { if (it.number.isBlank()) it.copy(number = it.kind.number(if (it.kind == DocumentKind.QUOTE) settings.nextQuoteNumber else settings.nextInvoiceNumber)) else it }
+    return copy(
+        invoices = invoices.filterNot { it.id == invoice.id } + invoice,
+        invoiceLines = invoiceLines.filterNot { it.invoiceId == invoice.id } + form.savedLines().map { it.copy(invoiceId = invoice.id) },
+        invoiceBookings = invoiceBookings.filterNot { it.invoiceId == invoice.id } + form.covers.map { InvoiceBooking(invoice.id, it) },
+    ).paperFor(invoice)
 }
 
 /** What goes in the email with the PDF. The person can change it before sending. [again] is for one that takes the place of an older copy. */

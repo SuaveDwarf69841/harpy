@@ -1,0 +1,170 @@
+package app.harpy.feature.invoices
+
+import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import app.harpy.SampleData
+import app.harpy.ShadowPdf
+import app.harpy.data.Branding
+import app.harpy.data.DocumentStatus
+import app.harpy.data.HarpyData
+import app.harpy.data.PaperStyle
+import app.harpy.data.Payment
+import app.harpy.feature.music.LiveApp
+import app.harpy.feature.paper.Paper
+import app.harpy.feature.paper.writePdf
+import app.harpy.ui.Routes
+import app.harpy.ui.openHarpy
+import app.harpy.ui.screenshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+class ReceiptTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 12, 1).toEpochDay()
+    private val sample = SampleData.create(today)
+    private fun HarpyData.with(vararg more: Payment) = copy(payments = (payments + more).sortedWith(compareBy({ it.date }, { it.id })))
+    private fun HarpyData.receipt(id: Long): Paper = receiptPaper(payments.first { it.id == id })!!
+    private fun HarpyData.message(id: Long): String = receiptMessage(payments.first { it.id == id })
+    private fun Paper.total(label: String) = totals.firstOrNull { it.label.startsWith(label) }?.value
+    private fun Paper.fact(label: String) = facts.firstOrNull { it.label == label }?.value
+    private fun Paper.section(heading: String) = sections.firstOrNull { it.heading == heading }?.text
+
+    @Test fun aDepositGetsItsOwnReceipt() {
+        val paper = sample.receipt(1)
+        assertEquals("Receipt", paper.title)
+        assertEquals(listOf("13 November 2026", "Bank transfer", "INV-0001"), listOf("Date", "Paid by", "Invoice").map { paper.fact(it) })
+        assertEquals("Priya Nair", paper.client.first())
+        assertEquals("$1,193.00", paper.total("Total"))
+        assertEquals("the amount picked out is what was paid", "Paid 13 November 2026" to "$300.00", paper.totals.last { it.strong }.let { it.label to it.value })
+        assertEquals("$893.00", paper.total("Still to pay"))
+        assertEquals("$893.00 by 2 December 2026", paper.section("What's left to pay"))
+        assertEquals("how to pay is on the invoice", null, paper.section("How to pay"))
+        assertEquals("Receipt INV-0001 Willow Harp.pdf", paper.fileName)
+        assertEquals("Receipt for INV-0001 from Willow Harp", paper.subject)
+    }
+
+    @Test fun laterPaymentsDontChangeAnEarlierReceipt() {
+        val paid = sample.with(Payment(9, 1, today, 89_300, "Cash"))
+        assertEquals(sample.receipt(1), paid.receipt(1))
+        val last = paid.receipt(9)
+        assertEquals(listOf("Total", "Paid 13 November 2026", "Paid 1 December 2026", "Still to pay"), last.totals.map { it.label })
+        assertEquals("$0.00", last.total("Still to pay"))
+        assertEquals("Thank you.", last.section("Paid in full"))
+        assertTrue("and everything is now paid." in paid.message(9))
+    }
+
+    @Test fun payingTooMuchNeverLeavesLessThanNothing() {
+        assertEquals("$0.00", sample.with(Payment(9, 1, today, 100_000)).receipt(9).total("Still to pay"))
+    }
+
+    @Test fun aRefundSaysSo() {
+        val data = sample.with(Payment(9, 1, today, -10_000, "Card"))
+        val paper = data.receipt(9)
+        assertEquals("Refund receipt", paper.title)
+        assertEquals("Card", paper.fact("Refunded by"))
+        assertEquals("-$100.00", paper.total("Refunded 1 December 2026"))
+        assertEquals(null, paper.total("Still to pay"))
+        assertEquals(listOf(""), paper.sections.map { it.heading })
+        assertTrue(data.message(9), "I've refunded $100.00 for your wedding on 2 December 2026 at Sandalford Estate." in data.message(9))
+    }
+
+    @Test fun aDepositThatIsKeptStillHasAReceipt() {
+        val void = sample.copy(invoices = sample.invoices.map { if (it.id == 1L) it.copy(status = DocumentStatus.VOID) else it })
+        val paper = void.receipt(1)
+        assertEquals("Receipt", paper.title)
+        assertEquals("INV-0001 (void)", paper.fact("Invoice"))
+        assertEquals(null, paper.total("Still to pay"))
+        assertTrue("due" !in void.message(1) && "everything" !in void.message(1))
+    }
+
+    @Test fun aReceiptIsNeverATaxInvoiceButNamesIt() {
+        val gst = sample.copy(invoices = sample.invoices.map { it.copy(includesGst = true) })
+        val paper = gst.receipt(1)
+        assertEquals("Receipt", paper.title)
+        assertEquals("$108.45", paper.total("Includes GST of"))
+        assertEquals("Your tax invoice is INV-0001, dated 1 November 2026.", paper.section(""))
+        assertEquals("No GST has been charged.", sample.receipt(1).section(""))
+    }
+
+    @Test fun movedCreditHasNoReceipt() {
+        val moved = sample.with(Payment(9, 1, today, -5_000, CREDIT_METHOD, creditInvoiceId = 3), Payment(10, 3, today, 5_000, CREDIT_METHOD, creditInvoiceId = 1))
+        assertEquals(listOf(1L), moved.receiptsFor(1).map { it.id })
+        assertEquals("Moved to INV-0003", moved.with(Payment(11, 1, today + 1, 1_000)).receipt(11).totals[2].label)
+    }
+
+    @Test fun theMessageSaysWhatIsLeft() {
+        val message = sample.message(1)
+        assertTrue(message, message.startsWith("Hi Priya"))
+        assertTrue(message, "Thank you for your payment of $300.00 for your wedding on 2 December 2026 at Sandalford Estate. Your receipt is attached. The $893.00 left to pay is due by 2 December 2026." in message)
+        assertTrue(message, message.endsWith("Kind regards,\nWillow Harp"))
+    }
+
+    @Test fun everyLayoutPrintsAReceiptOnOnePage() = PaperStyle.entries.forEach { style ->
+        val data = sample.copy(branding = Branding(style = style)).with(Payment(9, 1, today, 89_300))
+        ApplicationProvider.getApplicationContext<Context>().writePdf(data.receipt(9), null, File.createTempFile("receipt", ".pdf"))
+        assertEquals(1, ShadowPdf.savePages("receipt-${style.name.lowercase()}"))
+    }
+
+    // On the screen
+
+    @Test fun recordingAPaymentShowsItsReceipt() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        compose.onNodeWithText("Record a payment").performClick()
+        compose.onNodeWithText("Cash").performClick()
+        compose.onNodeWithText("Save").performClick()
+        app.untilShown("Paid in full")
+        compose.onNodeWithText("Send receipt").assertIsDisplayed()
+        compose.screenshot("receipt")
+        // A slip can be put right from there.
+        compose.onNodeWithContentDescription("Edit payment").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Amount")).performTextReplacement("500")
+        compose.onNodeWithText("Save").performClick()
+        app.untilShown("What's left to pay")
+        compose.onNodeWithText("PDF page").performClick()
+        compose.onNodeWithContentDescription("Page 1 of 1, Receipt").assertIsDisplayed()
+        compose.screenshot("receipt-page")
+        compose.onNodeWithContentDescription("Edit payment").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        app.untilShown("Record a payment")
+        assertEquals(1, app.load().paymentsOf(1).size)
+    }
+
+    @Test fun aPaymentOnTheInvoiceOpensItsReceipt() {
+        compose.openHarpy(Routes.invoice(3), dark = true)
+        compose.onAllNodesWithText("Send receipt").assertCountEquals(0)
+        compose.onNodeWithText("Cash").performScrollTo().performClick()
+        compose.onNodeWithText("Send receipt").assertIsDisplayed()
+        compose.screenshot("receipt-dark")
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Change the look").performClick()
+        compose.onNodeWithText("Look of your paperwork").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun aReceiptInLargeText() {
+        RuntimeEnvironment.setFontScale(2f)
+        compose.openHarpy(Routes.receipt(1))
+        compose.onNodeWithText("Send receipt").assertIsDisplayed()
+        compose.screenshot("large-receipt")
+    }
+}

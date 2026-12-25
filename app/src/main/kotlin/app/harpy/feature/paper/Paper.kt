@@ -3,7 +3,7 @@ package app.harpy.feature.paper
 import app.harpy.data.HarpyData
 import app.harpy.data.PaperStyle
 
-/** The words on a printed quote, invoice or contract, ready to be laid out by [PaperPrinter]. */
+/** The words on a printed quote, invoice, receipt or contract, ready to be laid out by [PaperPrinter], or by [PaperSheet] on the screen. */
 data class Paper(
     val title: String,
     val number: String,
@@ -15,9 +15,14 @@ data class Paper(
     val totals: List<PaperFact> = emptyList(),
     val sections: List<PaperSection> = emptyList(),
     val signatures: List<PaperSignature> = emptyList(),
+    /** The number of the invoice that a receipt is for. A receipt has no number of its own. */
+    val receiptFor: String = "",
 ) {
-    val fileName: String get() = listOf(number.ifBlank { title }, if (number.isBlank()) client.firstOrNull().orEmpty() else "", brand.name).filled().joinToString(" ") + ".pdf"
-    val subject: String get() = listOf(title, number).filled().joinToString(" ") + if (brand.name.isBlank()) "" else " from ${brand.name}"
+    val fileName: String get() = (if (number.isBlank()) listOf(title, receiptFor.ifBlank { client.firstOrNull().orEmpty() }) else listOf(number)).plus(brand.name).filled().joinToString(" ") + ".pdf"
+    val subject: String get() = listOf(title, number, if (receiptFor.isBlank()) "" else "for $receiptFor").filled().joinToString(" ") + if (brand.name.isBlank()) "" else " from ${brand.name}"
+
+    /** The number and dates at the top. */
+    fun numbered(): List<PaperFact> = (if (number.isBlank()) emptyList() else listOf(PaperFact("Number", number))) + facts
 }
 
 /** Whose paper it is and how it looks. The logo is a picture, so it travels separately. */

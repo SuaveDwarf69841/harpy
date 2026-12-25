@@ -13,7 +13,13 @@ import app.harpy.SampleData
 import app.harpy.data.Booking
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.DocumentKind
+import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.IncomeType
+import app.harpy.data.Invoice
+import app.harpy.data.InvoiceLine
+import app.harpy.data.Payment
 import app.harpy.ui.HarpyTheme
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -59,6 +65,16 @@ class ClientsTest {
         assertEquals(1L, data.sameName(Client(name = "priya nair "))?.id)
         assertNull(data.sameName(data.client(1)!!))
         assertNull(data.sameName(Client()))
+    }
+
+    @Test fun invoicesStillToBePaidComeFirst() {
+        fun invoice(id: Long, date: Long, client: Long = 1) = Invoice(id, DocumentKind.INVOICE, "INV-$id", DocumentStatus.SENT, IncomeType.LESSONS, client, null, date, date + 14)
+        val sent = (8L downTo 1L).map { invoice(it, 100 + it) }
+        val data = HarpyData(
+            invoices = sent + invoice(9, 50, client = 2), invoiceLines = (1L..9L).map { InvoiceLine(it, it, "Lesson", 1, 5_000) },
+            payments = (3L..8L).map { Payment(it, it, 110, 5_000) } + Payment(9, 2, 110, 1_000),
+        )
+        assertEquals("the unpaid one, the part paid one, then the newest", listOf(1L, 2L, 8L, 7L, 6L, 5L, 4L, 3L), data.invoicesOf(1, 120).map { it.id })
     }
 
     /** Shown without its dialog, because a text field inside any dialog never goes idle under Robolectric. */

@@ -114,7 +114,7 @@ fun HarpyScope.ClientScreen(id: Long) {
         val bookings = data.bookings.filter { it.clientId == id }
         val ahead = bookings.upcoming(today)
         val past = (bookings - ahead.toSet()).sortedByDescending { it.timeBlock().start }
-        val invoices = data.invoices.filter { it.clientId == id }
+        val invoices = data.invoicesOf(id, today)
         ScrollBody(padding) {
             ContactButtons(client)
             Panel {
@@ -155,7 +155,7 @@ fun HarpyScope.ClientScreen(id: Long) {
             CreditRows(id)
             if (owed > 0) Panel { FactRow("Still owed to you", owed.asMoney(), strong = true) }
             if (invoices.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FirstFew(invoices, "Show older ones") { InvoiceRow(it) }
+            FirstFew(invoices, "Show all ${invoices.size}") { InvoiceRow(it) }
             BillingButtons(id)
         }
     }

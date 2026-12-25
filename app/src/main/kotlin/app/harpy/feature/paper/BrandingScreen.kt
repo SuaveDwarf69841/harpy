@@ -61,6 +61,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import kotlinx.coroutines.launch
@@ -94,7 +95,7 @@ fun HarpyScope.BrandingScreen() {
     }
 
     fun save() {
-        val saved = draft.copy(tagline = draft.tagline.trim())
+        val saved = catchUp(original, draft, data.branding).let { it.copy(tagline = it.tagline.trim()) }
         write(then = { _: Unit -> back() }) {
             contracts().save(saved)
             Logo.keepOnly(context, saved.logoFile)

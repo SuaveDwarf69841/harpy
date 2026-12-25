@@ -33,6 +33,7 @@ import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.stop
@@ -57,7 +58,7 @@ fun HarpyScope.EditSongScreen(id: Long, bookingId: Long? = null, title: String? 
         saving = true
         // A tag that was typed but not added yet was still meant to be kept.
         addOwnTag()
-        val song = draft.copy(title = draft.title.trim(), composer = draft.composer.trim(), notes = draft.notes.trim())
+        val song = catchUp(original, draft, data.song(id)).let { it.copy(title = it.title.trim(), composer = it.composer.trim(), notes = it.notes.trim()) }
         write(then = { saved: Long -> if (id == 0L && bookingId == null) replaceWith(Routes.song(saved)) else back() }) {
             music().save(song).also { if (bookingId != null) music().addItems(bookingId, listOf(SetListItem(bookingId = bookingId, songId = it, title = song.title))) }
         }

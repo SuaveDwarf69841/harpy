@@ -239,6 +239,7 @@ body:has(.savebar) .toast { bottom: 84px; }
 .block .play { position: absolute; left: 0; right: 0; min-height: 5px; border-radius: 5px; background: var(--string); color: var(--card); font-size: 13px; line-height: 15px; font-weight: 500; padding: 1px 5px; overflow: hidden; }
 .block .play b { display: block; font-weight: 700; }
 .block .play span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.block .low { white-space: nowrap; text-overflow: ellipsis; } .block .low b, .block .low span { display: inline; }
 .block.open .play { background: var(--card); color: var(--string); box-shadow: inset 0 0 0 2px var(--string); }
 .block.clash .play { outline: 2px solid var(--error); }
 .block:hover .play { filter: brightness(1.12); }
@@ -328,7 +329,7 @@ iframe.sheet { height: min(80dvh, 1000px); }
   .phone-only { display: flex; }
   .frame { display: block; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .side { display: none; }
-  .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: flex; background: var(--bar); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: flex; background: var(--bar); padding: 9px 4px calc(9px + env(safe-area-inset-bottom)); }
   .tabs a { flex: 1; display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 16px; font-weight: 500; color: var(--quiet); gap: 2px; }
   .tabs .icon { box-sizing: content-box; padding: 4px 18px; border-radius: 16px; }
   .tabs [aria-current] { color: var(--ink); } .tabs [aria-current] .icon { background: var(--container); color: var(--on-container); }

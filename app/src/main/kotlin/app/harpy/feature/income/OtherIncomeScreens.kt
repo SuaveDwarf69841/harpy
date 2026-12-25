@@ -50,6 +50,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
@@ -97,7 +98,9 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
         checked = true
         if (saving || draft.amountCents == 0L) return
         saving = true
-        val edited = draft.copy(payer = draft.payer.trim(), notes = draft.notes.trim(), gstCents = if (withGst) gstIn(draft.amountCents) else 0, otherKind = ownWords(draft.kind == OtherIncomeKind.OTHER, draft.otherKind))
+        val now = catchUp(original, draft, stored)
+        val hasGst = if (stored != null && withGst == hadGst) stored.gstCents != 0L else withGst
+        val edited = now.copy(payer = now.payer.trim(), notes = now.notes.trim(), gstCents = if (hasGst) gstIn(now.amountCents) else 0, otherKind = ownWords(now.kind == OtherIncomeKind.OTHER, now.otherKind))
         write(then = { _: Unit -> back() }, refused = { saving = false }) { tax().save(edited) }
     }
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { merge, same } from '../site/js/merge.js';
+import { catchUp, merge, same } from '../site/js/merge.js';
 import { STARTS } from '../site/js/store.js';
 
 const { cases } = JSON.parse(readFileSync(new URL('merge-cases.json', import.meta.url)));
@@ -31,4 +31,13 @@ test('once both have synced, both hold the same', () => {
     assert.deepEqual([...other.keys()].sort(), [...target.keys()].sort());
     for (const [id, record] of target) assert.ok(same(other.get(id), record));
   }
+});
+
+test('a form left open keeps what was filled in and takes the rest from the record', () => {
+  const opened = { booking: { date: 5, notes: '', dressCode: '', studentId: null }, lines: [1, 2], newClient: null };
+  const draft = { booking: { date: 5, notes: 'Bring the small harp', dressCode: '', studentId: null }, lines: [1, 2], newClient: null };
+  const now = { booking: { date: 9, notes: 'From the phone', dressCode: 'Black', studentId: 'isla' }, lines: [1, 2, 3], newClient: null };
+  assert.deepEqual(catchUp(opened, draft, now), { booking: { date: 9, notes: 'Bring the small harp', dressCode: 'Black', studentId: 'isla' }, lines: [1, 2, 3], newClient: null });
+  assert.deepEqual(catchUp(opened, { ...draft, lines: [2], newClient: { name: 'Mia' } }, now).lines, [2]);
+  assert.deepEqual(catchUp(opened, { ...draft, newClient: { name: 'Mia' } }, now).newClient, { name: 'Mia' });
 });

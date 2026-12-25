@@ -1,7 +1,7 @@
 /* One week drawn hour by hour with everything in it listed below, or every booking as a list. */
 import { Button, Chips, Confirm, DateField, Empty, Field, FirstFew, FormDialog, IconButton, Panel, Row, Rows, Screen, SectionTitle, asHour, cx, html, useHarpy, useState } from '../ui.js';
 import { asFullDate, asSentence, asShortDate, asTime, count, dateOf, groupBy, monday, monthLabel, shortWeekday, sorted } from '../formats.js';
-import { BOOKING_STATUSES } from '../words.js';
+import { BOOKING_STATUSES, typeName } from '../words.js';
 import { stillInvoiced } from '../sums/settling.js';
 import { aheadOff, bookingCount, bookingsIn, canPutBack, clashesWith, clock, daysOf, hoursShown, isActive, lessonCount, offOn, onDay, playingTimes, startOf, stripsOn, timeBlock, timeOffName, upcoming, weekName } from '../sums/planning.js';
 import { cancelBookings } from '../actions.js';
@@ -87,11 +87,11 @@ function WeekGrid({ week, selected, onPick }) {
   </div>`;
 }
 function Block({ strip: { booking: b, from, to, start, end, lane, lanes }, y }) {
-  const { data } = useHarpy(), top = y(from), wide = 84 / lanes, setup = start - b.setupMinutes, label = `${data.titleOf(b)}, ${playingTimes(b)}`, height = y(end) - y(start) - 1.5;
+  const { data } = useHarpy(), top = y(from), wide = 84 / lanes, setup = start - b.setupMinutes, label = `${data.titleOf(b)}, ${playingTimes(b)}`, height = y(end) - y(start) - 1.5, tall = height >= 34;
   return html`<a class=${cx('block', b.status === 'ENQUIRY' && 'open', clashesWith(data.bookings, b).length > 0 && 'clash')} href=${`#/booking/${b.id}`} title=${label} aria-label=${label}
     style=${{ '--string': `var(--${bookingString(b)})`, top: `${top}px`, height: `${Math.max(5, y(to) - top)}px`, left: `${8 + lane * wide}%`, width: `${wide - (lane < lanes - 1 ? 4 : 0)}%` }}>
     ${b.travelMinutes > 0 && html`<i class="travel"></i>`}${b.setupMinutes > 0 && html`<i class="setup" style=${{ top: `${y(setup) - top}px`, height: `${y(start) - y(setup)}px` }}></i>`}
-    <span class="play" style=${{ top: `${y(start) - top}px`, height: `${Math.max(5, height)}px` }}>${height >= 16 && html`<b>${asTime(b.startMinute).split(' ')[0]}</b>`}${height >= 34 && html`<span>${data.titleOf(b)}</span>`}</span></a>`;
+    <span class=${cx('play', !tall && 'low')} style=${{ top: `${y(start) - top}px`, height: `${Math.max(5, height)}px` }}>${height >= 16 && html`<b>${asTime(b.startMinute).split(' ')[0]}</b>`}${height >= 16 && html`<span>${tall ? data.titleOf(b) : ` ${b.title.trim() || data.whoFor(b) || typeName(b)}`}</span>`}</span></a>`;
 }
 
 function BookingList({ past }) {

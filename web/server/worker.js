@@ -35,7 +35,11 @@ const no = (error, status) => say({ error }, status);
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) {
+      const page = await env.ASSETS.fetch(request);
+      // A mistyped address opens Harpy, not an empty page.
+      return page.status === 404 && request.headers.get('Sec-Fetch-Mode') === 'navigate' ? Response.redirect(new URL('/', url), 302) : page;
+    }
     const [business, op] = url.pathname.slice(5).split('/');
     if (business === 'hello') return say({ harpy: 1 });
     if (!HEX32.test(business) || !op) return no('unknown', 404);

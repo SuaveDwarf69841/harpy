@@ -9,13 +9,15 @@ import { InvoiceRow, STATE_TONES } from './parts.js';
 const SHOW = { ALL: 'All', INVOICE: 'Invoices', QUOTE: 'Quotes', DRAFT: 'Drafts' };
 /** From this many documents on, there is a search box and a heading for each month. */
 const MANY = 9;
+/** How many of them to list. Years of them at once are slow to draw on a phone. Kept here so that coming back from one finds the same list. */
+let listing = 100;
 
 export function Money() {
-  const { data, today } = useHarpy(), [show, setShow] = useState('ALL'), [search, setSearch] = useState(''), [adding, setAdding] = useState(false);
+  const { data, today } = useHarpy(), [show, setShow] = useState('ALL'), [search, setSearch] = useState(''), [adding, setAdding] = useState(false), [most, setMost] = useState(listing);
   const unpaid = unpaidInvoices(data, today), toBill = lessonsToBill(data, today), nobodys = lessonsWithoutClient(data, today).length, many = data.invoices.length >= MANY;
   const names = [...toBill.map(w => w.client.name), ...(nobodys ? [`${nobodys} with no client`] : [])], overdue = unpaid.filter(s => s.state === 'OVERDUE');
   const listed = data.invoices.map(i => summarise(data, i, today)).filter(s => show === 'ALL' || (show === 'DRAFT' ? s.invoice.status === 'DRAFT' : s.invoice.kind === show)).filter(s => !many || matchesSearch(data, s, search));
-  const months = many ? groupBy(listed, s => monthLabel(s.invoice.issueDate)) : new Map([['', listed]]);
+  const months = many ? groupBy(listed.slice(0, most), s => monthLabel(s.invoice.issueDate)) : new Map([['', listed]]);
   const row = ({ invoice }) => html`<${InvoiceRow} key=${invoice.id} invoice=${invoice} title=${data.client(invoice.clientId)?.name ?? ''} detail=${`${invoice.number}, ${asShortDate(invoice.issueDate, today)}`} />`;
   return html`<${Screen} title="Money" wide add=${{ label: 'New', run: () => setAdding(true) }}>
     <div class="columns"><div>
@@ -31,7 +33,8 @@ export function Money() {
         ${many && html`<${SearchBox} hint="Search names, numbers, amounts" value=${search} onChange=${setSearch} />`}
         <${Chips} label="Show" value=${show} choices=${SHOW} onChange=${setShow} />
         ${!listed.length && html`<${Quiet}>${search.trim() ? `Nothing matches “${search.trim()}”.` : 'None to show.'}<//>`}
-        ${[...months].map(([month, all]) => html`${month && html`<${Quiet}>${month}<//>`}<${Rows}>${all.map(row)}<//>`)}`}
+        ${[...months].map(([month, all]) => html`${month && html`<${Quiet}>${month}<//>`}<${Rows}>${all.map(row)}<//>`)}
+        ${many && listed.length > most && html`<${Button} kind="plain" onClick=${() => setMost((listing = most + 200))}>Show older<//>`}`}
     </div></div>
     ${adding && html`<${Dialog} title="What do you need?" onClose=${() => setAdding(false)} buttons=${html`<${Button} kind="plain" onClick=${() => setAdding(false)}>Cancel<//>`}><${Rows}>
       <${Row} icon="newExpense" title="Invoice" href="#/invoice/new" /><${Row} icon="newInvoice" title="Quote" href="#/invoice/new?quote=1" /><${Row} icon="contract" title="Contract" href="#/contract/new" /><//><//>`}

@@ -52,6 +52,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
@@ -79,7 +80,7 @@ fun HarpyScope.EditContractScreen(id: Long, bookingId: Long?, clientId: Long?) {
         tried = true
         if (draft.clientId == 0L || saving) return
         saving = true
-        val contract = draft.copy(clauses = clausesOf(draft.clauses).stored())
+        val contract = catchUp(original, draft, stored).let { it.copy(clauses = clausesOf(it.clauses).stored()) }
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.contract(saved)) else back() }) { contracts().save(contract) }
     }
 

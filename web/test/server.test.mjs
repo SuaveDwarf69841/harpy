@@ -1,6 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { get } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { keysFrom, newCode, newId } from '../site/js/crypt.js';
@@ -70,6 +71,14 @@ test('turns away the wrong code, other websites and nonsense', async () => {
   assert.equal((await ask('pull', {}, { body: '{' })).status, 400);
   assert.equal((await fetch(`${SITE}/api/door/letIn`, { method: 'POST' })).status, 404);
   await ask('close');
+});
+
+test('a mistyped address opens the website', async () => {
+  const visit = (path, mode) => new Promise(done => get(`${SITE}/${path}`, { headers: { 'Sec-Fetch-Mode': mode } }, reply => { reply.resume(); done(reply); }));
+  const { statusCode, headers } = await visit('bookings', 'navigate');
+  assert.deepEqual([statusCode, headers.location], [302, `${SITE}/`]);
+  assert.equal((await visit('js/missing.js', 'cors')).statusCode, 404);
+  assert.equal((await visit('', 'navigate')).statusCode, 200);
 });
 
 test('keeps files in parts, and only lists whole ones', async () => {

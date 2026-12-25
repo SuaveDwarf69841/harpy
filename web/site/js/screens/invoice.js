@@ -98,7 +98,7 @@ export function Receipt({ id }) {
 
 export function EditInvoice({ id, quote, booking, client, toBill }) {
   const { data, today, finish } = useHarpy(), stored = data.invoice(id), [tried, setTried] = useState(false), [previewing, setPreviewing] = useState(false), logo = useLogo(data.branding.logoFile), [newClient, setNewClient] = useState(null);
-  const [form, change] = useDraft(() => (id ? stored && invoiceFormFor(data, stored) : newInvoiceForm(data, { quote: Boolean(quote), bookingId: booking ?? null, clientId: client ?? null, toBill: Boolean(toBill) }, today)));
+  const [form, change] = useDraft(() => (id ? stored && invoiceFormFor(data, stored) : newInvoiceForm(data, { quote: Boolean(quote), bookingId: booking ?? null, clientId: client ?? null, toBill: Boolean(toBill) }, today)), stored);
   const edit = next => change(f => withDepositShare(typeof next === 'function' ? next(f) : next));
   if (id && !stored) return html`<${Missing} />`;
   const { invoice } = form, isQuote = invoice.kind === 'QUOTE', noun = nounOf(invoice), set = change => edit(editInvoice(form, change)), found = invoiceProblems(newClient?.name.trim() ? editInvoice(form, { clientId: 'new' }) : form), shown = tried ? found : { lines: {} }, total = formTotal(form), draft = invoice.status === 'DRAFT';

@@ -57,6 +57,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
@@ -152,9 +153,11 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?, fix: Purchase
                 saving = false
                 return@launch
             }
-            val edited = draft.copy(
-                name = draft.name.trim(), serial = draft.serial.trim(), supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(),
-                gstCents = gst.claimable(draft.amountCents, draft.businessPercent), otherKind = ownWords(draft.kind == EquipmentKind.OTHER, draft.otherKind),
+            val now = catchUp(original, draft, stored)
+            val edited = now.copy(
+                name = now.name.trim(), serial = now.serial.trim(), supplier = now.supplier.trim(), notes = now.notes.trim(), supplierAbn = now.supplierAbn.trim(),
+                gstCents = catchUp(originalGst, gst, stored?.let { GstDraft.from(it.amountCents, it.businessPercent, it.gstCents) }).claimable(now.amountCents, now.businessPercent),
+                otherKind = ownWords(now.kind == EquipmentKind.OTHER, now.otherKind),
             )
             dropFile("Receipt photo, ${original.name}", receipt.leftBehind(edited.receiptFile), then = { if (gapsAfter.isEmpty()) back() else replaceWith(gapsAfter.first().route(fix!!)) }, refused = { saving = false }) { expenses().save(edited) }
         }

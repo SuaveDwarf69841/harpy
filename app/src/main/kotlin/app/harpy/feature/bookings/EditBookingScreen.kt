@@ -56,6 +56,7 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
 import app.harpy.ui.TimeField
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.stop
@@ -88,10 +89,13 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 
     val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.booking) }
 
+    fun finished() = catchUp(original, form, data.booking(id)?.let { BookingForm(it) })
+
     fun followOn(wholeRun: Boolean): FollowOn {
         val before = data.booking(id) ?: return FollowOn()
-        val later = if (wholeRun) data.bookings.laterInRun(before).map { it to it.withSameChange(before, form.booking) } else emptyList()
-        return data.followOn(listOf(before to form.booking) + later, today)
+        val after = finished().booking
+        val later = if (wholeRun) data.bookings.laterInRun(before).map { it to it.withSameChange(before, after) } else emptyList()
+        return data.followOn(listOf(before to after) + later, today)
     }
 
     fun save(wholeRun: Boolean? = null, match: Boolean? = null) {
@@ -107,7 +111,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             return
         }
         saving = true
-        val finished = form
+        val finished = finished()
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.booking(saved)) else back() }) {
             save(finished, wholeRun == true, if (match == true) followOn else FollowOn())
         }

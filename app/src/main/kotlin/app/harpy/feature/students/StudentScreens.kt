@@ -55,6 +55,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
@@ -141,7 +142,7 @@ fun HarpyScope.EditStudentScreen(id: Long, clientId: Long?) {
         tried = true
         if (draft.name.isBlank() || saving) return
         saving = true
-        val edited = draft.trimmed()
+        val edited = catchUp(original, draft, data.student(id)).trimmed()
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.student(saved)) else back() }) { students().save(edited) }
     }
 
@@ -187,7 +188,7 @@ fun HarpyScope.EditLessonNoteScreen(id: Long, studentId: Long?, bookingId: Long?
         tried = true
         if (empty || saving) return
         saving = true
-        val edited = draft.trimmed()
+        val edited = catchUp(original, draft, data.lessonNotes.firstOrNull { it.id == id }).trimmed()
         write(then = { _: Long -> back() }) { students().save(edited) }
     }
 

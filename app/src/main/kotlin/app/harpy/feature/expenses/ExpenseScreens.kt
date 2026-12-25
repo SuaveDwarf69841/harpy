@@ -63,6 +63,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
@@ -241,9 +242,11 @@ fun HarpyScope.EditExpenseScreen(
                 saving = false
                 return@launch
             }
-            val edited = draft.copy(
-                supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(), gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
-                otherCategory = ownWords(draft.category == ExpenseCategory.OTHER, draft.otherCategory),
+            val now = catchUp(original, draft, stored)
+            val edited = now.copy(
+                supplier = now.supplier.trim(), notes = now.notes.trim(), supplierAbn = now.supplierAbn.trim(),
+                gstCents = catchUp(originalGst, gst, stored?.let { GstDraft.from(it.amountCents, it.businessPercent, it.gstCents) }).claimable(now.amountCents, now.businessPercent),
+                otherCategory = ownWords(now.category == ExpenseCategory.OTHER, now.otherCategory),
             )
             dropFile(
                 "Receipt photo, ${original.title}", receipt.leftBehind(edited.receiptFile),

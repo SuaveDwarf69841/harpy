@@ -151,3 +151,11 @@ function numberApart(target, known) {
     target.set(id, { t: 'invoices', r: { ...record.r, number: fresh } });
   }
 }
+
+const isGroup = x => x !== null && typeof x === 'object' && !Array.isArray(x), alike = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * The same for a form that was open while its record changed on the phone or in another tab, so that saving it doesn't
+ * put the old details back. What was filled in since it was [opened] stays, and everything else is as it is [now].
+ */
+export const catchUp = (opened, draft, now) => Object.fromEntries(Object.keys({ ...draft, ...now }).map(k => [k,
+  alike(opened[k], draft[k]) ? now[k] : [opened[k], draft[k], now[k]].every(isGroup) ? catchUp(opened[k], draft[k], now[k]) : draft[k]]));

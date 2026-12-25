@@ -61,6 +61,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
@@ -195,7 +196,7 @@ fun HarpyScope.EditClientScreen(id: Long) {
         tried = true
         if (draft.name.isBlank() || saving) return
         saving = true
-        val edited = draft.trimmed()
+        val edited = catchUp(original, draft, data.client(id)).trimmed()
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.client(saved)) else back() }) { clients().save(edited) }
     }
 

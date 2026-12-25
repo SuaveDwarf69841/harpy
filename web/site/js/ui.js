@@ -5,6 +5,7 @@
 import { createContext, html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../lib/preact.js';
 import { ICONS } from '../lib/icons.js';
 import { asLongDate, asTime, dateOf, dayOf, parseCents, parseTenths, tenthsText, weekday } from './formats.js';
+import { catchUp } from './merge.js';
 
 export { html, useEffect, useLayoutEffect, useMemo, useRef, useState };
 
@@ -165,7 +166,7 @@ export const Switch = ({ label, help, on, onChange }) => html`<label class="swit
  */
 export function OtherField({ label, value, onChange, past, otherwise = 'Other', example, capitals }) {
   const now = value.trim().toLowerCase(), matching = past.filter(w => w.toLowerCase().includes(now) && w.toLowerCase() !== now).slice(0, 3);
-  return html`<div><${Field} ...${{ label, value, onChange, capitals }} help=${now ? '' : `${example ? `Such as ${example}. ` : ''}Leave empty to call it “${otherwise}”.`} /><${Suggestions} words=${matching} onPick=${onChange} /></div>`;
+  return html`<div class="lines"><${Field} ...${{ label, value, onChange, capitals }} help=${now ? '' : `${example ? `Such as ${example}. ` : ''}Leave empty to call it “${otherwise}”.`} /><${Suggestions} words=${matching} onPick=${onChange} /></div>`;
 }
 export const SearchBox = ({ value, onChange, hint, autofocus }) => html`<div class="field search"><div class="slip"><${Icon} name="search" /><input type="search" placeholder=${hint} aria-label=${hint} value=${value} autofocus=${autofocus} autocomplete="off" onInput=${e => onChange(e.target.value)} /></div></div>`;
 
@@ -206,11 +207,16 @@ export function DeleteButton({ label, title, children, onDelete }) {
     ${asking && html`<${Confirm} title=${title} yes="Delete" danger onClose=${() => setAsking(false)} onYes=${() => { setAsking(false); onDelete(); }}>${children}<//>`}`;
 }
 
-/** What is being filled in on a form. Leaving with something changed asks first. */
-export function useDraft(make) {
-  const { guard } = useHarpy(), first = useMemo(make, []), [draft, set] = useState(first), changed = JSON.stringify(draft) !== JSON.stringify(first);
+/** What is being filled in on a form. Leaving with something changed asks first. With the [stored] record, the form keeps up with changes to it from elsewhere. */
+export function useDraft(make, stored) {
+  const { guard, data } = useHarpy(), form = useMemo(() => { const first = make(); return { first, draft: first, data }; }, []), [, redraw] = useState(0);
+  if (stored && form.data !== data) {
+    const now = make();
+    Object.assign(form, { first: now, draft: form.first ? catchUp(form.first, form.draft, now) : now, data });
+  }
+  const { first, draft } = form, changed = JSON.stringify(draft) !== JSON.stringify(first);
   useEffect(() => { guard(changed); return () => guard(false); }, [changed]);
-  return [draft, more => set(old => ({ ...old, ...(typeof more === 'function' ? more(old) : more) })), changed];
+  return [draft, more => { form.draft = { ...form.draft, ...(typeof more === 'function' ? more(form.draft) : more) }; redraw(n => n + 1); }, changed];
 }
 /** For "3:30 pm" on the hour marks of a day. */
 export const asHour = hour => asTime(hour * 60).replace(':00', '');

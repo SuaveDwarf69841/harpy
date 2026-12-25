@@ -75,7 +75,7 @@ function PaperSigning({ contract, onClose }) {
 export function EditContract({ id, booking: bookingId, client: clientId }) {
   const { data, today, finish } = useHarpy(), stored = data.contract(id), [tried, setTried] = useState(false);
   // [filledIn] is the wording Harpy last filled in. While nobody has changed it, it can follow the choices above it.
-  const [{ contract, filledIn }, edit] = useDraft(() => { const c = stored ?? newContract(data, { bookingId, clientId }, today); return { contract: c, filledIn: stored ? draftClauses(data, stored) : c.clauses }; });
+  const [{ contract, filledIn }, edit] = useDraft(() => { const c = stored ?? newContract(data, { bookingId, clientId }, today); return { contract: c, filledIn: stored ? draftClauses(data, stored) : c.clauses }; }, stored);
   if (id && stored?.status !== 'DRAFT') return html`<${Missing} />`;
   const set = change => edit({ contract: { ...contract, ...change } }), clauses = clausesOf(contract.clauses), blanks = blanksIn(clauses), problem = !contract.clientId && 'Choose a client';
   const choose = change => { const changed = { ...contract, ...change }, fresh = draftClauses(data, changed); edit({ contract: contract.clauses === filledIn ? { ...changed, clauses: fresh } : changed, filledIn: fresh }); };

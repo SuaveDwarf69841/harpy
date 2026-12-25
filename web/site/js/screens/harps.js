@@ -96,7 +96,7 @@ function StringPicker({ profile, chosen, onChange, error, hint = 'Choose each st
 /** The harp's type and strings. The first time, it also suggests reminders for work most harps need. */
 export function HarpSetup({ id }) {
   const { data, today, finish } = useHarpy(), harp = data.harps().find(h => h.id === id), stored = harpProfile(data, id), [isNew] = useState(!stored), fresh = profile => ({ profile, jobs: usualJobs(profile, today), skipped: [] });
-  const [{ profile, jobs, skipped }, edit] = useDraft(() => fresh(stored ?? newProfile(id)));
+  const [{ profile, jobs, skipped }, edit] = useDraft(() => fresh(stored ?? newProfile(id)), stored);
   if (!harp) return html`<${Missing} />`;
   const set = change => edit({ profile: { ...profile, ...change } }), all = Array.from({ length: LOWEST_STRING + 1 }, (_, place) => place), change = (i, more) => edit({ jobs: jobs.map((j, n) => (n === i ? { ...j, ...more } : j)) });
   // The shopping list may have changed since this form opened, and isn't on it.
@@ -118,7 +118,7 @@ const ENTRY = { jobId: null, kind: 'STRINGS', title: '', strings: '', doneBy: ''
 export function EditCare({ id, harp: harpId, job: jobId, string = '' }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.careEntries.find(e => e.id === id), harp = data.harps().find(h => h.id === (stored?.equipmentId ?? harpId)), profile = harp && harpProfile(data, harp.id);
   const jobs = harp ? data.careJobs.filter(j => j.equipmentId === harp.id) : [], asJob = job => ({ jobId: job.id, kind: job.kind, title: job.title, strings: job.strings });
-  const [{ buy, cost, ...entry }, edit] = useDraft(() => { const job = jobs.find(j => j.id === jobId); return { buy: false, cost: false, ...(stored ?? { ...ENTRY, equipmentId: harp?.id, date: today, strings: asCodes(parseStrings(string)), ...(job && asJob(job)) }) }; }), [tried, setTried] = useState(false);
+  const [{ buy, cost, ...entry }, edit] = useDraft(() => { const job = jobs.find(j => j.id === jobId); return { buy: false, cost: false, ...(stored ?? { ...ENTRY, equipmentId: harp?.id, date: today, strings: asCodes(parseStrings(string)), ...(job && asJob(job)) }) }; }, stored), [tried, setTried] = useState(false);
   if (!profile || (id && !stored)) return html`<${Missing} />`;
   // An entry can outlive its job, and then it keeps its title.
   const job = jobs.find(j => j.id === entry.jobId && j.kind === entry.kind), work = job ? job.id : entry.jobId === null && ['STRINGS', 'REPAIR'].includes(entry.kind) ? entry.kind : 'OTHER';
@@ -146,7 +146,7 @@ export function EditCare({ id, harp: harpId, job: jobId, string = '' }) {
 /** A reminder for work that comes round again. */
 export function EditCareJob({ id, harp: harpId }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.careJobs.find(j => j.id === id), harp = data.harps().find(h => h.id === (stored?.equipmentId ?? harpId)), profile = harp && harpProfile(data, harp.id), [tried, setTried] = useState(false);
-  const [job, edit] = useDraft(() => stored ?? { equipmentId: harp?.id, title: '', kind: 'REGULATION', everyMonths: 12, countFrom: today, bookedFor: null, strings: '' });
+  const [job, edit] = useDraft(() => stored ?? { equipmentId: harp?.id, title: '', kind: 'REGULATION', everyMonths: 12, countFrom: today, bookedFor: null, strings: '' }, stored);
   if (!profile || (id && !stored)) return html`<${Missing} />`;
   const lastDone = stored ? jobStatus(data, stored, today).lastDone : null, noTitle = !job.title.trim();
   const save = () => { setTried(true); if (!noTitle) finish(s => s.put('care_jobs', { ...job, title: job.title.trim(), strings: job.kind === 'STRINGS' ? job.strings : '' }), null, `harp/${harp.id}`); };

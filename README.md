@@ -41,7 +41,7 @@ A screen is an extension function on `HarpyScope`:
 - `go(Routes.client(5))`, `replaceWith(...)`, `back()`, `backTwice()` and `closeAll()` move around.
 - `today` is an epoch day.
 
-Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back)` for the back button and `SaveBar` for saving. `SettingsScreen.kt` is the example to copy. A record may be missing for a moment after a save or delete, so return early when a lookup is null.
+Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back)` for the back button and `SaveBar` for saving. `SettingsScreen.kt` is the example to copy. A form for a record that's already stored saves `catchUp(original, draft, stored)`, because the record may have changed on the website while the form was open. On the website, `useDraft` does this when it is given the stored record. A record may be missing for a moment after a save or delete, so return early when a lookup is null.
 
 ## Conventions
 

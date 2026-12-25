@@ -25,12 +25,12 @@ export function Trips() {
 }
 const routeBetween = (from, to) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(to)}${from && from.toLowerCase() !== 'home' ? `&origin=${encodeURIComponent(from)}` : ''}`;
 /** Takes an address or the name of a place, and offers ones used before. */
-const PlaceField = ({ label, value, known, onChange, help }) => html`<div><${Field} label=${label} lines=${2} capitals="words" value=${value} onChange=${onChange} help=${help} /><${Suggestions} words=${known} onPick=${onChange} /></div>`;
+const PlaceField = ({ label, value, known, onChange, help }) => html`<div class="lines"><${Field} label=${label} lines=${2} capitals="words" value=${value} onChange=${onChange} help=${help} /><${Suggestions} words=${known} onPick=${onChange} /></div>`;
 
 export function EditTrip({ id, booking }) {
   const { data, today, finish, remove, act, goBack } = useHarpy(), stored = data.trips.find(t => t.id === id), [tried, setTried] = useState(false);
   // [untyped] is how it was filled in, before anything is typed over it. Trying one way and then return gives back the same total.
-  const [form, edit] = useDraft(() => { const start = stored ?? (data.booking(booking) ? tripFrom(data, data.booking(booking)) : newTrip(data, today)); return { trip: start, untyped: start, typed: false }; });
+  const [form, edit] = useDraft(() => { const start = stored ?? (data.booking(booking) ? tripFrom(data, data.booking(booking)) : newTrip(data, today)); return { trip: start, untyped: start, typed: false }; }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { trip, untyped, typed } = form, set = change => edit({ trip: { ...trip, ...change } }), fillIn = t => edit({ trip: t, untyped: t, typed: false });
   const linked = data.booking(trip.bookingId), choices = distinctBy([...(linked ? [linked] : []), ...bookingsWithoutTrip(data, today, true)], b => b.id), same = data.trips.find(t => t.bookingId !== null && t.bookingId === trip.bookingId && t.id !== id), leg = legTenths(trip);

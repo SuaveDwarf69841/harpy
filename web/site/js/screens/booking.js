@@ -142,7 +142,7 @@ export function EditBooking({ id, date, client, student, again: like }) {
     if (data.booking(like)) return again(data.bookings, data.booking(like), today);
     const of = data.student(student), fresh = newBooking(data.settings, date ? Number(date) : today, of?.clientId ?? client ?? null);
     return bookingForm(of ? { ...withType(fresh, 'LESSON', data.settings), studentId: of.id } : fresh, { needsDate: !date });
-  });
+  }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, booking) : { count: 0 };
   const follow = wholeRun => (id ? followOn(data, [[stored, booking], ...(wholeRun ? laterInRun(data.bookings, stored).map(b => [b, withSameChange(b, stored, booking)]) : [])], today) : { size: 0 });

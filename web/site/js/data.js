@@ -106,11 +106,9 @@ export class Data {
   /** The harps still owned, by name. */
   harps() { return this.equipment.filter(e => e.kind === 'HARP' && e.soldDate === null); }
   /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */
-  titleOf(booking) {
-    if (booking.title.trim()) return booking.title;
-    const who = this.student(booking.studentId)?.name.trim() ? this.student(booking.studentId).name : this.client(booking.clientId)?.name;
-    return [typeName(booking), who].filter(x => x !== undefined).join(', ');
-  }
+  titleOf(booking) { return booking.title.trim() ? booking.title : [typeName(booking), this.whoFor(booking)].filter(x => x !== undefined).join(', '); }
+  /** The student's name, or else the client's. */
+  whoFor(booking) { return this.student(booking.studentId)?.name.trim() ? this.student(booking.studentId).name : this.client(booking.clientId)?.name; }
 }
 
 /** "Hi Mia,", with the name the harpist calls them by, or their whole name if that was never filled in. */

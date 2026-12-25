@@ -61,7 +61,7 @@ export function OtherIncome() {
 }
 export function EditOtherIncome({ id }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.otherIncome.find(i => i.id === id), [tried, setTried] = useState(false), latest = sorted(data.otherIncome, i => i.id).at(-1);
-  const [draft, edit] = useDraft(() => ({ ...(stored ?? { date: today, amountCents: 0, gstCents: 0, kind: latest?.kind ?? 'TIPS', otherKind: latest?.otherKind ?? '', payer: '', notes: '' }), withGst: stored?.gstCents > 0 }));
+  const [draft, edit] = useDraft(() => ({ ...(stored ?? { date: today, amountCents: 0, gstCents: 0, kind: latest?.kind ?? 'TIPS', otherKind: latest?.otherKind ?? '', payer: '', notes: '' }), withGst: stored?.gstCents > 0 }), stored);
   if (id && !stored) return html`<${Missing} />`;
   const { withGst, ...income } = draft, payers = distinctBy(data.otherIncome.filter(i => i.kind === draft.kind && i.payer.trim()).map(i => i.payer), p => p.toLowerCase()).slice(0, 3), problem = !draft.amountCents && 'Enter what you received';
   const save = () => { setTried(true); if (!problem) finish(s => s.put('other_income', { ...income, payer: draft.payer.trim(), notes: draft.notes.trim(), gstCents: withGst ? gstIn(draft.amountCents) : 0, otherKind: ownWords(draft.kind === 'OTHER', draft.otherKind) }), null, 'other-income'); };

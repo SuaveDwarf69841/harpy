@@ -40,6 +40,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
@@ -59,7 +60,7 @@ fun HarpyScope.HarpSetupScreen(harpId: Long) {
 
     fun save() {
         // The shopping list may have changed since this form opened, and isn't on it.
-        val profile = draft.copy(toBuy = stored?.toBuy ?: "", otherType = ownWords(draft.type == HarpType.OTHER, draft.otherType))
+        val profile = catchUp(original, draft, stored).let { it.copy(toBuy = stored?.toBuy ?: "", otherType = ownWords(it.type == HarpType.OTHER, it.otherType)) }
         write(then = { _: Unit -> back() }) { harps().setUp(profile, if (isNew) jobs.filter { it.title !in skipped } else emptyList()) }
     }
 
@@ -140,7 +141,7 @@ fun HarpyScope.EditCareScreen(id: Long, harpId: Long?, jobId: Long?, stringPlace
     fun save() {
         checked = true
         if (needsStrings || needsTitle) return
-        val entry = draft.copy(title = draft.title.trim(), doneBy = draft.doneBy.trim(), notes = draft.notes.trim())
+        val entry = catchUp(original, draft, stored).let { it.copy(title = it.title.trim(), doneBy = it.doneBy.trim(), notes = it.notes.trim()) }
         val toBuy = (parseStrings(profile.toBuy) + chosen).asCodes()
         write(then = { _: Long ->
             if (!cost) back() else replaceWith(
@@ -209,7 +210,7 @@ fun HarpyScope.EditCareJobScreen(id: Long, harpId: Long?) {
     fun save() {
         checked = true
         if (draft.title.isBlank()) return
-        val job = draft.copy(title = draft.title.trim(), strings = if (draft.kind == CareKind.STRINGS) draft.strings else "")
+        val job = catchUp(original, draft, stored).let { it.copy(title = it.title.trim(), strings = if (it.kind == CareKind.STRINGS) it.strings else "") }
         write(then = { _: Long -> back() }) { harps().save(job) }
     }
 

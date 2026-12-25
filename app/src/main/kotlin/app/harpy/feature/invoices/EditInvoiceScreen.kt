@@ -72,6 +72,7 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
 import app.harpy.ui.TickRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
@@ -93,9 +94,10 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         tried = true
         if (problems.first != null || saving) return
         saving = true
-        val invoice = form.savedInvoice()
-        val lines = form.savedLines()
-        val covers = form.covers
+        val finished = catchUp(original, form, stored?.let(data::invoiceFormFor))
+        val invoice = finished.savedInvoice()
+        val lines = finished.savedLines()
+        val covers = finished.covers
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines, covers) }
     }
 

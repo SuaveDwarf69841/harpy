@@ -89,7 +89,7 @@ function Sheets({ song }) {
 const NEW_SONG = { title: '', composer: '', tags: '', minutes: 0, notes: '' };
 /** With a [booking], the new song goes straight on its set list. */
 export function EditSong({ id, booking, title = '' }) {
-  const { data, finish, remove } = useHarpy(), stored = data.song(id), [draft, edit] = useDraft(() => ({ ...(stored ?? { ...NEW_SONG, title }), own: '' })), [tried, setTried] = useState(false), [asking, setAsking] = useState(false);
+  const { data, finish, remove } = useHarpy(), stored = data.song(id), [draft, edit] = useDraft(() => ({ ...(stored ?? { ...NEW_SONG, title }), own: '' }), stored), [tried, setTried] = useState(false), [asking, setAsking] = useState(false);
   if (id && !stored) return html`<${Missing} />`;
   const tags = cleanTags(tagList(draft)), setTags = list => edit({ tags: cleanTags(list).join(', ') }), toggle = t => setTags(tags.includes(t) ? tags.filter(x => x !== t) : [...tags, t]);
   const common = Object.values(TAG_GROUPS).flatMap(g => g.common), addOwn = () => edit({ tags: cleanTags([...tags, draft.own]).join(', '), own: '' });

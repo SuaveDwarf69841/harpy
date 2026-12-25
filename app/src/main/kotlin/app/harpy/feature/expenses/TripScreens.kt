@@ -52,6 +52,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
@@ -199,7 +200,7 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
         checked = true
         if (saving || draft.purpose.isBlank() || draft.kmTenths == 0L) return
         saving = true
-        val edited = draft.trimmed()
+        val edited = catchUp(original, draft, stored).trimmed()
         write(then = { _: Unit -> back() }, refused = { saving = false }) { expenses().save(edited) }
     }
 

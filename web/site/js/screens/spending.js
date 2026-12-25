@@ -71,7 +71,7 @@ export function EditExpense({ id, like: likeId, date, fix, category = 'STRINGS',
     const start = stored ?? { date: day, supplier, category, otherCategory: '', amountCents: 0, gstCents: 0, businessPercent: 100, supplierAbn: '', ...like, ...(like && { id: undefined, date: day, gstCents: registered ? like.gstCents : 0 }), receiptFile: null, notes: '' };
     // The gear is only for a purchase that belongs in the equipment register.
     return { ...start, gst: !stored && !like && registered ? { on: 'ALL', receiptCents: 0 } : gstDraft(start.amountCents, start.businessPercent, start.gstCents), gear: { name: '', kind: 'OTHER', otherKind: '' } };
-  });
+  }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { gst, gear, ...expense } = draft, isGear = draft.category === 'EQUIPMENT', after = fix && stored ? gapsAfter(data, fix, id, stored.date) : [], hadGst = (stored ?? like)?.gstCents > 0;
   const problem = !draft.amountCents ? 'Enter what you paid' : !draft.businessPercent ? 'Enter a business share from 1 to 100' : tooMuchGst(gst, draft.amountCents) ? 'Check the GST on the receipt' : isGear && !gear.name.trim() ? 'Say what you bought' : '';
@@ -121,7 +121,7 @@ const NEW_GEAR = { kind: 'HARP', otherKind: '', name: '', serial: '', supplier: 
 /** Only a name is needed, so a harp can be added just for its care log. */
 export function EditEquipment({ id, kind, fix }) {
   const { data, today, finish, remove } = useHarpy(), registered = data.settings.gstRegistered > 0, stored = data.item(id), [tried, setTried] = useState(false), now = yearOf(today);
-  const [draft, edit] = useDraft(() => { const start = stored ?? { ...NEW_GEAR, ...(kind && { kind }) }; return { ...start, gst: !stored && registered ? { on: 'ALL', receiptCents: 0 } : gstDraft(start.amountCents, start.businessPercent, start.gstCents), saleGst: start.soldCents === 0 ? registered : start.soldGstCents > 0 }; });
+  const [draft, edit] = useDraft(() => { const start = stored ?? { ...NEW_GEAR, ...(kind && { kind }) }; return { ...start, gst: !stored && registered ? { on: 'ALL', receiptCents: 0 } : gstDraft(start.amountCents, start.businessPercent, start.gstCents), saleGst: start.soldCents === 0 ? registered : start.soldGstCents > 0 }; }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { gst, saleGst, ...gear } = draft, paid = draft.amountCents > 0, from = draft.businessFrom, asAt = draft.lastValueYear, after = fix && stored?.boughtDate ? gapsAfter(data, fix, id, stored.boughtDate) : [];
   const problem = !draft.name.trim() ? 'Give it a name' : !draft.businessPercent ? 'Enter a business share from 1 to 100' : tooMuchGst(gst, draft.amountCents) ? 'Check the GST on the receipt' : '';

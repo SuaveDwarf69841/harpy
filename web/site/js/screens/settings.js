@@ -59,7 +59,7 @@ export function Settings() {
 
 const COLOURS = [['#17493F', 'Harp green'], ['#1E4E86', 'Blue'], ['#1F6B6B', 'Teal'], ['#7A5A12', 'Gold'], ['#A6452E', 'Terracotta'], ['#8E2F45', 'Burgundy'], ['#9A3F72', 'Rose'], ['#5D4A8A', 'Violet'], ['#3A4652', 'Charcoal']].map(([c, name]) => [asColour(c), name]);
 export function Branding() {
-  const { data, today, sync, finish } = useHarpy(), [draft, edit] = useDraft(() => ({ ...data.branding })), [first] = useState(data.branding), logo = useLogo(draft.logoFile), [ofLogo, setOfLogo] = useState([]), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const { data, today, sync, finish } = useHarpy(), [draft, edit] = useDraft(() => ({ ...data.branding }), data.branding), [first] = useState(data.branding), logo = useLogo(draft.logoFile), [ofLogo, setOfLogo] = useState([]), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
   useEffect(() => { let left = false; if (logo) coloursOf(logo.url).then(c => !left && setOfLogo(c)); else setOfLogo([]); return () => { left = true; }; }, [logo?.url]);
   const pick = async file => {
     setProblem(tooBig(file));

@@ -63,7 +63,7 @@ export function CreditRows({ clientId }) {
   return creditsFor(data, clientId).map(c => html`<${CreditRow} credit=${c} owed=${isOwedCredit(c)} />`);
 }
 export function EditClient({ id }) {
-  const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT), [tried, setTried] = useState(false);
+  const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT, stored), [tried, setTried] = useState(false);
   if (id && !stored) return html`<${Missing} />`;
   const used = id && (data.bookings.some(b => b.clientId === id) || data.invoices.some(i => i.clientId === id) || data.contracts.some(c => c.clientId === id) || data.studentsOf(id).length > 0);
   const save = () => { setTried(true); if (draft.name.trim()) finish(s => s.put('clients', trimmedClient(draft)), id ? null : made => `client/${made}`, `client/${id}`); };
@@ -102,7 +102,7 @@ export function Student({ id }) {
     ${notes.slice(0, shown).map(n => html`<${NoteCard} key=${n.id} note=${n} />`)}${notes.length > shown && html`<${Button} kind="plain" onClick=${() => setShown(shown + 20)}>Show earlier notes<//>`}<//>`;
 }
 export function EditStudent({ id, client }) {
-  const { data, finish, remove } = useHarpy(), stored = data.student(id), [draft, edit] = useDraft(() => stored ?? { clientId: client, name: '', level: '', goals: '', lessonCents: 0 }), [tried, setTried] = useState(false), notes = id ? data.notesFor(id).length : 0;
+  const { data, finish, remove } = useHarpy(), stored = data.student(id), [draft, edit] = useDraft(() => stored ?? { clientId: client, name: '', level: '', goals: '', lessonCents: 0 }, stored), [tried, setTried] = useState(false), notes = id ? data.notesFor(id).length : 0;
   if (!data.client(draft.clientId)) return html`<${Missing} />`;
   const save = () => { setTried(true); if (draft.name.trim()) finish(s => s.put('students', trimmed(draft, 'name', 'level', 'goals')), id ? null : made => `student/${made}`, `student/${id}`); };
   return html`<${Screen} title=${id ? 'Edit student' : 'New student'} back=${id ? `student/${id}` : `client/${draft.clientId}`} save=${{ label: id ? 'Save' : 'Add student', run: save }}>
@@ -116,7 +116,7 @@ export function EditStudent({ id, client }) {
 /** Written during or after a lesson, with last time's practice in view. */
 export function EditNote({ id, student: studentId, booking }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.lessonNotes.find(n => n.id === id), [tried, setTried] = useState(false);
-  const [draft, edit] = useDraft(() => stored ?? { studentId, bookingId: booking ?? null, date: data.booking(booking)?.date ?? today, covered: '', practice: '' }), student = data.student(draft.studentId);
+  const [draft, edit] = useDraft(() => stored ?? { studentId, bookingId: booking ?? null, date: data.booking(booking)?.date ?? today, covered: '', practice: '' }, stored), student = data.student(draft.studentId);
   if (!student || (id && !stored)) return html`<${Missing} />`;
   const last = data.notesFor(student.id).find(n => n.date < draft.date && n.practice.trim()), empty = !draft.covered.trim() && !draft.practice.trim(), save = () => { setTried(true); if (!empty) finish(s => s.put('lesson_notes', trimmed(draft, 'covered', 'practice')), null, `student/${student.id}`); };
   return html`<${Screen} title=${`Notes for ${student.name}`} back=${`student/${student.id}`} save=${{ run: save }}>

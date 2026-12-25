@@ -1,0 +1,156 @@
+{
+  "about": "What should come out when two devices changed things before they synced. Read by merge.test.mjs and by MergeTest.kt on the phone, so that both follow the same rules. Each record is [table, {columns}], and null in incoming means deleted on the other device. Columns that aren't given have what the table starts them with.",
+  "cases": [
+    {
+      "name": "something new on each device ends up on both",
+      "base": {},
+      "local": { "a": ["clients", { "name": "Mia Hart" }] },
+      "incoming": { "b": ["clients", { "name": "Priya Nair" }] },
+      "target": { "a": ["clients", { "name": "Mia Hart" }], "b": ["clients", { "name": "Priya Nair" }] }
+    },
+    {
+      "name": "different boxes of one record are both kept",
+      "base": { "a": ["clients", { "name": "Mia", "phone": "1", "notes": "" }] },
+      "local": { "a": ["clients", { "name": "Mia", "phone": "2", "notes": "" }] },
+      "incoming": { "a": ["clients", { "name": "Mia", "phone": "1", "notes": "Likes Satie" }] },
+      "target": { "a": ["clients", { "name": "Mia", "phone": "2", "notes": "Likes Satie" }] }
+    },
+    {
+      "name": "when both changed the same box, this device's stays",
+      "base": { "a": ["clients", { "phone": "1" }] },
+      "local": { "a": ["clients", { "phone": "2" }] },
+      "incoming": { "a": ["clients", { "phone": "3" }] },
+      "target": { "a": ["clients", { "phone": "2" }] }
+    },
+    {
+      "name": "what was deleted there and not touched here goes",
+      "base": { "a": ["songs", { "title": "Clair de lune" }] },
+      "local": { "a": ["songs", { "title": "Clair de lune" }] },
+      "incoming": { "a": null },
+      "target": {}
+    },
+    {
+      "name": "what was deleted there and changed here stays",
+      "base": { "a": ["songs", { "title": "Clair de lune", "minutes": 4 }] },
+      "local": { "a": ["songs", { "title": "Clair de lune", "minutes": 5 }] },
+      "incoming": { "a": null },
+      "target": { "a": ["songs", { "title": "Clair de lune", "minutes": 5 }] }
+    },
+    {
+      "name": "what was deleted here and not touched there stays deleted",
+      "base": { "a": ["songs", { "title": "Gymnopédie" }] },
+      "local": {},
+      "incoming": { "a": ["songs", { "title": "Gymnopédie" }] },
+      "target": {}
+    },
+    {
+      "name": "what was deleted here and changed there comes back, with what belongs to it",
+      "base": { "b": ["bookings", { "title": "Gala", "date": 20000 }], "p": ["packing_items", { "bookingId": "b", "label": "Stool" }] },
+      "local": {},
+      "incoming": { "b": ["bookings", { "title": "Gala dinner", "date": 20000 }] },
+      "target": { "b": ["bookings", { "title": "Gala dinner", "date": 20000 }], "p": ["packing_items", { "bookingId": "b", "label": "Stool" }] }
+    },
+    {
+      "name": "a booking that was changed here and deleted there keeps its packing list",
+      "base": { "b": ["bookings", { "title": "Gala", "date": 20000 }], "p": ["packing_items", { "bookingId": "b", "label": "Stool" }] },
+      "local": { "b": ["bookings", { "title": "Gala", "date": 20001 }], "p": ["packing_items", { "bookingId": "b", "label": "Stool" }] },
+      "incoming": { "b": null, "p": null },
+      "target": { "b": ["bookings", { "title": "Gala", "date": 20001 }], "p": ["packing_items", { "bookingId": "b", "label": "Stool" }] }
+    },
+    {
+      "name": "a client deleted there comes back for a booking made here",
+      "base": { "c": ["clients", { "name": "Tom" }] },
+      "local": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "incoming": { "c": null },
+      "target": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] }
+    },
+    {
+      "name": "a client deleted here comes back for a booking made there",
+      "base": { "c": ["clients", { "name": "Tom" }] },
+      "local": {},
+      "incoming": { "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "target": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] }
+    },
+    {
+      "name": "a packing item added to a booking that was deleted there goes with it",
+      "base": { "b": ["bookings", { "date": 20000 }] },
+      "local": { "b": ["bookings", { "date": 20000 }], "p": ["packing_items", { "bookingId": "b", "label": "Lamp" }] },
+      "incoming": { "b": null },
+      "target": {}
+    },
+    {
+      "name": "an invoice lets go of a booking that was deleted there",
+      "base": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "date": 20000 }] },
+      "local": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "date": 20000 }], "i": ["invoices", { "clientId": "c", "bookingId": "b", "number": "INV-0001", "status": "DRAFT" }] },
+      "incoming": { "b": null },
+      "target": { "c": ["clients", { "name": "Tom" }], "i": ["invoices", { "clientId": "c", "bookingId": null, "number": "INV-0001", "status": "DRAFT" }] }
+    },
+    {
+      "name": "the lines of an invoice changed on both devices are never mixed",
+      "base": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "x": ["invoice_lines", { "invoiceId": "i", "description": "Ceremony", "unitCents": 50000 }] },
+      "local": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "y": ["invoice_lines", { "invoiceId": "i", "description": "Ceremony", "unitCents": 60000 }] },
+      "incoming": { "x": ["invoice_lines", { "invoiceId": "i", "description": "Ceremony", "unitCents": 55000 }], "z": ["invoice_lines", { "invoiceId": "i", "description": "Travel", "unitCents": 2000 }] },
+      "target": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "y": ["invoice_lines", { "invoiceId": "i", "description": "Ceremony", "unitCents": 60000 }] }
+    },
+    {
+      "name": "a draft whose lines were changed here isn't lost when it was deleted there",
+      "base": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "x": ["invoice_lines", { "invoiceId": "i", "unitCents": 50000 }] },
+      "local": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "x": ["invoice_lines", { "invoiceId": "i", "unitCents": 60000 }] },
+      "incoming": { "i": null, "x": null },
+      "target": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "x": ["invoice_lines", { "invoiceId": "i", "unitCents": 60000 }] }
+    },
+    {
+      "name": "two drafts with one number are told apart, and the numbers carry on after them",
+      "base": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}] },
+      "local": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 8 }], "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "DRAFT" }] },
+      "incoming": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 8 }], "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] },
+      "target": {
+        "s": ["settings", { "id": 1, "nextInvoiceNumber": 9 }], "c": ["clients", {}],
+        "i": ["invoices", { "clientId": "c", "number": "INV-0008", "status": "DRAFT" }], "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }]
+      }
+    },
+    {
+      "name": "an invoice that a client already has keeps its number, with a letter",
+      "base": { "c": ["clients", {}] },
+      "local": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] },
+      "incoming": { "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] },
+      "target": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0007B", "status": "SENT" }], "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] }
+    },
+    {
+      "name": "the highest next number wins",
+      "base": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7, "phone": "1" }] },
+      "local": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 8, "phone": "1" }] },
+      "incoming": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 10, "phone": "2" }] },
+      "target": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 10, "phone": "2" }] }
+    },
+    {
+      "name": "settings that were filled in on one device win over untouched ones",
+      "base": {},
+      "local": { "s": ["settings", { "id": 1, "businessName": "Willow Harp", "paymentTermDays": 7, "nextInvoiceNumber": 12, "defaultTravelMinutes": 30 }] },
+      "incoming": { "s": ["settings", { "id": 1, "businessName": "", "paymentTermDays": 14, "nextInvoiceNumber": 1, "defaultTravelMinutes": 40 }] },
+      "target": { "s": ["settings", { "id": 1, "businessName": "Willow Harp", "paymentTermDays": 7, "nextInvoiceNumber": 12, "defaultTravelMinutes": 40 }] }
+    },
+    {
+      "name": "a column that only a newer Harpy knows is kept",
+      "base": { "t": ["trips", { "purpose": "Gala", "kmTenths": 100, "somethingNew": 1 }] },
+      "local": { "t": ["trips", { "purpose": "Gala", "kmTenths": 200, "somethingNew": 1 }] },
+      "incoming": { "t": ["trips", { "purpose": "Gala dinner", "kmTenths": 100, "somethingNew": 0 }] },
+      "target": { "t": ["trips", { "purpose": "Gala dinner", "kmTenths": 200, "somethingNew": 0 }] }
+    },
+    {
+      "name": "a table that only a newer Harpy knows is kept",
+      "base": {},
+      "local": {},
+      "incoming": { "n": ["something_new", { "words": "Hello" }] },
+      "target": { "n": ["something_new", { "words": "Hello" }] }
+    },
+    {
+      "name": "a record that belongs to something nobody has is left out",
+      "base": {},
+      "local": {},
+      "incoming": { "b": ["bookings", { "clientId": "nobody", "date": 20000 }] },
+      "target": {},
+      "unplaced": ["b"]
+    }
+  ]
+}

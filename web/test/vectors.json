@@ -1,0 +1,23 @@
+{
+  "about": "A made-up sync code and what comes from it. crypt.test.mjs and SyncKeysTest.kt both check against this, so the phone and the website can read each other.",
+  "code": "HARPYSYNCTESTCDE23456789",
+  "business": "97f79b5312dba533d1f4fd591d257805",
+  "token": "c60b1a2c853a23e3f32cac40599c146f1bea9a900401b624c139cffdcfbacf8c",
+  "idForKmRates2027": "50325d628e59e27b456d04cbb01ec8f8",
+  "record": {
+    "id": "50325d628e59e27b456d04cbb01ec8f8",
+    "opened": {
+      "t": "km_rates",
+      "r": {
+        "financialYear": 2027,
+        "cents": 91
+      }
+    },
+    "sealed": "y3DC6Ty6NHBTiXAgGaBM5Y7wgMKLoVRXlrSukbpNv6OoiUDI//Tm+/QRf0T/FWsRFMYbVMK9Z2FGFuxJ2c+JvQP3KucWCtNzXvQmF98ykx6W8w=="
+  },
+  "file": {
+    "id": "e60a82ba0a1d22995ef3d73c52dc7dce",
+    "opened": "A photo of a receipt",
+    "sealed": "+/dv76zLhDhFKv64l9L91t/JgXA7vf1R2PqFb7fLnqgCtdGrWazaCcDZB/LKoxTX"
+  }
+}

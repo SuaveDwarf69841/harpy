@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -122,17 +121,17 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
                 if (form.invoice.status == DocumentStatus.SENT) {
                     Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
                 }
-                ClientAndBooking(form, shown.client) { form = it }
+                ClientAndBooking(form, shown.client) { form = it.withDepositShare() }
 
                 SectionTitle("What it's for")
                 form.lines.forEach { line ->
                     key(line.key) {
-                        LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
-                            form = data.withoutLine(form, line)
+                        LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it }.withDepositShare() }) {
+                            form = data.withoutLine(form, line).withDepositShare()
                         }
                     }
                 }
-                AddLineButtons(form) { form = it }
+                AddLineButtons(form) { form = it.withDepositShare() }
                 Panel {
                     FactRow("Total", form.totalCents.asMoney(), strong = true)
                     if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
@@ -334,9 +333,6 @@ private fun HarpyScope.TravelDialog(form: InvoiceForm, onAdd: (LineForm) -> Unit
 @Composable
 private fun HarpyScope.Dates(form: InvoiceForm, shown: FormProblems, onChange: (InvoiceForm) -> Unit) {
     val invoice = form.invoice
-    // Bumped when a percentage is tapped, so the amount field shows the new value.
-    var depositSet by rememberSaveable { mutableIntStateOf(0) }
-
     SectionTitle(if (form.isQuote) "Dates and deposit" else "Getting paid")
     DateField(if (form.isQuote) "Quote date" else "Invoice date", invoice.issueDate, { onChange(form.edit { copy(issueDate = it) }) })
     SwitchRow(
@@ -344,16 +340,10 @@ private fun HarpyScope.Dates(form: InvoiceForm, shown: FormProblems, onChange: (
         help = if (form.isQuote) "To hold the date once they accept" else "Paid before the balance",
     )
     if (form.asksDeposit) {
-        key(depositSet) {
-            MoneyField("Deposit", invoice.depositCents, { onChange(form.edit { copy(depositCents = it) }) }, error = shown.deposit)
+        key(form.depositsFilled) {
+            MoneyField("Deposit", invoice.depositCents, { onChange(form.copy(depositPercent = 0).edit { copy(depositCents = it) }) }, error = shown.deposit)
         }
-        if (form.totalCents > 0) {
-            val choices = listOf(20, 25, 30, 50)
-            ChoiceChips(
-                choices.firstOrNull { percentOf(form.totalCents, it) == invoice.depositCents } ?: 0, choices, { "$it%" },
-                { onChange(form.edit { copy(depositCents = percentOf(form.totalCents, it)) }); depositSet++ },
-            )
-        }
+        if (form.totalCents > 0) ChoiceChips(form.depositPercent, DEPOSIT_PERCENTS, { "$it%" }, { onChange(form.withDepositShare(it)) })
         if (!form.isQuote) {
             DateField("Deposit due", invoice.depositDueDate ?: invoice.issueDate, { onChange(form.edit { copy(depositDueDate = it) }) })
             ErrorText(shown.depositDate)

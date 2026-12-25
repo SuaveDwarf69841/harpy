@@ -1,5 +1,5 @@
-// Written by scripts/web-schema.mjs from version 5 of the phone's database. Don't edit it here.
-export const VERSION = 5;
+// Written by scripts/web-schema.mjs from version 6 of the phone's database. Don't edit it here.
+export const VERSION = 6;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
   clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":""}},
@@ -25,7 +25,7 @@ export const TABLES = {
   packing_items: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"bookingId":0,"label":"","packed":0,"position":0}},
   set_list_items: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"},"songId":{"to":"songs","gone":"SET NULL"}},"columns":{"bookingId":0,"songId":null,"title":"","moment":"","requestedByClient":0,"position":0}},
   invoices: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"bookingId":{"to":"bookings","gone":"SET NULL"},"quoteId":{"to":"invoices","gone":"SET NULL"}},"columns":{"kind":"","number":"","status":"","incomeType":"","clientId":0,"bookingId":null,"issueDate":0,"dueDate":0,"depositCents":0,"depositDueDate":null,"includesGst":0,"notes":"","quoteId":null}},
-  trips: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"date":0,"purpose":"","fromPlace":"","toPlace":"","kmTenths":0,"car":"","bookingId":null}},
+  trips: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"date":0,"purpose":"","fromPlace":"","toPlace":"","kmTenths":0,"car":"","bookingId":null,"returnTrip":null}},
   lesson_notes: {"key":null,"links":{"studentId":{"to":"students","gone":"CASCADE"},"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"studentId":0,"bookingId":null,"date":0,"covered":"","practice":""}},
   contracts: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"clientId":0,"bookingId":null,"kind":"","status":"","date":0,"clauses":"","signerName":"","signature":"","signedDate":null,"signedMinute":0,"harpistName":"","harpistSignature":""}},
   home_hours: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"date":0,"minutes":0,"work":"","notes":"","bookingId":null,"otherWork":""}},

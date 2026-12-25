@@ -1,5 +1,5 @@
 /* The repertoire, its sheet music, and the set list for each booking. */
-import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, FormDialog, IconButton, Labelled, NumberIn, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, at, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, FormDialog, IconButton, Labelled, NumberIn, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, at, cx, html, useDraft, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asDuration, asRelativeDate, asShortDate, asTime, count, filled } from '../formats.js';
 import { nextPlace, reorder, saveSong } from '../actions.js';
 import { playingMinutes, timeBlock } from '../sums/planning.js';
@@ -148,7 +148,7 @@ function SongPicker({ booking, onSet, onDone, onClose }) {
 }
 /** Adds a client request, or changes something already on the set list. */
 function ItemForm({ booking, item, onAdd, onClose }) {
-  const { data, act, go, remove } = useHarpy(), [draft, setDraft] = useState(item), [tried, setTried] = useState(false), [removing, setRemoving] = useState(false), set = change => setDraft({ ...draft, ...change }), song = data.song(draft.songId);
+  const { data, act, go, remove } = useHarpy(), now = data.setListFor(booking.id).find(i => i.id === item.id), [draft, set] = useFilledIn(() => now ?? item, now), [tried, setTried] = useState(false), [removing, setRemoving] = useState(false), song = data.song(draft.songId);
   const cleaned = { ...draft, title: draft.title.trim(), moment: draft.moment.trim() }, like = song || draft.title.trim().length < 2 ? [] : searchSongs(data.songs, draft.title).slice(0, 4), named = s => filled([s.title, s.composer]).join(', ');
   const save = (then = () => {}) => {
     setTried(true);

@@ -1,5 +1,5 @@
 /* What is owed and what came in, all the quotes and invoices, the price list, and lessons to invoice. */
-import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, Figure, FirstFew, FormDialog, Labelled, MoneyField, Panel, QuickActions, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, html, useHarpy, useMemo, useState } from '../ui.js';
+import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, Figure, FirstFew, FormDialog, Labelled, MoneyField, Panel, QuickActions, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, html, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
 import { asMoney, asSentence, asShortDate, asTime, dateOf, groupBy, monthLabel, monthName, sum, yearLabel, yearOf } from '../formats.js';
 import { lessonsToBill, lessonsWithoutClient, matchesSearch, receivedByMonth, summarise, unpaidInvoices, whenDue } from '../sums/billing.js';
 import { lessonCount } from '../sums/planning.js';
@@ -80,7 +80,7 @@ export function Packages() {
     ${editing && html`<${PackageDialog} original=${editing} onClose=${() => setEditing(null)} />`}<//>`;
 }
 function PackageDialog({ original, onClose }) {
-  const { data, act, remove } = useHarpy(), [draft, setDraft] = useState(original), [tried, setTried] = useState(false), set = more => setDraft({ ...draft, ...more });
+  const { data, act, remove } = useHarpy(), now = data.packages.find(p => p.id === original.id), [draft, set] = useFilledIn(() => now ?? original, now), [tried, setTried] = useState(false);
   const save = async () => {
     setTried(true);
     if (draft.name.trim() && draft.priceCents > 0 && (await act(s => s.put('packages', { ...draft, name: draft.name.trim(), description: draft.description.trim() }))).done) onClose();

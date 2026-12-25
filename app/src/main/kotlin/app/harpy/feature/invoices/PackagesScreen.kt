@@ -28,6 +28,7 @@ import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
 import app.harpy.ui.ROW_GAP
 import app.harpy.ui.Screen
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDraft
 
@@ -61,14 +62,16 @@ fun HarpyScope.PackagesScreen() {
     }
 
     editing?.let { id ->
-        PackageDialog(data.packages.firstOrNull { it.id == id } ?: ServicePackage()) { editing = null }
+        val stored = data.packages.firstOrNull { it.id == id }
+        if (id == 0L || stored != null) PackageDialog(stored) { editing = null }
     }
 }
 
 private val IDEAS = listOf("Ceremony", "Ceremony and drinks", "Reception", "Funeral service", "45 minute lesson")
 
 @Composable
-private fun HarpyScope.PackageDialog(original: ServicePackage, onClose: () -> Unit) {
+private fun HarpyScope.PackageDialog(stored: ServicePackage?, onClose: () -> Unit) {
+    val original by rememberDraft { stored ?: ServicePackage() }
     var draft by rememberDraft { original }
     var tried by rememberSaveable { mutableStateOf(false) }
     val nameError = if (draft.name.isBlank()) "Give it a name" else ""
@@ -79,12 +82,13 @@ private fun HarpyScope.PackageDialog(original: ServicePackage, onClose: () -> Un
         onSave = {
             tried = true
             if (nameError.isEmpty() && priceError.isEmpty()) {
-                write { invoices().save(draft.copy(name = draft.name.trim(), description = draft.description.trim())) }
+                val saved = catchUp(original, draft, stored).let { it.copy(name = it.name.trim(), description = it.description.trim()) }
+                write { invoices().save(saved) }
                 onClose()
             }
         },
         onClose = onClose,
-        onDelete = if (original.id == 0L) null else ({ delete("Package, ${original.name}") { invoices().delete(original) }; onClose() }),
+        onDelete = if (stored == null) null else ({ delete("Package, ${stored.name}") { invoices().delete(stored) }; onClose() }),
     ) {
         Field("Name", draft.name, { draft = draft.copy(name = it) }, error = if (tried) nameError else "")
         if (original.id == 0L && draft.name.isBlank()) {

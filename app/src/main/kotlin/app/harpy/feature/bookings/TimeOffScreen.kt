@@ -37,6 +37,7 @@ import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
 
@@ -101,11 +102,12 @@ private fun HarpyScope.Off(timeOff: TimeOff, onEdit: () -> Unit) {
 /** Time off, stored or new. [start] is the day a new one begins with. */
 @Composable
 internal fun HarpyScope.TimeOffDialog(stored: TimeOff?, start: Long = today, onClose: () -> Unit) {
-    var draft by rememberDraft { stored ?: TimeOff(firstDay = start, lastDay = start) }
+    val original by rememberDraft { stored ?: TimeOff(firstDay = start, lastDay = start) }
+    var draft by rememberDraft { original }
     FormDialog(
         if (stored == null) "Add time off" else "Edit time off",
         onSave = {
-            val saved = draft.copy(title = draft.title.trim())
+            val saved = catchUp(original, draft, stored).let { it.copy(title = it.title.trim(), lastDay = maxOf(it.firstDay, it.lastDay)) }
             write<Unit> { bookings().save(saved) }
             onClose()
         },

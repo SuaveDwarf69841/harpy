@@ -207,16 +207,21 @@ export function DeleteButton({ label, title, children, onDelete }) {
     ${asking && html`<${Confirm} title=${title} yes="Delete" danger onClose=${() => setAsking(false)} onYes=${() => { setAsking(false); onDelete(); }}>${children}<//>`}`;
 }
 
-/** What is being filled in on a form. Leaving with something changed asks first. With the [stored] record, the form keeps up with changes to it from elsewhere. */
-export function useDraft(make, stored) {
-  const { guard, data } = useHarpy(), form = useMemo(() => { const first = make(); return { first, draft: first, data }; }, []), [, redraw] = useState(0);
+/** What is being filled in. With the [stored] record as it is now, it keeps up with changes to it from elsewhere. */
+export function useFilledIn(make, stored) {
+  const { data } = useHarpy(), form = useMemo(() => { const first = make(); return { first, draft: first, data }; }, []), [, redraw] = useState(0);
   if (stored && form.data !== data) {
     const now = make();
     Object.assign(form, { first: now, draft: form.first ? catchUp(form.first, form.draft, now) : now, data });
   }
   const { first, draft } = form, changed = JSON.stringify(draft) !== JSON.stringify(first);
-  useEffect(() => { guard(changed); return () => guard(false); }, [changed]);
   return [draft, more => { form.draft = { ...form.draft, ...(typeof more === 'function' ? more(form.draft) : more) }; redraw(n => n + 1); }, changed];
+}
+/** The same for a form with a page of its own. Leaving it with something changed asks first. */
+export function useDraft(make, stored) {
+  const { guard } = useHarpy(), [draft, edit, changed] = useFilledIn(make, stored);
+  useEffect(() => { guard(changed); return () => guard(false); }, [changed]);
+  return [draft, edit, changed];
 }
 /** For "3:30 pm" on the hour marks of a day. */
 export const asHour = hour => asTime(hour * 60).replace(':00', '');

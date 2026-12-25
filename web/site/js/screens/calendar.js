@@ -1,5 +1,5 @@
 /* One week drawn hour by hour with everything in it listed below, or every booking as a list. */
-import { Button, Chips, Confirm, DateField, Empty, Field, FirstFew, FormDialog, IconButton, Panel, Row, Rows, Screen, SectionTitle, asHour, cx, html, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Confirm, DateField, Empty, Field, FirstFew, FormDialog, IconButton, Panel, Row, Rows, Screen, SectionTitle, asHour, cx, html, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asFullDate, asSentence, asShortDate, asTime, count, dateOf, groupBy, monday, monthLabel, shortWeekday, sorted } from '../formats.js';
 import { BOOKING_STATUSES, typeName } from '../words.js';
 import { stillInvoiced } from '../sums/settling.js';
@@ -130,9 +130,9 @@ function Off({ off, onEdit }) {
 }
 /** Time off, stored or new. [start] is the day a new one begins with. */
 export function TimeOffDialog({ stored, start, onClose }) {
-  const { today, act, remove } = useHarpy(), [draft, setDraft] = useState(() => stored ?? { title: '', firstDay: start ?? today, lastDay: start ?? today }), edit = more => setDraft({ ...draft, ...more });
+  const { data, today, act, remove } = useHarpy(), now = data.timeOff.find(o => o.id === stored?.id), [draft, edit] = useFilledIn(() => now ?? { title: '', firstDay: start ?? today, lastDay: start ?? today }, now);
   return html`<${FormDialog} title=${stored ? 'Edit time off' : 'Add time off'} onClose=${onClose} onDelete=${stored && (() => { remove('Time off', s => s.remove('time_off', stored.id)); onClose(); })}
-    onSave=${async () => { if ((await act(s => s.put('time_off', { ...draft, title: draft.title.trim() }))).done) onClose(); }}>
+    onSave=${async () => { if ((await act(s => s.put('time_off', { ...draft, title: draft.title.trim(), lastDay: Math.max(draft.firstDay, draft.lastDay) }))).done) onClose(); }}>
     <${Field} label="Name (optional)" value=${draft.title} onChange=${title => edit({ title })} help="Such as summer holidays" />
     <${DateField} label="First day" day=${draft.firstDay} onChange=${d => edit({ firstDay: d, lastDay: Math.max(d, draft.lastDay) })} />
     <${DateField} label="Last day" day=${draft.lastDay} onChange=${d => edit({ lastDay: d, firstDay: Math.min(d, draft.firstDay) })} /><//>`;

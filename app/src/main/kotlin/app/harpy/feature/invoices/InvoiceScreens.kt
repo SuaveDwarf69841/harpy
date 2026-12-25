@@ -84,6 +84,8 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.catchUp
+import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
 import kotlinx.coroutines.launch
 
@@ -346,6 +348,8 @@ private fun HarpyScope.Heading(summary: InvoiceSummary) {
 internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onSaved: (Long) -> Unit = {}, onDeleted: () -> Unit = {}, onClose: () -> Unit) {
     // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
     val suggested = if (refund) Credit(summary.invoice, data.creditOn(summary.invoice)).let { if (it.isOwed) it.cents else 0 } else summary.nextDue?.cents ?: 0
+    // As it was when this opened. Empty for a new one.
+    val opened by rememberDraft { listOfNotNull(original) }
     // A refund is stored as a negative payment, and typed as a plain amount.
     var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: suggested) }
     var date by rememberSaveable { mutableLongStateOf(original?.date ?: today) }
@@ -369,7 +373,8 @@ internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment
             tried = true
             if (error.isEmpty() && locked.isEmpty()) {
                 val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, if (method == OTHER_METHOD) otherMethod(otherMethod) else method)
-                write(then = onSaved) { invoices().save(saved) }
+                val caughtUp = catchUp(opened.firstOrNull() ?: saved, saved, original)
+                write(then = onSaved) { invoices().save(caughtUp) }
                 onClose()
             }
         },

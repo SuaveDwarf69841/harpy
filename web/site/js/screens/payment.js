@@ -1,5 +1,5 @@
 /* Recording money that came in for an invoice or went back, and what to do with any that is over. */
-import { Button, Chips, Confirm, DateField, FormDialog, MoneyField, OtherField, Panel, Quiet, Row, html, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Confirm, DateField, FormDialog, MoneyField, OtherField, Panel, Quiet, Row, html, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asMoney, asShortDate, yearLabel, yearOf } from '../formats.js';
 import { OTHER_METHOD, PAYMENT_METHODS, otherMethod, pastPaymentMethods } from '../words.js';
 import { creditOn, creditToMove, creditsToUse, isOwedCredit, placesForCredit } from '../sums/billing.js';
@@ -10,9 +10,11 @@ import { deletePayment, useCredit } from '../actions.js';
 export function PaymentDialog({ summary, payment = null, refund = false, onSaved, onDeleted, onClose }) {
   const { data, today, act, remove } = useHarpy(), { invoice } = summary, [tried, setTried] = useState(false);
   // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
-  const suggested = refund ? (invoice.status !== 'VOID' ? creditOn(data, invoice) : 0) : summary.nextDue?.cents ?? 0, listed = payment && PAYMENT_METHODS.includes(payment.method);
-  const [cents, setCents] = useState(payment ? Math.abs(payment.amountCents) : suggested), [date, setDate] = useState(payment?.date ?? today);
-  const [method, setMethod] = useState(!payment || listed ? payment?.method ?? PAYMENT_METHODS[0] : OTHER_METHOD), [other, setOther] = useState(payment && !listed && payment.method !== OTHER_METHOD ? payment.method : '');
+  const suggested = refund ? (invoice.status !== 'VOID' ? creditOn(data, invoice) : 0) : summary.nextDue?.cents ?? 0;
+  const [{ cents, date, method, other }, edit] = useFilledIn(() => {
+    const paid = payment?.method ?? PAYMENT_METHODS[0], listed = PAYMENT_METHODS.includes(paid);
+    return { cents: payment ? Math.abs(payment.amountCents) : suggested, date: payment?.date ?? today, method: listed ? paid : OTHER_METHOD, other: listed || paid === OTHER_METHOD ? '' : paid };
+  }, payment);
   const received = summary.paidCents - (payment?.amountCents ?? 0), owing = summary.totalCents - received, noun = refund ? 'refund' : 'payment';
   const error = cents <= 0 ? 'Enter the amount' : refund && cents > received ? `You’ve only received ${asMoney(received)}` : '', locked = isLockedDay(data, date) && `${yearLabel(yearOf(date))} is locked. Unlock it on the Tax tab first, under Year-end checklist.`;
   const save = async () => {
@@ -22,11 +24,11 @@ export function PaymentDialog({ summary, payment = null, refund = false, onSaved
     if (done) { onClose(); onSaved?.(result); }
   };
   return html`<${FormDialog} title=${`${payment ? 'Edit' : 'Record a'} ${noun}`} onSave=${save} onClose=${onClose} onDelete=${payment && (async () => { onClose(); await remove(`${refund ? 'Refund' : 'Payment'} of ${asMoney(Math.abs(payment.amountCents))} for ${invoice.number}`, s => deletePayment(s, data, payment), onDeleted); })}>
-    <${MoneyField} label="Amount" cents=${cents} onChange=${setCents} error=${tried && error} help=${!refund && invoice.status === 'SENT' && cents > owing && `That’s ${asMoney(cents - Math.max(0, owing))} more than they owe`} />
-    <${DateField} label=${refund ? 'Date refunded' : 'Date received'} day=${date} onChange=${setDate} />
+    <${MoneyField} label="Amount" cents=${cents} onChange=${c => edit({ cents: c })} error=${tried && error} help=${!refund && invoice.status === 'SENT' && cents > owing && `That’s ${asMoney(cents - Math.max(0, owing))} more than they owe`} />
+    <${DateField} label=${refund ? 'Date refunded' : 'Date received'} day=${date} onChange=${d => edit({ date: d })} />
     ${locked && html`<p class="error" role="alert">${locked}</p>`}${date > today && html`<${Quiet}>This date hasn’t happened yet.<//>`}
-    <${Chips} label="How" value=${method} choices=${[...PAYMENT_METHODS, OTHER_METHOD].map(m => [m, m])} onChange=${setMethod} />
-    ${method === OTHER_METHOD && html`<${OtherField} label=${refund ? 'How you paid it back' : 'How they paid'} value=${other} onChange=${setOther} past=${pastPaymentMethods(data)} example="PayPal or a cheque" />`}<//>`;
+    <${Chips} label="How" value=${method} choices=${[...PAYMENT_METHODS, OTHER_METHOD].map(m => [m, m])} onChange=${m => edit({ method: m })} />
+    ${method === OTHER_METHOD && html`<${OtherField} label=${refund ? 'How you paid it back' : 'How they paid'} value=${other} onChange=${o => edit({ other: o })} past=${pastPaymentMethods(data)} example="PayPal or a cheque" />`}<//>`;
 }
 
 /** On an invoice with something to pay, the client's credit. On one that was paid too much, where that could go. */

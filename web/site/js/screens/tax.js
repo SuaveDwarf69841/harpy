@@ -1,5 +1,5 @@
 /* The year's figures for the tax return, activity statements, GST, and what to tidy up before the year is locked. */
-import { Button, Choice, Confirm, Empty, Fact, FormDialog, Icon, IconButton, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, cx, html, useHarpy, useMemo, useState } from '../ui.js';
+import { Button, Choice, Confirm, Empty, Fact, FormDialog, Icon, IconButton, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, cx, html, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
 import { asDuration, asLongDate, asMoney, asShortDate, asWholeDollars, count, dateOf, distinct, inYear, sorted, sum, yearEnd, yearLabel, yearOf } from '../formats.js';
 import { DEPRECIATION, equipmentKindName } from '../words.js';
 import { deductibleCents } from '../sums/expenses.js';
@@ -47,7 +47,7 @@ const Costs = ({ tax }) => html`${tax.categories.map(c => html`<${Fact} label=${
 
 /** The number to look at when money comes in: how much of it isn't really yours. */
 function SetAside() {
-  const { data, today, act } = useHarpy(), [draft, setDraft] = useState(null), aside = useMemo(() => setAside(data, today), [data, today]), details = detailsFor(data, aside.year), registered = data.settings.gstRegistered;
+  const { data, today } = useHarpy(), [asking, setAsking] = useState(false), aside = useMemo(() => setAside(data, today), [data, today]), details = detailsFor(data, aside.year), registered = data.settings.gstRegistered;
   const [last] = sorted(data.payments.filter(p => p.amountCents > 0 && p.creditInvoiceId === null && p.date <= today), p => -p.date), share = last ? setAsideFrom(data, last, today)?.totalCents ?? 0 : 0;
   const next = aside.nextPercent === 0 ? `You haven’t earned enough this year to owe income tax yet.${registered ? ' Keep the GST from each payment.' : ''}` : registered ? `From your next payment, keep the GST and about ${aside.nextPercent}% of the rest.` : `Keep about ${aside.nextPercent}% of your next payment.`;
   return html`<div class="aside"><h2>Keep aside for tax</h2><b class="much">${aside.totalCents >= 100 ? `About ${asWholeDollars(aside.totalCents)}` : aside.alreadyPaidCents > 0 ? 'Nothing more yet' : 'Nothing yet'}</b><p>${next}</p>
@@ -55,10 +55,14 @@ function SetAside() {
       ${aside.incomeTaxCents > 0 && html`<${Fact} label="Income tax and Medicare so far" value=${asWholeDollars(aside.incomeTaxCents)} />`}${aside.alreadyPaidCents > 0 && html`<${Fact} label="Instalments you’ve paid" value=${asWholeDollars(-aside.alreadyPaidCents)} />`}
       ${aside.gstCents !== 0 && html`<${Fact} label=${aside.gstCents > 0 ? 'GST not yet due' : 'GST refund to come'} value=${asWholeDollars(aside.gstCents)} />`}
       <${Note}>An estimate from this year’s profit${!aside.hasRates && ', using the rates for the closest year Harpy has'}. It leaves out study loans.<//>
-      <div class="buttons-row end"><${Button} kind="plain" onClick=${() => setDraft(details)}>${details.otherIncomeCents || details.taxPaidCents ? 'Change' : 'Add'} wages or instalments<//></div></div>
-    ${draft && html`<${FormDialog} title=${`Your ${yearLabel(aside.year)} tax`} onClose=${() => setDraft(null)} onSave=${() => { setDraft(null); act(s => s.put('tax_years', draft)); }}><p>Income from outside your harp business decides which tax rate your harp income falls into.</p>
-      <${MoneyField} label="Wages and other income" cents=${draft.otherIncomeCents} onChange=${otherIncomeCents => setDraft({ ...draft, otherIncomeCents })} help="Before tax, for the whole year" />
-      <${MoneyField} label="Tax instalments paid" cents=${draft.taxPaidCents} onChange=${taxPaidCents => setDraft({ ...draft, taxPaidCents })} help="PAYG instalments for this year, if the ATO asks you for them" /><//>`}`;
+      <div class="buttons-row end"><${Button} kind="plain" onClick=${() => setAsking(true)}>${details.otherIncomeCents || details.taxPaidCents ? 'Change' : 'Add'} wages or instalments<//></div></div>
+    ${asking && html`<${WagesDialog} year=${aside.year} onClose=${() => setAsking(false)} />`}`;
+}
+function WagesDialog({ year, onClose }) {
+  const { data, act } = useHarpy(), [draft, edit] = useFilledIn(() => detailsFor(data, year), true);
+  return html`<${FormDialog} title=${`Your ${yearLabel(year)} tax`} onClose=${onClose} onSave=${() => { onClose(); act(s => s.put('tax_years', draft)); }}><p>Income from outside your harp business decides which tax rate your harp income falls into.</p>
+    <${MoneyField} label="Wages and other income" cents=${draft.otherIncomeCents} onChange=${otherIncomeCents => edit({ otherIncomeCents })} help="Before tax, for the whole year" />
+    <${MoneyField} label="Tax instalments paid" cents=${draft.taxPaidCents} onChange=${taxPaidCents => edit({ taxPaidCents })} help="PAYG instalments for this year, if the ATO asks you for them" /><//>`;
 }
 
 /** One card for each quarter, with the figures for its boxes under it. The one to lodge next starts open. */

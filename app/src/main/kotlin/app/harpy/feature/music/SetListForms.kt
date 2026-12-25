@@ -50,6 +50,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
@@ -98,7 +99,8 @@ private fun PickRow(song: Song, ticked: Boolean, already: Boolean, onToggle: () 
 /** Adds a client request ([item] id 0) or changes something already on the set list. */
 @Composable
 fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () -> Unit) {
-    var draft by rememberDraft { item }
+    val original by rememberDraft { item }
+    var draft by rememberDraft { original }
     var triedToSave by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
     val isNew = item.id == 0L
@@ -109,7 +111,7 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
         triedToSave = true
         if (draft.title.isBlank()) return
         onClose()
-        write(draft.copy(title = draft.title.trim(), moment = draft.moment.trim()))
+        write(catchUp(original, draft, item).let { it.copy(title = it.title.trim(), moment = it.moment.trim()) })
     }
     fun saveItem() = save { edited ->
         write { if (isNew) music().addItems(booking.id, listOf(edited)) else music().saveItems(listOf(edited)) }
@@ -118,7 +120,7 @@ fun HarpyScope.SetListItemForm(booking: Booking, item: SetListItem, onClose: () 
     // First, so that the discard guard's own handler comes before it.
     BackHandler(onBack = onClose)
     Screen(
-        if (isNew) "Client request" else "Change song", rememberDiscardGuard(draft != item, onClose),
+        if (isNew) "Client request" else "Change song", rememberDiscardGuard(draft != original, onClose),
         actions = {
             if (!isNew) IconButton(onClick = { removing = true }) { Icon(Icons.Outlined.Delete, "Remove from set list") }
         },

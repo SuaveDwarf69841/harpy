@@ -1,5 +1,5 @@
 /* The business's details, the look of its paperwork, clients to write to, and a search over everything. */
-import { Button, Choice, Empty, Field, FirstFew, FormDialog, Icon, MoneyField, NumberIn, Pair, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Switch, TimeField, html, useDraft, useEffect, useHarpy, useMemo, useState } from '../ui.js';
+import { Button, Choice, Empty, Field, FirstFew, FormDialog, Icon, MoneyField, NumberIn, Pair, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Switch, TimeField, html, useDraft, useEffect, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
 import { asDuration, asShortDate, distinct, groupBy } from '../formats.js';
 import { BOOKING_STATUSES, PAPER_STYLES, isValidAbn } from '../words.js';
 import { asColour, hex } from '../paper.js';
@@ -113,9 +113,8 @@ function readable(rgb) {
 const HEADINGS = { ENQUIRY: 'Gone quiet', QUOTE: 'Gone quiet', THANKS: 'Say thank you', ANNIVERSARY: 'Anniversaries', DETAILS: 'Coming up soon' };
 /** Each with a message that is ready to change and send. */
 export function FollowUps() {
-  const { data, today, act } = useHarpy(), items = toFollowUp(data, today), changes = toTellAbout(data, today), [choices, setChoices] = useState(null);
-  const answer = row => act(s => s.put('follow_ups', row)), choose = (column, label, help) => html`<${Switch} label=${label} help=${help} on=${choices[column]} onChange=${on => setChoices({ ...choices, [column]: on ? 1 : 0 })} />`;
-  const open = () => { const { followQuiet, followThanks, followAnniversaries, followDetails, reviewLink } = data.settings; setChoices({ followQuiet, followThanks, followAnniversaries, followDetails, reviewLink }); };
+  const { data, today, act } = useHarpy(), items = toFollowUp(data, today), changes = toTellAbout(data, today), [choosing, setChoosing] = useState(false);
+  const answer = row => act(s => s.put('follow_ups', row));
   const buttons = item => {
     const done = [item.kind === 'ANNIVERSARY' ? 'Done for this year' : 'Done', doneWith(item)], stop = ['Stop asking', stopAsking(item)], later = [item.kind === 'DETAILS' ? 'Ask again tomorrow' : 'Ask again in a week', askLater(item, today)];
     return { ENQUIRY: [stop, ['Ask again in a week', doneWith(item)]], QUOTE: [stop, ['Ask again in a week', doneWith(item)]], THANKS: [later, done], DETAILS: [later, done], ANNIVERSARY: [stop, done] }[item.kind];
@@ -126,10 +125,15 @@ export function FollowUps() {
     ${[...groupBy(items, i => HEADINGS[i.kind])].map(([heading, of]) => html`<${SectionTitle}>${heading}<//>${of.map(item => html`<${Panel} key=${`${item.kind}${item.recordId}`}><a href=${`#/${item.kind === 'QUOTE' ? 'invoice' : 'booking'}/${item.recordId}`}><b>${item.title}</b><${Quiet}>${item.detail}<//></a>
       <p class="words-only letter">${item.message}</p><${MessageButtons} client=${data.client(item.clientId)} subject=${item.subject} message=${item.message} />
       <div class="buttons-row end">${buttons(item).map(([label, row]) => html`<${Button} kind="plain" onClick=${() => answer(row)}>${label}<//>`)}</div><//>`)}`)}
-    <div><${Button} kind="plain" onClick=${open}>Choose what Harpy suggests<//></div>
-    ${choices && html`<${FormDialog} title="What Harpy suggests" onClose=${() => setChoices(null)} onSave=${() => { setChoices(null); act(s => s.put('settings', { id: 1, ...choices, reviewLink: choices.reviewLink.trim() })); }}><p>Harpy always offers a message when you move or cancel a confirmed booking.</p>
-      ${choose('followQuiet', 'Quiet enquiries and quotes', `After ${QUIET_DAYS} days with no answer`)}${choose('followDetails', 'Checking the details', 'From a week before a wedding or event. Lessons and funerals are left out.')}${choose('followThanks', 'Thank-you messages', 'Two days after you’ve played. Lessons and funerals are left out.')}
-      ${choices.followThanks > 0 && html`<${Field} label="Review link" type="url" value=${choices.reviewLink} onChange=${reviewLink => setChoices({ ...choices, reviewLink })} help="Where clients can leave a review. It goes in the thank-you message." />`}${choose('followAnniversaries', 'Wedding anniversaries', 'From a week before')}<//>`}<//>`;
+    <div><${Button} kind="plain" onClick=${() => setChoosing(true)}>Choose what Harpy suggests<//></div>
+    ${choosing && html`<${WhatToSuggest} onClose=${() => setChoosing(false)} />`}<//>`;
+}
+function WhatToSuggest({ onClose }) {
+  const { data, act } = useHarpy(), [choices, edit] = useFilledIn(() => { const { followQuiet, followThanks, followAnniversaries, followDetails, reviewLink } = data.settings; return { followQuiet, followThanks, followAnniversaries, followDetails, reviewLink }; }, data.settings);
+  const choose = (column, label, help) => html`<${Switch} label=${label} help=${help} on=${choices[column]} onChange=${on => edit({ [column]: on ? 1 : 0 })} />`;
+  return html`<${FormDialog} title="What Harpy suggests" onClose=${onClose} onSave=${() => { onClose(); act(s => s.put('settings', { id: 1, ...choices, reviewLink: choices.reviewLink.trim() })); }}><p>Harpy always offers a message when you move or cancel a confirmed booking.</p>
+    ${choose('followQuiet', 'Quiet enquiries and quotes', `After ${QUIET_DAYS} days with no answer`)}${choose('followDetails', 'Checking the details', 'From a week before a wedding or event. Lessons and funerals are left out.')}${choose('followThanks', 'Thank-you messages', 'Two days after you’ve played. Lessons and funerals are left out.')}
+    ${choices.followThanks > 0 && html`<${Field} label="Review link" type="url" value=${choices.reviewLink} onChange=${reviewLink => edit({ reviewLink })} help="Where clients can leave a review. It goes in the thank-you message." />`}${choose('followAnniversaries', 'Wedding anniversaries', 'From a week before')}<//>`;
 }
 
 // Search

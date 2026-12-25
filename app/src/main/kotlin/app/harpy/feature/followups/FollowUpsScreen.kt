@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import app.harpy.data.FollowUp
 import app.harpy.data.FollowUpKind
-import app.harpy.data.Settings
 import app.harpy.ui.EmptyState
 import app.harpy.ui.Field
 import app.harpy.ui.FormDialog
@@ -27,6 +26,8 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
+import app.harpy.ui.catchUp
+import app.harpy.ui.rememberDraft
 
 /** Clients worth writing to, each with a message that is ready to change and send. */
 @Composable
@@ -94,6 +95,7 @@ private fun HarpyScope.FollowUpPanel(item: ToFollowUp) = Panel(
 
 @Composable
 private fun HarpyScope.ChoicesDialog(onClose: () -> Unit) {
+    val original by rememberDraft { data.settings }
     var quiet by rememberSaveable { mutableStateOf(data.settings.followQuiet) }
     var thanks by rememberSaveable { mutableStateOf(data.settings.followThanks) }
     var anniversaries by rememberSaveable { mutableStateOf(data.settings.followAnniversaries) }
@@ -103,7 +105,8 @@ private fun HarpyScope.ChoicesDialog(onClose: () -> Unit) {
         "What Harpy suggests", onClose = onClose,
         onSave = {
             write(then = { _: Unit -> onClose() }) {
-                settings().update((settings().get() ?: Settings()).copy(followQuiet = quiet, followThanks = thanks, followAnniversaries = anniversaries, followDetails = details, reviewLink = link.trim()))
+                val chosen = original.copy(followQuiet = quiet, followThanks = thanks, followAnniversaries = anniversaries, followDetails = details, reviewLink = link.trim())
+                settings().update(catchUp(original, chosen, settings().get()))
             }
         },
     ) {

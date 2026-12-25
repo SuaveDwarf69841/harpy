@@ -25,6 +25,7 @@ import app.harpy.domain.asMoney
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.MoneyField
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
 
@@ -85,8 +86,9 @@ private fun HeroRow(label: String, value: String) = FlowRow(Modifier.fillMaxWidt
 
 @Composable
 private fun HarpyScope.TaxDetailsDialog(setAside: SetAside, onDone: () -> Unit) {
-    var draft by rememberDraft { data.detailsFor(setAside.year) }
-    FormDialog("Your ${setAside.year.label} tax", onSave = { val saved = draft; write { tax().save(saved) }; onDone() }, onClose = onDone) {
+    val original by rememberDraft { data.detailsFor(setAside.year) }
+    var draft by rememberDraft { original }
+    FormDialog("Your ${setAside.year.label} tax", onSave = { val saved = catchUp(original, draft, data.detailsFor(setAside.year)); write { tax().save(saved) }; onDone() }, onClose = onDone) {
         Text("Income from outside your harp business decides which tax rate your harp income falls into.", style = MaterialTheme.typography.bodyMedium)
         MoneyField("Wages and other income", draft.otherIncomeCents, { draft = draft.copy(otherIncomeCents = it) }, help = "Before tax, for the whole year")
         MoneyField("Tax instalments paid", draft.taxPaidCents, { draft = draft.copy(taxPaidCents = it) }, help = "PAYG instalments for this year, if the ATO asks you for them")

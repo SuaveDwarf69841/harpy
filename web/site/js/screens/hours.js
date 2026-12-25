@@ -1,5 +1,5 @@
 /* Hours worked at home, and business income that never had an invoice. */
-import { Button, Chips, Choice, DateField, DeleteButton, Empty, Fact, Field, FormDialog, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Choice, DateField, DeleteButton, Empty, Fact, Field, FormDialog, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, cx, html, useDraft, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asDuration, asMoney, asShortDate, asTime, distinct, distinctBy, groupBy, gstIn, inYear, monday, monthLabel, shortWeekday, sorted, sum, yearLabel, yearOf } from '../formats.js';
 import { HOME_WORK, OTHER_INCOME_KINDS, incomeName, ownWords, pastHomeWork, pastIncomeKinds, workName } from '../words.js';
 import { hoursFromLessons, hoursIn, lessonsToCount, otherMinutesOn, usualMinutes, usualWork, yearsWith } from '../sums/expenses.js';
@@ -32,7 +32,7 @@ function LessonsDialog({ lessons, onSave, onClose }) {
 }
 /** A new entry can cover several days of the same week, for practice that is the same every day. */
 function HoursDialog({ original, onClose }) {
-  const { data, today, act, remove } = useHarpy(), [draft, setDraft] = useState(original), [others, setOthers] = useState([]), [tried, setTried] = useState(false), set = more => setDraft({ ...draft, ...more }), isNew = !original.id;
+  const { data, today, act, remove } = useHarpy(), now = data.homeHours.find(h => h.id === original.id), [draft, set] = useFilledIn(() => now ?? original, now), [others, setOthers] = useState([]), [tried, setTried] = useState(false), isNew = !original.id;
   const days = sorted(distinct([...others, draft.date]), d => d), busy = d => otherMinutesOn(data, d, original.id), fullest = days.reduce((a, b) => (busy(b) > busy(a) ? b : a)), locked = days.find(d => isLockedDay(data, d)), week = monday(draft.date);
   const problem = draft.minutes <= 0 ? 'Enter how long you worked' : busy(fullest) + draft.minutes > 1440 ? `That’s more than 24 hours on ${asShortDate(fullest, today)}` : draft.date > today ? 'Add hours once you’ve worked them' : locked !== undefined ? `${yearLabel(yearOf(locked))} is locked. Unlock it on the Tax tab first, under Year-end checklist.` : '';
   const save = async () => {

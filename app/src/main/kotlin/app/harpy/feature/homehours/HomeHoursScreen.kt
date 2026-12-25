@@ -56,6 +56,7 @@ import app.harpy.ui.Panel
 import app.harpy.ui.Screen
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.TickRow
+import app.harpy.ui.catchUp
 import app.harpy.ui.listPadding
 import app.harpy.ui.rememberDraft
 import java.time.LocalTime
@@ -187,12 +188,13 @@ private fun HarpyScope.HoursDialog(
     var others by rememberSaveable { mutableStateOf(listOf<Long>()) }
     var tried by rememberSaveable { mutableStateOf(false) }
     var filledIn by rememberSaveable { mutableLongStateOf(0) }
-    val days = (others + draft.date).distinct().sorted()
+    val edited = catchUp(original, draft, stored)
+    val days = (others + edited.date).distinct().sorted()
     val fullest = days.maxBy { data.otherMinutesOn(it, original.id) }
     val problem = when {
-        draft.minutes <= 0 -> "Enter how long you worked"
-        data.otherMinutesOn(fullest, original.id) + draft.minutes > MINUTES_A_DAY -> "That's more than 24 hours on ${fullest.asShortDate(today)}"
-        draft.date > today -> "Add hours once you've worked them"
+        edited.minutes <= 0 -> "Enter how long you worked"
+        data.otherMinutesOn(fullest, original.id) + edited.minutes > MINUTES_A_DAY -> "That's more than 24 hours on ${fullest.asShortDate(today)}"
+        edited.date > today -> "Add hours once you've worked them"
         days.any(data::isLocked) -> "${FinancialYear.of(days.first(data::isLocked)).label} is locked. Unlock it on the Tax tab first, under Year-end checklist."
         else -> ""
     }
@@ -202,7 +204,7 @@ private fun HarpyScope.HoursDialog(
         onSave = {
             tried = true
             if (problem.isEmpty()) {
-                val saved = days.map { draft.copy(date = it, notes = draft.notes.trim(), otherWork = ownWords(draft.work == HomeWork.OTHER, draft.otherWork)) }
+                val saved = days.map { edited.copy(date = it, notes = edited.notes.trim(), otherWork = ownWords(edited.work == HomeWork.OTHER, edited.otherWork)) }
                 write { tax().saveHours(saved) }
                 onSaved()
                 onClose()

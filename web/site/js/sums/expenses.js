@@ -39,6 +39,8 @@ const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const suppliers = data => distinctBy(data.expenses.filter(e => e.supplier.trim()), e => e.supplier.trim().toLowerCase());
 /** The latest expense from up to three suppliers that match what is being typed. */
 export const pastSuppliers = (data, typed) => suppliers(data).filter(e => e.supplier.toLowerCase().includes(typed.trim().toLowerCase()) && !same(e.supplier, typed)).slice(0, 3);
+const lastFrom = (data, supplier) => (supplier?.trim() ? suppliers(data).find(e => same(e.supplier, supplier)) : undefined);
+export const usualShare = (data, supplier) => lastFrom(data, supplier)?.businessPercent ?? 100;
 /** The ABN last kept for a supplier, unless it is the harpist's own. */
 export function abnOf(data, supplier) {
   if (!supplier.trim()) return '';
@@ -61,6 +63,13 @@ export const purchasesWith = (data, gap, year) => sorted([
   ...data.expenses.filter(e => inYear(e.date, year) && GAPS[gap](e)).map(e => ({ date: e.date, isEquipment: false, id: e.id })),
   ...purchases(data).filter(e => inYear(e.boughtDate, year) && GAPS[gap](e)).map(e => ({ date: e.boughtDate, isEquipment: true, id: e.id })),
 ], i => i.date, i => i.isEquipment, i => i.id);
+/** The ones after this one. Going only forward means one that can't be fixed doesn't come round again. */
+export function gapsAfter(data, gap, id, day) {
+  const order = i => [i.date, i.isEquipment ? 1 : 0, i.id], isEquipment = Boolean(data.item(id)), here = [day, isEquipment ? 1 : 0, id];
+  const later = i => { const at = order(i).findIndex((v, n) => v !== here[n]); return at >= 0 && order(i)[at] > here[at]; };
+  return purchasesWith(data, gap, yearOf(day)).filter(later);
+}
+export const gapRoute = (item, gap) => `${item.isEquipment ? 'equipment' : 'expense'}/${item.id}/edit?fix=${gap}`;
 
 /** Bills that come around regularly and should have arrived by now, longest overdue first. */
 const HOW_OFTEN = [

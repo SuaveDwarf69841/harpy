@@ -25,7 +25,7 @@ export const carRate = (data, year) => { const own = data.kmRates.find(r => r.fi
 export const homeRate = (data, year) => { const own = detailsFor(data, year).homeRateCents; return own === null ? atoHomeRate(year) : ownRate(own); };
 
 /** The cents-per-kilometre method covers at most 5,000 km for each car in a financial year. */
-const CAR_CAP_TENTHS = 50_000;
+export const CAR_CAP_TENTHS = 50_000;
 /** The claim for each car driven that year. Names that differ only in capitals or spaces are one car. */
 export function carClaims(data, year) {
   const rate = carRate(data, year).cents, trips = data.trips.filter(t => inYear(t.date, year));

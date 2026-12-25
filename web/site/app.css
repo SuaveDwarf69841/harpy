@@ -264,6 +264,7 @@ dialog::backdrop { background: rgb(5 20 16 / .5); }
 .amount { font: 500 38px/44px var(--serif); }
 progress { appearance: none; display: block; width: 100%; height: 8px; margin: 10px 0 4px; border: 0; border-radius: 4px; overflow: hidden; background: var(--rule); }
 progress::-webkit-progress-bar { background: var(--rule); } progress::-webkit-progress-value { background: var(--good); border-radius: 4px; } progress::-moz-progress-bar { background: var(--good); border-radius: 4px; }
+progress.over::-webkit-progress-value { background: var(--warning); } progress.over::-moz-progress-bar { background: var(--warning); }
 .months { display: grid; grid-template-columns: repeat(12, 1fr); }
 .months button { display: flex; flex-direction: column; align-items: center; padding: 0; border-radius: 4px; }
 .months span { width: 100%; height: 88px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--outline); }

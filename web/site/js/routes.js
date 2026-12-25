@@ -5,6 +5,9 @@ import { Booking, EditBooking, Packing } from './screens/booking.js';
 import { Client, Clients, EditClient, EditNote, EditStudent, Student } from './screens/people.js';
 import { LessonsToBill, Money, Packages } from './screens/money.js';
 import { EditInvoice, Invoice, InvoicePaper, Receipt } from './screens/invoice.js';
+import { EditEquipment, EditExpense, EquipmentList, Expenses } from './screens/spending.js';
+import { EditTrip, Trips } from './screens/trips.js';
+import { EditOtherIncome, HomeHours, OtherIncome } from './screens/hours.js';
 import { Devices } from './screens/devices.js';
 
 export const ROUTES = {
@@ -15,5 +18,8 @@ export const ROUTES = {
   'student/new': EditStudent, 'student/:id': Student, 'student/:id/edit': EditStudent, 'note/new': EditNote, 'note/:id': EditNote,
   money: Money, 'lessons-to-bill': LessonsToBill, packages: Packages,
   'invoice/new': EditInvoice, 'invoice/:id': Invoice, 'invoice/:id/edit': EditInvoice, 'invoice/:id/paper': InvoicePaper, 'receipt/:id': Receipt,
+  expenses: Expenses, 'expense/new': EditExpense, 'expense/:id/edit': EditExpense, equipment: EquipmentList, 'equipment/new': EditEquipment, 'equipment/:id/edit': EditEquipment,
+  trips: Trips, 'trip/new': EditTrip, 'trip/:id': EditTrip,
+  'home-hours': HomeHours, 'other-income': OtherIncome, 'other-income/new': EditOtherIncome, 'other-income/:id/edit': EditOtherIncome,
   devices: Devices,
 };

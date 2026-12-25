@@ -376,3 +376,8 @@ mark { background: none; } mark.blank { color: var(--error); font-weight: 700; }
 .aside h2 { font: 500 17px/22px var(--sans); } .aside .much { font: 500 34px/40px var(--serif); } .aside hr { width: 100%; border: 0; border-top: 1px solid rgb(191 208 200 / .3); margin: 6px 0; } .aside .fact > :first-child { color: inherit; }
 .bas summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; } .bas summary::-webkit-details-marker { display: none; } .bas .words { display: flex; flex-direction: column; flex: 1; } .bas .words.end { flex: none; text-align: right; } .bas small { color: var(--quiet); } .bas[open] summary .icon { transform: rotate(180deg); } .bas[open] summary { margin-bottom: 8px; }
 #print.plain .panel { padding: 0; gap: 3px; background: none; } #print.plain h2 { margin: 7mm 0 2mm; font-size: 14pt; break-after: avoid; } #print.plain h3 { margin: 3mm 0 1mm; font-size: 11pt; break-after: avoid; } #print.plain .fact { break-inside: avoid; --quiet: #17212B; } #print.plain .fact.strong { font-size: 11pt; line-height: 1.4; } #print.plain .note { font-size: 9pt; line-height: 1.35; color: #47525C; }
+
+/* Settings and search */
+.logo { max-width: 260px; max-height: 120px; object-fit: contain; align-self: flex-start; background: #fff; border-radius: 8px; padding: 8px; }
+.letter { background: var(--ground); border-radius: 8px; padding: 12px 14px; }
+.found { display: contents; }

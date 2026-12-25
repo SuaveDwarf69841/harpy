@@ -12,6 +12,7 @@ import { EditSong, Music, SetList, Song } from './screens/music.js';
 import { EditCare, EditCareJob, HarpCare, HarpSetup, Harps } from './screens/harps.js';
 import { Contract, ContractPaper, Contracts, EditContract, SignContract, Wording } from './screens/contracts.js';
 import { Tax, YearChecklist } from './screens/tax.js';
+import { Branding, FollowUps, Search, Settings } from './screens/settings.js';
 import { Devices } from './screens/devices.js';
 
 export const ROUTES = {
@@ -29,5 +30,5 @@ export const ROUTES = {
   harps: Harps, 'harp/:id': HarpCare, 'harp/:id/setup': HarpSetup, 'care/new': EditCare, 'care/:id': EditCare, 'care-job/new': EditCareJob, 'care-job/:id': EditCareJob,
   contracts: Contracts, 'contract/new': EditContract, 'contract/:id': Contract, 'contract/:id/edit': EditContract, 'contract/:id/paper': ContractPaper, 'contract/:id/sign': SignContract, 'wording/:kind': Wording,
   tax: Tax, 'year-checklist/:year': YearChecklist,
-  devices: Devices,
+  'follow-ups': FollowUps, search: Search, settings: Settings, branding: Branding, devices: Devices,
 };

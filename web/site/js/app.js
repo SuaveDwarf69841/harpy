@@ -163,4 +163,7 @@ try {
   console.error(e);
   document.getElementById('app').textContent = 'Harpy can’t keep records in this browser. Private windows often don’t allow it, so try an ordinary one.';
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// So that it opens without the internet. The worker missed everything this first page loaded, so it is told.
+navigator.serviceWorker?.register('sw.js').then(() => navigator.serviceWorker.ready).then(({ active }) => {
+  active.postMessage({ keep: [location.origin + location.pathname, ...performance.getEntriesByType('resource').map(r => r.name)] });
+}).catch(() => {});

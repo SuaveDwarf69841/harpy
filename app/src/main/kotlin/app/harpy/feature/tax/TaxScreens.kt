@@ -173,7 +173,7 @@ private fun HarpyScope.Costs(tax: TaxYear) {
     if (tax.expenses.isEmpty()) return
     SectionTitle("Running costs") { TextButton(onClick = { go(Routes.EXPENSES) }) { Text("Expenses") } }
     Panel {
-        tax.categories.forEach { FactRow(it.category.label, it.netCents.asMoney()) }
+        tax.categories.forEach { FactRow(it.name, it.netCents.asMoney()) }
         FactRow("Total", tax.expensesCents.asMoney(), strong = true)
         val covered = tax.coveredExpenses
         if (covered.isNotEmpty()) Note("${covered.sumOf { it.deductibleCents }.asMoney()} of phone and internet isn't in this total, because the hourly rate for working at home already covers it.", MaterialTheme.strings.warning)

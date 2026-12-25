@@ -40,6 +40,9 @@ import app.harpy.data.CareKind
 import app.harpy.data.Equipment
 import app.harpy.data.EquipmentKind
 import app.harpy.data.HarpProfile
+import app.harpy.data.HarpType
+import app.harpy.data.ownWords
+import app.harpy.data.typeName
 import app.harpy.domain.asShortDate
 import app.harpy.domain.toDate
 import app.harpy.platform.shareText
@@ -110,6 +113,7 @@ fun HarpyScope.HarpScreen(id: Long) {
                 return@LazyColumn
             }
             val log = data.careLog(id)
+            if (ownWords(profile.type == HarpType.OTHER, profile.otherType).isNotEmpty()) item { Quiet(profile.typeName) }
             item { StringsPanel(profile, log, HarpString(chosenPlace.coerceAtLeast(0)).takeIf { chosenPlace >= 0 && it in profile.strings }) { chosenPlace = it.place } }
             val often = log.oftenBroken(today)
             if (often.isNotEmpty()) item { OftenBroken(often) }

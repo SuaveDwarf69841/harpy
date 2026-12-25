@@ -35,6 +35,10 @@ import app.harpy.data.Equipment
 import app.harpy.data.EquipmentKind
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
+import app.harpy.data.categoryName
+import app.harpy.data.ownWords
+import app.harpy.data.pastEquipmentKinds
+import app.harpy.data.pastExpenseCategories
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
@@ -50,6 +54,7 @@ import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.QuickAction
 import app.harpy.ui.QuickActions
@@ -67,14 +72,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun HarpyScope.ExpensesScreen() {
     var endYear by rememberSaveable { mutableIntStateOf(FinancialYear.of(today).endYear) }
-    var category by rememberSaveable { mutableStateOf<ExpenseCategory?>(null) }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
     var missingOnly by rememberSaveable { mutableStateOf(false) }
 
     val year = FinancialYear(endYear)
     val inYear = data.expenses.filter { it.date in year }
     val gear = data.equipment.filter { it.boughtDate != null && it.boughtDate in year }
     val missing = inYear.count { it.receiptFile == null }
-    val shown = inYear.filter { (category == null || it.category == category) && (!missingOnly || it.receiptFile == null) }
+    val shown = inYear.filter { (category == null || it.categoryName.equals(category, ignoreCase = true)) && (!missingOnly || it.receiptFile == null) }
 
     Screen(
         "Expenses", ::back,
@@ -101,12 +106,12 @@ fun HarpyScope.ExpensesScreen() {
                 item { EmptyState("No expenses in ${year.label}", "Add strings, repairs, insurance and anything else you buy for the business, with a photo of each receipt.") }
                 return@LazyColumn
             }
-            val categories = ExpenseCategory.entries.filter { option -> option == category || inYear.any { it.category == option } }
+            val categories = (inYear.sortedBy { it.category }.map { it.categoryName } + listOfNotNull(category)).distinctBy { it.lowercase() }
             if (categories.size > 1 || missing > 0 || missingOnly) {
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (missing > 0 || missingOnly) FilterChip(missingOnly, { missingOnly = !missingOnly }, { Text("No receipt ($missing)") })
-                        categories.forEach { option -> FilterChip(category == option, { category = option.takeIf { it != category } }, { Text(option.label) }) }
+                        categories.forEach { option -> FilterChip(option.equals(category, ignoreCase = true), { category = option.takeUnless { it.equals(category, ignoreCase = true) } }, { Text(option) }) }
                     }
                 }
             }
@@ -132,14 +137,14 @@ private fun YearTotals(expenses: List<Expense>, gear: List<Equipment>) = Panel {
 }
 
 /** "Strings Direct, $184.50". */
-private val Expense.title: String get() = "${supplier.ifBlank { category.label }}, ${amountCents.asMoney()}"
+private val Expense.title: String get() = "${supplier.ifBlank { categoryName }}, ${amountCents.asMoney()}"
 
 @Composable
 internal fun HarpyScope.ExpenseRow(expense: Expense) = ListRow(
-    expense.supplier.ifBlank { expense.category.label },
+    expense.supplier.ifBlank { expense.categoryName },
     detail = listOfNotNull(
         expense.date.asShortDate(today),
-        expense.category.label.takeIf { expense.supplier.isNotBlank() },
+        expense.categoryName.takeIf { expense.supplier.isNotBlank() },
         "${expense.businessPercent}% business".takeIf { expense.businessPercent < 100 },
     ).joinToString(", "),
     trailing = expense.amountCents.asMoney(),
@@ -174,7 +179,7 @@ fun HarpyScope.EditExpenseScreen(
     val registered = data.settings.gstRegistered
     val like = data.expenses.firstOrNull { it.id == likeId }
     val original by rememberDraft {
-        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty(), amountCents = cents ?: 0, supplierAbn = data.abnOf(supplier.orEmpty()), businessPercent = data.usualShare(supplier))
+        stored ?: like?.copy(id = 0, date = date ?: today, gstCents = if (registered) like.gstCents else 0, receiptFile = null, notes = "") ?: Expense(date = date ?: today, category = category ?: ExpenseCategory.STRINGS, supplier = supplier.orEmpty(), amountCents = cents ?: 0, supplierAbn = data.abnOf(supplier.orEmpty()), businessPercent = data.usualShare(supplier), otherCategory = data.otherCategoryOf(supplier))
     }
     var draft by rememberDraft { original }
     val originalGst = remember { if (id == 0L && like == null && registered) GstDraft(GstOnReceipt.ALL) else GstDraft.from(original.amountCents, original.businessPercent, original.gstCents) }
@@ -194,6 +199,7 @@ fun HarpyScope.EditExpenseScreen(
         val start = if (new.names.isEmpty() || category != null || like != null || draft.category != original.category) draft.category else ExpenseCategory.OTHER
         draft = draft.copy(
             amountCents = new.amountCents ?: draft.amountCents, date = new.day ?: draft.date, supplier = new.supplier ?: draft.supplier, category = new.category ?: start,
+            otherCategory = draft.otherCategory.ifBlank { data.otherCategoryOf(past?.supplier) },
             businessPercent = past?.businessPercent?.takeIf { new.supplier != null && draft.businessPercent == original.businessPercent } ?: draft.businessPercent,
         )
         new.gstCents?.let { gst = GstDraft.printed(draft.amountCents, it) }
@@ -237,12 +243,13 @@ fun HarpyScope.EditExpenseScreen(
             }
             val edited = draft.copy(
                 supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(), gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
+                otherCategory = ownWords(draft.category == ExpenseCategory.OTHER, draft.otherCategory),
             )
             dropFile(
                 "Receipt photo, ${original.title}", receipt.leftBehind(edited.receiptFile),
                 then = ::leave, refused = { saving = false },
             ) {
-                if (isGear) expenses().moveToEquipment(edited, gear.kind, gear.name.trim()) else expenses().save(edited)
+                if (isGear) expenses().moveToEquipment(edited, gear.kind, gear.name.trim(), ownWords(gear.kind == EquipmentKind.OTHER, gear.otherKind)) else expenses().save(edited)
             }
         }
     }
@@ -262,17 +269,19 @@ fun HarpyScope.EditExpenseScreen(
             Field("Bought from", draft.supplier, { draft = draft.copy(supplier = it) }, capitals = KeyboardCapitalization.Words)
             if (id == 0L && like == null) {
                 Suggestions(data.pastSuppliers(draft.supplier), { it.supplier }) { past ->
-                    draft = draft.copy(supplier = past.supplier, category = past.category, businessPercent = past.businessPercent, supplierAbn = data.abnOf(past.supplier).ifEmpty { draft.supplierAbn })
+                    draft = draft.copy(supplier = past.supplier, category = past.category, otherCategory = past.otherCategory, businessPercent = past.businessPercent, supplierAbn = data.abnOf(past.supplier).ifEmpty { draft.supplierAbn })
                     filledIn++
                 }
             }
             DateField("Date", draft.date, { draft = draft.copy(date = it) })
             if (draft.date > today) SmallNote("This date hasn't happened yet.")
             ChoiceField("Category", draft.category, ExpenseCategory.entries, { it.label }, { draft = draft.copy(category = it) })
+            if (draft.category == ExpenseCategory.OTHER) OtherField("What kind of expense", draft.otherCategory, { draft = draft.copy(otherCategory = it) }, data.pastExpenseCategories(), example = "harp transport")
             if (draft.category.hint.isNotBlank()) SmallNote(draft.category.hint)
             if (isGear) {
                 Field("What you bought", gear.name, { gear = gear.copy(name = it) }, error = nameError)
                 ChoiceField("Type", gear.kind, EquipmentKind.entries, { it.label }, { gear = gear.copy(kind = it) })
+                if (gear.kind == EquipmentKind.OTHER) OtherField("What kind of equipment", gear.otherKind, { gear = gear.copy(otherKind = it) }, data.pastEquipmentKinds(), example = "a tuner")
             }
             key(filledIn) {
                 BusinessShareField(draft.amountCents, draft.businessPercent, shareError) { draft = draft.copy(businessPercent = it) }

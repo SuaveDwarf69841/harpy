@@ -30,6 +30,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Equipment
 import app.harpy.data.EquipmentKind
+import app.harpy.data.kindName
+import app.harpy.data.ownWords
+import app.harpy.data.pastEquipmentKinds
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
@@ -46,6 +49,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -93,7 +97,7 @@ private fun HarpyScope.EquipmentRow(gear: Equipment) = ListRow(
     detail = when {
         gear.soldDate != null -> "Gone since ${gear.soldDate.asShortDate(today)}"
         else -> listOfNotNull(
-            gear.kind.label.takeIf { gear.kind != EquipmentKind.HARP && gear.kind != EquipmentKind.OTHER },
+            gear.kindName.takeIf { gear.kind != EquipmentKind.HARP && (gear.kind != EquipmentKind.OTHER || gear.otherKind.isNotBlank()) },
             gear.serial.takeIf { it.isNotBlank() }?.let { "Serial $it" },
             "${gear.businessPercent}% business".takeIf { gear.businessPercent < 100 },
         ).joinToString(", ")
@@ -150,7 +154,7 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?, fix: Purchase
             }
             val edited = draft.copy(
                 name = draft.name.trim(), serial = draft.serial.trim(), supplier = draft.supplier.trim(), notes = draft.notes.trim(), supplierAbn = draft.supplierAbn.trim(),
-                gstCents = gst.claimable(draft.amountCents, draft.businessPercent),
+                gstCents = gst.claimable(draft.amountCents, draft.businessPercent), otherKind = ownWords(draft.kind == EquipmentKind.OTHER, draft.otherKind),
             )
             dropFile("Receipt photo, ${original.name}", receipt.leftBehind(edited.receiptFile), then = { if (gapsAfter.isEmpty()) back() else replaceWith(gapsAfter.first().route(fix!!)) }, refused = { saving = false }) { expenses().save(edited) }
         }
@@ -165,6 +169,7 @@ fun HarpyScope.EditEquipmentScreen(id: Long, kind: EquipmentKind?, fix: Purchase
         ScrollBody(padding) {
             if (fix != null) FixingNote(fix, gapsAfter.size)
             ChoiceChips(draft.kind, EquipmentKind.entries, { it.label }, { draft = draft.copy(kind = it) })
+            if (draft.kind == EquipmentKind.OTHER) OtherField("What kind of equipment", draft.otherKind, { draft = draft.copy(otherKind = it) }, data.pastEquipmentKinds(), example = "a tuner")
             Field(
                 "Name", draft.name, { draft = draft.copy(name = it) }, capitals = KeyboardCapitalization.Words,
                 help = "Such as the make and model", error = if (checked && draft.name.isBlank()) "Give it a name" else "",

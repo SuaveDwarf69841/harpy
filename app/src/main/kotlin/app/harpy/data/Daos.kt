@@ -240,12 +240,13 @@ abstract class ExpenseDao {
 
     /** Files a purchase in the equipment register instead, so it is never counted in both. */
     @Transaction
-    open suspend fun moveToEquipment(expense: Expense, kind: EquipmentKind, name: String): Long {
+    open suspend fun moveToEquipment(expense: Expense, kind: EquipmentKind, name: String, otherKind: String = ""): Long {
         if (expense.id != 0L) delete(expense)
         return save(
             Equipment(
                 kind = kind, name = name, supplier = expense.supplier, boughtDate = expense.date, amountCents = expense.amountCents,
                 gstCents = expense.gstCents, businessPercent = expense.businessPercent, receiptFile = expense.receiptFile, notes = expense.notes,
+                otherKind = otherKind,
             ),
         )
     }

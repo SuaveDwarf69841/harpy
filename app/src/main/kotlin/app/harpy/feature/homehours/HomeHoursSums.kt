@@ -6,6 +6,7 @@ import app.harpy.data.BookingType
 import app.harpy.data.HarpyData
 import app.harpy.data.HomeHours
 import app.harpy.data.HomeWork
+import app.harpy.data.ownWords
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.timeBlock
 import app.harpy.feature.tax.isLocked
@@ -38,7 +39,12 @@ fun HarpyData.hoursIn(year: FinancialYear): List<HomeHours> = homeHours.filter {
 fun HarpyData.usualMinutes(work: HomeWork): List<Int> = homeHours.filter { it.work == work && it.minutes > 0 && it.bookingId == null }.map { it.minutes }.distinct().take(3)
 
 /** What the last entry was for, as a guess at the next one. Lessons add themselves, so they don't count. */
-fun HarpyData.usualWork(): HomeWork = homeHours.filter { it.minutes > 0 && it.bookingId == null }.maxByOrNull { it.id }?.work ?: HomeWork.PRACTICE
+fun HarpyData.usualWork(): HomeWork = lastOfTheirOwn()?.work ?: HomeWork.PRACTICE
+
+/** What the last entry was called, when it was an "Other" with a name. */
+fun HarpyData.usualOtherWork(): String = lastOfTheirOwn()?.let { ownWords(it.work == HomeWork.OTHER, it.otherWork) }.orEmpty()
+
+private fun HarpyData.lastOfTheirOwn(): HomeHours? = homeHours.filter { it.minutes > 0 && it.bookingId == null }.maxByOrNull { it.id }
 
 /** Hours worked at home on [day] under other entries, to stop more than a day going into one. */
 fun HarpyData.otherMinutesOn(day: Long, except: Long): Int = homeHours.filter { it.date == day && it.id != except }.sumOf { it.minutes }

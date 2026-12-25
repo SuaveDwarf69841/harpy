@@ -25,6 +25,8 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.pastBookingTypes
+import app.harpy.data.typeName
 import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
@@ -45,6 +47,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.KmField
 import app.harpy.ui.ListRow
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -124,6 +127,11 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
                 edit { if (id == 0L) withType(type, data.settings) else copy(type = type) }
                 refill++
             })
+            if (booking.type == BookingType.OTHER) OtherField(
+                // Typed without a capital, because it can end up in the middle of a sentence to the client.
+                "What kind of booking", booking.otherType, { edit { copy(otherType = it) } }, data.pastBookingTypes(),
+                example = "a recording session", capitals = KeyboardCapitalization.None,
+            )
             ClientSection(form, tried) { form = it }
             if (booking.type == BookingType.LESSON) StudentChoice(form, tried) { form = it }
             Field(
@@ -211,7 +219,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 private fun HarpyScope.defaultTitle(form: BookingForm): String {
     val lesson = form.booking.type == BookingType.LESSON
     val new = form.newStudent.takeIf { lesson }?.trim()?.ifBlank { null } ?: form.newClient?.name?.trim()?.ifBlank { null }
-    return if (new != null) "${form.booking.type.label}, $new" else data.titleOf(form.booking.copy(title = "", studentId = form.booking.studentId.takeIf { lesson }))
+    return if (new != null) "${form.booking.typeName}, $new" else data.titleOf(form.booking.copy(title = "", studentId = form.booking.studentId.takeIf { lesson }))
 }
 
 private const val NEW_STUDENT = 0L

@@ -1,6 +1,7 @@
 package app.harpy.feature.tax
 
 import app.harpy.data.ExpenseCategory
+import app.harpy.data.kindName
 import app.harpy.domain.asDuration
 
 /*
@@ -36,16 +37,16 @@ fun TaxYear.returnLines(): ReturnLines {
         "Put anything paid under a voluntary agreement, or with tax taken out, on its own line instead. Your accountant will know.",
     )
     val costs = listOf(
-        ReturnLine("F", "Contractor, sub-contractor and commission expenses", musicians.map { ReturnPart(it.category.label, it.netCents) }),
+        ReturnLine("F", "Contractor, sub-contractor and commission expenses", musicians.map { ReturnPart(it.name, it.netCents) }),
         ReturnLine(
-            "M", "Depreciation expenses", depreciation.items.filter { it.claimCents != 0L }.map { ReturnPart(it.item.name.ifBlank { it.item.kind.label }, it.claimCents) },
+            "M", "Depreciation expenses", depreciation.items.filter { it.claimCents != 0L }.map { ReturnPart(it.item.name.ifBlank { it.item.kindName }, it.claimCents) },
             "Under the small business rules, the amounts written off and pooled are repeated at item P10.",
         ),
         ReturnLine("N", "Motor vehicle expenses", cars.map { ReturnPart(it.describe(), it.claimCents) }, "Worked out by cents per kilometre, which is code S. The rate covers fuel, servicing and insurance."),
-        ReturnLine("O", "Repairs and maintenance", repairs.map { ReturnPart(it.category.label, it.netCents) }),
+        ReturnLine("O", "Repairs and maintenance", repairs.map { ReturnPart(it.name, it.netCents) }),
         ReturnLine(
             "P", "All other expenses",
-            other.map { ReturnPart(it.category.label, it.netCents) } +
+            other.map { ReturnPart(it.name, it.netCents) } +
                 listOfNotNull(ReturnPart("Working at home, ${home.minutes.asDuration()} at ${home.rate.cents}c an hour", homeCents).takeIf { homeCents != 0L }),
         ),
     )

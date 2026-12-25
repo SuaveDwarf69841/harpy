@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.ownWords
+import app.harpy.data.typeName
 import app.harpy.domain.asKm
 import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
@@ -70,9 +72,12 @@ fun HarpyScope.BookingScreen(id: Long) {
             Column {
                 Text(data.titleOf(booking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(booking.date.asFullDate(today), style = MaterialTheme.typography.tempo, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // A booking with a name of its own would otherwise never say what the harpist typed here.
+                val words = ownWords(booking.type == BookingType.OTHER, booking.otherType)
+                if (words.isNotEmpty() && booking.title.isNotBlank()) Text(booking.typeName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val run = remember(data.bookings, booking) { data.bookings.runOf(booking) }
                 if (run.size > 1) Text(
-                    "${booking.type.label} ${run.indexOfFirst { it.id == id } + 1} of ${run.size}, until ${run.last().date.asShortDate(today)}",
+                    "${booking.typeName} ${run.indexOfFirst { it.id == id } + 1} of ${run.size}, until ${run.last().date.asShortDate(today)}",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

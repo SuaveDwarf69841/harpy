@@ -3,6 +3,9 @@ package app.harpy.feature.tax
 import app.harpy.data.DepreciationRules
 import app.harpy.data.Equipment
 import app.harpy.data.Settings
+import app.harpy.data.categoryName
+import app.harpy.data.kindName
+import app.harpy.data.workName
 import app.harpy.domain.asDuration
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
@@ -97,7 +100,7 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         add(
             SummarySection(
                 "Running costs",
-                categories.map { SummaryLine(it.category.label, it.netCents) } + SummaryLine("Total running costs", expensesCents, total = true),
+                categories.map { SummaryLine(it.name, it.netCents) } + SummaryLine("Total running costs", expensesCents, total = true),
                 "The business-use part of each expense." + if (gstPaidCents != 0L) " GST that can be claimed has been taken out." else "",
             ),
         )
@@ -123,7 +126,7 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
             add(
                 SummarySection(
                     "Harps and equipment",
-                    depreciation.items.filter { it.claimCents != 0L }.map { SummaryLine(it.item.name.ifBlank { it.item.kind.label }, it.claimCents) } +
+                    depreciation.items.filter { it.claimCents != 0L }.map { SummaryLine(it.item.name.ifBlank { it.item.kindName }, it.claimCents) } +
                         SummaryLine("Total claim for equipment", equipmentCents, total = true),
                     "Estimated with ${depreciation.rules.phrase}. The Equipment sheet shows each item's value.",
                 ),
@@ -149,7 +152,7 @@ fun TaxYear.document(settings: Settings, today: Long, photosMissing: Int = 0): S
         if (homeCents > 0 && !home.rate.confirmed) add("The home hourly rate of ${home.rate.cents}c is not confirmed for ${year.label}. Check it with the ATO.")
         if (homeCents > 0 && home.rate.isOwn) add("The home hourly rate of ${home.rate.cents}c was entered by hand.")
         if (coveredExpenses.isNotEmpty()) add("${coveredExpenses.sumOf { it.deductibleCents }.asMoney()} of phone and internet is left out of the running costs, because the home hourly rate covers it.")
-        depreciation.toFillIn.forEach { add("${it.item.name.ifBlank { it.item.kind.label }} is not claimed here, because ${it.missing!!.reason}.") }
+        depreciation.toFillIn.forEach { add("${it.item.name.ifBlank { it.item.kindName }} is not claimed here, because ${it.missing!!.reason}.") }
         if (withoutReceipt > 0) add("${count(withoutReceipt, "purchase has", "purchases have")} no receipt photo. The spreadsheet shows which.")
         if (photosMissing > 0) add("${count(photosMissing, "receipt photo", "receipt photos")} could not be found on the phone. The spreadsheet shows which.")
         add("Prepared with Harpy on ${today.asLongDate()} from the business's own records. It is not tax advice.")
@@ -226,7 +229,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         listOf("Date", "Supplier", "Category", "Amount paid", "Business use", "GST claimed", "Deduction", "Receipt", "Notes", "Supplier ABN"),
         tax.expenses.map {
             listOf(
-                Cell.Date(it.date), text(it.supplier), text(it.category.label), money(it.amountCents), Cell.Percent(it.businessPercent),
+                Cell.Date(it.date), text(it.supplier), text(it.categoryName), money(it.amountCents), Cell.Percent(it.businessPercent),
                 money(it.gstCents), money(tax.deductionFor(it)), text(receiptName(Purchase(it.date, it.supplier, it.receiptFile))),
                 text(listOf(if (tax.home.covers(it)) "Covered by the home hourly rate." else "", it.notes).filter(String::isNotBlank).joinToString(" ")), text(it.supplierAbn),
             )
@@ -245,7 +248,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
         claims.map {
             val item = it.item
             listOf(
-                text(item.name.ifBlank { item.kind.label }), text(item.supplier), item.boughtDate?.let { day -> Cell.Date(day) } ?: Cell.Empty, money(item.amountCents),
+                text(item.name.ifBlank { item.kindName }), text(item.supplier), item.boughtDate?.let { day -> Cell.Date(day) } ?: Cell.Empty, money(item.amountCents),
                 Cell.Percent(item.businessPercent), money(item.gstCents), money(it.openingCents), money(it.addedCents), money(it.soldForCents), money(it.claimCents),
                 money(it.incomeCents), money(it.closingCents),
                 text(it.missing?.let { missing -> "Not claimed, because ${missing.reason}" } ?: if (item in tax.bought) receiptName(purchaseOf(item)) else ""),
@@ -273,7 +276,7 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, document: SummaryDocument, rece
     val hours = table(
         "Home hours", listOf(14, 24, 12, 40),
         listOf("Date", "Work", "Hours", "Notes"),
-        tax.homeHours.filter { it.minutes > 0 }.map { listOf(Cell.Date(it.date), text(it.work.label), Cell.Number(it.minutes / 60.0), text(it.notes)) },
+        tax.homeHours.filter { it.minutes > 0 }.map { listOf(Cell.Date(it.date), text(it.workName), Cell.Number(it.minutes / 60.0), text(it.notes)) },
         listOf(text("Total", bold = true), Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.home.minutes / 60.0, bold = true))),
     )
     return listOfNotNull(

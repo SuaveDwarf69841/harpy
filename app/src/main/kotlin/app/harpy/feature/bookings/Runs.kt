@@ -20,9 +20,10 @@ fun List<Booking>.laterInRun(booking: Booking): List<Booking> =
 fun Booking.withSameChange(before: Booking, after: Booking): Booking {
     fun <T> same(field: (Booking) -> T): T = if (field(this) == field(before)) field(after) else field(this)
     val times = same { it.startMinute to it.endMinute }
+    val (type, words) = same { it.type to it.otherType }
     val sameWeekday = Math.floorMod(date - before.date, 7L) == 0L
     return copy(
-        title = same { it.title }, type = same { it.type },
+        title = same { it.title }, type = type, otherType = words,
         status = if (after.status == BookingStatus.COMPLETED) status else same { it.status },
         clientId = same { it.clientId }, studentId = same { it.studentId },
         date = if (sameWeekday) date + after.date - before.date else date, startMinute = times.first, endMinute = times.second,

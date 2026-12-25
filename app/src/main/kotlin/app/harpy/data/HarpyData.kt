@@ -96,5 +96,5 @@ data class HarpyData(
 
     /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */
     fun titleOf(booking: Booking): String =
-        booking.title.ifBlank { listOfNotNull(booking.type.label, student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.clientId)?.name).joinToString(", ") }
+        booking.title.ifBlank { listOfNotNull(booking.typeName, student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.clientId)?.name).joinToString(", ") }
 }

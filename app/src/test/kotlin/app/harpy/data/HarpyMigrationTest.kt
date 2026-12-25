@@ -31,7 +31,7 @@ class HarpyMigrationTest {
         val ONE_OF_EACH = setOf("number", "kind")
 
         /** The schemas people have on their phones, which must never change. */
-        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4", 3 to "afaf1190f601f2187b3c0907aeb3fc61", 4 to "2aeb8e5b702d87638e0739985ceef156")
+        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4", 3 to "afaf1190f601f2187b3c0907aeb3fc61", 4 to "2aeb8e5b702d87638e0739985ceef156", 5 to "581c5e5cd76b4ac6a33c28434f81dc2f")
     }
 
     /** Builds the tables from the schema Room exported for [version]. */

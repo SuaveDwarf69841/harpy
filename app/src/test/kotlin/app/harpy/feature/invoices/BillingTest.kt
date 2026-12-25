@@ -56,6 +56,21 @@ class BillingTest {
         assertTrue("and so is its travel fee", swapped.lines.isEmpty())
     }
 
+    @Test fun aDepositTappedAsAShareFollowsTheTotal() {
+        val travelOnly = data.newInvoiceForm(true, 7, null, today).copy(asksDeposit = true).withDepositShare(25)
+        assertEquals(2_340L, travelOnly.invoice.depositCents)
+        val whole = travelOnly.add(data.packages.single()).withDepositShare()
+        assertEquals("a quarter of $743.60", 18_590L, whole.invoice.depositCents)
+
+        val typed = whole.copy(depositPercent = 0).edit { copy(depositCents = 20_000) }
+        assertEquals("an amount that was typed stays", 20_000L, typed.editLine(1) { copy(quantity = 2) }.withDepositShare().invoice.depositCents)
+
+        val stored = HarpyData(invoices = listOf(whole.savedInvoice().copy(id = 5)), invoiceLines = whole.savedLines().mapIndexed { i, line -> line.copy(id = i + 1L, invoiceId = 5) })
+        assertEquals("known again when it's opened later", 25, stored.invoiceFormFor(stored.invoices.single()).depositPercent)
+        val paid = stored.copy(payments = listOf(Payment(1, 5, today, 18_590)))
+        assertEquals("unless it's been paid", 0, paid.invoiceFormFor(paid.invoices.single()).depositPercent)
+    }
+
     @Test fun anEmptyPriceListStartsWithALineToFillIn() {
         assertTrue(data.newInvoiceForm(false, null, 1, today).lines.isEmpty())
         assertEquals(1, data.copy(packages = emptyList()).newInvoiceForm(false, null, 1, today).lines.size)

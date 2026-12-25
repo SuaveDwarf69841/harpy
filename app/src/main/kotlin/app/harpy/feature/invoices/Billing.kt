@@ -61,6 +61,10 @@ data class InvoiceForm(
     val asksDeposit: Boolean = invoice.depositCents > 0,
     /** The bookings it charges for, when they were chosen together. [Invoice.bookingId] is then empty. */
     val covers: List<Long> = emptyList(),
+    /** The share of the total that was tapped for the deposit, or 0 for an amount that was typed. */
+    val depositPercent: Int = 0,
+    /** Counts each deposit that wasn't typed, as its field keeps its own text and has to start again. */
+    val depositsFilled: Int = 0,
     /** The highest key given out. A key is never used again, because number fields keep their own text for as long as their key stays. */
     private val lastKey: Long = lines.maxOfOrNull { it.key } ?: 0,
 ) {
@@ -84,6 +88,13 @@ data class InvoiceForm(
         val keyed = line.copy(key = lastKey + 1)
         val at = lines.indexOfFirst { it.kind > line.kind }.let { if (it < 0) lines.size else it }
         return copy(lines = lines.take(at) + keyed + lines.drop(at), lastKey = keyed.key)
+    }
+
+    /** Asks for [percent] of the total. Without one, a share that was tapped before follows the lines as they change. */
+    fun withDepositShare(percent: Int = depositPercent): InvoiceForm {
+        val cents = percentOf(totalCents, percent)
+        if (percent == 0 || percent == depositPercent && cents == invoice.depositCents) return this
+        return copy(depositPercent = percent, depositsFilled = depositsFilled + 1).edit { copy(depositCents = cents) }
     }
 
     /** What to store, once [problems] is empty. */
@@ -181,6 +192,9 @@ fun travelLine(kmTenths: Long, centsPerKm: Long): LineForm =
 fun packageLine(item: ServicePackage): LineForm =
     LineForm(0, description = listOf(item.name, item.description).filter { it.isNotBlank() }.joinToString("\n"), cents = item.priceCents)
 
+/** The shares of the total to offer as a deposit. */
+internal val DEPOSIT_PERCENTS = listOf(20, 25, 30, 50)
+
 fun percentOf(cents: Long, percent: Int): Long = Math.floorDiv(cents * percent + 50, 100L)
 
 private fun incomeTypeOf(booking: Booking?): IncomeType = if (booking?.type == BookingType.LESSON) IncomeType.LESSONS else IncomeType.EVENTS
@@ -253,7 +267,10 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
     val covers = bookingsOn(invoice.id).map { it.id }
     // An invoice from before Harpy could cover several lessons is for the one it was made from, and more can join it.
     val lesson = booking(invoice.bookingId)?.takeIf { it.type == BookingType.LESSON }
-    return markCovered(if (lesson == null) InvoiceForm(invoice, lines, covers = covers) else InvoiceForm(invoice.copy(bookingId = null), lines, covers = covers + lesson.id))
+    val form = if (lesson == null) InvoiceForm(invoice, lines, covers = covers) else InvoiceForm(invoice.copy(bookingId = null), lines, covers = covers + lesson.id)
+    // A deposit that's been paid, or partly, stays as it was asked for.
+    val share = DEPOSIT_PERCENTS.firstOrNull { form.asksDeposit && paymentsOf(invoice.id).isEmpty() && percentOf(form.totalCents, it) == invoice.depositCents }
+    return markCovered(form.copy(depositPercent = share ?: 0))
 }
 
 /** Links the form to [booking], swapping the travel fee unless the harpist has changed it. */

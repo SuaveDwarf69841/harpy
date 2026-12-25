@@ -2,12 +2,14 @@ package app.harpy.feature.invoices
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -186,6 +188,9 @@ class InvoiceScreensTest {
         compose.onNodeWithText("298.25").assertIsDisplayed()
         compose.onNodeWithText("For your tax records").performScrollTo()
         compose.screenshot("edit-invoice-lower")
+        compose.onAllNodesWithContentDescription("Remove item").onFirst().performScrollTo().performClick()
+        compose.onNodeWithText("25%").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("23.25").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithText("Discard your changes?").assertIsDisplayed()
     }

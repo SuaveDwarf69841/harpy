@@ -37,8 +37,11 @@ import org.robolectric.annotation.Config
 class EveryFieldTest {
     @get:Rule val compose = createComposeRule()
 
-    private val choice = SemanticsMatcher("something to choose") { it.config.getOrNull(SemanticsProperties.Role) == Role.DropdownList || SemanticsProperties.Selected in it.config }
+    private val choice = SemanticsMatcher("something to choose") {
+        it.config.getOrNull(SemanticsProperties.Role) == Role.DropdownList || SemanticsProperties.Selected in it.config || it.has("Tap to change")
+    }
     private val inOrder = compareBy<SemanticsNode>({ it.boundsInRoot.top }, { it.boundsInRoot.left })
+    private fun SemanticsNode.has(words: String) = config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == words }
     private fun SemanticsNode.name() = config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text.orEmpty()
     private fun all(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().sortedWith(inOrder)
 

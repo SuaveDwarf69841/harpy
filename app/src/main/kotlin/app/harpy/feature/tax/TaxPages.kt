@@ -2,6 +2,7 @@ package app.harpy.feature.tax
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -34,6 +35,12 @@ private const val HEADING_FILL = 0xFFE6EEEA.toInt()
 
 private const val LIST_TEXT = 8.5f
 
+/**
+ * Android starts every word on a whole pixel, and a page has only one of those to a point, so small
+ * words would sit unevenly. Text is laid out this many times too big, then drawn that much smaller.
+ */
+private const val FINER = 16f
+
 /** Space between the columns of a list. */
 private const val GAP = 12f
 
@@ -53,6 +60,21 @@ private const val TALLEST = 2.5f
 private const val PAGE_SHAPE = 1.414f
 
 private val LIST_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+
+/** Text that is ready to draw, measured in points. */
+private class Words(private val layout: StaticLayout) {
+    val height: Float get() = layout.height / FINER
+
+    fun draw(canvas: Canvas, x: Float, y: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(1 / FINER, 1 / FINER)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+}
+
+private fun TextPaint.lengthOf(text: String): Float = measureText(text) / FINER
 
 /** Draws the totals, then every list, then the receipts. Null when the receipts can't be put into it. */
 fun taxPdf(context: Context, pack: TaxPack): TaxPdf? {
@@ -107,14 +129,13 @@ private class TaxPages(private val pdf: PdfDocument, private val summary: Summar
 
     private fun amount(line: SummaryLine) {
         val paint = paint(11.5f, INK, if (line.total) bold else regular)
-        val money = line.cents.asMoney()
         val label = layout(line.label, paint, width - 100f)
         room(label.height + 8f)
         if (line.total) {
             page.canvas.drawLine(MARGIN, y + 1f, MARGIN + width, y + 1f, rule)
             y += 3f
         }
-        page.canvas.drawText(money, MARGIN + width - paint.measureText(money), y + label.getLineBaseline(0), paint)
+        layout(line.cents.asMoney(), paint, width, toTheRight = true).draw(page.canvas, MARGIN, y)
         place(label)
         y += 1.5f
     }
@@ -178,8 +199,8 @@ private class TaxPages(private val pdf: PdfDocument, private val summary: Summar
             val cells = rows.mapNotNull { it.getOrNull(index) }.filter { it.text.isNotBlank() }
             val isAmount = cells.none { it is Cell.Text || it is Cell.Date }
             val words = heading[index].text.split(' ') + cells.flatMap { if (it is Cell.Text) it.text.split(' ', '\n') else listOf(it.text) }
-            val least = words.maxOf { paint.measureText(it) }.coerceAtMost(LONGEST_WORD) + 1
-            Need(index, isAmount, least, maxOf(least, cells.maxOf { paint.measureText(it.text) }.coerceAtMost(LONGEST_LINE) + 1))
+            val least = words.maxOf { paint.lengthOf(it) }.coerceAtMost(LONGEST_WORD) + 1
+            Need(index, isAmount, least, maxOf(least, cells.maxOf { paint.lengthOf(it.text) }.coerceAtMost(LONGEST_LINE) + 1))
         }
         val space = width - GAP * needs.size
         val least = needs.sumOf { it.least.toDouble() }.toFloat()
@@ -196,7 +217,7 @@ private class TaxPages(private val pdf: PdfDocument, private val summary: Summar
         }
     }
 
-    private fun place(columns: List<Column>, cells: List<StaticLayout>) = columns.zip(cells).forEach { (column, cell) -> at(cell, column.x) }
+    private fun place(columns: List<Column>, cells: List<Words>) = columns.zip(cells).forEach { (column, cell) -> cell.draw(page.canvas, column.x, y) }
 
     // Receipts
 
@@ -223,18 +244,11 @@ private class TaxPages(private val pdf: PdfDocument, private val summary: Summar
 
     // Pages
 
-    private fun paragraph(text: String, paint: TextPaint) = layout(text, paint, width).let { room(it.height.toFloat()); place(it) }
+    private fun paragraph(text: String, paint: TextPaint) = layout(text, paint, width).let { room(it.height); place(it) }
 
-    private fun place(layout: StaticLayout, x: Float = MARGIN) {
-        at(layout, x)
-        y += layout.height
-    }
-
-    private fun at(layout: StaticLayout, x: Float) {
-        page.canvas.save()
-        page.canvas.translate(x, y)
-        layout.draw(page.canvas)
-        page.canvas.restore()
+    private fun place(words: Words, x: Float = MARGIN) {
+        words.draw(page.canvas, x, y)
+        y += words.height
     }
 
     /** Starts a new page when [height] won't fit on this one, and says whether it did. */
@@ -255,17 +269,17 @@ private class TaxPages(private val pdf: PdfDocument, private val summary: Summar
         page = pdf.startPage(PdfDocument.PageInfo.Builder(if (landscape) LONG_SIDE else SHORT_SIDE, if (landscape) SHORT_SIDE else LONG_SIDE, number).create())
         y = MARGIN
         val footer = "${summary.title}, page $number"
-        val paint = paint(8.5f, SOFT_INK)
-        page.canvas.drawText(footer, MARGIN + width - paint.measureText(footer), bottom + 20f, paint)
+        layout(footer, paint(8.5f, SOFT_INK), width, toTheRight = true).draw(page.canvas, MARGIN, bottom + 12f)
     }
 
-    private fun layout(text: String, paint: TextPaint, width: Float, toTheRight: Boolean = false, lines: Int = Int.MAX_VALUE) =
-        StaticLayout.Builder.obtain(text, 0, text.length, paint, ceil(width).toInt())
+    private fun layout(text: String, paint: TextPaint, width: Float, toTheRight: Boolean = false, lines: Int = Int.MAX_VALUE) = Words(
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, ceil(width * FINER).toInt())
             .setAlignment(if (toTheRight) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL)
-            .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END.takeIf { lines != Int.MAX_VALUE }).build()
+            .setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END.takeIf { lines != Int.MAX_VALUE }).build(),
+    )
 
     private fun paint(size: Float, color: Int, typeface: Typeface = regular) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
-        textSize = size
+        textSize = size * FINER
         this.color = color
         this.typeface = typeface
         // A joined "ff" can't be copied out of a PDF.

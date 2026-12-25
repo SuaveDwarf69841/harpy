@@ -2,7 +2,7 @@
  * The thinking behind quotes, invoices and payments, with no screens in it. The same as
  * domain/Invoicing.kt and feature/invoices/{Billing,SeveralBookings,Credit}.kt on the phone.
  */
-import { asDuration, asKm, asLongDate, asMoney, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, sorted, sum } from '../formats.js';
+import { asDuration, asKm, asLongDate, asMoney, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
 import { NUMBER_PREFIX } from '../words.js';
 import { greeting } from '../data.js';
 import { bookingCount, isActive, playingMinutes, runOf, startOf } from './planning.js';
@@ -106,7 +106,7 @@ export const lessonsWithoutClient = (data, today) => sorted(
 export const lessonsWaiting = (data, today) => lessonsToBill(data, today).filter(w => w.lessons[0].date <= today - LESSONS_WAIT_DAYS ||
   !data.bookings.some(b => b.clientId === w.client.id && b.type === 'LESSON' && isActive(b) && b.status !== 'COMPLETED' && between(b.date, today, today + NEXT_LESSON_DAYS)));
 
-// Quotes and invoices while they are being edited. A form is {invoice, lines, asksDeposit, covers, lastKey},
+// Quotes and invoices while they are being edited. A form is {invoice, lines, asksDeposit, covers, depositPercent, lastKey},
 // and a line is {key, kind, description, quantity, cents, group}. Cents are what was typed, so a discount is positive.
 
 const LINE_ORDER = { ITEM: 0, TRAVEL: 1, DISCOUNT: 2 };
@@ -114,8 +114,14 @@ export const newLine = (kind = 'ITEM', more = {}) => ({ key: 0, kind, descriptio
 export const isBlankLine = line => line.cents === 0 && (!line.description.trim() || line.kind === 'DISCOUNT');
 export const lineTotal = line => (line.kind === 'DISCOUNT' ? -line.cents : line.quantity * line.cents);
 export const formTotal = form => sum(form.lines, lineTotal);
-const formFor = (invoice, lines, covers = []) => ({ invoice, lines, asksDeposit: invoice.depositCents > 0, covers, lastKey: Math.max(0, ...lines.map(l => l.key)) });
+const formFor = (invoice, lines, covers = [], depositPercent = 0) => ({ invoice, lines, asksDeposit: invoice.depositCents > 0, covers, depositPercent, lastKey: Math.max(0, ...lines.map(l => l.key)) });
 export const editInvoice = (form, change) => ({ ...form, invoice: { ...form.invoice, ...change } });
+/** The shares of the total to offer as a deposit. */
+export const DEPOSIT_PERCENTS = [20, 25, 30, 50];
+/** Asks for a share of the total. Without [percent], one that was chosen before follows the lines as they change. 0 is an amount that was typed. */
+export function withDepositShare(form, percent = form.depositPercent) {
+  return percent ? editInvoice({ ...form, depositPercent: percent }, { depositCents: percentOf(formTotal(form), percent) }) : form;
+}
 /** Travel stays under what was played, and discounts stay last. */
 export function addLine(form, line) {
   const keyed = { ...line, key: form.lastKey + 1 }, at = form.lines.findIndex(l => LINE_ORDER[l.kind] > LINE_ORDER[line.kind]);
@@ -319,7 +325,9 @@ export function invoiceFormFor(data, invoice) {
   }));
   const covers = data.bookingsOn(invoice.id).map(b => b.id), one = data.booking(invoice.bookingId);
   // An invoice from before Harpy could cover several lessons is for the one it was made from, and more can join it.
-  return markCovered(data, one?.type === 'LESSON' ? formFor({ ...invoice, bookingId: null }, lines, [...covers, one.id]) : formFor(invoice, lines, covers));
+  // A deposit that's been paid, or partly, stays as it was asked for.
+  const share = invoice.depositCents > 0 && !data.paymentsOf(invoice.id).length ? DEPOSIT_PERCENTS.find(p => percentOf(sum(lines, lineTotal), p) === invoice.depositCents) ?? 0 : 0;
+  return markCovered(data, one?.type === 'LESSON' ? formFor({ ...invoice, bookingId: null }, lines, [...covers, one.id], share) : formFor(invoice, lines, covers, share));
 }
 
 /** An invoice or quote for several bookings, once it is only for some of them. A deposit that nobody has paid keeps its share of the total. */

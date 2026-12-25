@@ -342,3 +342,23 @@ iframe.sheet { height: min(80dvh, 1000px); }
   .screen > .body { animation: arrive .22s ease-out; }
   @keyframes arrive { from { opacity: 0; translate: 10px 0; } }
 }
+
+/* Songs, tags and set lists */
+.tags { display: flex; flex-direction: column; gap: 6px; } .tags small { color: var(--quiet); font-weight: 500; }
+.lead-in { font: 500 21px/26px var(--serif); }
+.row .place { min-width: 22px; color: var(--quiet); font-weight: 500; }
+.row button.words:hover b { color: var(--primary); }
+#print.plain h1 { font-size: 20pt; line-height: 1.2; } #print.plain p { margin: 2mm 0 5mm; } #print.plain li { margin-bottom: 3mm; break-inside: avoid; }
+
+/* The care log */
+.strings { background: var(--hero); color: var(--on-hero); --primary: var(--gilt); border-radius: 20px; padding: 20px 24px; display: flex; gap: 24px 40px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.harp-box { height: 380px; aspect-ratio: 102 / 188; cursor: pointer; touch-action: none; border-radius: 12px; }
+.harp-box svg { height: 100%; width: 100%; display: block; }
+.strings .about { flex: 1 1 260px; text-align: center; } .strings .about p { color: var(--hero-quiet); } .strings .buttons-row { justify-content: center; margin-top: 8px; }
+.pick { display: flex; align-items: center; } .pick > div { flex: 1; }
+.string-keys { display: grid; gap: 6px; max-width: 420px; }
+.string-keys [role=group] { display: grid; grid-template-columns: 34px repeat(7, 1fr); gap: 5px; align-items: center; }
+.string-keys small { color: var(--quiet); font-weight: 500; }
+.string-keys button[aria-pressed] { --key: var(--quiet); height: 44px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--key) 45%, transparent); color: var(--key); text-align: center; font-weight: 500; }
+.string-keys .c { --key: var(--error) !important; } .string-keys .f { --key: var(--lesson) !important; }
+.string-keys button.on { background: var(--key); color: var(--ground); border-color: var(--key); }

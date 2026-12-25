@@ -8,6 +8,8 @@ import { EditInvoice, Invoice, InvoicePaper, Receipt } from './screens/invoice.j
 import { EditEquipment, EditExpense, EquipmentList, Expenses } from './screens/spending.js';
 import { EditTrip, Trips } from './screens/trips.js';
 import { EditOtherIncome, HomeHours, OtherIncome } from './screens/hours.js';
+import { EditSong, Music, SetList, Song } from './screens/music.js';
+import { EditCare, EditCareJob, HarpCare, HarpSetup, Harps } from './screens/harps.js';
 import { Devices } from './screens/devices.js';
 
 export const ROUTES = {
@@ -21,5 +23,7 @@ export const ROUTES = {
   expenses: Expenses, 'expense/new': EditExpense, 'expense/:id/edit': EditExpense, equipment: EquipmentList, 'equipment/new': EditEquipment, 'equipment/:id/edit': EditEquipment,
   trips: Trips, 'trip/new': EditTrip, 'trip/:id': EditTrip,
   'home-hours': HomeHours, 'other-income': OtherIncome, 'other-income/new': EditOtherIncome, 'other-income/:id/edit': EditOtherIncome,
+  music: Music, 'song/new': EditSong, 'song/:id': Song, 'song/:id/edit': EditSong, 'set-list/:id': SetList,
+  harps: Harps, 'harp/:id': HarpCare, 'harp/:id/setup': HarpSetup, 'care/new': EditCare, 'care/:id': EditCare, 'care-job/new': EditCareJob, 'care-job/:id': EditCareJob,
   devices: Devices,
 };

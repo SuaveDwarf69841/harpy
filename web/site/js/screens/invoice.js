@@ -1,8 +1,8 @@
 /* One quote or invoice: what it says, sending it, its payments, and the form for it. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, html, useDraft, useHarpy, useState } from '../ui.js';
-import { asMoney, asSentence, asShortDate, asTime, distinct, gstIn, percentOf, sorted, sum } from '../formats.js';
+import { asMoney, asSentence, asShortDate, asTime, distinct, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence } from '../words.js';
-import { STATES, addInstead, addLine, addPackage, billable, creditLabel, creditsFor, editInvoice, editLine, formTotal, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withoutLine } from '../sums/billing.js';
+import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, billable, creditLabel, creditsFor, editInvoice, editLine, formTotal, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withoutLine } from '../sums/billing.js';
 import { contractFor } from '../sums/contracts.js';
 import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
 import { bookingCount, isActive, startOf } from '../sums/planning.js';
@@ -79,7 +79,7 @@ export function Invoice({ id }) {
 /** The same thing again, as a form that is ready to save. */
 function copyForm(data, invoice, today, covered) {
   const { invoice: again, lines } = repeatOf(data, invoice, today);
-  return { invoice: again, asksDeposit: again.depositCents > 0, covers: covered.map(b => b.id), lastKey: lines.length, lines: lines.map((l, i) => (l.unitCents < 0 ? newLine('DISCOUNT', { ...l, key: i + 1, quantity: 1, cents: -l.unitCents * l.quantity }) : newLine('ITEM', { ...l, key: i + 1, cents: l.unitCents }))) };
+  return { invoice: again, asksDeposit: again.depositCents > 0, covers: covered.map(b => b.id), depositPercent: 0, lastKey: lines.length, lines: lines.map((l, i) => (l.unitCents < 0 ? newLine('DISCOUNT', { ...l, key: i + 1, quantity: 1, cents: -l.unitCents * l.quantity }) : newLine('ITEM', { ...l, key: i + 1, cents: l.unitCents }))) };
 }
 function Covered({ booking: b }) {
   const { data, today } = useHarpy();
@@ -103,7 +103,8 @@ export function Receipt({ id }) {
 
 export function EditInvoice({ id, quote, booking, client, toBill }) {
   const { data, today, finish } = useHarpy(), stored = data.invoice(id), [tried, setTried] = useState(false), [previewing, setPreviewing] = useState(false), logo = useLogo(data.branding.logoFile), [newClient, setNewClient] = useState(null);
-  const [form, edit] = useDraft(() => (id ? stored && invoiceFormFor(data, stored) : newInvoiceForm(data, { quote: Boolean(quote), bookingId: booking ?? null, clientId: client ?? null, toBill: Boolean(toBill) }, today)));
+  const [form, change] = useDraft(() => (id ? stored && invoiceFormFor(data, stored) : newInvoiceForm(data, { quote: Boolean(quote), bookingId: booking ?? null, clientId: client ?? null, toBill: Boolean(toBill) }, today)));
+  const edit = next => change(f => withDepositShare(typeof next === 'function' ? next(f) : next));
   if (id && !stored) return html`<${Missing} />`;
   const { invoice } = form, isQuote = invoice.kind === 'QUOTE', noun = nounOf(invoice), set = change => edit(editInvoice(form, change)), found = invoiceProblems(newClient?.name.trim() ? editInvoice(form, { clientId: 'new' }) : form), shown = tried ? found : { lines: {} }, total = formTotal(form), draft = invoice.status === 'DRAFT';
   const credit = isQuote ? 0 : sum(creditsFor(data, invoice.clientId).filter(c => isOwedCredit(c) && c.from.id !== invoice.id), c => c.cents);
@@ -184,12 +185,12 @@ function TravelDialog({ form, onAdd, onClose }) {
     <${KmField} label="Distance, there and back" tenths=${tenths} onChange=${setTenths} /><${MoneyField} label="Fee per km" cents=${rate} onChange=${setRate} help=${data.settings.travelFeeCentsPerKm === 0 && 'Set your usual fee in Settings'} /><${Fact} label="Travel fee" value=${asMoney(fee)} strong /><//>`;
 }
 function Dates({ form, edit, set, shown, total }) {
-  const { data } = useHarpy(), { invoice, asksDeposit } = form, isQuote = invoice.kind === 'QUOTE', shares = [20, 25, 30, 50], problem = text => text && html`<p class="error">${text}</p>`;
+  const { data } = useHarpy(), { invoice, asksDeposit } = form, isQuote = invoice.kind === 'QUOTE', problem = text => text && html`<p class="error">${text}</p>`;
   return html`<${SectionTitle}>${isQuote ? 'Dates and deposit' : 'Getting paid'}<//>
     <${DateField} label=${isQuote ? 'Quote date' : 'Invoice date'} day=${invoice.issueDate} onChange=${issueDate => set({ issueDate })} />
     <${Switch} label="Ask for a deposit" on=${asksDeposit} onChange=${on => edit(withDeposit(data, form, Boolean(on)))} help=${isQuote ? 'To hold the date once they accept' : 'Paid before the balance'} />
-    ${asksDeposit && html`<${MoneyField} label="Deposit" cents=${invoice.depositCents} onChange=${depositCents => set({ depositCents })} error=${shown.deposit} />
-      ${total > 0 && html`<${Chips} label="Share of the total" value=${shares.find(p => percentOf(total, p) === invoice.depositCents) ?? 0} choices=${shares.map(p => [p, `${p}%`])} onChange=${p => set({ depositCents: percentOf(total, p) })} />`}
+    ${asksDeposit && html`<${MoneyField} label="Deposit" cents=${invoice.depositCents} onChange=${depositCents => edit(editInvoice({ ...form, depositPercent: 0 }, { depositCents }))} error=${shown.deposit} />
+      ${total > 0 && html`<${Chips} label="Share of the total" value=${form.depositPercent} choices=${DEPOSIT_PERCENTS.map(p => [p, `${p}%`])} onChange=${p => edit(withDepositShare(form, p))} />`}
       ${!isQuote && html`<${DateField} label="Deposit due" day=${invoice.depositDueDate ?? invoice.issueDate} onChange=${depositDueDate => set({ depositDueDate })} />${problem(shown.depositDate)}`}`}
     <${DateField} label=${isQuote ? 'Quote ends' : asksDeposit ? 'Balance due' : 'Payment due'} day=${invoice.dueDate} onChange=${dueDate => set({ dueDate })} />${problem(shown.dueDate)}`;
 }

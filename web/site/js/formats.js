@@ -111,7 +111,7 @@ export const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
 export const upper = text => text.charAt(0).toUpperCase() + text.slice(1);
 /** "business name, ABN and bank details" */
 export const asSentence = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
-export const filled = list => list.map(s => (s ?? '').trim()).filter(Boolean);
+export const filled = list => list.map(s => (s || '').trim()).filter(Boolean);
 export const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Sums and orders used all over the place. */

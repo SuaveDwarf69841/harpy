@@ -64,10 +64,11 @@ const FixingNote = ({ gap, after }) => html`<${Quiet}>${{ RECEIPT: 'This one has
   ${after === 0 ? ' It’s the last one.' : after === 1 ? ' There’s 1 more after it.' : ` There are ${after} more after it.`}<//>`;
 
 /** [like] is an earlier one to copy. With a [fix], saving goes on to the next purchase that needs it. */
-export function EditExpense({ id, like: likeId, date, fix }) {
+/** A new one can start from an earlier one, or from work just logged on a harp. */
+export function EditExpense({ id, like: likeId, date, fix, category = 'STRINGS', supplier = '' }) {
   const { data, today, finish, remove } = useHarpy(), registered = data.settings.gstRegistered > 0, stored = data.expenses.find(e => e.id === id), like = data.expenses.find(e => e.id === likeId), [tried, setTried] = useState(false), day = date ? Number(date) : today;
   const [draft, edit] = useDraft(() => {
-    const start = stored ?? { date: day, supplier: '', category: 'STRINGS', otherCategory: '', amountCents: 0, gstCents: 0, businessPercent: 100, supplierAbn: '', ...like, ...(like && { id: undefined, date: day, gstCents: registered ? like.gstCents : 0 }), receiptFile: null, notes: '' };
+    const start = stored ?? { date: day, supplier, category, otherCategory: '', amountCents: 0, gstCents: 0, businessPercent: 100, supplierAbn: '', ...like, ...(like && { id: undefined, date: day, gstCents: registered ? like.gstCents : 0 }), receiptFile: null, notes: '' };
     // The gear is only for a purchase that belongs in the equipment register.
     return { ...start, gst: !stored && !like && registered ? { on: 'ALL', receiptCents: 0 } : gstDraft(start.amountCents, start.businessPercent, start.gstCents), gear: { name: '', kind: 'OTHER', otherKind: '' } };
   });

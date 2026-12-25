@@ -17,26 +17,26 @@ export function Calendar({ day }) {
   return html`<${Screen} title="Calendar" wide add=${{ label: 'Add booking', run: () => { location.hash = `#/booking/new${state.view === 'WEEK' ? `?date=${selected}` : ''}`; } }}
     actions=${html`${state.view === 'WEEK' && monday(selected) !== monday(today) && html`<${Button} kind="plain" onClick=${() => change({ day: today })}>Today<//>`}<${Button} kind="plain" icon="off" href="#/time-off">Time off<//>`}>
     <${Chips} label="View" value=${state.view} choices=${VIEWS} onChange=${view => change({ view })} />
-    ${state.view === 'WEEK' ? html`<${Week} selected=${selected} onDay=${d => change({ day: d })} />` : html`<${BookingList} past=${state.view === 'PAST'} />`}<//>`;
+    ${state.view === 'WEEK' ? html`<${Week} selected=${selected} onPick=${d => change({ day: d })} />` : html`<${BookingList} past=${state.view === 'PAST'} />`}<//>`;
 }
 
-function Week({ selected, onDay }) {
+function Week({ selected, onPick }) {
   const { data, today } = useHarpy(), [all, setAll] = useState(null), [picking, setPicking] = useState(false), from = monday(selected), week = [...Array(7).keys()].map(i => from + i);
   // This week starts from today, unless an earlier day is asked for.
   const first = monday(today) === from && selected >= today && all !== from ? today : from, listed = d => onDay(data.bookings, d).filter(b => b.date === d || d === first), earlier = week.some(d => d < first && listed(d).length);
-  const turn = weeks => onDay(monday(today) === from + 7 * weeks ? today : from + 7 * weeks), rest = week.filter(d => d >= first), off = rest.map(d => offOn(data.timeOff, d));
-  const pick = d => { onDay(d); setTimeout(() => document.getElementById(`day${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30); };
+  const turn = weeks => onPick(monday(today) === from + 7 * weeks ? today : from + 7 * weeks), rest = week.filter(d => d >= first), off = rest.map(d => offOn(data.timeOff, d));
+  const pick = d => { onPick(d); setTimeout(() => document.getElementById(`day${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30); };
   return html`<div>
       <div class="weekbar"><h2>${weekName(from, today)}</h2>
         <${Button} kind="plain" icon="calendar" onClick=${() => setPicking(true)}>Go to a date<//><${IconButton} icon="left" label="Previous week" onClick=${() => turn(-1)} /><${IconButton} icon="right" label="Next week" onClick=${() => turn(1)} /></div>
-      <${WeekGrid} week=${week} selected=${selected} onDay=${pick} />
+      <${WeekGrid} week=${week} selected=${selected} onPick=${pick} />
     </div>
     ${earlier && html`<${Button} kind="plain" onClick=${() => setAll(from)}>Show earlier this week<//>`}
     ${rest.every(d => !listed(d).length) ? (off.every(Boolean)
       ? html`<${Empty} title=${earlier ? 'Off for the rest of the week' : 'You’re off this week'}>${timeOffName(off[0])}, ${daysOf(off[0])}.<//>`
       : html`<${Empty} title=${earlier ? 'Nothing more this week' : 'Nothing on this week'}>Choose a day above, then add a booking.<//>`)
       : rest.map(d => (listed(d).length ? html`<${Day} key=${d} day=${d} bookings=${listed(d)} />` : html`<${FreeDay} key=${d} day=${d} />`))}
-    ${picking && html`<${GoTo} day=${selected} onClose=${() => setPicking(false)} onPick=${d => { setPicking(false); onDay(d); }} />`}`;
+    ${picking && html`<${GoTo} day=${selected} onClose=${() => setPicking(false)} onPick=${d => { setPicking(false); onPick(d); }} />`}`;
 }
 function GoTo({ day, onPick, onClose }) {
   const [draft, setDraft] = useState(day);
@@ -73,14 +73,14 @@ function BookingCard({ booking: b, day, span: [from, to] }) {
  * A harp string for each day, with its bookings on it as on a booking's own plan: thin while travelling,
  * thicker for setup, full while playing. A red edge marks an overlap, and slanted lines are time off.
  */
-function WeekGrid({ week, selected, onDay }) {
+function WeekGrid({ week, selected, onPick }) {
   const { data, today, minute } = useHarpy(), days = week.map(d => stripsOn(data.bookings, d)), [first, last] = hoursShown(days.flat()), step = 40, tall = (last - first) * step + 12;
   const y = m => (m / 60 - first) * step + 6, hours = [...Array(last - first + 1).keys()].map(i => first + i).filter(h => h % 2 === 0);
   return html`<div class="weekgrid" style=${{ '--tall': `${tall}px` }}>
-    <span></span>${week.map((d, i) => html`<button type="button" class=${cx('dayhead', d === today && 'today')} aria-pressed=${d === selected} onClick=${() => onDay(d)}
+    <span></span>${week.map((d, i) => html`<button type="button" class=${cx('dayhead', d === today && 'today')} aria-pressed=${d === selected} onClick=${() => onPick(d)}
       aria-label=${`${asFullDate(d, today)}${days[i].length ? `, ${count(days[i].length, 'booking', 'bookings')}` : ''}`}><small>${shortWeekday(d)}</small><b>${dateOf(d).day}</b></button>`)}
     <div class="hours" aria-hidden="true">${hours.map(h => html`<span style=${{ top: `${y(h * 60)}px` }}>${asHour(h)}</span>`)}</div>
-    ${week.map((d, i) => html`<div class=${cx('day', d === today && 'today', offOn(data.timeOff, d) && 'off')} onClick=${e => { if (!e.target.closest('a')) onDay(d); }}>
+    ${week.map((d, i) => html`<div class=${cx('day', d === today && 'today', offOn(data.timeOff, d) && 'off')} onClick=${e => { if (!e.target.closest('a')) onPick(d); }}>
       ${hours.map(h => html`<i class="line" style=${{ top: `${y(h * 60)}px` }}></i>`)}
       ${d === today && minute >= first * 60 && minute <= last * 60 && html`<i class="now" style=${{ top: `${y(minute)}px` }}></i>`}
       ${days[i].map(s => html`<${Block} key=${s.booking.id} strip=${s} y=${y} />`)}</div>`)}

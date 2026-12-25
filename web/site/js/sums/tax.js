@@ -357,6 +357,15 @@ export function setAside(data, today) {
     nextPercent: Math.ceil(((taxOnProfit(data, year, profit + SAMPLE_CENTS) - incomeTaxCents) * 100) / SAMPLE_CENTS - 0.01),
   };
 }
+/** Tax and GST in one payment, for a note beside it. Nothing for a refund, moved credit, or money from another year. */
+export function setAsideFrom(data, payment, today) {
+  const year = yearOf(today);
+  if (payment.amountCents <= 0 || payment.creditInvoiceId !== null || !inYear(payment.date, year)) return null;
+  const entry = incomeEntries(data).find(e => e.payment?.id === payment.id);
+  if (!entry) return null;
+  const profit = Math.max(0, taxYear(data, year).profitCents), taxCents = taxOnProfit(data, year, profit) - taxOnProfit(data, year, Math.max(0, profit - entry.netCents));
+  return { taxCents, gstCents: entry.gstCents, totalCents: taxCents + entry.gstCents };
+}
 
 // A finished year can be locked, so that its figures still match the tax return years later.
 

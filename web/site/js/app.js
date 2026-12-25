@@ -13,7 +13,7 @@ import { Button, Confirm, Dialog, Harpy, Icon } from './ui.js';
 import { Harp } from './harp.js';
 import { ROUTES } from './routes.js';
 import { Missing } from './screens/missing.js';
-import { Start } from './screens/start.js';
+import { Start } from './screens/devices.js';
 
 const store = new Store(), sync = new Sync(store);
 store.check = (before, after) => keepLockedYears(dataOf(before), dataOf(after));

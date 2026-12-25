@@ -8,6 +8,7 @@ import { isActive, lessonCount, notOver, startOf, upcoming } from '../sums/plann
 import { asDates } from '../sums/wording.js';
 import { deleteStudent, trimmed, trimmedClient } from '../actions.js';
 import { Missing } from './missing.js';
+import { CreditRow } from './payment.js';
 import { BillingButtons, BookingRow, ClientBasics, ContactButtons, DELETED_NOTE, InvoiceRow, NEW_CLIENT, mapOf, matching } from './parts.js';
 
 const nextOf = (bookings, today, minute) => notOver(upcoming(bookings, today), today, minute)[0];
@@ -60,7 +61,7 @@ export function LessonsToBillRow({ clientId }) {
 /** Money they have paid that isn't for anything yet. */
 export function CreditRows({ clientId }) {
   const { data } = useHarpy();
-  return creditsFor(data, clientId).map(c => html`<${Row} icon="deposit" title=${`${asMoney(c.cents)} ${isOwedCredit(c) ? 'overpaid' : 'credit'}`} detail=${`From ${c.from.number}. Put it towards another invoice, or give it back.`} href=${`#/invoice/${c.from.id}`} />`);
+  return creditsFor(data, clientId).map(c => html`<${CreditRow} credit=${c} owed=${isOwedCredit(c)} />`);
 }
 export function EditClient({ id }) {
   const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT), [tried, setTried] = useState(false);

@@ -6,6 +6,9 @@ import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
 import kotlin.random.Random
 
+/** What the harpist typed for an "Other", the same way each time or not. */
+private val OWN_WORDS = listOf("", "Harp hire", "harp hire ", "Recording")
+
 private fun Random.chance(percent: Int) = nextInt(100) < percent
 private fun <T> Random.some(most: Int, make: (Long) -> T): List<T> = List(nextInt(most + 1)) { make(it + 1L) }
 
@@ -17,11 +20,11 @@ fun madeUpBusiness(seed: Int, today: Long, years: List<FinancialYear>): HarpyDat
     HarpyData(
         clients = listOf(Client(1, "Ana")), invoices = invoices, invoiceLines = invoices.map { InvoiceLine(it.id, it.id, "Harp", 1, nextLong(1, 400_000)) },
         payments = if (invoices.isEmpty()) emptyList() else some(25) { Payment(it, invoices.random(this).id, day(), if (chance(10)) -nextLong(1, 20_000) else nextLong(1, 300_000)) },
-        otherIncome = some(8) { id -> nextLong(1, 90_000).let { OtherIncome(id, day(), OtherIncomeKind.entries.random(this), "", it, if (registered && chance(50)) gstIn(it) else 0) } },
+        otherIncome = some(8) { id -> nextLong(1, 90_000).let { OtherIncome(id, day(), OtherIncomeKind.entries.random(this), "", it, if (registered && chance(50)) gstIn(it) else 0, otherKind = OWN_WORDS.random(this)) } },
         expenses = some(30) { id ->
             val cents = nextLong(1, 90_000)
             val percent = if (chance(60)) 100 else nextInt(1, 100)
-            Expense(id, day(), if (chance(80)) "Shop $id" else "", (ExpenseCategory.entries - ExpenseCategory.EQUIPMENT).random(this), cents, if (registered && chance(70)) gstIn(percentOf(cents, percent)) else 0, percent, if (chance(50)) "$id.jpg" else null)
+            Expense(id, day(), if (chance(80)) "Shop $id" else "", (ExpenseCategory.entries - ExpenseCategory.EQUIPMENT).random(this), cents, if (registered && chance(70)) gstIn(percentOf(cents, percent)) else 0, percent, if (chance(50)) "$id.jpg" else null, otherCategory = OWN_WORDS.random(this))
         },
         equipment = some(6) { id ->
             val cents = if (chance(30)) nextLong(2_000_000, 6_000_000) else nextLong(1_000, 1_900_000)

@@ -30,6 +30,8 @@ import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.Student
+import app.harpy.data.typeInSentence
+import app.harpy.data.typeName
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asTime
@@ -91,7 +93,7 @@ fun HarpyScope.ClientsScreen() {
                 val next = data.nextBookingFor(client.id, today, minuteNow())
                 val owed = data.owedBy(client.id, today)
                 ListRow(
-                    client.name, detail = if (next != null) "${next.date.asRelativeDate(today)}, ${next.type.label.lowercase()}" else client.phone.ifBlank { client.email },
+                    client.name, detail = if (next != null) "${next.date.asRelativeDate(today)}, ${next.typeInSentence}" else client.phone.ifBlank { client.email },
                     trailing = if (owed > 0) owed.asMoney() else "", trailingDetail = if (owed > 0) "Owing" else "",
                     trailingDetailColor = MaterialTheme.strings.warning, onClick = { go(Routes.client(client.id)) },
                 )
@@ -172,7 +174,7 @@ internal fun HarpyScope.StudentRow(student: Student) {
 @Composable
 private fun HarpyScope.ClientBooking(booking: Booking) = ListRow(
     // The client's own name is already at the top of the screen.
-    booking.title.ifBlank { listOfNotNull(booking.type.label, data.student(booking.studentId)?.name).joinToString(", ") }, detail = booking.venue,
+    booking.title.ifBlank { listOfNotNull(booking.typeName, data.student(booking.studentId)?.name).joinToString(", ") }, detail = booking.venue,
     trailing = booking.date.asRelativeDate(today),
     trailingDetail = if (booking.status == BookingStatus.CONFIRMED) booking.startMinute.asTime() else booking.status.label,
     trailingDetailColor = if (booking.status == BookingStatus.ENQUIRY) MaterialTheme.strings.warning else Color.Unspecified,

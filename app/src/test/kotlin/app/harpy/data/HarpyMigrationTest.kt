@@ -85,6 +85,7 @@ class HarpyMigrationTest {
 
     @Test fun version2KeepsEveryColumn() = keepsEveryColumn(version = 2, tables = 24)
     @Test fun version3KeepsEveryColumn() = keepsEveryColumn(version = 3, tables = 30)
+    @Test fun version4KeepsEveryColumn() = keepsEveryColumn(version = 4, tables = 32)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -168,5 +169,24 @@ class HarpyMigrationTest {
         assertNull("no payment is taken for credit", data.payments.single().creditInvoiceId)
         assertEquals(true, data.settings.followDetails)
         assertEquals(emptyList<Any>(), data.timeOff + data.untoldChanges)
+    }
+
+    /** Harpy 1.7 to 1.10 had no way to say what an "Other" was. */
+    @Test fun version4KeepsCallingThemOther() = runBlocking {
+        oldDatabase(4) {
+            execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) VALUES (1, '', 'OTHER', 'CONFIRMED', 20812, 900, 1020, 45, 45, '', '', 0, '', '', '', '')")
+            execSQL("INSERT INTO expenses (id, date, supplier, category, amountCents, gstCents, businessPercent, notes) VALUES (1, 20800, 'Ute Hire Co', 'OTHER', 18450, 0, 100, '')")
+            execSQL("INSERT INTO equipment (id, kind, name, serial, supplier, amountCents, gstCents, businessPercent, soldCents, soldGstCents, notes) VALUES (1, 'OTHER', 'Clip-on', '', '', 0, 0, 100, 0, 0, '')")
+            execSQL("INSERT INTO harp_profiles (equipmentId, type, topString, bottomString, toBuy) VALUES (1, 'OTHER', 0, 46, '')")
+            execSQL("INSERT INTO other_income (id, date, kind, payer, amountCents, gstCents, notes) VALUES (1, 20800, 'OTHER', '', 500, 0, '')")
+            execSQL("INSERT INTO home_hours (id, date, minutes, work, notes) VALUES (1, 20800, 60, 'OTHER', '')")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals(
+            listOf("Other", "Other", "Other", "Other harp", "Other income", "Other work"),
+            data.run { listOf(bookings.single().typeName, expenses.single().categoryName, equipment.single().kindName, harpProfiles.single().typeName, otherIncome.single().kindName, homeHours.single().workName) },
+        )
     }
 }

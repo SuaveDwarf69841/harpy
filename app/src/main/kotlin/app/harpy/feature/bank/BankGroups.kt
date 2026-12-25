@@ -16,6 +16,8 @@ import app.harpy.data.BankLineAnswer
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.data.ownWords
+import app.harpy.data.pastExpenseCategories
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
@@ -27,12 +29,14 @@ import app.harpy.feature.expenses.SmallNote
 import app.harpy.feature.expenses.SupplierAbnField
 import app.harpy.feature.expenses.abnOf
 import app.harpy.feature.expenses.hint
+import app.harpy.feature.expenses.otherCategoryOf
 import app.harpy.feature.expenses.suppliers
 import app.harpy.feature.expenses.usualShare
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
+import app.harpy.ui.OtherField
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -72,7 +76,7 @@ internal fun HarpyData.linesLike(id: Long): List<BankLine> {
 internal fun HarpyData.usualExpense(line: BankLine): Expense {
     val supplier = supplierOn(line)
     val category = categoryOn(line).takeIf { it != ExpenseCategory.EQUIPMENT } ?: ExpenseCategory.OTHER
-    return Expense(date = line.date, supplier = supplier, category = category, businessPercent = usualShare(supplier), supplierAbn = abnOf(supplier))
+    return Expense(date = line.date, supplier = supplier, category = category, otherCategory = otherCategoryOf(supplier), businessPercent = usualShare(supplier), supplierAbn = abnOf(supplier))
 }
 
 /** An expense for each line, with everything else from [like]. With [gst], the whole price of each has GST in it. */
@@ -104,7 +108,9 @@ fun HarpyScope.AddBankLinesScreen(id: Long) {
         problem = if (chosen.isEmpty()) "Tick at least one." else if (draft.businessPercent == 0) "The business share is a number from 1 to 100." else ""
         if (saving || problem.isNotEmpty()) return
         saving = true
-        val expenses = chosen.toExpenses(draft.copy(supplier = draft.supplier.trim(), supplierAbn = draft.supplierAbn.trim()), gst)
+        val expenses = chosen.toExpenses(draft.copy(
+            supplier = draft.supplier.trim(), supplierAbn = draft.supplierAbn.trim(), otherCategory = ownWords(draft.category == ExpenseCategory.OTHER, draft.otherCategory),
+        ), gst)
         write(then = { _: Unit -> back() }, refused = { saving = false }) { expenses.forEach { expenses().save(it) } }
     }
 
@@ -116,6 +122,7 @@ fun HarpyScope.AddBankLinesScreen(id: Long) {
             Text("${total.asMoney()} in all. Each keeps the date and the amount from your bank.", style = MaterialTheme.typography.bodyLarge)
             Field("Bought from", draft.supplier, { draft = draft.copy(supplier = it) }, capitals = KeyboardCapitalization.Words)
             ChoiceField("Category", draft.category, ExpenseCategory.entries - ExpenseCategory.EQUIPMENT, { it.label }, { draft = draft.copy(category = it) })
+            if (draft.category == ExpenseCategory.OTHER) OtherField("What kind of expense", draft.otherCategory, { draft = draft.copy(otherCategory = it) }, data.pastExpenseCategories(), example = "harp transport")
             if (draft.category.hint.isNotBlank()) SmallNote(draft.category.hint)
             BusinessShareField(total, draft.businessPercent, error = "") { draft = draft.copy(businessPercent = it) }
             if (registered) {

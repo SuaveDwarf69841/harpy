@@ -24,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.HomeHours
 import app.harpy.data.HomeWork
+import app.harpy.data.ownWords
+import app.harpy.data.pastHomeWork
+import app.harpy.data.workName
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asDuration
 import app.harpy.domain.asMoney
@@ -48,6 +51,7 @@ import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.ListRow
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Screen
 import app.harpy.ui.SectionTitle
@@ -109,7 +113,7 @@ fun HarpyScope.HomeHoursScreen() {
                 items(entries, key = { it.id }) { entry ->
                     val lesson = data.booking(entry.bookingId)
                     ListRow(
-                        lesson?.let(data::titleOf) ?: entry.work.label,
+                        lesson?.let(data::titleOf) ?: entry.workName,
                         detail = listOf(entry.date.asShortDate(today), entry.notes).filter { it.isNotBlank() }.joinToString(", "),
                         trailing = entry.minutes.asDuration(), onClick = { editing = entry.id },
                     )
@@ -123,7 +127,7 @@ fun HarpyScope.HomeHoursScreen() {
         if (id == 0L || entry != null) HoursDialog(entry) { editing = null }
     }
     val stopped = stoppedAt
-    timing?.let { if (stopped != null) HoursDialog(null, it.toHours(stopped), forgotten = it.isForgotten(stopped), onSaved = ::forgetTimer) { stoppedAt = null } }
+    timing?.let { if (stopped != null) HoursDialog(null, it.toHours(stopped).copy(otherWork = data.usualOtherWork()), forgotten = it.isForgotten(stopped), onSaved = ::forgetTimer) { stoppedAt = null } }
     if (counting) LessonsDialog(lessons) { counting = false }
 }
 
@@ -176,7 +180,7 @@ private fun HarpyScope.LessonsDialog(lessons: List<Booking>, onClose: () -> Unit
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HarpyScope.HoursDialog(
-    stored: HomeHours?, start: HomeHours = HomeHours(date = today, work = data.usualWork()), forgotten: Boolean = false, onSaved: () -> Unit = {}, onClose: () -> Unit,
+    stored: HomeHours?, start: HomeHours = HomeHours(date = today, work = data.usualWork(), otherWork = data.usualOtherWork()), forgotten: Boolean = false, onSaved: () -> Unit = {}, onClose: () -> Unit,
 ) {
     val original by rememberDraft { stored ?: start }
     var draft by rememberDraft { original }
@@ -198,7 +202,7 @@ private fun HarpyScope.HoursDialog(
         onSave = {
             tried = true
             if (problem.isEmpty()) {
-                val saved = days.map { draft.copy(date = it, notes = draft.notes.trim()) }
+                val saved = days.map { draft.copy(date = it, notes = draft.notes.trim(), otherWork = ownWords(draft.work == HomeWork.OTHER, draft.otherWork)) }
                 write { tax().saveHours(saved) }
                 onSaved()
                 onClose()
@@ -209,6 +213,9 @@ private fun HarpyScope.HoursDialog(
     ) {
         if (forgotten) Text("The timer ran for a long time. If you forgot to stop it, change the hours to what you really worked.", style = MaterialTheme.typography.bodyMedium)
         ChoiceChips(draft.work, HomeWork.entries, { it.label }, { draft = draft.copy(work = it) })
+        if (draft.work == HomeWork.OTHER) OtherField(
+            "What kind of work", draft.otherWork, { draft = draft.copy(otherWork = it) }, data.pastHomeWork(), otherwise = HomeWork.OTHER.label, example = "arranging music",
+        )
         keyed(filledIn) {
             FieldPair(
                 { IntField("Hours", draft.minutes / 60, { h -> draft = draft.copy(minutes = h * 60 + draft.minutes % 60) }, it, 0..23) },

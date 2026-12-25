@@ -3,6 +3,7 @@ package app.harpy.feature.tax
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.kindName
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asDuration
 import app.harpy.domain.asKm
@@ -82,7 +83,7 @@ private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
     return gaps + listOfNotNull(
         if (unfinished.isEmpty()) null else Check(
             CheckState.TO_DO, count(unfinished.size, "harp or other item needs more detail", "harps and other items need more detail"),
-            "${unfinished.first().item.name.ifBlank { unfinished.first().item.kind.label }} can't be claimed until it's filled in.", Routes.editEquipment(unfinished.first().item.id),
+            "${unfinished.first().item.name.ifBlank { unfinished.first().item.kindName }} can't be claimed until it's filled in.", Routes.editEquipment(unfinished.first().item.id),
         ),
     )
 }

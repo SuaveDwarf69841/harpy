@@ -19,10 +19,17 @@ import java.io.OutputStream
 class ShadowPdf {
     companion object {
         private const val SCALE = 2
+        private const val STAND_IN = "%PDF"
         private val pages = mutableListOf<Bitmap>()
 
         /** The page's canvas borrows these canvases' memory, so they must never be collected. */
         private val canvases = mutableListOf<Canvas>()
+
+        /** What the next documents are written as, for tests that need a real one. */
+        var written: ByteArray = STAND_IN.toByteArray()
+
+        /** The last document's page sizes, such as "595x842". */
+        val sizes: List<String> get() = pages.map { "${it.width / SCALE}x${it.height / SCALE}" }
 
         /** Saves the last document's pages to app/build/screenshots and returns how many there were. */
         fun savePages(name: String): Int {
@@ -44,5 +51,5 @@ class ShadowPdf {
     @Implementation fun nativeCreateDocument(): Long = 1L.also { pages.clear() }
     @Implementation fun nativeFinishPage(document: Long) = Unit
     @Implementation fun nativeClose(document: Long) = Unit
-    @Implementation fun writeTo(out: OutputStream) = out.write("%PDF".toByteArray())
+    @Implementation fun writeTo(out: OutputStream) = out.write(written)
 }

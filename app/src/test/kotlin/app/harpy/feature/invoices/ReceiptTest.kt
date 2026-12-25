@@ -113,6 +113,11 @@ class ReceiptTest {
         assertEquals("Moved to INV-0003", moved.with(Payment(11, 1, today + 1, 1_000)).receipt(11).totals[2].label)
     }
 
+    @Test fun theWayTheyPaidIsPrintedAsItWasTyped() {
+        assertEquals("PayPal", sample.with(Payment(9, 1, today, 5_000, "PayPal")).receipt(9).fact("Paid by"))
+        assertEquals("nothing is better than Other", null, sample.with(Payment(9, 1, today, 5_000, "Other")).receipt(9).fact("Paid by"))
+    }
+
     @Test fun theMessageSaysWhatIsLeft() {
         val message = sample.message(1)
         assertTrue(message, message.startsWith("Hi Priya"))
@@ -130,6 +135,8 @@ class ReceiptTest {
 
     @Test fun recordingAPaymentShowsItsReceipt() {
         val app = LiveApp(compose, Routes.invoice(1))
+        app.write { settings().update(SampleData.create().settings) }
+        app.settle()
         compose.onNodeWithText("Record a payment").performClick()
         compose.onNodeWithText("Cash").performClick()
         compose.onNodeWithText("Save").performClick()

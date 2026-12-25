@@ -57,6 +57,8 @@ class PreviewTest {
 
     @Test fun aQuoteCanBeLookedOverWhileItIsFilledIn() {
         val app = LiveApp(compose, Routes.editInvoice(bookingId = 1, quote = true))
+        app.write { settings().update(sample.settings) }
+        app.settle()
         compose.onNodeWithText("+ From price list").performScrollTo().performClick()
         compose.onNodeWithText("Ceremony and drinks").performClick()
         compose.onNodeWithText("Note to client").performScrollTo().performTextInput("Shade for the harp, please")

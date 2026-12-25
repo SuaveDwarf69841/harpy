@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.OTHER_METHOD
 import app.harpy.data.Payment
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
@@ -65,7 +66,7 @@ fun HarpyData.receiptPaper(payment: Payment): Paper? {
         receiptFor = invoice.number,
         facts = listOfNotNull(
             PaperFact("Date", payment.date.asLongDate()),
-            payment.method.trim().takeIf { it.isNotEmpty() && it != "Other" }?.let { PaperFact(if (refund) "Refunded by" else "Paid by", it) },
+            payment.method.trim().takeIf { it.isNotEmpty() && it != OTHER_METHOD }?.let { PaperFact(if (refund) "Refunded by" else "Paid by", it) },
             PaperFact("Invoice", invoice.number + if (void) " (void)" else ""),
         ),
         totals = buildList {

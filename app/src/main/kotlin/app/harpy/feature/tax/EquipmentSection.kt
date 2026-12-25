@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.harpy.data.DepreciationRules
+import app.harpy.data.kindName
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.ui.ChoiceField
@@ -38,7 +39,7 @@ internal fun HarpyScope.EquipmentClaims(tax: TaxYear) {
 
 @Composable
 private fun ItemClaimRow(claim: ItemClaim, year: FinancialYear, onFillIn: () -> Unit) = Column(Modifier.padding(bottom = 4.dp)) {
-    FactRow(claim.item.name.ifBlank { claim.item.kind.label }, if (claim.missing == null) claim.claimCents.asMoney() else "Not claimed")
+    FactRow(claim.item.name.ifBlank { claim.item.kindName }, if (claim.missing == null) claim.claimCents.asMoney() else "Not claimed")
     if (claim.missing == null) {
         claim.outcome(year)?.let { Note(it) }
     } else {

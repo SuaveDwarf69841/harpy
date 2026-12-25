@@ -372,6 +372,7 @@ class BackupsTest {
             val data = load()
             assertEquals(made.name, "Willow Harp", data.settings.businessName)
             assertEquals(made.name, listOf(3, 5, 5, 4, 2), listOf(data.clients.size, data.bookings.size, data.invoices.size, data.songs.size, data.payments.size))
+            assertEquals(made.name, listOf(215L to null), data.trips.map { it.kmTenths to it.returnTrip })
             assertEquals(made.name, "receipt", files()[data.expenses.first { it.receiptFile != null }.let { "receipts/${it.receiptFile}" }])
         }
     }

@@ -3,6 +3,7 @@ package app.harpy.feature.expenses
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -39,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ExpenseScreensTest {
@@ -156,11 +159,12 @@ class ExpenseScreensTest {
         compose.onNodeWithText("Riverside Lodge").assertIsDisplayed()
         compose.onNodeWithText("Save trip").performClick()
         compose.onNodeWithText("Enter how far you drove").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Distance driven").performTextInput("31.5")
+        compose.onNodeWithText("Distance each way").performTextInput("15.5")
+        compose.onNodeWithText("31 km").performScrollTo().assertIsDisplayed()
         compose.screenshot("trip-from-booking")
         compose.onNodeWithText("Save trip").performClick()
         val saved = compose.waitForRecords { it.trips.isNotEmpty() }.trips.single()
-        assertEquals(Trip(saved.id, today, "Aged care concert", "Home", "Riverside Lodge", 315, "Subaru Outback", 8), saved)
+        assertEquals(Trip(saved.id, today, "Aged care concert", "Home", "Riverside Lodge", 310, "Subaru Outback", 8, returnTrip = true), saved)
     }
 
     @Test fun repeatsAnEarlierTripAndWarnsAboutASecondOne() {
@@ -176,7 +180,7 @@ class ExpenseScreensTest {
         compose.openHarpy(Routes.editTrip(), data)
         compose.screenshot("trip-new")
         compose.onNodeWithText("Rehearsal, Fremantle").performClick()
-        compose.onNode(hasText("21.5")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("21.5 km").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun aRegularBillIsCopiedFromTheLastOne() {
@@ -202,21 +206,65 @@ class ExpenseScreensTest {
         assertEquals(emptyList<Trip>(), records.trips)
     }
 
-    @Test fun oneWayDistancesCanBeDoubled() {
-        compose.openHarpy(Routes.editTrip(bookingId = 8), data)
-        compose.onNodeWithText("See how far it is in Maps").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Distance driven").performTextInput("15.5")
-        compose.screenshot("trip-distance")
-        compose.onNodeWithText("Double it for the way back").performScrollTo().performClick()
-        compose.onNode(hasText("31")).performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Double it for the way back").assertCountEquals(0)
+    @Test fun aOneWayTripBetweenTwoAddresses() {
+        val from = "12 Sample Street, Fremantle WA 6160"
+        compose.openHarpy(Routes.editTrip(), data.copy(settings = data.settings.copy(address = "12 Sample Street,\nFremantle WA 6160")))
+        compose.onNodeWithText("Purpose").performTextInput("Harp to the workshop")
+        compose.onNodeWithText(from).performScrollTo().performClick()
+        compose.onNodeWithText("End address or place").performScrollTo().performTextInput("7 Example Road\nMidland WA 6056")
+        compose.onNodeWithText("See how far it is in Maps").performScrollTo().performClick()
+        assertEquals(
+            "https://www.google.com/maps/dir/?api=1&origin=12%20Sample%20Street%2C%20Fremantle%20WA%206160&destination=7%20Example%20Road%2C%20Midland%20WA%206056&travelmode=driving",
+            shadowOf(app).nextStartedActivity.dataString,
+        )
+        compose.onNodeWithText("Distance each way").performScrollTo().performTextInput("34.2")
+        compose.onNodeWithText("68.4 km").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("One way").performScrollTo().performClick()
+        compose.onNodeWithText("Distance driven").performScrollTo()
+        compose.onNode(hasText("34.2")).assertIsDisplayed()
+        compose.onAllNodesWithText("Total, there and back").assertCountEquals(0)
+        compose.screenshot("trip-one-way")
+        compose.onNodeWithText("Save trip").performClick()
+        val saved = compose.waitForRecords { it.trips.isNotEmpty() }.trips.single()
+        assertEquals(Trip(saved.id, today, "Harp to the workshop", from, "7 Example Road, Midland WA 6056", 342, "Subaru Outback", returnTrip = false), saved)
+    }
+
+    /** The form used to ask for the whole drive, so saying now that it was a return trip must not change the claim. */
+    @Test fun anEarlierTripKeepsItsTotal() {
+        val old = data.trips.first()
+        runBlocking { app.db.expenses().save(old) }
+        compose.openHarpy(Routes.editTrip(old.id), data, dark = true)
+        compose.onNodeWithText("The whole trip, there and back").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("21.5")).assertIsDisplayed()
+        listOf("Return trip", "One way", "Return trip").forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
+        compose.onNodeWithText("Distance each way").performScrollTo()
+        compose.onNode(hasText("10.8")).assertIsDisplayed()
+        compose.onNodeWithText("21.5 km").performScrollTo().assertIsDisplayed()
+        compose.screenshot("trip-earlier-return")
+        compose.onNodeWithText("Save trip").performClick()
+        assertEquals(old.copy(returnTrip = true), compose.waitForRecords { it.trips.single().returnTrip != null }.trips.single())
+    }
+
+    @Test fun theLogSaysWhereEachTripWent() {
+        val home = "12 Sample Street, Fremantle WA 6160"
+        val trips = listOf(
+            Trip(1, today, "Wedding, Priya Nair", home, "Sandalford Estate, 3210 Example Road, Caversham WA 6055", 620, "Subaru Outback", 7, returnTrip = true),
+            Trip(2, today, "Harp to the workshop", home, "7 Example Road, Midland WA 6056", 342, "Subaru Outback", returnTrip = false),
+            Trip(3, today, "Rehearsal", "Home", "Fremantle", 215, "Subaru Outback"),
+        )
+        compose.openHarpy(Routes.TRIPS, data.copy(trips = trips), dark = true)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Rehearsal"))
+        compose.onNodeWithText("Return").assertIsDisplayed()
+        compose.onNodeWithText("One way").assertIsDisplayed()
+        compose.onNodeWithText("Home to Fremantle", substring = true).assertIsDisplayed()
+        compose.screenshot("trips-routes-log")
     }
 
     @Test fun theDistanceComesFromTheLastTripThere() {
         val before = data.copy(trips = listOf(Trip(1, today - 30, "Aged care concert", toPlace = "Riverside Lodge", kmTenths = 315)))
         compose.openHarpy(Routes.editTrip(bookingId = 8), before)
         compose.onNodeWithText("The same as your trip there on", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onAllNodesWithText("Double it for the way back").assertCountEquals(0)
+        compose.onNodeWithText("31.5 km").performScrollTo().assertIsDisplayed()
     }
 
     /** Waits for the app's own database, which the screens write to. */

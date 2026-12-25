@@ -50,7 +50,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - A choice of "Other" always asks what it is, with `OtherField` under the menu, and the words go in a column of their own. Never show a stored choice by its `label`: take its name from `data/OwnWords.kt`, such as `booking.typeName` or `expense.categoryName`, which gives the harpist's words when there are any. A new menu with "Other" in it needs both.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 to 4 are on people's phones and never change. Version 5 is new in Harpy 1.11 and is frozen once that is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 to 5 are on people's phones and never change. Version 6 is new in Harpy 1.12 and is frozen once that is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 
@@ -143,6 +143,10 @@ Harpy organises records; it does not give tax advice.
 ## Receipts
 
 `feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for email, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+
+## Trips
+
+`trips.kmTenths` is always the whole distance driven, so add it up as it is: a return trip has both ways in it already. `returnTrip` says which it was, and is null for a trip logged before Harpy 1.12 asked. The form asks for the distance each way on a return trip, because that is what a map shows, and `feature/expenses/TripSums.kt` turns one into the other. "See how far it is in Maps" sends the two addresses to Google Maps, and only when it is tapped.
 
 ## Email
 

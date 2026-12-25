@@ -13,6 +13,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.deductibleCents
 import app.harpy.domain.tenthsText
 import app.harpy.domain.toDate
+import app.harpy.feature.expenses.wayLabel
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -305,10 +306,10 @@ private fun sheets(tax: TaxYear, bas: List<Bas>, receipts: FiledReceipts): List<
         listOf(text("Total", bold = true), Cell.Empty, total(bas.sumOf { it.g1 * 100 }), total(bas.sumOf { it.a1 * 100 }), total(bas.sumOf { it.b1 * 100 }), total(bas.sumOf { it.toPayCents })),
     )
     val trips = listSheet(
-        "Trips", listOf(14, 32, 24, 28, 22, 12),
-        listOf("Date", "Purpose", "From", "To", "Car", "Km"),
-        tax.trips.map { listOf(Cell.Date(it.date), text(it.purpose), text(it.fromPlace), text(it.toPlace), text(it.car), Cell.Number(it.kmTenths / 10.0)) },
-        listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.trips.sumOf { it.kmTenths } / 10.0, bold = true))),
+        "Trips", listOf(14, 32, 30, 36, 12, 22, 12),
+        listOf("Date", "Purpose", "From", "To", "Trip", "Car", "Total km"),
+        tax.trips.map { listOf(Cell.Date(it.date), text(it.purpose), text(it.fromPlace), text(it.toPlace), text(it.wayLabel), text(it.car), Cell.Number(it.kmTenths / 10.0)) },
+        listOf(text("Total", bold = true), Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.Empty, Cell.ColumnTotal(Cell.Number(tax.trips.sumOf { it.kmTenths } / 10.0, bold = true))),
     )
     val hours = listSheet(
         "Home hours", listOf(14, 24, 12, 40),

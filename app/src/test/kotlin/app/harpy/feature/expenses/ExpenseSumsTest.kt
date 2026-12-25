@@ -78,7 +78,7 @@ class ExpenseSumsTest {
     @Test fun tripIsFilledInFromItsBooking() {
         val booking = Booking(9, clientId = 1, date = today, venue = "Sandalford Estate", address = "Caversham WA", returnKmTenths = 620)
         val data = HarpyData(clients = listOf(Client(1, "Priya Nair")), bookings = listOf(booking), settings = Settings(defaultCar = "Outback"))
-        assertEquals(Trip(0, today, "Wedding, Priya Nair", "Home", "Sandalford Estate, Caversham WA", 620, "Outback", 9), data.tripFrom(booking))
+        assertEquals(Trip(0, today, "Wedding, Priya Nair", "Home", "Sandalford Estate, Caversham WA", 620, "Outback", 9, returnTrip = true), data.tripFrom(booking))
         val noDefault = data.copy(settings = Settings(), trips = listOf(Trip(1, today, car = "Van"), Trip(2, today - 1, car = "van")))
         assertEquals("the last car used", "Van", noDefault.tripFrom(booking).car)
         assertEquals("", data.copy(settings = Settings()).tripFrom(booking).car)

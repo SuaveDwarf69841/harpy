@@ -134,13 +134,21 @@ private fun NumberField(
     val typing = typing(text, { text = it; onText(it) }) { TextRange(0, it.length) }
     TextField(
         colors = fieldColors(),
-        value = typing.value, onValueChange = typing.onChange, modifier = modifier.fillMaxWidth().then(typing.step.modifier), label = { Text(label) },
+        value = typing.value, onValueChange = { typing.onChange(it.withoutLeadingZeros()) }, modifier = modifier.fillMaxWidth().then(typing.step.modifier), label = { Text(label) },
         singleLine = true, isError = error.isNotBlank(),
         prefix = if (prefix.isEmpty()) null else ({ Text(prefix) }), suffix = if (suffix.isEmpty()) null else ({ Text(suffix) }),
         supportingText = if (under.isBlank()) null else ({ Text(under) }),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = typing.step.button), keyboardActions = typing.step.actions,
     )
 }
+
+/** Someone who types 25 after the 0 that was there means 25, not 025. */
+private fun TextFieldValue.withoutLeadingZeros(): TextFieldValue {
+    val extra = LEADING_ZEROS.find(text)?.value?.length ?: return this
+    return TextFieldValue(text.drop(extra), TextRange(maxOf(0, selection.start - extra), maxOf(0, selection.end - extra)))
+}
+
+private val LEADING_ZEROS = Regex("^0+(?=\\d)")
 
 /*
  * The number fields below read their value once, when first shown. To put a new value in from

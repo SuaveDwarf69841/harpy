@@ -58,6 +58,7 @@ import app.harpy.ui.SwitchRow
 import app.harpy.ui.TimeField
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
+import app.harpy.ui.stop
 import app.harpy.ui.strings
 
 /** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. */
@@ -251,7 +252,7 @@ private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange
     if (form.newClient != null) {
         ClientBasics(form.newClient, { onChange(form.copy(newClient = it)) }, nameError = if (tried && form.newClient.name.isBlank()) "Add a name so you can find them again." else "")
     } else {
-        ListRow(chosen?.name ?: "Choose a client", detail = if (chosen == null) "Or add a new one" else "Tap to change", onClick = { picking = true })
+        ListRow(chosen?.name ?: "Choose a client", stop(), detail = if (chosen == null) "Or add a new one" else "Tap to change", onClick = { picking = true })
     }
     if (picking) {
         ClientPicker(

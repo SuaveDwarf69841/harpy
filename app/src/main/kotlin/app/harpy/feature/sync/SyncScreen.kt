@@ -13,6 +13,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,9 +31,9 @@ import app.harpy.feature.backup.Quiet
 import app.harpy.feature.backup.asMoment
 import app.harpy.feature.reminders.Attention
 import app.harpy.ui.ConfirmDialog
-import app.harpy.ui.FactRow
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
@@ -79,17 +80,20 @@ internal fun SyncState.attention(now: Long): Attention? {
 fun HarpyScope.SyncScreen(link: String? = null) = Screen("Website and sync", ::back) { padding ->
     val sync = sync()
     val state by sync.state.collectAsStateWithLifecycle()
+    // Once connected the link has done its work, and mustn't offer itself again after stopping.
+    var used by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.on) { if (state.on) used = true }
     ScrollBody(padding) {
         if (!state.ready) return@ScrollBody
         val address = link?.substringBefore('/')?.let(::readAddress)
         val code = link?.substringAfter('/')?.let(::readCode)
         if (!state.on) {
-            if (address != null && code != null) ConnectTo(address, code) else Connect()
+            if (address != null && code != null && !used) ConnectTo(address, code) else Connect()
             return@ScrollBody
         }
         if (address != null && code != null && (address != state.host || showCode(code) != sync.code)) Panel {
             Text("This phone is already connected", style = MaterialTheme.typography.titleMedium)
-            Quiet("To change to $address, stop syncing with ${state.host} first. Then use the button on the website again.")
+            Quiet("To change to ${address.inPieces()}, stop syncing with ${state.host.orEmpty().inPieces()} first. Then use the button on the website again.")
         }
         state.question?.let { Ask(it, state) }
         state.lockedYear?.let { year ->
@@ -105,6 +109,9 @@ fun HarpyScope.SyncScreen(link: String? = null) = Screen("Website and sync", ::b
         Stop()
     }
 }
+
+/** Lets a long address or code go on to the next line after a dot or a dash, rather than in the middle of a word. */
+internal fun String.inPieces() = replace(Regex("[.-]"), "$0\u200B")
 
 @Composable
 private fun Working(busy: Boolean, text: String, doing: String) {
@@ -164,7 +171,7 @@ private fun ConnectTo(address: String, code: String) {
     val trying = rememberTrying()
     Panel {
         Text("Connect this phone to your website?", style = MaterialTheme.typography.titleMedium)
-        FactRow("Website", address, strong = true)
+        LabelledText("Website", address.inPieces())
         Quiet("Only go on if this is your own Harpy website, and you've just opened it yourself.")
         Problem(trying.problem)
         Button(onClick = { trying { sync.connect(address, code) } }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !trying.busy) { Working(trying.busy, "Connect", "Connecting") }
@@ -192,7 +199,7 @@ private fun Status(state: SyncState) = Panel {
         },
         style = MaterialTheme.typography.titleMedium,
     )
-    Quiet("With ${state.host}")
+    Quiet("With ${state.host.orEmpty().inPieces()}")
     if (left > 0) Quiet(if (left == 1) "1 photo or PDF still to copy" else "$left photos and PDFs still to copy")
     if (trouble != null) Problem(trouble.text)
     Button(onClick = { sync.again() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !state.busy) { Working(state.busy, "Sync now", "Syncing") }
@@ -230,8 +237,8 @@ private fun AnotherDevice(host: String) {
         return
     }
     Panel {
-        Quiet("Open $host there, choose I have a code, and type this:")
-        SelectionContainer { Text(sync.code.orEmpty(), style = MaterialTheme.typography.titleLarge) }
+        Quiet("Open ${host.inPieces()} there, choose I have a code, and type this:")
+        SelectionContainer { Text(sync.code.orEmpty().inPieces(), style = MaterialTheme.typography.titleLarge) }
         Quiet("Anyone with this code can see all of your records, so only share it with someone who helps run the business. Write it down somewhere safe too. If you lose this phone, it brings everything back on a new one.")
     }
 }

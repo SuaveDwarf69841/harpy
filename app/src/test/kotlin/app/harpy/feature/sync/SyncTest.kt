@@ -7,6 +7,7 @@ import app.harpy.data.*
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.RestoreStep
 import app.harpy.feature.email.FakeProvider
+import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.feature.tax.detailsFor
 import app.harpy.feature.undo.putBack
 import app.harpy.insert
@@ -26,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The phone's real database and sync, with a website that exists only in memory. */
 @RunWith(RobolectricTestRunner::class)
@@ -428,6 +430,19 @@ class SyncTest {
         round()
         assertTrue(File(app.filesDir, "receipts/receipt-c.pdf").exists())
         assertFalse(File(app.filesDir, "receipts/receipt-a.jpg").exists())
+    }
+
+    @Test @Config(shadows = [ShadowPdfRenderer::class, ShadowPdfRenderer.Page::class])
+    fun thePagesOfSheetMusicFromTheWebsiteAreCounted() {
+        fill()
+        connect()
+        browser.sync()
+        SyncServer(website, website.host, website.keys).putPart(website.keys.idFor("file|sheets/sheet-a.pdf"), 0, 1, "%PDF pages=3".toByteArray())
+        val sheet = browser.put(Record("sheets", mapOf("songId" to JsonPrimitive(browser.find("songs").first().first), "file" to JsonPrimitive("sheet-a.pdf"), "pages" to JsonPrimitive(1))))
+        browser.sync()
+        both()
+        assertEquals(3, load().sheets.single().pages)
+        assertEquals("3", website.records().getValue(sheet)["pages"])
     }
 
     /** The website, or another phone, can have a newer Harpy than this one. */

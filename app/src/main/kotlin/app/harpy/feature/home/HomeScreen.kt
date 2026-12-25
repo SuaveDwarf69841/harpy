@@ -88,7 +88,7 @@ fun HarpyScope.HomeScreen() = Screen(
         }
 
         val emails = emailAttention()
-        val attention = Reminders.attention(data, today) + listOfNotNull(syncAttention(), backupAttention())
+        val attention = listOfNotNull(syncAttention()) + Reminders.attention(data, today) + listOfNotNull(backupAttention())
         if (attention.isNotEmpty() || emails.isNotEmpty() || data.settings.businessName.isBlank()) {
             SectionTitle("Needs attention")
             if (data.settings.businessName.isBlank()) {

@@ -1,6 +1,6 @@
 # Harpy
 
-An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips, follow-up messages and Australian tax records. It works offline and keeps its records on the phone. It goes online for one thing only: email, if the harpist connects an account.
+An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips, follow-up messages and Australian tax records. It works offline and keeps its records on the phone. It goes online for two things only, each once the harpist connects it: email, and syncing with a website of their own that shows the same records on a computer.
 
 ## Build
 
@@ -9,6 +9,8 @@ scripts/setup-android.sh                # Linux only, once
 ./gradlew :app:testDebugUnitTest        # tests; screenshots go to app/build/screenshots
 ./gradlew :app:assembleDebug            # app/build/outputs/apk/debug
 scripts/preview.sh                      # tests, then a tap-through web preview in build/preview-page
+npm test                                # the website and its server
+npx wrangler dev                        # the website on this computer
 ```
 
 If the Gradle download is cut off, run the command again. Kotlin, Jetpack Compose (Material 3) and Room; versions are in `gradle/libs.versions.toml`. Android 9 and later.
@@ -26,6 +28,8 @@ Everything is under `app/src/main/kotlin/app/harpy`.
 | `ui` | Theme, tabs, `Screen` frame, list rows, form fields, `Routes`, and `HarpyRoot`, which maps routes to screens |
 | `platform` | Sharing files, phone, email, maps, receipt photo storage, and the shortcuts on a long press of the app icon |
 | `feature/*` | One folder per feature |
+
+The website is in `web`: `site` is what the browser gets, `server` is the sync server, and `test` has tests that the phone shares.
 
 ## How a screen works
 
@@ -94,6 +98,19 @@ One file holds the database and every folder inside `filesDir`, so a new table o
 
 A backup without a password is a zip. With one, the zip is encrypted with AES-256-GCM under a key made by PBKDF2; the layout is at the top of `Vault.kt`. Restoring replaces everything rather than merging, and keeps what it replaced for 30 days.
 
+## Website and sync
+
+`web/site` is Harpy for a computer, and `web/server/worker.js` passes changes between it and the phone. Both run as one Cloudflare Worker, set up in `wrangler.jsonc`. Cloudflare builds it from `main` by itself once this repository is connected there, so whatever is merged goes live. Harpy doesn't sync until the harpist connects the phone, in Settings under Website and sync.
+
+- **Every device keeps everything**, and works without a signal. The server only passes on what changed. It takes changes only from a device that has read everything before them, so all merging happens on the devices: `web/site/js/merge.js` and `feature/sync/Merge.kt`. They follow the same rules, which are at the top of both, and both are tested with `web/test/merge-cases.json`. Change them together.
+- **The server can't read anything.** Records and files are encrypted with keys made from the sync code, which only the devices have (`crypt.js`, `SyncKeys.kt`, `web/test/vectors.json`). In a link the code comes after the `#`, which browsers don't send. The code and the website's address are private, so neither belongs in this repository.
+- **Records go by a long random name.** `feature/sync/PhoneRecords.kt` turns a row and the numbers it points at into such a record and back. `SyncStore.kt` remembers which is which, and how each was when both sides last agreed, in a database of its own.
+- **A new table or column is synced without any work**, once `node scripts/web-schema.mjs` has told the website about it. A column that points at something without a foreign key, or that names a file, also has to go in the lists in `feature/sync/Shape.kt` and `scripts/web-schema.mjs`. `MergeTest` notices when something is missing. The website may be newer or older than the phone: what one of them doesn't know, it keeps and passes on.
+- **Nothing goes in bulk by itself.** If most of the records are gone from one side, or a backup was restored, both stop until the harpist says which records to keep. What the website deletes can be put back on the phone for a week, and Home says so when something from the website changed a locked year.
+- **The sums on the website** are in `web/site/js/sums`, one file for each on the phone. `FiguresTest` writes down what the phone makes of the sample records, and `web/test/figures.test.mjs` checks that the website makes the same of them. When a sum changes on the phone, change it there too.
+
+`SyncSoakTest` makes hundreds of random changes on three devices over a connection that keeps dropping. `./gradlew :app:testDebugUnitTest --tests '*RealWebsiteTest*' -Pwebsite=https://localhost:8787` syncs the phone's side with `npx wrangler dev --local-protocol https`.
+
 ## Quotes, invoices and contracts
 
 - `feature/paper` prints all three, and receipts. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows it before sending, either as a `PaperSheet` that can be read on a phone or as the PDF's own pages. The pages draw with `PaperPrinter`, so they can't differ from the PDF. A new layout is a `PaperStyle`, a header in `PaperPrinter` and a top in `PaperSheet`; `PaperLooksTest` draws every layout both ways.
@@ -142,7 +159,7 @@ Harpy organises records; it does not give tax advice.
 
 ## Receipts
 
-`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for email, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for email and syncing, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
 
 ## Trips
 

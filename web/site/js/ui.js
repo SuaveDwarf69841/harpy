@@ -42,8 +42,10 @@ export const IconButton = ({ icon, label, onClick, href, class: extra }) => (hre
   ? html`<a class=${cx('round', extra)} href=${href} aria-label=${label} title=${label}><${Icon} name=${icon} /></a>`
   : html`<button type="button" class=${cx('round', extra)} onClick=${onClick} aria-label=${label} title=${label}><${Icon} name=${icon} /></button>`);
 /** kind is main, tonal, plain, quiet or danger. */
+/** A page or file opens in a tab of its own. A link into an app, such as mailto: or harpy:, has no page to show there. */
+const ownTab = href => (/^(https?|blob):/.test(href) ? '_blank' : undefined);
 export const Button = ({ kind = 'tonal', icon, children, onClick, href, disabled, class: extra }) => (href
-  ? html`<a class=${cx('btn', kind, extra)} href=${href} target=${href.startsWith('#') ? undefined : '_blank'} rel="noopener">${icon && html`<${Icon} name=${icon} />`}${children}</a>`
+  ? html`<a class=${cx('btn', kind, extra)} href=${href} target=${ownTab(href)} rel="noopener">${icon && html`<${Icon} name=${icon} />`}${children}</a>`
   : html`<button type="button" class=${cx('btn', kind, extra)} onClick=${onClick} disabled=${disabled}>${icon && html`<${Icon} name=${icon} />`}${children}</button>`);
 
 export const SectionTitle = ({ children, action }) => html`<div class="section"><h2>${children}</h2>${action}</div>`;

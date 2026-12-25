@@ -84,6 +84,7 @@ export function Devices() {
       : html`<${Panel}><${Fact} label="On this computer" value=${has.join(', ')} /><${Fact} label="Last synced" value=${sync.lastSynced ? when(sync.lastSynced, today) : 'Not yet'} />${space !== null && html`<${Fact} label="Photos and PDFs online" value=${`${Math.ceil(space / 100_000) / 10} MB`} />`}
         ${sync.problem && html`<p class="error" role="alert">${sync.problem.message}</p>`}<div class="buttons-row end"><${Button} icon="sync" kind="plain" disabled=${sync.state === 'busy'} onClick=${() => sync.now()}>${sync.state === 'busy' ? 'Syncing' : 'Sync now'}<//></div><//>`}
     <${SectionTitle}>${empty ? 'Connect your phone' : 'Connect another device'}<//>
+    ${onAndroid && html`<${Panel}><p>Is the Harpy app on this phone? Connect it from here.</p><div class="buttons-row"><${Button} kind=${empty ? 'main' : undefined} href=${inApp(code)}>Connect the Harpy app<//></div><//>`}
     <${Panel}><div class="connect"><${Qr} text=${linkFor(code)} /><ol>
         <li>Point the phone’s camera at this square, and open the link it shows.</li><li>Choose <b>Connect the Harpy app</b>.</li><li>Leave Harpy open on the phone until it says it’s finished.</li></ol></div>
       <${Quiet}>Or open Settings in the Harpy app, choose Website and sync, and type these:<//>

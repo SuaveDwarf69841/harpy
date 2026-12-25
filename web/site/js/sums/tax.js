@@ -5,8 +5,8 @@
 import { MONTHS, asDuration, asKm, asMoney, count, dateOf, dayOf, gstIn, groupBy, inYear, percentOf, plusMonths, sorted, sum, tenthsText, yearEnd, yearLabel, yearOf, yearStart } from '../formats.js';
 import { CATEGORIES, INCOME_TYPES, OTHER_INCOME_KINDS, categoryName, equipmentKindName, incomeName, placeIn } from '../words.js';
 import { creditLabel, lessonsToBill, lessonsWithoutClient, needsInvoice, summarise, unpaidInvoices } from './billing.js';
-import { bookingsWithoutTrip, businessCents, deductibleCents, lessonsToCount, purchases, purchasesWith } from './expenses.js';
-import { isActive } from './planning.js';
+import { bookingsWithoutTrip, businessCents, deductibleCents, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
+import { isActive, playingMinutes } from './planning.js';
 
 /** Cents per kilometre, by the year the financial year ends in. */
 const KM_RATES = { 2024: 85, 2025: 88, 2026: 88, 2027: 91 };
@@ -421,7 +421,7 @@ export function yearChecks(data, year, today, minute) {
     let missing = 0;
     for (const [gap, [[one, many], detail]] of Object.entries(gaps)) {
       const items = purchasesWith(data, gap, year);
-      if (items.length) { missing++; add('TO_DO', count(items.length, one, many), detail, `${items[0].isEquipment ? 'equipment' : 'expense'}/${items[0].id}/edit`); }
+      if (items.length) { missing++; add('TO_DO', count(items.length, one, many), detail, gapRoute(items[0], gap)); }
     }
     if (!missing) add('DONE', 'Every purchase has its receipt', count(bought, 'purchase', 'purchases'), 'expenses');
     const [unfinished] = tax.depreciation.toFillIn, n = tax.depreciation.toFillIn.length;
@@ -435,7 +435,7 @@ export function yearChecks(data, year, today, minute) {
   if (tax.cars.length && !tax.carRate.confirmed) add('TO_DO', 'Check the ATO’s car rate', `Harpy doesn’t have the ${yearLabel(year)} rate yet. You can type it in on the Tax page.`, 'tax');
 
   const uncounted = tax.home.isClaimed ? lessonsToCount(data, year, today, minute) : [];
-  if (uncounted.length) add('TO_DO', count(uncounted.length, 'lesson at home isn’t counted', 'lessons at home aren’t counted'), 'Teaching you may be able to claim for.', 'home-hours');
+  if (uncounted.length) add('TO_DO', count(uncounted.length, 'lesson at home isn’t counted', 'lessons at home aren’t counted'), `${asDuration(sum(uncounted, playingMinutes))} of teaching you may be able to claim for.`, 'home-hours');
   else if (tax.home.minutes > 0) add('DONE', 'Hours at home are written down', asDuration(tax.home.minutes), 'home-hours');
   else add('NOTE', 'No hours at home', 'If you teach, practise or do paperwork at home, you can claim a rate for each hour.', 'home-hours');
   if (tax.homeCents !== 0 && !tax.home.rate.confirmed) add('TO_DO', 'Check the ATO’s rate for working at home', `Harpy doesn’t have the ${yearLabel(year)} rate yet. You can type it in on the Tax page.`, 'tax');

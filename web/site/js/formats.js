@@ -142,3 +142,5 @@ export const most = (list, key) => list.reduce((best, item) => (best === null ||
 export const gstIn = cents => Math.floor((cents * 2 + 11) / 22);
 /** To the nearest cent. */
 export const percentOf = (cents, percent) => Math.floor((cents * percent * 2 + 100) / 200);
+/** Estimates don't deserve cents. */
+export const asWholeDollars = cents => asMoney(Math.floor((cents + 50) / 100) * 100).replace(/\.00$/, '');

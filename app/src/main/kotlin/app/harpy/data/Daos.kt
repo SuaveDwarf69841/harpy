@@ -124,6 +124,7 @@ abstract class MusicDao {
     @Delete abstract suspend fun delete(item: SetListItem)
 
     @Query("SELECT * FROM sheets ORDER BY position, id") abstract suspend fun sheets(): List<Sheet>
+    @Query("UPDATE sheets SET pages = :pages WHERE file = :file AND pages != :pages") abstract suspend fun setPages(file: String, pages: Int)
     @Upsert protected abstract suspend fun upsert(sheet: Sheet): Long
     suspend fun save(sheet: Sheet): Long = upsert(sheet).let { if (sheet.id == 0L) it else sheet.id }
     @Delete abstract suspend fun delete(sheet: Sheet)
@@ -191,9 +192,13 @@ abstract class InvoiceDao {
     @Transaction
     open suspend fun save(invoice: Invoice, lines: List<InvoiceLine>, bookingIds: List<Long>): Long = save(invoice, lines).also { cover(it, bookingIds) }
 
+    @Query("SELECT EXISTS (SELECT 1 FROM invoices WHERE number = :number)") protected abstract suspend fun isTaken(number: String): Boolean
+
     private suspend fun takeNumber(kind: DocumentKind): String {
         val settings = settings() ?: Settings()
-        val next = when (kind) { DocumentKind.QUOTE -> settings.nextQuoteNumber; DocumentKind.INVOICE -> settings.nextInvoiceNumber }
+        var next = when (kind) { DocumentKind.QUOTE -> settings.nextQuoteNumber; DocumentKind.INVOICE -> settings.nextInvoiceNumber }
+        // One made on the website can have it already.
+        while (isTaken(kind.number(next))) next++
         saveSettings(when (kind) { DocumentKind.QUOTE -> settings.copy(nextQuoteNumber = next + 1); DocumentKind.INVOICE -> settings.copy(nextInvoiceNumber = next + 1) })
         return kind.number(next)
     }
@@ -247,7 +252,7 @@ abstract class ExpenseDao {
             Equipment(
                 kind = kind, name = name, supplier = expense.supplier, boughtDate = expense.date, amountCents = expense.amountCents,
                 gstCents = expense.gstCents, businessPercent = expense.businessPercent, receiptFile = expense.receiptFile, notes = expense.notes,
-                otherKind = otherKind,
+                supplierAbn = expense.supplierAbn, otherKind = otherKind,
             ),
         )
     }

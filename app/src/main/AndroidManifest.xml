@@ -12,8 +12,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Only used if the harpist sets an app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- Only for email, and only once the harpist connects an account. The parts of the receipt reader that
-         would use it to send statistics are taken out below. -->
+    <!-- Only for email and for syncing with the harpist's own website, and only once each is connected. The parts
+         of the receipt reader that would use it to send statistics are taken out below. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -43,6 +43,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <!-- The button on the website that connects this phone to it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="harpy" android:host="join" />
             </intent-filter>
         </activity>
 

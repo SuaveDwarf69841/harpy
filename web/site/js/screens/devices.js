@@ -69,7 +69,7 @@ export function Start({ address, isNew }) {
 const when = (ms, today) => { const d = new Date(ms), day = dayOf(d.getFullYear(), d.getMonth() + 1, d.getDate()), time = asTime(d.getHours() * 60 + d.getMinutes()); return day === today ? time : `${asShortDate(day, today)}, ${time}`; };
 export function Devices() {
   const { data, today, sync, store } = useHarpy(), copy = useCopy(), [asking, setAsking] = useState(''), [attempt, busy, problem] = useTry(), [space, setSpace] = useState(null), { code } = sync, empty = !store.records().size;
-  useEffect(() => { if (code) sync.space().then(({ files }) => setSpace(sum(files, f => f.size)), () => {}); }, [code]);
+  useEffect(() => { if (code) sync.space().then(({ files }) => setSpace(sum(files, f => f.bytes)), () => {}); }, [code]);
   // While waiting for the phone, look often.
   useEffect(() => { if (code && empty) { const t = setInterval(() => sync.now(), 4000); return () => clearInterval(t); } }, [code, empty]);
   const has = [[data.bookings, 'booking', 'bookings'], [data.clients, 'client', 'clients'], [data.invoices, 'invoice or quote', 'invoices and quotes']].map(([list, one, many]) => count(list.length, one, many));

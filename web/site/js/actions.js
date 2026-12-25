@@ -60,8 +60,11 @@ export function saveInvoice(step, data, form) {
   const invoice = savedInvoice(form);
   if (!invoice.id) {
     const settings = step.get('settings', '1') ?? data.settings, column = invoice.kind === 'QUOTE' ? 'nextQuoteNumber' : 'nextInvoiceNumber';
-    invoice.number = documentNumber(invoice.kind, settings[column]);
-    saveSettings(step, { [column]: settings[column] + 1 });
+    const used = new Set(step.all('invoices').map(i => i.number));
+    let next = settings[column];
+    while (used.has(documentNumber(invoice.kind, next))) next++;
+    invoice.number = documentNumber(invoice.kind, next);
+    saveSettings(step, { [column]: next + 1 });
   }
   const id = step.put('invoices', invoice);
   for (const table of ['invoice_lines', 'invoice_bookings']) step.all(table).filter(l => l.invoiceId === id).forEach(l => step.remove(table, l.id));

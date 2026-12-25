@@ -20,6 +20,7 @@ import app.harpy.feature.reminders.LEAVE_ALERT_CHOICES
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
 import app.harpy.feature.reminders.leaveAlertLabel
+import app.harpy.feature.sync.syncSummary
 import app.harpy.feature.widget.WidgetOffer
 import app.harpy.ui.ChoiceField
 import app.harpy.feature.lock.appLockSummary
@@ -94,6 +95,9 @@ fun HarpyScope.SettingsScreen() {
             )
             Field("Car", draft.defaultCar, { draft = draft.copy(defaultCar = it) }, help = "Used in the trip log, such as the make or number plate")
             Field("Packing checklist", draft.packingTemplate, { draft = draft.copy(packingTemplate = it) }, lines = 6, help = "One item per line")
+
+            SectionTitle("On your computer")
+            ListRow("Website and sync", detail = syncSummary(), onClick = { go(Routes.SYNC) })
 
             SectionTitle("Email")
             ListRow("Email in Harpy", detail = emailSummary(), onClick = { go(Routes.EMAIL_SETUP) })

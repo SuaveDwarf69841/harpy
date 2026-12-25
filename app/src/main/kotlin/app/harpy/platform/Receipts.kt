@@ -9,7 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.util.Size
 import java.io.File
 import java.io.IOException
@@ -19,7 +18,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Where receipt photos live. Expense.receiptFile holds a file name inside this folder. A PDF is kept
- * as a picture of its pages, so every receipt can be shown and exported the same way.
+ * as a picture of its pages, so every receipt can be shown and exported the same way. One that was
+ * added on the website is still a PDF, and [load] draws it.
  */
 object Receipts {
     /** Long enough to read the small print on a till receipt, small enough to email a year of them. */
@@ -39,7 +39,7 @@ object Receipts {
     suspend fun import(context: Context, source: Uri): String? = withContext(Dispatchers.IO) {
         val target = file(context, newName())
         try {
-            val picture = if (isPdf(context, source)) pagesOf(context, source) else decode(ImageDecoder.createSource(context.contentResolver, source)) { LONGEST_SIDE.toFloat() / maxOf(it.width, it.height) }
+            val picture = if (isPdf(context, source)) pagesOf(context, source, PDF_PAGE_WIDTH) else decode(ImageDecoder.createSource(context.contentResolver, source)) { LONGEST_SIDE.toFloat() / maxOf(it.width, it.height) }
             val written = target.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
             if (written) target.name else null.also { target.delete() }
         } catch (_: IOException) {
@@ -55,8 +55,13 @@ object Receipts {
     /** The saved picture, with its shorter side scaled down to [shortestSide]. Null if the file is missing or damaged. */
     suspend fun load(context: Context, name: String, shortestSide: Int): Bitmap? = withContext(Dispatchers.IO) {
         try {
-            decode(ImageDecoder.createSource(file(context, name))) { shortestSide.toFloat() / minOf(it.width, it.height) }
+            // The website keeps a PDF as it is.
+            if (name.endsWith(".pdf")) pagesOf(file(context, name), minOf(shortestSide, PDF_PAGE_WIDTH))
+            else decode(ImageDecoder.createSource(file(context, name))) { shortestSide.toFloat() / minOf(it.width, it.height) }
         } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            // A PDF with a password.
             null
         }
     }
@@ -77,31 +82,33 @@ object Receipts {
     private fun isPdf(context: Context, source: Uri): Boolean =
         context.contentResolver.openInputStream(source)?.use { input -> PDF_START.all { it.code == input.read() } } ?: false
 
-    /** The first pages, one under the other. */
-    private fun pagesOf(context: Context, source: Uri): Bitmap {
+    private fun pagesOf(context: Context, source: Uri, width: Int): Bitmap {
         // The renderer needs a real file, and what another app shares may only be a stream.
         val copy = File.createTempFile("receipt", ".pdf", context.cacheDir)
         try {
             context.contentResolver.openInputStream(source)?.use { input -> copy.outputStream().use(input::copyTo) }
-            PdfRenderer(ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
-                val pages = (0 until minOf(pdf.pageCount, PDF_PAGES)).map { i ->
-                    pdf.openPage(i).use { page ->
-                        val height = (PDF_PAGE_WIDTH.toLong() * page.height / page.width).coerceIn(1, PDF_PAGE_WIDTH * 2L).toInt()
-                        Bitmap.createBitmap(PDF_PAGE_WIDTH, height, Bitmap.Config.ARGB_8888).also {
-                            it.eraseColor(Color.WHITE)
-                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                        }
-                    }
-                }
-                if (pages.isEmpty()) throw IOException("This PDF has no pages")
-                return pages.singleOrNull() ?: Bitmap.createBitmap(PDF_PAGE_WIDTH, pages.sumOf { it.height }, Bitmap.Config.ARGB_8888).also { all ->
-                    val canvas = Canvas(all)
-                    var top = 0f
-                    pages.forEach { page -> canvas.drawBitmap(page, 0f, top, null); top += page.height }
-                }
-            }
+            return pagesOf(copy, width)
         } finally {
             copy.delete()
+        }
+    }
+
+    /** The first pages, one under the other. */
+    private fun pagesOf(file: File, width: Int): Bitmap = SheetFiles.openPdf(file).use { pdf ->
+        val pages = (0 until minOf(pdf.pageCount, PDF_PAGES)).map { i ->
+            pdf.openPage(i).use { page ->
+                val height = (width.toLong() * page.height / page.width).coerceIn(1, width * 2L).toInt()
+                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                    it.eraseColor(Color.WHITE)
+                    page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                }
+            }
+        }
+        if (pages.isEmpty()) throw IOException("This PDF has no pages")
+        pages.singleOrNull() ?: Bitmap.createBitmap(width, pages.sumOf { it.height }, Bitmap.Config.ARGB_8888).also { all ->
+            val canvas = Canvas(all)
+            var top = 0f
+            pages.forEach { page -> canvas.drawBitmap(page, 0f, top, null); top += page.height }
         }
     }
 

@@ -34,15 +34,19 @@ suspend fun HarpyDb.unlock(year: FinancialYear) = tax().save(load().detailsFor(y
  * Runs [block] and keeps what it did, unless that changed the figures of a locked year.
  * @throws YearLocked after putting everything back as it was
  */
-suspend fun <T> HarpyDb.keepingLockedYears(block: suspend HarpyDb.() -> T): T {
+suspend fun <T> HarpyDb.keepingLockedYears(block: suspend HarpyDb.() -> T): T =
+    watchingLockedYears(block) { changed -> throw YearLocked(changed.first()) }
+
+/** Runs [block] and keeps what it did. [onChange] is told, before that, about any locked years whose figures it changed. */
+internal suspend fun <T> HarpyDb.watchingLockedYears(block: suspend HarpyDb.() -> T, onChange: (List<FinancialYear>) -> Unit): T {
     if (tax().taxYears().none { it.locked }) return block()
     return withTransaction {
         val before = load()
         val result = block()
         val after = load()
         before.taxYearDetails.map { FinancialYear(it.financialYear) }
-            .filter { before.isLocked(it) && after.isLocked(it) }
-            .firstOrNull { before.figures(it) != after.figures(it) }?.let { throw YearLocked(it) }
+            .filter { before.isLocked(it) && after.isLocked(it) && before.figures(it) != after.figures(it) }
+            .let { if (it.isNotEmpty()) onChange(it) }
         result
     }
 }

@@ -71,7 +71,7 @@ private fun SupportSQLiteDatabase.snapshot(): Snapshot = Snapshot(
     },
 )
 
-private fun Any?.asJson(): JsonPrimitive = when (this) {
+internal fun Any?.asJson(): JsonPrimitive = when (this) {
     null -> JsonNull
     is Number -> JsonPrimitive(this)
     is String -> JsonPrimitive(this)
@@ -90,14 +90,18 @@ private fun JsonPrimitive.asValue(): Any? = when {
  * must not be deleted here. Returns null if nothing was deleted, or more than can be kept.
  */
 suspend fun HarpyDb.deleting(title: String, files: List<String> = emptyList(), now: Long = System.currentTimeMillis(), block: suspend HarpyDb.() -> Unit): DeletedRecord? =
-    keeping(title, files, now, block) { _, _ -> true }
+    keeping(title, files, now, block) { _, _, _ -> true }
 
 /** The same for a [file] taken off a record that stays. Nothing else that [block] changes comes back with it. */
 suspend fun HarpyDb.droppingFile(title: String, file: String, now: Long = System.currentTimeMillis(), block: suspend HarpyDb.() -> Unit): DeletedRecord? =
-    keeping(title, listOf(file), now, block) { _, before -> before.content == File(file).name }
+    keeping(title, listOf(file), now, block) { _, before, _ -> before.content == File(file).name }
+
+/** The same when [block] also makes other changes, such as everything that came from the website at once. Only what went comes back, and what pointed at it. */
+internal suspend fun HarpyDb.deletingAmongChanges(title: String, files: List<String>, now: Long = System.currentTimeMillis(), block: suspend HarpyDb.() -> Unit): DeletedRecord? =
+    keeping(title, files, now, block) { column, _, after -> after is JsonNull && column.endsWith("Id") }
 
 private suspend fun HarpyDb.keeping(
-    title: String, files: List<String>, now: Long, block: suspend HarpyDb.() -> Unit, wanted: (String, JsonPrimitive) -> Boolean,
+    title: String, files: List<String>, now: Long, block: suspend HarpyDb.() -> Unit, wanted: (column: String, before: JsonPrimitive, after: JsonPrimitive) -> Boolean,
 ): DeletedRecord? = withTransaction {
     val db = openHelper.writableDatabase
     val before = db.snapshot()
@@ -108,7 +112,7 @@ private suspend fun HarpyDb.keeping(
         rows.flatMap { (key, row) ->
             val now = after.tables.getValue(table)[key] ?: return@flatMap emptyList()
             if (now == row) emptyList()
-            else row.filter { (column, value) -> now[column] != value && wanted(column, value) }.map { (column, value) -> CutLink(table, key, column, value, now[column] ?: JsonNull) }
+            else row.filter { (column, value) -> now[column] != value && wanted(column, value, now[column] ?: JsonNull) }.map { (column, value) -> CutLink(table, key, column, value, now[column] ?: JsonNull) }
         }
     }
     if (gone.isEmpty() && links.isEmpty()) return@withTransaction null

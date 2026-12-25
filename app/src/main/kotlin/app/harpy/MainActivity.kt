@@ -59,12 +59,15 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lock.returned()
+        (application as HarpyApp).sync.opened()
     }
 
     override fun onStop() {
         super.onStop()
         // Turning the phone on its side isn't leaving.
-        if (!isChangingConfigurations) lock.left()
+        if (isChangingConfigurations) return
+        lock.left()
+        (application as HarpyApp).sync.left()
     }
 
     /** With an app lock, the list of recent apps mustn't show the last screen. Before Android 13 that also stops screenshots. */
@@ -79,7 +82,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun routeFrom(intent: Intent): String? =
-        sharedReceipt(intent)?.let { Routes.editExpense(shared = it) } ?: intent.getStringExtra(EXTRA_ROUTE)?.takeIf(::accepts)
+        sharedReceipt(intent)?.let { Routes.editExpense(shared = it) } ?: joinLink(intent) ?: intent.getStringExtra(EXTRA_ROUTE)?.takeIf(::accepts)
+
+    /** The website's button for connecting this phone: harpy://join/address/code. The screen asks before anything happens. */
+    private fun joinLink(intent: Intent): String? {
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.scheme == "harpy" && it.host == "join" } ?: return null
+        val (address, code) = link.pathSegments.takeIf { it.size == 2 } ?: return Routes.SYNC
+        return Routes.joinSync(address, code)
+    }
 
     /** A photo or PDF from another app. Harpy's own files are refused, so nobody can use this to pull them out of place. */
     private fun sharedReceipt(intent: Intent): Uri? {

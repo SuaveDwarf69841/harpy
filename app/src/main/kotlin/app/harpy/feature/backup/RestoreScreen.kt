@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.data.DocumentKind
+import app.harpy.feature.sync.sync
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
@@ -129,6 +130,7 @@ private fun Compare(step: RestoreStep.Compare, onRestore: () -> Unit) {
         if (step.filesOnlyHere > 0) FactRow("Photos and other files", "${step.filesOnlyHere}")
     }
     Quiet("Harpy doesn't mix the two. The backup replaces everything on this phone, and what was here is kept for 30 days so that you can put it back.")
+    if (sync().state.collectAsStateWithLifecycle().value.on) Quiet("Your website isn't touched yet. Harpy asks you afterwards which records to keep on both.")
     WideButton("Replace what's on this phone") { asking = true }
     if (asking) {
         ConfirmDialog(

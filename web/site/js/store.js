@@ -215,7 +215,7 @@ export class Store {
    * have nowhere to go yet, and are kept out of sight until they do.
    */
   async agree(target, base, meta, unplaced = []) {
-    const here = this.records(), was = this.base;
+    const here = this.records(), was = this.base, hidden = this.strangers;
     this.tables = Object.fromEntries(Object.keys(TABLES).map(t => [t, new Map()]));
     this.strangers = new Map();
     this.base = base;
@@ -224,7 +224,7 @@ export class Store {
     Object.assign(this.meta, meta);
     this.version++;
     const now = new Map([...target, ...this.strangers]);
-    const changed = [...new Set([...was.keys(), ...base.keys(), ...here.keys(), ...target.keys()])].filter(id => here.get(id) !== now.get(id) || was.get(id) !== base.get(id));
+    const changed = [...new Set([...was.keys(), ...base.keys(), ...here.keys(), ...target.keys()])].filter(id => here.get(id) !== now.get(id) || was.get(id) !== base.get(id) || hidden.has(id) !== this.strangers.has(id));
     await this.#write(changed, now, meta);
     this.#changed(false);
   }

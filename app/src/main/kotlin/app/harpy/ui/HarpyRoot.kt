@@ -106,6 +106,7 @@ import app.harpy.feature.tax.TaxScreen
 import app.harpy.feature.tax.YearChecklistScreen
 import app.harpy.feature.undo.DeletedScreen
 import app.harpy.feature.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.first
 
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
 const val BOTTOM_BAR = "bottomBar"
@@ -133,6 +134,8 @@ fun HarpyRoot(
 
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
+            // There is nowhere to go until NavHost has been laid out, which can come later than this.
+            nav.currentBackStackEntryFlow.first()
             // Each shared receipt gets a form of its own, even while another one is still open.
             if ("shared=" in openRoute) nav.navigate(openRoute) else nav.open(openRoute)
             onRouteOpened()

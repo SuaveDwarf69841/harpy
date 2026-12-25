@@ -73,6 +73,13 @@ class WelcomeTest {
         app.until { it.settings.phone == "0400 000 000" }
     }
 
+    @Config(qualifiers = "w411dp-h660dp-xhdpi")
+    @Test fun everyWayInShowsOnAShortPhone() {
+        compose.openHarpy(Routes.WELCOME, HarpyData())
+        compose.screenshot("welcome-short")
+        for (way in listOf("Set up in three steps", "Restore from a backup", "Connect to your Harpy website", "Skip for now")) compose.onNodeWithText(way).assertIsDisplayed()
+    }
+
     @Config(qualifiers = "w320dp-h640dp-xhdpi")
     @Test fun fitsWithLargeText() {
         RuntimeEnvironment.setFontScale(2f)

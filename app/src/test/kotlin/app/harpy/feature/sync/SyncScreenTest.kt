@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,15 +24,20 @@ import app.harpy.MainActivity
 import app.harpy.SampleData
 import app.harpy.TestHarpyApp
 import app.harpy.data.Client
+import app.harpy.data.HarpyData
+import app.harpy.data.Settings
 import app.harpy.domain.FinancialYear
+import app.harpy.feature.welcome.Welcome
 import app.harpy.insert
 import app.harpy.ui.HarpyRoot
 import app.harpy.ui.HarpyTheme
 import app.harpy.ui.Routes
 import app.harpy.ui.screenshot
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -111,6 +117,38 @@ class SyncScreenTest {
         waitFor("Set up sync")
         assertEquals(0, scheduled())
         assertEquals(1, website.businesses.size)
+    }
+
+    /** The website already has everything, and this phone is new. */
+    @Test fun aNewPhoneConnectsFromTheWelcome() {
+        fill()
+        runBlocking {
+            app.db.settings().update(SampleData.create().settings)
+            app.sync.state.first { it.ready }
+            app.sync.connect(website.host, website.code)
+            app.sync.now().join()
+            app.sync.disconnect(everywhere = false)
+            withContext(Dispatchers.IO) { SyncStore(app).use { it.clear() }; app.db.clearAllTables() }
+            app.db.settings().insertIfMissing(Settings())
+        }
+        open(Routes.WELCOME)
+        press("Set up in three steps")
+        type("Phone", "0400 111 222")
+        compose.onNodeWithContentDescription("Back").performClick()
+        press("Connect to your Harpy website")
+        compose.onNodeWithContentDescription("Back").performClick()
+        press("Connect to your Harpy website")
+        type("Website", website.host)
+        type("Sync code", website.code)
+        press("Connect")
+        waitFor("Last synced")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitFor("Leave 1:30 pm")
+        compose.onNodeWithText("Welcome to Harpy").assertDoesNotExist()
+        val here = runBlocking { app.db.load() }
+        assertEquals(SampleData.create().settings.copy(calendarKey = ""), here.settings.copy(calendarKey = ""))
+        assertEquals(SampleData.create().clients.map { it.name }.sorted(), here.clients.map { it.name }.sorted())
+        assertFalse(Welcome.isNeeded(app, HarpyData()))
     }
 
     @Test fun choosingWhichRecordsToKeep() {

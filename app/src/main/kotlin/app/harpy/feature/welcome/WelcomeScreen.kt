@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,10 +40,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
 import app.harpy.feature.reminders.Reminders
 import app.harpy.feature.settings.isValidAbn
+import app.harpy.feature.sync.sync
 import app.harpy.ui.Field
 import app.harpy.ui.Harp
 import app.harpy.ui.HarpyScope
@@ -78,6 +82,12 @@ private const val STEPS = 3
 fun HarpyScope.WelcomeScreen() {
     val context = LocalContext.current.applicationContext
     var step by rememberSaveable { mutableIntStateOf(0) }
+    val sync by sync().state.collectAsStateWithLifecycle()
+    // Connected to the website since this was opened. These pages would write over the details that come from there.
+    if (sync.on) {
+        LaunchedEffect(Unit) { Welcome.done(context); closeAll() }
+        return
+    }
     val original by rememberDraft { data.settings }
     var draft by rememberDraft { data.settings }
 
@@ -100,7 +110,7 @@ fun HarpyScope.WelcomeScreen() {
 
     BackHandler { if (step > 0) step-- else finish() }
     when (step) {
-        0 -> Greeting(onStart = { step = 1 }, onRestore = { go(Routes.RESTORE) }, onSkip = ::finish)
+        0 -> Greeting(onStart = { step = 1 }, onRestore = { go(Routes.RESTORE) }, onConnect = { go(Routes.SYNC) }, onSkip = ::finish)
         1 -> Page(step, "Your business", "Printed at the top of your quotes and invoices.", { step-- }, { step++ }, ::finish) {
             Field("Business or trading name", draft.businessName, { draft = draft.copy(businessName = it) }, capitals = KeyboardCapitalization.Words)
             Field(
@@ -131,15 +141,17 @@ fun HarpyScope.WelcomeScreen() {
 }
 
 @Composable
-private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> Unit) {
+private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onConnect: () -> Unit, onSkip: () -> Unit) {
     val strings = MaterialTheme.strings
     LightStatusBarIcons()
-    Box(Modifier.fillMaxSize().background(strings.hero).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(strings.hero).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        // Small enough on a short phone that every way in can be seen without scrolling.
+        val harp = (maxHeight - 490.dp).coerceIn(140.dp, 270.dp)
         Column(
             Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Harp(Modifier.height(270.dp))
+            Harp(Modifier.height(harp))
             Text("Welcome to Harpy", Modifier.padding(top = 20.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = strings.onHero, textAlign = TextAlign.Center)
             Text(
                 "Bookings, music, money and tax records for a working harpist. Your records are kept on this phone, and Harpy works without a signal.",
@@ -149,10 +161,10 @@ private fun Greeting(onStart: () -> Unit, onRestore: () -> Unit, onSkip: () -> U
                 onStart, Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = strings.onHero, contentColor = strings.hero),
             ) { Text("Set up in three steps") }
-            OutlinedButton(
-                onRestore, Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            for ((text, onClick) in listOf("Restore from a backup" to onRestore, "Connect to your Harpy website" to onConnect)) OutlinedButton(
+                onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = strings.onHero), border = BorderStroke(1.dp, strings.onHeroQuiet),
-            ) { Text("Restore from a backup") }
+            ) { Text(text, textAlign = TextAlign.Center) }
             TextButton(onSkip, Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.textButtonColors(contentColor = strings.onHero)) { Text("Skip for now") }
         }
     }

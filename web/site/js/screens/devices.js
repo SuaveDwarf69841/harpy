@@ -87,7 +87,7 @@ export function Devices() {
     ${onAndroid && html`<${Panel}><p>Is the Harpy app on this phone? Connect it from here.</p><div class="buttons-row"><${Button} kind=${empty ? 'main' : undefined} href=${inApp(code)}>Connect the Harpy app<//></div><//>`}
     <${Panel}><div class="connect"><${Qr} text=${linkFor(code)} /><ol>
         <li>Point the phone’s camera at this square, and open the link it shows.</li><li>Choose <b>Connect the Harpy app</b>.</li><li>Leave Harpy open on the phone until it says it’s finished.</li></ol></div>
-      <${Quiet}>Or open Settings in the Harpy app, choose Website and sync, and type these:<//>
+      <${Quiet}>Or type these in the Harpy app. A new phone asks when Harpy first opens, and later it’s in Settings, under Website and sync:<//>
       <${Fact} label="Website" value=${location.host} /><p class="code">${showCode(code)}</p>
       <div class="buttons-row"><${Button} icon="copy" onClick=${() => copy(showCode(code), 'Code copied')}>Copy the code<//><${Button} icon="link" onClick=${() => copy(linkFor(code), 'Link copied')}>Copy the link<//></div>
       <${Quiet}>For another computer, open the link there. Anyone with this code can see all of your records, so only share it with someone who helps run the business. Write it down somewhere safe too.<//><//>

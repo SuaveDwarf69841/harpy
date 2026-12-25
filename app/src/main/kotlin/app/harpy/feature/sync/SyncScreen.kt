@@ -153,7 +153,7 @@ private fun Connect() {
     val address = readAddress(website)
     val code = readCode(typed) ?: readCode(website)
     Quiet("Your own Harpy website shows the same bookings, invoices and records on a computer. Whatever you change on one shows on the other.")
-    Quiet("The easy way is to open the website on your computer, choose Set up sync, and point this phone's camera at the square it shows. You can also type what's under the square here.")
+    Quiet("The easy way is to open the website on your computer, choose Set up sync, and point this phone's camera at the square it shows. If it's already set up, the square is in its settings, under Website and sync. You can also type what's under the square here.")
     Field("Website", website, { website = it }, keyboard = KeyboardType.Uri, help = "It ends in workers.dev, unless you chose your own", error = if (tried && address == null) "Type the website's address, such as harpy.example.com" else "")
     Field("Sync code", typed, { typed = it }, capitals = KeyboardCapitalization.Characters, help = "24 letters and numbers. The dashes don't matter.", error = if (tried && code == null) "That isn't a whole sync code. Check it and try again." else "")
     Problem(trying.problem)

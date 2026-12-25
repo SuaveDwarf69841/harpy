@@ -81,7 +81,7 @@ class TaxAgreementTest {
     @Test fun everyColumnInTheSpreadsheetAddsUp() = everywhere { data, year, where ->
         val file = File.createTempFile("export", ".zip")
         val tax = data.taxYear(year)
-        writeAccountantExport(file, tax, data.basQuarters(year, today), data.settings, today, { File("none", it) }) { ByteArray(0) }
+        writeAccountantExport(file, tax, data.basQuarters(year, today), data.settings, today, { File("none", it) }) { TaxPdf(ByteArray(0)) }
         val book = ZipInputStream(file.inputStream()).use { zip -> generateSequence { zip.nextEntry }.first { it.name.endsWith(".xlsx") }; zip.readBytes() }
         file.delete()
         val parts = ZipInputStream(book.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name to zip.readBytes().decodeToString() }.toMap() }
@@ -90,6 +90,22 @@ class TaxAgreementTest {
         assertEquals(where, tax.incomeCents, totals["Income H"] ?: 0L)
         assertEquals(where, tax.expensesCents, totals["Running costs G"] ?: 0L)
         assertEquals(where, tax.equipmentCents, totals["Equipment J"] ?: 0L)
+    }
+
+    /** What is behind each statement comes to its three figures, before the cents are left off. */
+    @Test fun aQuartersListsAddUpToItsStatement() = everywhere { data, year, where ->
+        val tax = data.taxYear(year)
+        data.basQuarters(year, today).forEach { bas ->
+            val quarter = QuarterRecords(tax, bas)
+            val received = quarter.received().rows.drop(1).dropLast(1)
+            val paid = quarter.paid(FiledReceipts((quarter.expenses.map(::purchaseOf) + quarter.bought.map(::purchaseOf)), { File("none", it) }, inPdf = true)).rows.drop(1).dropLast(1)
+            assertEquals(where, bas.salesCents, received.sumOf { (it[5] as Cell.Money).cents })
+            assertEquals(where, bas.gstOnSalesCents, received.sumOf { (it[6] as Cell.Money).cents })
+            assertEquals(where, bas.gstOnPurchasesCents, paid.sumOf { (it[5] as Cell.Money).cents })
+            quarter.document(data.settings, today).sections.drop(1).forEach { section ->
+                assertEquals("$where, ${section.title}", section.lines.last().cents, section.lines.dropLast(1).sumOf { it.cents })
+            }
+        }
     }
 
     /** Checks each total against the cells its formula covers, and returns them in cents. */

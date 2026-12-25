@@ -97,6 +97,10 @@ data class SourceTotal(val source: String, val netCents: Long)
 /** @property name what the harpist called it, for an "Other" that they described. Each of those has a total of its own. */
 data class CategoryTotal(val category: ExpenseCategory, val netCents: Long, val count: Int, val name: String = category.label)
 
+/** Grouped in the usual order. Each "Other" that the harpist described is a group of its own, and what nobody described comes last. */
+internal fun List<Expense>.byCategory(): List<List<Expense>> = groupBy { it.category to it.categoryName.lowercase() }.values
+    .sortedWith(compareBy({ it.first().category }, { it.first().run { categoryName == category.label } }, { it.first().categoryName.lowercase() }))
+
 data class TaxYear(
     val year: FinancialYear,
     val income: List<IncomeEntry>,
@@ -130,10 +134,7 @@ data class TaxYear(
     val coveredExpenses: List<Expense> get() = expenses.filter(home::covers)
     fun deductionFor(expense: Expense): Long = if (home.covers(expense)) 0 else expense.deductibleCents
     val categories: List<CategoryTotal>
-        get() = (expenses - coveredExpenses.toSet()).groupBy { it.category to it.categoryName.lowercase() }
-            .map { (key, list) -> CategoryTotal(key.first, list.sumOf { it.deductibleCents }, list.size, list.first().categoryName) }
-            // What nobody described comes after everything that has a name.
-            .sortedWith(compareBy({ it.category }, { it.name == it.category.label }, { it.name.lowercase() }))
+        get() = (expenses - coveredExpenses.toSet()).byCategory().map { list -> CategoryTotal(list.first().category, list.sumOf { it.deductibleCents }, list.size, list.first().categoryName) }
     val expensesCents: Long get() = expenses.sumOf(::deductionFor)
     val equipmentCents: Long get() = depreciation.claimCents
     val equipmentIncomeCents: Long get() = depreciation.incomeCents

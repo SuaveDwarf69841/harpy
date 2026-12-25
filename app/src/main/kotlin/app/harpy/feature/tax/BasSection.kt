@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.harpy.data.Settings
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.ui.FactRow
@@ -32,17 +33,17 @@ import app.harpy.ui.SectionTitle
 
 /** One card for each quarter, with the figures for its boxes under it. The one to lodge next starts open. */
 @Composable
-internal fun BasSection(statements: List<Bas>, today: Long) {
+internal fun BasSection(statements: List<Bas>, tax: TaxYear, settings: Settings, today: Long) {
     if (statements.isEmpty()) return
     val next = statements.lastOrNull { it.quarter.dueDay >= today } ?: statements.first()
     var open by rememberSaveable(next.quarter.year.endYear) { mutableIntStateOf(next.quarter.number) }
     SectionTitle("Activity statements (BAS)")
-    statements.forEach { bas -> BasCard(bas, today, open == bas.quarter.number) { open = if (open == bas.quarter.number) 0 else bas.quarter.number } }
+    statements.forEach { bas -> BasCard(bas, tax, settings, today, open == bas.quarter.number) { open = if (open == bas.quarter.number) 0 else bas.quarter.number } }
     Note("On a cash basis, in whole dollars with the cents left off, the way the form asks for them. G1 includes GST. If the ATO asks for a PAYG instalment on the same statement, add that yourself. Harpy doesn't know what you've lodged.")
 }
 
 @Composable
-private fun BasCard(bas: Bas, today: Long, open: Boolean, onToggle: () -> Unit) = Card(
+private fun BasCard(bas: Bas, tax: TaxYear, settings: Settings, today: Long, open: Boolean, onToggle: () -> Unit) = Card(
     Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
 ) {
@@ -66,6 +67,7 @@ private fun BasCard(bas: Bas, today: Long, open: Boolean, onToggle: () -> Unit) 
                 FactRow("G1  Total sales", (bas.g1 * 100).asWholeDollars())
                 FactRow("1A  GST on sales", (bas.a1 * 100).asWholeDollars())
                 FactRow("1B  GST on purchases", (bas.b1 * 100).asWholeDollars())
+                QuarterButton(tax, bas, settings, today)
             }
         }
     }

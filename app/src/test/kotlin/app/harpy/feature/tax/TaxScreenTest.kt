@@ -177,4 +177,15 @@ class TaxScreenTest {
         assertEquals("Willow Harp tax ${FinancialYear.of(today).label}.zip", zip.name)
         ZipFile(zip).use { file -> assertTrue(file.entries().asSequence().any { it.name.startsWith("Receipts/R001 ") }) }
     }
+
+    @Test fun aQuarterIsSentFromItsStatement() {
+        compose.openHarpy(Routes.TAX, TaxSample.create(today, registered = true))
+        val quarter = Quarter.of(today)
+        compose.onNodeWithText("Send this quarter").performScrollTo().assertIsDisplayed()
+        compose.screenshot("tax-send-quarter")
+        compose.onNodeWithText("Send this quarter").performClick()
+        val application = shadowOf(context as android.app.Application)
+        compose.waitUntil(20_000) { application.nextStartedActivity?.action == Intent.ACTION_CHOOSER }
+        assertEquals("Willow Harp BAS ${quarter.label}.zip", File(context.cacheDir, "shared").walk().single { it.extension == "zip" }.name)
+    }
 }

@@ -19,8 +19,8 @@ android {
         applicationId = "app.harpy.business"
         minSdk = 28
         targetSdk = 37
-        versionCode = 11
-        versionName = "1.10"
+        versionCode = 12
+        versionName = "1.11"
         // Every phone, and the emulator. Leaving out 32-bit PCs saves the text reader's copy for them.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

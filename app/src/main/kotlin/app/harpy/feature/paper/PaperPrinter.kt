@@ -26,9 +26,9 @@ private const val EDGE = PAPER_WIDTH - MARGIN
 private const val SIDEBAR = 158f
 private const val SIDEBAR_PAD = 22f
 
-private const val INK = 0xFF17212B.toInt()
-private const val FAINT = 0xFF4B5865.toInt()
-private const val LINE = 0xFFCBD3DB.toInt()
+internal const val PAPER_INK = 0xFF17212B.toInt()
+internal const val PAPER_FAINT = 0xFF4B5865.toInt()
+internal const val PAPER_LINE = 0xFFCBD3DB.toInt()
 
 /**
  * Lays a [Paper] out on A4 pages in the chosen [PaperStyle], starting a new page when one is full.
@@ -47,14 +47,14 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
     private val serifItalic: Typeface = context.resources.getFont(R.font.alegreya_medium_italic)
 
     private val body = paint(11.5f)
-    private val faint = paint(11.5f, color = FAINT)
-    private val small = paint(10f, color = FAINT)
+    private val faint = paint(11.5f, color = PAPER_FAINT)
+    private val small = paint(10f, color = PAPER_FAINT)
     private val label = paint(10f, sansBold, accent)
     private val strong = paint(if (style == PaperStyle.CENTRED) 13f else 12f, if (style == PaperStyle.CENTRED) serif else sansBold, accent)
     private val name = paint(15f, sansBold)
     private val total = paint(14f, sansBold)
     private val title = paint(27f, sansBold, accent)
-    private val rule = Paint().apply { color = LINE; strokeWidth = 0.8f }
+    private val rule = Paint().apply { color = PAPER_LINE; strokeWidth = 0.8f }
 
     /** The edges of the part of the page that text runs in. */
     private val left = if (style == PaperStyle.STRINGS) SIDEBAR + 26f else MARGIN
@@ -69,7 +69,7 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
     private var y = 0f
     private var page = 0
 
-    private fun paint(size: Float, face: Typeface = sans, color: Int = INK) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
+    private fun paint(size: Float, face: Typeface = sans, color: Int = PAPER_INK) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
         textSize = size
         typeface = face
         this.color = color
@@ -196,7 +196,7 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
         y = MARGIN - 8f
         logo(left, width, 72f, centre)
         if (brand.name.isNotEmpty()) column(brand.name, paint(27f, serif, accent), left, width, centre)
-        if (brand.tagline.isNotEmpty()) column(brand.tagline, paint(14f, serifItalic, FAINT), left, width, centre)
+        if (brand.tagline.isNotEmpty()) column(brand.tagline, paint(14f, serifItalic, PAPER_FAINT), left, width, centre)
         y += 5f
         if (brand.details.isNotEmpty()) column(brand.details.joinToString("  ·  ") { it.replace('\n', ' ') }, small, left + 40f, width - 80f, centre)
         y += 12f
@@ -227,7 +227,7 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
         y += 8f
         brand.details.forEach { column(it, small, SIDEBAR_PAD, inner) }
         y += 16f
-        numbered().forEach { fact ->
+        paper.numbered().forEach { fact ->
             column(fact.label, label, SIDEBAR_PAD, inner)
             column(fact.value, body, SIDEBAR_PAD, inner)
             y += 5f
@@ -259,11 +259,9 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
 
     // Parts of a page
 
-    private fun numbered() = (if (paper.number.isBlank()) emptyList() else listOf(PaperFact("Number", paper.number))) + paper.facts
-
     private fun facts(x: Float, space: Float) {
         val labels = 70f
-        numbered().forEach { fact ->
+        paper.numbered().forEach { fact ->
             val top = y
             column(fact.label, faint, x, labels)
             val end = y
@@ -357,9 +355,9 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
             val x = left + i * (space + 28f)
             y = top
             column(signed.role, label, x, space)
-            canvas.drawSignature(signed.signature, x, y, space, INK)
+            canvas.drawSignature(signed.signature, x, y, space, PAPER_INK)
             y += padHeight + 2f
-            canvas.drawLine(x, y, x + space, y, Paint().apply { color = FAINT; strokeWidth = 0.8f })
+            canvas.drawLine(x, y, x + space, y, Paint().apply { color = PAPER_FAINT; strokeWidth = 0.8f })
             y += 4f
             column(signed.name.ifBlank { "Name:" }, body, x, space)
             column(signed.note, small, x, space)

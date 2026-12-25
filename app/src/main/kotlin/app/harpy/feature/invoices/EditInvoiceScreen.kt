@@ -1,5 +1,6 @@
 package app.harpy.feature.invoices
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +33,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +51,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.domain.gstIn
+import app.harpy.feature.paper.PaperScreen
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.DateField
@@ -61,6 +65,7 @@ import app.harpy.ui.KmField
 import app.harpy.ui.LabelledText
 import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
+import app.harpy.ui.QuickAction
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -95,42 +100,56 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines, covers) }
     }
 
-    Screen(
-        if (stored == null) "New $noun" else "Edit ${stored.number}",
-        rememberDiscardGuard(form != original && !saving, ::back),
-        bottomBar = { SaveBar(if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save", problem = shown.first.orEmpty()) { save() } },
-    ) { padding ->
-        ScrollBody(padding) {
-            if (form.invoice.status == DocumentStatus.SENT) {
-                Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
-            }
-            ClientAndBooking(form, shown.client) { form = it }
+    val saveLabel = if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save"
+    var previewing by rememberSaveable { mutableStateOf(false) }
+    // Keeps the place in the form while the preview covers it.
+    val places = rememberSaveableStateHolder()
+    if (previewing) {
+        BackHandler { previewing = false }
+        PaperScreen(
+            "Preview", remember(data, form) { data.paperFor(form) }, saveLabel, { if (problems.first != null) previewing = false; save() },
+            onBack = { previewing = false }, startAsPages = false, toFix = problems.first.orEmpty(),
+        )
+        return
+    }
+    places.SaveableStateProvider("form") {
+        Screen(
+            if (stored == null) "New $noun" else "Edit ${stored.number}",
+            rememberDiscardGuard(form != original && !saving, ::back),
+            bottomBar = { SaveBar(saveLabel, shown.first.orEmpty(), QuickAction("Preview", Icons.Outlined.Visibility) { previewing = true }) { save() } },
+        ) { padding ->
+            ScrollBody(padding) {
+                if (form.invoice.status == DocumentStatus.SENT) {
+                    Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
+                }
+                ClientAndBooking(form, shown.client) { form = it }
 
-            SectionTitle("What it's for")
-            form.lines.forEach { line ->
-                key(line.key) {
-                    LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
-                        form = data.withoutLine(form, line)
+                SectionTitle("What it's for")
+                form.lines.forEach { line ->
+                    key(line.key) {
+                        LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
+                            form = data.withoutLine(form, line)
+                        }
                     }
                 }
-            }
-            AddLineButtons(form) { form = it }
-            Panel {
-                FactRow("Total", form.totalCents.asMoney(), strong = true)
-                if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
-            }
-            val credit = if (form.isQuote) 0 else data.creditsFor(form.invoice.clientId).filter { it.isOwed && it.from.id != form.invoice.id }.sumOf { it.cents }
-            if (credit > 0) Hint("${data.client(form.invoice.clientId)?.name.orEmpty()} has ${credit.asMoney()} in credit. You can put it towards this once you've saved it.")
-            if (data.settings.gstRegistered || form.invoice.includesGst) {
-                SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
-            }
+                AddLineButtons(form) { form = it }
+                Panel {
+                    FactRow("Total", form.totalCents.asMoney(), strong = true)
+                    if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
+                }
+                val credit = if (form.isQuote) 0 else data.creditsFor(form.invoice.clientId).filter { it.isOwed && it.from.id != form.invoice.id }.sumOf { it.cents }
+                if (credit > 0) Hint("${data.client(form.invoice.clientId)?.name.orEmpty()} has ${credit.asMoney()} in credit. You can put it towards this once you've saved it.")
+                if (data.settings.gstRegistered || form.invoice.includesGst) {
+                    SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
+                }
 
-            Dates(form, shown) { form = it }
+                Dates(form, shown) { form = it }
 
-            Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
+                Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
 
-            SectionTitle("For your tax records")
-            ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
+                SectionTitle("For your tax records")
+                ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
+            }
         }
     }
 }

@@ -44,10 +44,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.harpy.data.Client
 import app.harpy.data.ContractStatus
 import app.harpy.data.DocumentStatus
+import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.feature.contracts.paperFor
 import app.harpy.feature.invoices.MoreMenu
 import app.harpy.feature.invoices.paperFor
+import app.harpy.feature.invoices.receiptPaper
+import app.harpy.feature.invoices.receiptsFor
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.printPaper
 import app.harpy.ui.ConfirmDialog
@@ -58,6 +61,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.rememberDraft
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -209,10 +213,12 @@ private fun FileRow(file: DraftFile, enabled: Boolean, onRemove: () -> Unit) {
 
 private class ClientPaper(val label: String, val make: () -> Paper)
 
-/** A client's quotes, invoices and contracts that are worth sending, newest first. */
+/** A client's quotes, invoices, receipts and contracts that are worth sending, newest first. */
 private fun app.harpy.data.HarpyData.papersOf(client: Client): List<ClientPaper> =
     invoices.filter { it.clientId == client.id && it.status != DocumentStatus.VOID }.take(8).map { invoice ->
         ClientPaper("${invoice.kind.label} ${invoice.number}, ${linesOf(invoice.id).sumOf { it.quantity * it.unitCents }.asMoney()}") { paperFor(invoice) }
+    } + invoices.filter { it.clientId == client.id }.flatMap { receiptsFor(it.id) }.sortedByDescending { it.date }.take(4).mapNotNull { payment ->
+        receiptPaper(payment)?.let { receipt -> ClientPaper("${receipt.title}, ${abs(payment.amountCents).asMoney()} on ${payment.date.asLongDate()}") { receipt } }
     } + contracts.filter { it.clientId == client.id && it.status != ContractStatus.CANCELLED }.sortedByDescending { it.id }.take(4).map { contract ->
         ClientPaper("${contract.kind.label}, ${contract.status.label.lowercase()}") { paperFor(contract) }
     }

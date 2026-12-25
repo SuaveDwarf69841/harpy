@@ -6,6 +6,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -14,15 +23,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.IdlingPolicies
 import app.harpy.SampleData
 import app.harpy.ShadowPdf
 import app.harpy.data.*
+import app.harpy.feature.contracts.paperFor
+import app.harpy.feature.contracts.withContracts
 import app.harpy.feature.invoices.paperFor
 import app.harpy.feature.music.LiveApp
+import app.harpy.ui.HarpyTheme
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
+import app.harpy.ui.problems
 import app.harpy.ui.screenshot
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -34,6 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -94,6 +109,31 @@ class PaperLooksTest {
         draw(long.paperFor(long.invoice(4)!!), logo(), "look-name-${style.name.lowercase()}")
         val empty = sample.copy(settings = Settings(), branding = Branding(style = style))
         assertEquals(1, draw(empty.paperFor(empty.invoice(1)!!), null, "look-empty-${style.name.lowercase()}"))
+    }
+
+    /** The easy to read version of every layout, with the plainest and the fullest details. */
+    @Test @Config(qualifiers = "w360dp-h1500dp-xhdpi") fun everyLayoutCanBeReadOnAPhone() {
+        val full = look(PaperStyle.CLASSIC, tagline = "Harp for weddings and events").let { it.copy(invoices = it.invoices.map { i -> i.copy(includesGst = true) }) }
+        val bare = sample.copy(settings = Settings())
+        val signed = sample.withContracts(today)
+        var paper by mutableStateOf(full.paperFor(full.invoice(1)!!))
+        var logo by mutableStateOf<Bitmap?>(null)
+        var dark by mutableStateOf(false)
+        compose.setContent { HarpyTheme(dark) { Surface { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { PaperSheet(paper, logo) } } } }
+        PaperStyle.entries.forEach { style ->
+            fun show(from: Paper, colour: Long, picture: Bitmap?, inDark: Boolean, name: String) {
+                paper = from.copy(brand = from.brand.copy(style = style, colour = colour.toInt()))
+                logo = picture
+                dark = inDark
+                compose.waitForIdle()
+                assertEquals(emptyList<String>(), compose.problems())
+                compose.screenshot("sheet-$name-${style.name.lowercase()}")
+            }
+            show(full.paperFor(full.invoice(1)!!), 0xFF17493F, logo(), false, "full")
+            show(full.paperFor(full.invoice(4)!!), 0xFF8E2F45, logo(1200, 260), true, "wide")
+            show(bare.paperFor(bare.invoice(3)!!), 0xFF17493F, null, false, "bare")
+            show(signed.paperFor(signed.contracts[0]), 0xFF17493F, logo(), false, "contract")
+        }
     }
 
     @Test fun logosAreCopiedAndShrunk() = runBlocking {

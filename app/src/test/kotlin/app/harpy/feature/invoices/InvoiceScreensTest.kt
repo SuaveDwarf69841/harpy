@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -120,7 +121,7 @@ class InvoiceScreensTest {
         compose.openHarpy(Routes.invoice(3), gst.copy(payments = gst.payments.filter { it.invoiceId == 3L }.map { it.copy(date = LocalDate.now().toEpochDay()) }))
         compose.onNodeWithText("Set aside about $20 of the last payment for tax and GST.").performScrollTo().assertIsDisplayed()
         compose.screenshot("invoice-paid")
-        compose.onNodeWithText("Send receipt").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Receipt").onFirst().performScrollTo().assertIsDisplayed()
     }
 
     @Test fun invoiceDark() {

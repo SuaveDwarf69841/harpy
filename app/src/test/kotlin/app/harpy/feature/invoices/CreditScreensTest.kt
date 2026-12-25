@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -63,9 +64,10 @@ class CreditScreensTest {
         app.until { it.payments.size == 5 }
         app.untilShown("Credit from INV-0003")
         compose.onAllNodesWithText("Use it here").assertCountEquals(0)
-        compose.onNodeWithText("Credit from INV-0003").performScrollTo()
+        // The invoice itself says it first, and then the list of payments.
+        compose.onAllNodesWithText("Credit from INV-0003").onLast().performScrollTo()
         compose.screenshot("credit-used")
-        compose.onNodeWithText("Credit from INV-0003").performClick()
+        compose.onAllNodesWithText("Credit from INV-0003").onLast().performClick()
         compose.onNodeWithText("Put it back").performClick()
         app.until { it.payments.size == 3 }
         app.untilShown("Use it here")

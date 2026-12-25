@@ -75,6 +75,7 @@ object Routes {
     fun emailPage(emailId: Long) = "emailPage/$emailId"
 
     fun invoicePaper(id: Long) = "invoicePaper/$id"
+    fun receipt(paymentId: Long) = "receipt/$paymentId"
 
     const val BRANDING = "branding"
     const val CONTRACTS = "contracts"

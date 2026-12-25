@@ -2,6 +2,7 @@ package app.harpy.ui
 
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,10 +33,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -212,11 +215,11 @@ fun listPadding(padding: PaddingValues) = PaddingValues(
 
 /** Save button that stays in reach at the bottom of a form. Pass it as [Screen]'s bottomBar. */
 @Composable
-fun SaveBar(label: String = "Save", onSave: () -> Unit) = SaveBar(label, problem = "", onSave)
+fun SaveBar(label: String = "Save", onSave: () -> Unit) = SaveBar(label, problem = "", onSave = onSave)
 
-/** With the [problem] that stopped the last save above the button, if there was one. */
+/** With the [problem] that stopped the last save above the button, if there was one, and something else to do [beside] it. */
 @Composable
-fun SaveBar(label: String = "Save", problem: String, onSave: () -> Unit) = Column {
+fun SaveBar(label: String = "Save", problem: String, beside: QuickAction? = null, onSave: () -> Unit) = Column {
     if (problem.isNotEmpty()) Surface(color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer) {
         Text(problem, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
@@ -224,8 +227,24 @@ fun SaveBar(label: String = "Save", problem: String, onSave: () -> Unit) = Colum
         Box(
             Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Button(onClick = onSave, Modifier.align(Alignment.Center).widthIn(max = READING_WIDTH - 32.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text(label, textAlign = TextAlign.Center) }
+            Row(Modifier.align(Alignment.Center).widthIn(max = READING_WIDTH - 32.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                if (beside != null) BesideButton(beside)
+                Button(onClick = onSave, Modifier.weight(1f).heightIn(min = 52.dp)) { Text(label, textAlign = TextAlign.Center) }
+            }
         }
+    }
+}
+
+/** Large text leaves no room for two buttons with words on, so this one goes down to its icon. */
+@Composable
+private fun BesideButton(action: QuickAction) {
+    val large = LocalDensity.current.fontScale > LARGE_TEXT
+    OutlinedButton(
+        onClick = action.onClick, Modifier.heightIn(min = 52.dp).widthIn(min = 52.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary), contentPadding = PaddingValues(horizontal = if (large) 12.dp else 18.dp),
+    ) {
+        Icon(action.icon, if (large) action.label else null)
+        if (!large) Text(action.label, Modifier.padding(start = 8.dp))
     }
 }
 
@@ -380,12 +399,12 @@ fun QuickActions(actions: List<QuickAction>, modifier: Modifier = Modifier) {
 
 /** A label with its value on the right, such as a total. With large text the value drops to its own line if it has to. */
 @Composable
-fun FactRow(label: String, value: String, strong: Boolean = false, valueColor: Color = Color.Unspecified) {
+fun FactRow(label: String, value: String, strong: Boolean = false, valueColor: Color = Color.Unspecified, labelColor: Color = Color.Unspecified) {
     val style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
     val large = LocalDensity.current.fontScale > LARGE_TEXT
     Layout(
         content = {
-            Text(label, style = style, color = if (strong) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = style, color = labelColor.takeOrElse { if (strong) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant })
             Text(value, style = style, color = valueColor, textAlign = TextAlign.End)
         },
     ) { (labelPart, valuePart), constraints ->

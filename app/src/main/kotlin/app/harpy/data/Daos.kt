@@ -212,7 +212,8 @@ abstract class InvoiceDao {
     @Delete protected abstract suspend fun remove(invoice: Invoice)
     @Query("DELETE FROM payments WHERE creditInvoiceId = :id OR (invoiceId = :id AND creditInvoiceId IS NOT NULL)") protected abstract suspend fun returnCredit(id: Long)
 
-    @Upsert abstract suspend fun save(payment: Payment)
+    @Upsert protected abstract suspend fun upsert(payment: Payment): Long
+    suspend fun save(payment: Payment): Long = upsert(payment).let { if (payment.id == 0L) it else payment.id }
     @Delete abstract suspend fun delete(payment: Payment)
     @Upsert abstract suspend fun save(servicePackage: ServicePackage)
     @Delete abstract suspend fun delete(servicePackage: ServicePackage)

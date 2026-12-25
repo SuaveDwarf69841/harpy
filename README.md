@@ -96,7 +96,8 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 
 ## Quotes, invoices and contracts
 
-- `feature/paper` prints all three. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows the same pages before sending. Both draw with `PaperPrinter`, so a preview can't differ from the PDF. A new layout is a `PaperStyle` and a header in `PaperPrinter`; `PaperLooksTest` prints every layout.
+- `feature/paper` prints all three, and receipts. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows it before sending, either as a `PaperSheet` that can be read on a phone or as the PDF's own pages. The pages draw with `PaperPrinter`, so they can't differ from the PDF. A new layout is a `PaperStyle`, a header in `PaperPrinter` and a top in `PaperSheet`; `PaperLooksTest` draws every layout both ways.
+- `paperFor(form)` is a quote or invoice that isn't saved yet, for the preview in its form. `receiptPaper(payment)` is the receipt for one payment or refund, and says only what had been paid by then. Credit moved between invoices has no receipt: use `receiptsFor(invoiceId)`.
 - The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
 - A contract's clauses are stored filled in, so changing the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
 - What a contract is for is `bookingsUnder(contract)`: the booking it was written from, and any others on the same quote whose dates it gives.

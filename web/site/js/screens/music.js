@@ -1,5 +1,5 @@
 /* The repertoire, its sheet music, and the set list for each booking. */
-import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, FormDialog, IconButton, Labelled, NumberIn, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, FormDialog, IconButton, Labelled, NumberIn, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, at, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { asDuration, asRelativeDate, asShortDate, asTime, count, filled } from '../formats.js';
 import { nextPlace, reorder, saveSong } from '../actions.js';
 import { playingMinutes, timeBlock } from '../sums/planning.js';
@@ -35,7 +35,7 @@ export function Music() {
   return html`<${Screen} title="Music" add=${shown === 'songs' && data.songs.length > 0 && { label: 'Add song', run: () => go('song/new') }}>
     <${Chips} label="What to show" value=${shown} choices=${[['songs', 'Repertoire'], ['lists', 'Set lists']]} onChange=${show} />
     ${shown === 'songs' ? (!data.songs.length ? html`<${Empty} title="No songs yet" action=${{ label: 'Add song', run: () => go('song/new') }}>Add the pieces you play, with the moods and occasions they suit, and find them here.<//>`
-      : html`<${SongBrowser} songs=${data.songs} look=${look} onLook=${onLook} onAdd=${title => go('song/new', { title })}>${song => {
+      : html`<${SongBrowser} songs=${data.songs} look=${look} onLook=${onLook} onAdd=${title => go(at('song/new', { title }))}>${song => {
         const pages = data.sheetsFor(song.id).reduce((n, s) => n + s.pages, 0);
         return html`<${Row} key=${song.id} title=${song.title} detail=${songDetail(song)} trailing=${song.minutes > 0 && asDuration(song.minutes)} under=${pages > 0 && count(pages, 'page', 'pages')} href=${`#/song/${song.id}`} />`;
       }}<//>`)
@@ -131,7 +131,7 @@ export function SetList({ id }) {
     <div class="rows">${items.map((item, i) => { const song = data.song(item.songId); return html`<div class="row" key=${item.id}><span class="place">${i + 1}</span><button type="button" class="words" onClick=${() => setOpen(item)}><b>${item.title}</b>
       <span>${filled([item.moment, item.requestedByClient && 'Client request', song?.minutes > 0 && asDuration(song.minutes)]).join(' · ')}</span>${!song ? html`<span class="warning">Not in your repertoire</span>` : song.notes.trim() && html`<small>${song.notes}</small>`}</button>
       <${Moves} rows=${items} i=${i} table="set_list_items" name=${item.title} /></div>`; })}</div>
-    <div class="buttons-row"><${Button} kind="main" icon="add" onClick=${() => (data.songs.length ? setPicking(true) : go('song/new', { booking: id }))}>Add songs<//><${Button} onClick=${() => setOpen({ title: '', moment: '', songId: null, requestedByClient: 1 })}>Client request<//></div>
+    <div class="buttons-row"><${Button} kind="main" icon="add" onClick=${() => (data.songs.length ? setPicking(true) : go(at('song/new', { booking: id })))}>Add songs<//><${Button} onClick=${() => setOpen({ title: '', moment: '', songId: null, requestedByClient: 1 })}>Client request<//></div>
     ${picking && html`<${SongPicker} booking=${id} onSet=${new Set(items.map(i => i.songId))} onClose=${() => setPicking(false)} onDone=${songs => { setPicking(false); add(songs.map(s => ({ songId: s.id, title: s.title }))); }} />`}
     ${open && html`<${ItemForm} booking=${booking} item=${open} onAdd=${row => add([row])} onClose=${() => setOpen(null)} />`}
     ${sharing && html`<${MessageDialog} title="Send the set list" client=${data.client(booking.clientId)} subject=${`Set list for ${data.titleOf(booking)}`} message=${setListText(data, booking)} onClose=${() => setSharing(false)} />`}
@@ -141,9 +141,9 @@ export function SetList({ id }) {
 /** The repertoire with tick boxes. Songs go on in the order they were ticked. */
 function SongPicker({ booking, onSet, onDone, onClose }) {
   const { data, go } = useHarpy(), [ticked, setTicked] = useState([]), [look, setLook] = useState({ text: '', tags: [] }), toggle = id => setTicked(ticked.includes(id) ? ticked.filter(t => t !== id) : [...ticked, id]);
-  return html`<${Dialog} wide title="Add songs" onClose=${onClose} buttons=${html`<${Button} kind="plain" class="first" onClick=${() => { onClose(); go('song/new', { booking }); }}>New song<//><${Button} kind="plain" onClick=${onClose}>Cancel<//>
+  return html`<${Dialog} wide title="Add songs" onClose=${onClose} buttons=${html`<${Button} kind="plain" class="first" onClick=${() => { onClose(); go(at('song/new', { booking })); }}>New song<//><${Button} kind="plain" onClick=${onClose}>Cancel<//>
     <${Button} kind="main" disabled=${!ticked.length} onClick=${() => onDone(ticked.map(id => data.song(id)).filter(Boolean))}>${ticked.length ? `Add ${songCount(ticked.length)}` : 'Add'}<//>`}>
-    <${SongBrowser} songs=${data.songs} look=${look} onLook=${setLook} onAdd=${title => { onClose(); go('song/new', { booking, title }); }}>${song => html`<label class="row" key=${song.id}><input class="tick" type="checkbox" checked=${ticked.includes(song.id)} onChange=${() => toggle(song.id)} />
+    <${SongBrowser} songs=${data.songs} look=${look} onLook=${setLook} onAdd=${title => { onClose(); go(at('song/new', { booking, title })); }}>${song => html`<label class="row" key=${song.id}><input class="tick" type="checkbox" checked=${ticked.includes(song.id)} onChange=${() => toggle(song.id)} />
       <span class="words"><b>${song.title}</b><span>${songDetail(song)}</span>${onSet.has(song.id) && html`<small class="good">Already on this set list</small>`}</span></label>`}<//><//>`;
 }
 /** Adds a client request, or changes something already on the set list. */

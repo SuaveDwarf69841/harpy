@@ -116,7 +116,8 @@ export function receiptMessage(data, payment) {
 }
 
 /** A signature is kept as the strokes that were drawn, on a pad 1000 wide and 400 high: "x,y x,y|x,y". */
-const strokesOf = text => text.split('|').map(s => s.split(' ').map(d => /^(-?\d+),(-?\d+)$/.exec(d)).filter(Boolean).map(d => [Number(d[1]), Number(d[2])])).filter(s => s.length);
+export const strokesOf = text => text.split('|').map(s => s.split(' ').map(d => /^(-?\d+),(-?\d+)$/.exec(d)).filter(Boolean).map(d => [Number(d[1]), Number(d[2])])).filter(s => s.length);
+export const encodeStrokes = strokes => strokes.map(s => s.map(dot => dot.join(',')).join(' ')).join('|');
 export function contractPaper(data, contract) {
   const client = data.client(contract.clientId), signed = contract.status !== 'DRAFT' && contract.signedDate !== null, under = bookingsUnder(data, contract);
   const date = signed ? signedText(contract).replace(', ', '\n') : 'Date:';

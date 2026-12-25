@@ -362,3 +362,10 @@ iframe.sheet { height: min(80dvh, 1000px); }
 .string-keys button[aria-pressed] { --key: var(--quiet); height: 44px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--key) 45%, transparent); color: var(--key); text-align: center; font-weight: 500; }
 .string-keys .c { --key: var(--error) !important; } .string-keys .f { --key: var(--lesson) !important; }
 .string-keys button.on { background: var(--key); color: var(--ground); border-color: var(--key); }
+
+/* Contracts */
+.agreement { gap: 14px; } .agreement p, .clause p { white-space: pre-line; }
+.who { font: 500 30px/36px var(--serif); }
+.clause h3 { display: flex; justify-content: space-between; align-items: center; } .clause .icon { width: 18px; height: 18px; color: var(--primary); } .clause:hover { outline: 1px solid var(--outline); }
+mark { background: none; } mark.blank { color: var(--error); font-weight: 700; } mark.detail { color: var(--primary); font-weight: 500; }
+.pad { width: 100%; background: #fff; border: 1px solid var(--outline); border-radius: 12px; touch-action: none; cursor: crosshair; display: block; } .pad.bad { border-color: var(--error); }

@@ -12,6 +12,8 @@ export { html, useEffect, useLayoutEffect, useMemo, useRef, useState };
 export const Harpy = createContext(null);
 export const useHarpy = () => useContext(Harpy);
 
+/** An address with something to start from, such as at('trip/new', { booking }). Anything empty is left out. */
+export const at = (route, more) => { const q = new URLSearchParams(Object.entries(more).filter(([, v]) => v)); return `${q}` ? `${route}?${q}` : route; };
 export const cx = (...names) => names.filter(Boolean).join(' ');
 export const Icon = ({ name, label, class: extra }) => html`<svg class=${cx('icon', extra)} viewBox="0 0 24 24" aria-hidden=${label ? undefined : 'true'} role=${label ? 'img' : undefined} aria-label=${label}><path d=${ICONS[name]} /></svg>`;
 

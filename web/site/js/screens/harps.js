@@ -1,5 +1,5 @@
 /* The care log for each harp: its strings, what is due, what to buy, and everything done to it. */
-import { Button, Chips, Choice, DateField, DeleteButton, Empty, Field, IconButton, NumberIn, OtherField, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, cx, html, useDraft, useEffect, useHarpy, useRef, useState } from '../ui.js';
+import { Button, Chips, Choice, DateField, DeleteButton, Empty, Field, IconButton, NumberIn, OtherField, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, at, cx, html, useDraft, useEffect, useHarpy, useRef, useState } from '../ui.js';
 import { asShortDate, dateOf, groupBy, plusYears } from '../formats.js';
 import { CARE_KINDS, HARP_TYPES, ownWords, pastHarpTypes } from '../words.js';
 import { saveCare } from '../actions.js';
@@ -16,7 +16,7 @@ const nameOf = harp => harp.name.trim() || 'Harp';
 
 /** Every harp still owned, with whatever each one needs next. */
 export function Harps() {
-  const { data, today, go } = useHarpy(), harps = data.harps(), add = () => go('equipment/new', { kind: 'HARP' });
+  const { data, today, go } = useHarpy(), harps = data.harps(), add = () => go(at('equipment/new', { kind: 'HARP' }));
   return html`<${Screen} title="Harps" add=${harps.length > 0 && { label: 'Add harp', run: add }}>
     ${!harps.length && html`<${Empty} title="No harps yet" action=${{ label: 'Add harp', run: add }}>Add your harp to keep a record of its strings, regulation and repairs, and to be told when something is due.<//>`}
     <${Rows}>${harps.map(harp => {
@@ -31,12 +31,12 @@ export function HarpCare({ id }) {
   const setup = `harp/${id}/setup`;
   if (!profile) return html`<${Screen} title=${nameOf(harp)} back="harps"><${Empty} title="Look after this harp" action=${{ label: 'Set up care log', run: () => go(setup) }}>Keep a log of new strings, regulation and repairs, and Harpy will tell you when something is due.<//><//>`;
   const log = careLog(data, id), often = oftenBroken(log, today), jobs = jobsFor(data, id, today), list = parseStrings(profile.toBuy), setToBuy = codes => act(s => s.put('harp_profiles', { equipmentId: id, toBuy: codes })), kind = ownWords(profile.type === 'OTHER', profile.otherType);
-  return html`<${Screen} title=${nameOf(harp)} back="harps" add=${{ label: 'Add to log', run: () => go('care/new', { harp: id }) }} actions=${html`<${Button} kind="plain" href=${`#/${setup}`}>Type and strings<//>`}>
+  return html`<${Screen} title=${nameOf(harp)} back="harps" add=${{ label: 'Add to log', run: () => go(at('care/new', { harp: id })) }} actions=${html`<${Button} kind="plain" href=${`#/${setup}`}>Type and strings<//>`}>
     ${kind && html`<${Quiet}>${kind}<//>`}
     <${Strings} profile=${profile} log=${log} chosen=${stringsOn(profile).includes(chosen) ? chosen : null} onChoose=${choose} list=${list} setToBuy=${setToBuy} />
     ${often.length > 0 && html`<${Panel}><h3>${describeStrings(often)} ${often.length === 1 ? 'keeps' : 'keep'} breaking</h3><${Quiet}>Replaced at least three times in the past year. Something on the harp may be wearing ${often.length === 1 ? 'it' : 'them'}, so mention it to your technician.<//><//>`}
     ${list.length > 0 && html`<${Panel}><h3>Strings to buy</h3><p>${describeStrings(list)}</p><div class="buttons-row"><${Button} onClick=${() => setSending(true)}>Send this list<//><${Button} kind="plain" onClick=${() => setToBuy('')}>I’ve bought them<//></div><//>`}
-    <${SectionTitle} action=${html`<${Button} kind="plain" onClick=${() => go('care-job/new', { harp: id })}>Add reminder<//>`}>Coming up<//>
+    <${SectionTitle} action=${html`<${Button} kind="plain" onClick=${() => go(at('care-job/new', { harp: id }))}>Add reminder<//>`}>Coming up<//>
     ${!jobs.length && html`<${Quiet}>No reminders yet. Add one for regulation, new bass wires or anything else that comes round.<//>`}
     ${jobs.map(status => html`<${Panel} key=${status.job.id}><h3>${status.job.title}</h3><p class=${TONES[status.state]}>${statusText(status, today)}</p><${Quiet}>${everyText(status.job.everyMonths)}${status.lastDone !== null && `, last done ${ago(status.lastDone, today)}`}<//>
       <div class="buttons-row"><${Button} href=${`#/care/new?harp=${id}&job=${status.job.id}`}>Log it as done<//><${Button} kind="plain" href=${`#/care-job/${status.job.id}`}>${status.job.bookedFor === null ? 'Book or change' : 'Change'}<//></div><//>`)}
@@ -56,7 +56,7 @@ function Strings({ profile, log, chosen, onChoose, list, setToBuy }) {
   const { today, go } = useHarpy(), dates = stringDates(log), box = useRef(), pluck = useRef();
   // The longest string stands beside the pillar, on the left, but the list starts with the shortest.
   const fromPillar = [...stringsOn(profile)].reverse(), count = fromPillar.length, i = fromPillar.indexOf(chosen), since = plusYears(today, -1), replaced = dates.get(chosen), lately = [...dates].filter(([place, day]) => day > since && fromPillar.includes(place)).length;
-  const at = e => { const r = box.current.getBoundingClientRect(), cm = ((e.clientX - r.left) / r.width) * 102 - 1; onChoose(fromPillar[Math.min(count - 1, Math.max(0, Math.round(((cm - stringLine(0, count).x) / (stringLine(count - 1, count).x - stringLine(0, count).x)) * (count - 1))))]); };
+  const touch = e => { const r = box.current.getBoundingClientRect(), cm = ((e.clientX - r.left) / r.width) * 102 - 1; onChoose(fromPillar[Math.min(count - 1, Math.max(0, Math.round(((cm - stringLine(0, count).x) / (stringLine(count - 1, count).x - stringLine(0, count).x)) * (count - 1))))]); };
   const step = by => onChoose(fromPillar[i < 0 ? 0 : Math.min(count - 1, Math.max(0, i + by))]);
   // The chosen string shivers for a moment, as if plucked.
   useEffect(() => {
@@ -73,12 +73,12 @@ function Strings({ profile, log, chosen, onChoose, list, setToBuy }) {
   const held = i >= 0 && stringLine(i, count);
   return html`<div class="strings">
     <div class="harp-box" ref=${box} role="slider" tabindex="0" aria-label=${`Harp with ${count} strings, ${lately} replaced in the last year`} aria-valuemin="1" aria-valuemax=${count} aria-valuenow=${i < 0 ? 1 : i + 1} aria-valuetext=${chosen === null ? 'No string chosen' : stringLabel(chosen)}
-      onPointerDown=${e => { e.currentTarget.setPointerCapture?.(e.pointerId); at(e); }} onPointerMove=${e => { if (e.buttons || e.pointerType === 'mouse' && e.shiftKey) at(e); }} onKeyDown=${e => { const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (by) { e.preventDefault(); step(by); } }}>
+      onPointerDown=${e => { e.currentTarget.setPointerCapture?.(e.pointerId); touch(e); }} onPointerMove=${e => { if (e.buttons || e.pointerType === 'mouse' && e.shiftKey) touch(e); }} onKeyDown=${e => { const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (by) { e.preventDefault(); step(by); } }}>
       <${HarpFrame} aria-hidden="true"><g>${fromPillar.map((place, n) => place !== chosen && line(place, n))}</g>
         ${held && html`<line x1=${held.x} x2=${held.x} y1=${held.top} y2=${held.end} stroke=${colourOf(chosen)} stroke-opacity=".28" stroke-width="3.6" /><path ref=${pluck} d=${`M${held.x},${held.top}V${held.end}`} fill="none" stroke=${colourOf(chosen)} stroke-width="1" />`}<//></div>
     <div class="about">${chosen === null ? html`<p>${dates.size ? 'Choose a string to see when it was replaced. The brighter the string, the newer it is.' : 'Choose a string to log a new one.'}</p>`
       : html`<div class="pick"><${IconButton} icon="left" label="Next lower string" onClick=${() => step(-1)} /><div aria-live="polite"><h2>${stringLabel(chosen)}</h2><p>${replaced === undefined ? 'No replacement logged' : `Replaced ${ago(replaced, today)}, ${asShortDate(replaced, today)}`}</p></div><${IconButton} icon="right" label="Next higher string" onClick=${() => step(1)} /></div>
-        <div class="buttons-row"><${Button} kind="plain" onClick=${() => go('care/new', { harp: profile.equipmentId, string: codeOf(chosen) })}>Log a new ${codeOf(chosen)}<//>
+        <div class="buttons-row"><${Button} kind="plain" onClick=${() => go(at('care/new', { harp: profile.equipmentId, string: codeOf(chosen) }))}>Log a new ${codeOf(chosen)}<//>
           ${!list.includes(chosen) && html`<${Button} kind="plain" onClick=${() => setToBuy(asCodes([...list, chosen]))}>Add to strings to buy<//>`}</div>`}</div></div>`;
 }
 
@@ -129,7 +129,7 @@ export function EditCare({ id, harp: harpId, job: jobId, string = '' }) {
     if (problem) return;
     const whole = { ...entry, title: entry.title.trim(), doneBy: entry.doneBy.trim(), notes: entry.notes.trim() };
     finish(s => { saveCare(s, whole); if (buy) s.put('harp_profiles', { equipmentId: harp.id, toBuy: asCodes([...parseStrings(profile.toBuy), ...chosen]) }); },
-      cost ? `expense/new?${new URLSearchParams({ category: entry.kind === 'STRINGS' ? 'STRINGS' : 'REPAIRS', supplier: whole.doneBy, date: entry.date })}` : null, `harp/${harp.id}`);
+      cost ? at('expense/new', { category: entry.kind === 'STRINGS' ? 'STRINGS' : 'REPAIRS', supplier: whole.doneBy, date: entry.date }) : null, `harp/${harp.id}`);
   };
   return html`<${Screen} title=${id ? 'Edit entry' : 'Add to log'} back=${`harp/${harp.id}`} save=${{ label: 'Save', run: save, problem: tried && problem }}>
     <${SectionTitle}>What was done<//>

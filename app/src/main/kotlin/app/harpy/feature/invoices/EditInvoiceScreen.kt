@@ -110,44 +110,48 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
             "Preview", remember(data, form) { data.paperFor(form) }, saveLabel, { if (problems.first != null) previewing = false; save() },
             onBack = { previewing = false }, startAsPages = false, toFix = problems.first.orEmpty(),
         )
-    } else places.SaveableStateProvider("form") { Screen(
-        if (stored == null) "New $noun" else "Edit ${stored.number}",
-        rememberDiscardGuard(form != original && !saving, ::back),
-        bottomBar = { SaveBar(saveLabel, shown.first.orEmpty(), QuickAction("Preview", Icons.Outlined.Visibility) { previewing = true }) { save() } },
-    ) { padding ->
-        ScrollBody(padding) {
-            if (form.invoice.status == DocumentStatus.SENT) {
-                Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
-            }
-            ClientAndBooking(form, shown.client) { form = it }
+        return
+    }
+    places.SaveableStateProvider("form") {
+        Screen(
+            if (stored == null) "New $noun" else "Edit ${stored.number}",
+            rememberDiscardGuard(form != original && !saving, ::back),
+            bottomBar = { SaveBar(saveLabel, shown.first.orEmpty(), QuickAction("Preview", Icons.Outlined.Visibility) { previewing = true }) { save() } },
+        ) { padding ->
+            ScrollBody(padding) {
+                if (form.invoice.status == DocumentStatus.SENT) {
+                    Hint("You've already sent this $noun. If you change it, send your client the new PDF.")
+                }
+                ClientAndBooking(form, shown.client) { form = it }
 
-            SectionTitle("What it's for")
-            form.lines.forEach { line ->
-                key(line.key) {
-                    LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
-                        form = data.withoutLine(form, line)
+                SectionTitle("What it's for")
+                form.lines.forEach { line ->
+                    key(line.key) {
+                        LineEditor(line, shown.lines[line.key].orEmpty(), { form = form.editLine(line.key) { it } }) {
+                            form = data.withoutLine(form, line)
+                        }
                     }
                 }
-            }
-            AddLineButtons(form) { form = it }
-            Panel {
-                FactRow("Total", form.totalCents.asMoney(), strong = true)
-                if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
-            }
-            val credit = if (form.isQuote) 0 else data.creditsFor(form.invoice.clientId).filter { it.isOwed && it.from.id != form.invoice.id }.sumOf { it.cents }
-            if (credit > 0) Hint("${data.client(form.invoice.clientId)?.name.orEmpty()} has ${credit.asMoney()} in credit. You can put it towards this once you've saved it.")
-            if (data.settings.gstRegistered || form.invoice.includesGst) {
-                SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
-            }
+                AddLineButtons(form) { form = it }
+                Panel {
+                    FactRow("Total", form.totalCents.asMoney(), strong = true)
+                    if (form.invoice.includesGst) FactRow("Includes GST of", gstIn(form.totalCents).asMoney())
+                }
+                val credit = if (form.isQuote) 0 else data.creditsFor(form.invoice.clientId).filter { it.isOwed && it.from.id != form.invoice.id }.sumOf { it.cents }
+                if (credit > 0) Hint("${data.client(form.invoice.clientId)?.name.orEmpty()} has ${credit.asMoney()} in credit. You can put it towards this once you've saved it.")
+                if (data.settings.gstRegistered || form.invoice.includesGst) {
+                    SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
+                }
 
-            Dates(form, shown) { form = it }
+                Dates(form, shown) { form = it }
 
-            Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
+                Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
 
-            SectionTitle("For your tax records")
-            ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
+                SectionTitle("For your tax records")
+                ChoiceChips(form.invoice.incomeType, IncomeType.entries, { it.label }, { form = form.edit { copy(incomeType = it) } })
+            }
         }
-    } }
+    }
 }
 
 @Composable

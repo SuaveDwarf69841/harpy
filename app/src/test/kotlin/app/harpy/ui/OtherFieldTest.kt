@@ -200,9 +200,10 @@ class OtherFieldTest {
         popup("other-payment")
         compose.onNodeWithText("Save").performClick()
         assertEquals("PayPal", saved { it.paymentsOf(2).isNotEmpty() }.paymentsOf(2).single().method)
+        // Its receipt opens, with their words on it.
         app.untilShown("PayPal")
-        // Opened again, it still says so.
-        compose.onNodeWithText("PayPal").performScrollTo().performClick()
+        // Opened again to change, it still says so.
+        compose.onNodeWithContentDescription("Edit payment").performClick()
         compose.onNodeWithText("Other").assertIsSelected()
         compose.onNode(hasSetTextAction() and hasText("How they paid")).assertTextContains("PayPal")
     }

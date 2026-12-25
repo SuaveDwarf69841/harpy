@@ -62,6 +62,7 @@ class PreviewTest {
         compose.onNodeWithText("+ From price list").performScrollTo().performClick()
         compose.onNodeWithText("Ceremony and drinks").performClick()
         compose.onNodeWithText("Note to client").performScrollTo().performTextInput("Shade for the harp, please")
+        compose.screenshot("form-with-preview")
         compose.onNodeWithText("Preview").performClick()
         compose.onNodeWithText("Q-0002").assertIsDisplayed()
         compose.onNodeWithText("Priya Nair").assertIsDisplayed()

@@ -3,6 +3,7 @@ package app.harpy.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import app.harpy.domain.byCar
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -86,6 +87,7 @@ class HarpyMigrationTest {
     @Test fun version2KeepsEveryColumn() = keepsEveryColumn(version = 2, tables = 24)
     @Test fun version3KeepsEveryColumn() = keepsEveryColumn(version = 3, tables = 30)
     @Test fun version4KeepsEveryColumn() = keepsEveryColumn(version = 4, tables = 32)
+    @Test fun version5KeepsEveryColumn() = keepsEveryColumn(version = 5, tables = 32)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -188,5 +190,15 @@ class HarpyMigrationTest {
             listOf("Other", "Other", "Other", "Other harp", "Other income", "Other work"),
             data.run { listOf(bookings.single().typeName, expenses.single().categoryName, equipment.single().kindName, harpProfiles.single().typeName, otherIncome.single().kindName, homeHours.single().workName) },
         )
+    }
+
+    /** Harpy 1.11 and earlier didn't ask whether a trip was there and back. What was claimed for it must stay as it was. */
+    @Test fun version5TripsKeepTheirDistance() = runBlocking {
+        oldDatabase(5) { execSQL("INSERT INTO trips VALUES (1, 20800, 'Rehearsal', 'Home', 'Fremantle', 215, 'Outback', NULL)") }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals(Trip(1, 20_800, "Rehearsal", "Home", "Fremantle", 215, "Outback", null, returnTrip = null), data.trips.single())
+        assertEquals(215L, data.trips.byCar().single().tenths)
     }
 }

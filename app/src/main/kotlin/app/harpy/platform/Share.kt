@@ -56,6 +56,13 @@ fun Context.textMessage(phone: String, text: String = "") =
 
 fun Context.directionsTo(place: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}")))
 
+/** Shows how far it is to drive. Google Maps opens, or its website, and works out "Home" from where the phone is. */
+fun Context.routeBetween(from: String, to: String) = open(Intent(Intent.ACTION_VIEW, routeLink(from, to)))
+
+internal fun routeLink(from: String, to: String): Uri = Uri.parse("https://www.google.com/maps/dir/").buildUpon().appendQueryParameter("api", "1").apply {
+    if (from.isNotBlank() && !from.trim().equals("home", ignoreCase = true)) appendQueryParameter("origin", from.trim())
+}.appendQueryParameter("destination", to.trim()).appendQueryParameter("travelmode", "driving").build()
+
 private fun Context.open(intent: Intent, otherwise: String = "No app on this phone can open that") {
     try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

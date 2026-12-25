@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -15,15 +16,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
+import app.harpy.feature.settings.isValidAbn
 import app.harpy.platform.Receipts
 import app.harpy.platform.TextReader
-import app.harpy.feature.settings.isValidAbn
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
@@ -180,6 +182,6 @@ internal fun SmallNote(text: String) = Text(text, style = MaterialTheme.typograp
 internal fun <T> Suggestions(options: List<T>, text: (T) -> String, onPick: (T) -> Unit) {
     if (options.isEmpty()) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option -> SuggestionChip(onClick = { onPick(option) }, label = { Text(text(option), maxLines = 1) }) }
+        options.forEach { option -> SuggestionChip(onClick = { onPick(option) }, label = { Text(text(option), Modifier.padding(vertical = 6.dp)) }) }
     }
 }

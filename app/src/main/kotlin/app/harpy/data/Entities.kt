@@ -77,6 +77,8 @@ data class Booking(
     @ColumnInfo(defaultValue = "0") val noCharge: Boolean = false,
     /** The day it was added, which is how Harpy knows that an enquiry has gone quiet. BookingDao.save fills it in. */
     val addedOn: Long? = null,
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherType: String = "",
 )
 
 @Serializable
@@ -255,6 +257,8 @@ data class OtherIncome(
     /** GST inside [amountCents], owed to the ATO. */
     val gstCents: Long = 0,
     val notes: String = "",
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherKind: String = "",
 )
 
 enum class ExpenseCategory(val label: String) {
@@ -291,6 +295,8 @@ data class Expense(
     val receiptFile: String? = null,
     val notes: String = "",
     @ColumnInfo(defaultValue = "") val supplierAbn: String = "",
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherCategory: String = "",
 )
 
 @Serializable
@@ -334,6 +340,8 @@ data class HomeHours(
     val notes: String = "",
     /** The lesson it came from, so that it is only offered once. */
     val bookingId: Long? = null,
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherWork: String = "",
 )
 
 /** NONE means nobody has said, and Harpy looks for a matching record. */
@@ -539,6 +547,8 @@ data class Equipment(
     val soldGstCents: Long = 0,
     val notes: String = "",
     @ColumnInfo(defaultValue = "") val supplierAbn: String = "",
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherKind: String = "",
 )
 
 enum class HarpType(val label: String) { PEDAL("Pedal harp"), LEVER("Lever harp"), OTHER("Other harp") }
@@ -556,6 +566,8 @@ data class HarpProfile(
     val bottomString: Int = 46,
     /** Spare strings to order. */
     val toBuy: String = "",
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val otherType: String = "",
 )
 
 enum class CareKind(val label: String) { STRINGS("Strings"), REGULATION("Regulation"), REPAIR("Repair"), OTHER("Other") }

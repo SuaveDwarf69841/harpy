@@ -7,6 +7,8 @@ import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.Invoice
+import app.harpy.data.typeInSentence
+import app.harpy.data.typeName
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
@@ -20,7 +22,13 @@ import app.harpy.feature.paper.paperBrand
 /** The name of a public sort of event, such as "Christmas in the atrium". Other bookings go by their type. */
 internal fun Booking.ownName(): String = if (type == BookingType.EVENT || type == BookingType.OTHER) title.trim() else ""
 
-fun Booking.kindOfEvent(): String = ownName().ifEmpty { if (type == BookingType.OTHER) "Performance" else type.label }
+/** An "Other" that the harpist never described is a performance, because the client reads this. */
+private val Booking.isUndescribed: Boolean get() = type == BookingType.OTHER && otherType.isBlank()
+
+fun Booking.kindOfEvent(): String = ownName().ifEmpty { if (isUndescribed) "Performance" else typeName }
+
+/** "your wedding", or the name of a public event, for the middle of a sentence. */
+fun Booking.yourEvent(): String = ownName().ifEmpty { "your " + if (isUndescribed) "performance" else typeInSentence }
 
 private fun Booking.whenAndWhere() = " on ${date.asLongDate()}" + if (venue.isBlank()) "" else " at ${venue.trim()}"
 
@@ -28,11 +36,7 @@ private fun Booking.whenAndWhere() = " on ${date.asLongDate()}" + if (venue.isBl
 fun Booking.occasion(): String = kindOfEvent() + whenAndWhere()
 
 /** " for your wedding on 3 January 2027 at Sandalford Estate", or nothing without a booking. */
-fun Booking?.forWhat(): String = when {
-    this == null -> ""
-    ownName().isEmpty() -> " for your ${kindOfEvent().lowercase()}${whenAndWhere()}"
-    else -> " for ${ownName()}${whenAndWhere()}"
-}
+fun Booking?.forWhat(): String = if (this == null) "" else " for ${yourEvent()}${whenAndWhere()}"
 
 fun Client?.addressLines(): List<String> = listOf(this?.name.orEmpty(), this?.address.orEmpty(), this?.email.orEmpty()).filled()
 

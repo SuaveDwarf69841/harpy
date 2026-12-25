@@ -6,6 +6,7 @@ import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
 import app.harpy.data.Trip
+import app.harpy.data.ownWords
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
@@ -80,6 +81,10 @@ fun HarpyData.suppliers(): List<Expense> = expenses.filter { it.supplier.isNotBl
 /** The business share of the last purchase from [supplier], or all of it. */
 fun HarpyData.usualShare(supplier: String?): Int =
     if (supplier.isNullOrBlank()) 100 else suppliers().firstOrNull { it.supplier.trim().equals(supplier.trim(), ignoreCase = true) }?.businessPercent ?: 100
+
+/** What was typed for "Other" the last time something came from [supplier], or an empty text. */
+fun HarpyData.otherCategoryOf(supplier: String?): String =
+    if (supplier.isNullOrBlank()) "" else suppliers().firstOrNull { it.supplier.trim().equals(supplier.trim(), ignoreCase = true) }?.let { ownWords(it.category == ExpenseCategory.OTHER, it.otherCategory) }.orEmpty()
 
 /** The latest expense from up to three suppliers that match what is being typed. */
 fun HarpyData.pastSuppliers(typed: String): List<Expense> = suppliers()

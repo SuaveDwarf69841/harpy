@@ -40,7 +40,12 @@ import app.harpy.data.BookingType
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.Invoice
+import app.harpy.data.OTHER_METHOD
+import app.harpy.data.PAYMENT_METHODS
 import app.harpy.data.Payment
+import app.harpy.data.methodInSentence
+import app.harpy.data.otherMethod
+import app.harpy.data.pastPaymentMethods
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceState
 import app.harpy.domain.InvoiceSummary
@@ -72,6 +77,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.QuickAction
 import app.harpy.ui.QuickActions
@@ -199,7 +205,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 if (data.paymentsOf(id).isEmpty()) Text("Nothing received yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 data.paymentsOf(id).forEach {
                     ListRow(
-                        it.date.asShortDate(today), detail = data.creditLabel(it) ?: if (it.amountCents < 0) "Refund, ${it.method.lowercase()}" else it.method,
+                        it.date.asShortDate(today), detail = data.creditLabel(it) ?: if (it.amountCents < 0) "Refund, ${it.methodInSentence}" else it.method,
                         trailing = it.amountCents.asMoney(), onClick = { refunding = it.amountCents < 0; payment = it.id },
                     )
                 }
@@ -363,8 +369,6 @@ private fun HarpyScope.Items(summary: InvoiceSummary) {
     }
 }
 
-private val METHODS = listOf("Bank transfer", "Cash", "Card", "Other")
-
 @Composable
 internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onClose: () -> Unit) {
     // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
@@ -372,7 +376,8 @@ internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment
     // A refund is stored as a negative payment, and typed as a plain amount.
     var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: suggested) }
     var date by rememberSaveable { mutableLongStateOf(original?.date ?: today) }
-    var method by rememberSaveable { mutableStateOf(original?.method ?: METHODS.first()) }
+    var method by rememberSaveable { mutableStateOf(original?.method?.let { if (it in PAYMENT_METHODS) it else OTHER_METHOD } ?: PAYMENT_METHODS.first()) }
+    var otherMethod by rememberSaveable { mutableStateOf(original?.method?.takeIf { it !in PAYMENT_METHODS && it != OTHER_METHOD }.orEmpty()) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val received = summary.paidCents - (original?.amountCents ?: 0)
     val owing = summary.totalCents - received
@@ -390,7 +395,7 @@ internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment
         onSave = {
             tried = true
             if (error.isEmpty() && locked.isEmpty()) {
-                val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, method)
+                val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, if (method == OTHER_METHOD) otherMethod(otherMethod) else method)
                 write { invoices().save(saved) }
                 onClose()
             }
@@ -402,6 +407,7 @@ internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })
         if (locked.isNotEmpty()) Text(locked, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (date > today) Text("This date hasn't happened yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ChoiceChips(method, (METHODS + method).distinct(), { it }, { method = it })
+        ChoiceChips(method, PAYMENT_METHODS + OTHER_METHOD, { it }, { method = it })
+        if (method == OTHER_METHOD) OtherField(if (refund) "How you paid it back" else "How they paid", otherMethod, { otherMethod = it }, data.pastPaymentMethods(), example = "PayPal or a cheque")
     }
 }

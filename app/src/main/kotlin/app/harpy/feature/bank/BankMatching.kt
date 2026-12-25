@@ -4,6 +4,8 @@ import app.harpy.data.BankLine
 import app.harpy.data.BankLineAnswer
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.data.categoryName
+import app.harpy.data.kindName
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asMoney
@@ -34,10 +36,10 @@ fun HarpyData.moneyRecords(): List<MoneyRecord> =
         val who = client(invoice?.clientId)?.name.orEmpty()
         MoneyRecord(payment.date, payment.amountCents, "$who, ${invoice?.number}", Routes.invoice(payment.invoiceId), payment.method == "Cash")
     } +
-        otherIncome.map { MoneyRecord(it.date, it.amountCents, it.payer.ifBlank { it.kind.label }, Routes.editOtherIncome(it.id)) } +
-        expenses.map { MoneyRecord(it.date, -it.amountCents, it.supplier.ifBlank { it.category.label }, Routes.editExpense(it.id)) } +
-        purchases().map { MoneyRecord(it.boughtDate!!, -it.amountCents, it.name.ifBlank { it.kind.label }, Routes.editEquipment(it.id)) } +
-        equipment.filter { it.soldDate != null && it.soldCents > 0 }.map { MoneyRecord(it.soldDate!!, it.soldCents, "${it.name.ifBlank { it.kind.label }}, sold", Routes.editEquipment(it.id)) }
+        otherIncome.map { MoneyRecord(it.date, it.amountCents, it.payer.ifBlank { it.kindName }, Routes.editOtherIncome(it.id)) } +
+        expenses.map { MoneyRecord(it.date, -it.amountCents, it.supplier.ifBlank { it.categoryName }, Routes.editExpense(it.id)) } +
+        purchases().map { MoneyRecord(it.boughtDate!!, -it.amountCents, it.name.ifBlank { it.kindName }, Routes.editEquipment(it.id)) } +
+        equipment.filter { it.soldDate != null && it.soldCents > 0 }.map { MoneyRecord(it.soldDate!!, it.soldCents, "${it.name.ifBlank { it.kindName }}, sold", Routes.editEquipment(it.id)) }
 
 /** Lines from the same place and in the same direction, such as every visit to one supermarket. */
 data class LineGroup(val key: String, val name: String, val lines: List<BankLine>) {

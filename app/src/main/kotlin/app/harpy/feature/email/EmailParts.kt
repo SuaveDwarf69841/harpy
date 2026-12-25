@@ -47,6 +47,7 @@ import app.harpy.HarpyApp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.Client
+import app.harpy.data.typeName
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
@@ -185,7 +186,7 @@ fun HarpyScope.ConversationRow(conversation: Conversation, state: MailState, sho
 }
 
 /** "Wedding, Sat 14 Feb". The person's name is already beside it. */
-fun HarpyScope.bookingLabel(booking: Booking): String = "${booking.title.ifBlank { booking.type.label }}, ${booking.date.asShortDate(today)}"
+fun HarpyScope.bookingLabel(booking: Booking): String = "${booking.title.ifBlank { booking.typeName }}, ${booking.date.asShortDate(today)}"
 
 /** A client's or a booking's emails, on that screen. Shows nothing until an account is connected. */
 @Composable

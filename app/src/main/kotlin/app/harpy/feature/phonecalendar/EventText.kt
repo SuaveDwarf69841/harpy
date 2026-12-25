@@ -4,6 +4,7 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.TimeOff
+import app.harpy.data.typeName
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
@@ -39,7 +40,7 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
     val block = booking.timeBlock()
     val client = client(booking.clientId)
     val steps = booking.daySteps()
-    val name = if (link.names) titleOf(booking) else booking.type.label
+    val name = if (link.names) titleOf(booking) else booking.typeName
     val startsLater = link.wholeBlock && block.leave != block.start
     val details = listOfNotNull(
         steps.takeIf { it.size > 2 }?.joinToString("\n") { "${booking.clock(it.at)}  ${it.label}" },

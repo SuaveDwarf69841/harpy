@@ -24,6 +24,8 @@ import app.harpy.data.CareKind
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpProfile
 import app.harpy.data.HarpType
+import app.harpy.data.ownWords
+import app.harpy.data.pastHarpTypes
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -31,6 +33,7 @@ import app.harpy.ui.DateField
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
+import app.harpy.ui.OtherField
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
@@ -56,7 +59,7 @@ fun HarpyScope.HarpSetupScreen(harpId: Long) {
 
     fun save() {
         // The shopping list may have changed since this form opened, and isn't on it.
-        val profile = draft.copy(toBuy = stored?.toBuy ?: "")
+        val profile = draft.copy(toBuy = stored?.toBuy ?: "", otherType = ownWords(draft.type == HarpType.OTHER, draft.otherType))
         write(then = { _: Unit -> back() }) { harps().setUp(profile, if (isNew) jobs.filter { it.title !in skipped } else emptyList()) }
     }
 
@@ -71,6 +74,9 @@ fun HarpyScope.HarpSetupScreen(harpId: Long) {
                 jobs = draft.usualJobs(today)
                 skipped = emptyList()
             })
+            if (draft.type == HarpType.OTHER) OtherField(
+                "What kind of harp", draft.otherType, { draft = draft.copy(otherType = it) }, data.pastHarpTypes(), otherwise = HarpType.OTHER.label, example = "a wire-strung harp",
+            )
             val all = (0..HarpString.LOWEST).map { HarpString(it) }
             ChoiceField("Highest string", HarpString(draft.topString), all.filter { it.place <= draft.bottomString }, { it.label }, { draft = draft.copy(topString = it.place) })
             ChoiceField("Lowest string", HarpString(draft.bottomString), all.filter { it.place >= draft.topString }, { it.label }, { draft = draft.copy(bottomString = it.place) })
@@ -213,11 +219,12 @@ fun HarpyScope.EditCareJobScreen(id: Long, harpId: Long?) {
         bottomBar = { SaveBar { save() } },
     ) { padding ->
         ScrollBody(padding) {
+            // First, so that whoever chooses "Other" goes on to say what it is.
+            ChoiceChips(draft.kind, CareKind.entries, { it.label }, { draft = draft.copy(kind = it) })
             Field(
                 "What needs doing", draft.title, { draft = draft.copy(title = it) }, error = if (checked && draft.title.isBlank()) "Give the reminder a name" else "",
                 help = "Such as Regulation, or New bass wires",
             )
-            ChoiceChips(draft.kind, CareKind.entries, { it.label }, { draft = draft.copy(kind = it) })
             IntField("How often", draft.everyMonths, { draft = draft.copy(everyMonths = it) }, range = 1..240, suffix = "months", help = everyText(draft.everyMonths))
             if (lastDone == null) DateField("Last done", draft.countFrom, { draft = draft.copy(countFrom = it) })
             else Note("Last done ${lastDone.ago(today)}. To change that, edit the entry in the log.")

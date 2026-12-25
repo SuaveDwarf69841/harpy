@@ -11,6 +11,8 @@ import app.harpy.data.OtherIncome
 import app.harpy.data.OtherIncomeKind
 import app.harpy.data.Payment
 import app.harpy.data.Trip
+import app.harpy.data.categoryName
+import app.harpy.data.kindName
 import app.harpy.domain.CAR_CAP_TENTHS
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.byCar
@@ -92,7 +94,12 @@ data class IncomeEntry(
 
 data class SourceTotal(val source: String, val netCents: Long)
 
-data class CategoryTotal(val category: ExpenseCategory, val netCents: Long, val count: Int)
+/** @property name what the harpist called it, for an "Other" that they described. Each of those has a total of its own. */
+data class CategoryTotal(val category: ExpenseCategory, val netCents: Long, val count: Int, val name: String = category.label)
+
+/** Grouped in the usual order. Each "Other" that the harpist described is a group of its own, and what nobody described comes last. */
+internal fun List<Expense>.byCategory(): List<List<Expense>> = groupBy { it.category to it.categoryName.lowercase() }.values
+    .sortedWith(compareBy({ it.first().category }, { it.first().run { categoryName == category.label } }, { it.first().categoryName.lowercase() }))
 
 data class TaxYear(
     val year: FinancialYear,
@@ -115,7 +122,9 @@ data class TaxYear(
     /** Events and lessons always, then whatever else there was. */
     val sources: List<SourceTotal>
         get() = IncomeType.entries.map { SourceTotal(it.label, incomeFrom(it)) } +
-            OtherIncomeKind.entries.mapNotNull { kind -> income.filter { it.other?.kind == kind }.takeIf { it.isNotEmpty() }?.let { SourceTotal(kind.label, it.sumOf { entry -> entry.netCents }) } }
+            income.filter { it.other != null }.groupBy { it.other!!.kind to it.source.lowercase() }.toList()
+                .sortedWith(compareBy({ (key, _) -> key.first }, { (_, entries) -> entries.first().other!!.otherKind.isBlank() }, { (key, _) -> key.second }))
+                .map { (_, entries) -> SourceTotal(entries.first().source, entries.sumOf { it.netCents }) }
 
     /** Money for the harpist's work. Selling old gear is separate, in [equipmentIncomeCents]. */
     val incomeCents: Long get() = income.sumOf { it.netCents }
@@ -125,8 +134,7 @@ data class TaxYear(
     val coveredExpenses: List<Expense> get() = expenses.filter(home::covers)
     fun deductionFor(expense: Expense): Long = if (home.covers(expense)) 0 else expense.deductibleCents
     val categories: List<CategoryTotal>
-        get() = (expenses - coveredExpenses.toSet()).groupBy { it.category }.map { (category, list) -> CategoryTotal(category, list.sumOf { it.deductibleCents }, list.size) }
-            .sortedBy { it.category.ordinal }
+        get() = (expenses - coveredExpenses.toSet()).byCategory().map { list -> CategoryTotal(list.first().category, list.sumOf { it.deductibleCents }, list.size, list.first().categoryName) }
     val expensesCents: Long get() = expenses.sumOf(::deductionFor)
     val equipmentCents: Long get() = depreciation.claimCents
     val equipmentIncomeCents: Long get() = depreciation.incomeCents
@@ -164,7 +172,7 @@ internal fun HarpyData.purchases(): List<Equipment> = equipment.filter { it.boug
 
 /** Everything received and refunded from the start, with the GST inside it. */
 internal fun HarpyData.incomeEntries(): List<IncomeEntry> =
-    invoices.flatMap(::incomeFrom) + otherIncome.map { IncomeEntry(it.date, it.amountCents, it.gstCents, it.kind.label, it.payer, other = it) }
+    invoices.flatMap(::incomeFrom) + otherIncome.map { IncomeEntry(it.date, it.amountCents, it.gstCents, it.kindName, it.payer, other = it) }
 
 /**
  * GST is worked out on the running total of an invoice's payments, so a deposit and a balance

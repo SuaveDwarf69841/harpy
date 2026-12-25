@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.HarpyData
 import app.harpy.data.OtherIncome
 import app.harpy.data.OtherIncomeKind
+import app.harpy.data.kindName
+import app.harpy.data.ownWords
+import app.harpy.data.pastIncomeKinds
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
@@ -40,6 +43,7 @@ import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
+import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -66,8 +70,8 @@ fun HarpyScope.OtherIncomeScreen() {
             item { Panel { FactRow("Received in ${year.label}", shown.sumOf { it.amountCents }.asMoney(), strong = true) } }
             items(shown, key = { it.id }) { income ->
                 ListRow(
-                    income.payer.ifBlank { income.kind.label },
-                    detail = listOfNotNull(income.date.asShortDate(today), income.kind.label.takeIf { income.payer.isNotBlank() }).joinToString(", "),
+                    income.payer.ifBlank { income.kindName },
+                    detail = listOfNotNull(income.date.asShortDate(today), income.kindName.takeIf { income.payer.isNotBlank() }).joinToString(", "),
                     trailing = income.amountCents.asMoney(), onClick = { go(Routes.editOtherIncome(income.id)) },
                 )
             }
@@ -80,7 +84,7 @@ fun HarpyScope.OtherIncomeScreen() {
 fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? = null) {
     val stored = data.otherIncome.firstOrNull { it.id == id }
     if (id != 0L && stored == null) return
-    val original by rememberDraft { stored ?: OtherIncome(date = date ?: today, amountCents = cents ?: 0, kind = data.usualIncomeKind()) }
+    val original by rememberDraft { stored ?: OtherIncome(date = date ?: today, amountCents = cents ?: 0, kind = data.usualIncomeKind(), otherKind = data.usualOtherIncome()) }
     var draft by rememberDraft { original }
     // Kept apart from the amount, so that it follows when the amount is corrected.
     val hadGst = original.gstCents != 0L
@@ -93,7 +97,7 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
         checked = true
         if (saving || draft.amountCents == 0L) return
         saving = true
-        val edited = draft.copy(payer = draft.payer.trim(), notes = draft.notes.trim(), gstCents = if (withGst) gstIn(draft.amountCents) else 0)
+        val edited = draft.copy(payer = draft.payer.trim(), notes = draft.notes.trim(), gstCents = if (withGst) gstIn(draft.amountCents) else 0, otherKind = ownWords(draft.kind == OtherIncomeKind.OTHER, draft.otherKind))
         write(then = { _: Unit -> back() }, refused = { saving = false }) { tax().save(edited) }
     }
 
@@ -109,6 +113,9 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
                 error = if (checked && draft.amountCents == 0L) "Enter what you received" else "",
             )
             ChoiceField("What it was", draft.kind, OtherIncomeKind.entries, { it.label }, { draft = draft.copy(kind = it) })
+            if (draft.kind == OtherIncomeKind.OTHER) OtherField(
+                "What kind of income", draft.otherKind, { draft = draft.copy(otherKind = it) }, data.pastIncomeKinds(), otherwise = OtherIncomeKind.OTHER.label, example = "arranging music",
+            )
             Field("Who paid it", draft.payer, { draft = draft.copy(payer = it) }, capitals = KeyboardCapitalization.Words, help = if (draft.kind == OtherIncomeKind.TIPS) "Or where you were playing" else "")
             if (id == 0L && draft.payer.isBlank()) Suggestions(data.pastPayers(draft.kind), { it }) { draft = draft.copy(payer = it) }
             DateField("Date received", draft.date, { draft = draft.copy(date = it) })
@@ -128,7 +135,7 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
             "Delete this income?", "The ATO asks you to keep records for 5 years, so only delete a mistake. $DELETED_NOTE", "Delete",
             onConfirm = {
                 asking = false
-                delete("${original.kind.label}, ${original.amountCents.asMoney()}", then = ::back) { tax().delete(original) }
+                delete("${original.kindName}, ${original.amountCents.asMoney()}", then = ::back) { tax().delete(original) }
             },
             onDismiss = { asking = false },
         )
@@ -137,6 +144,9 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
 
 /** The kind used last, because most people only have one or two. */
 internal fun HarpyData.usualIncomeKind(): OtherIncomeKind = otherIncome.maxByOrNull { it.id }?.kind ?: OtherIncomeKind.TIPS
+
+/** What the last one was called, when it was an "Other" with a name. */
+private fun HarpyData.usualOtherIncome(): String = otherIncome.maxByOrNull { it.id }?.let { ownWords(it.kind == OtherIncomeKind.OTHER, it.otherKind) }.orEmpty()
 
 /** Who has paid for [kind] before, most recent first. */
 internal fun HarpyData.pastPayers(kind: OtherIncomeKind): List<String> =

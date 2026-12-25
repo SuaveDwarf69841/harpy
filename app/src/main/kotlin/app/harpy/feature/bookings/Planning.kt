@@ -9,6 +9,7 @@ import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
 import app.harpy.data.Student
 import app.harpy.data.TimeOff
+import app.harpy.data.ownWords
 import app.harpy.domain.asDuration
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
@@ -197,4 +198,5 @@ suspend fun HarpyDb.deleteBookings(bookings: List<Booking>) = withTransaction { 
 private fun Booking.trimmed() = copy(
     title = title.trim(), venue = venue.trim(), address = address.trim(), runningOrder = runningOrder.trim(),
     dressCode = dressCode.trim(), accessNotes = accessNotes.trim(), notes = notes.trim(),
+    otherType = ownWords(type == BookingType.OTHER, otherType),
 )

@@ -43,6 +43,7 @@ import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.fieldColors
+import app.harpy.ui.step
 import app.harpy.ui.rememberDraft
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -242,11 +243,12 @@ private fun NotYet() = Panel {
 @Composable
 private fun PasswordField(label: String, value: String, onChange: (String) -> Unit, error: String) {
     var visible by remember { mutableStateOf(false) }
+    val step = step()
     TextField(
-        value, onChange, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, colors = fieldColors(), isError = error.isNotEmpty(),
+        value, onChange, Modifier.fillMaxWidth().then(step.modifier), label = { Text(label) }, singleLine = true, colors = fieldColors(), isError = error.isNotEmpty(),
         supportingText = if (error.isEmpty()) null else ({ Text(error) }),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None, imeAction = step.button), keyboardActions = step.actions,
         trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password") } },
     )
 }

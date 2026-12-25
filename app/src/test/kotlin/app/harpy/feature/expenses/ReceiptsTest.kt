@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
+import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.platform.Receipts
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -17,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** Writes a made-up till receipt to [file]. */
 fun drawReceipt(file: File, width: Int, height: Int, format: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG, background: Int = Color.WHITE) {
@@ -44,6 +46,19 @@ class ReceiptsTest {
         assertEquals(400, Receipts.load(context, name, 400)!!.width)
         Receipts.delete(context, name)
         assertNull(Receipts.load(context, name, 400))
+    }
+
+    /** The website keeps a PDF as it is, and syncing brings it here. */
+    @Test @Config(shadows = [ShadowPdfRenderer::class, ShadowPdfRenderer.Page::class])
+    fun aPdfFromTheWebsiteIsDrawn() = runBlocking {
+        Receipts.file(context, "receipt-a.pdf").writeText("%PDF pages=2")
+        val picture = Receipts.load(context, "receipt-a.pdf", 600)!!
+        assertEquals(600, picture.width)
+        assertTrue("two pages, one under the other", picture.height in 1_690..1_700)
+        assertTrue("something is on it", (0 until 600).any { x -> (0 until 400).any { y -> Color.red(picture.getPixel(x, y)) < 100 } })
+        Receipts.file(context, "receipt-b.pdf").writeText("%PDF locked")
+        assertNull(Receipts.load(context, "receipt-b.pdf", 600))
+        assertNull(Receipts.load(context, "receipt-missing.pdf", 600))
     }
 
     @Test fun clearBackgroundsTurnWhite() = runBlocking {

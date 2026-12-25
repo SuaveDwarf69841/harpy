@@ -89,8 +89,8 @@ class Mailbox(
     private val connect: (MailLogin) -> MailLink = { ProviderLink(it) },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val loginFile = LockedFile(app, "login", MailLogin.serializer(), lock)
-    private val requestFile = LockedFile(app, "sign-in", SignInRequest.serializer(), lock)
+    private val loginFile = LockedFile(File(mailFolder(app), "login"), MailLogin.serializer(), lock)
+    private val requestFile = LockedFile(File(mailFolder(app), "sign-in"), SignInRequest.serializer(), lock)
     private val db by lazy { MailDb.open(app) }
     private val current = MutableStateFlow(MailState())
     val state: StateFlow<MailState> = current.asStateFlow()

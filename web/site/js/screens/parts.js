@@ -1,0 +1,97 @@
+/* Pieces that several screens share: clients to choose, messages to send, and rows for a booking or an invoice. */
+import { Button, Dialog, Field, Panel, QuickActions, Row, SearchBox, html, useCopy, useHarpy, useState } from '../ui.js';
+import { asMoney, asRelativeDate, asTime } from '../formats.js';
+import { BOOKING_STATUSES, KINDS } from '../words.js';
+import { STATES, summarise } from '../sums/billing.js';
+import { readyMessages } from '../sums/followups.js';
+import { isActive, tellSummary, tellTitle } from '../sums/planning.js';
+
+export const DELETED_NOTE = 'You can undo it straight afterwards. A connected phone also keeps it under Recently deleted for 7 days.';
+
+// Clients
+
+export function matching(clients, text, students = []) {
+  const wanted = text.trim().toLowerCase(), has = t => t.toLowerCase().includes(wanted);
+  if (!wanted) return clients;
+  const digits = /\p{L}/u.test(wanted) ? '' : wanted.replace(/\D/g, '');
+  return clients.filter(c => has(c.name) || has(c.greetingName) || has(c.email) || students.some(s => s.clientId === c.id && has(s.name)) || (digits && c.phone.replace(/\D/g, '').includes(digits)));
+}
+const mailto = (address, subject = '', body = '') => `mailto:${encodeURIComponent(address).replaceAll('%40', '@')}${subject || body ? `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : ''}`;
+export const mapOf = place => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
+/** Call, text and email, for whichever of those details the client has. */
+export function ContactButtons({ client }) {
+  const phone = client.phone.replace(/[^\d+]/g, ''), ways = [phone && { label: 'Call', icon: 'call', href: `tel:${phone}` }, phone && { label: 'Text', icon: 'sms', href: `sms:${phone}` }, client.email.trim() && { label: 'Email', icon: 'mail', href: mailto(client.email.trim()) }].filter(Boolean);
+  return ways.length > 0 && html`<${QuickActions} actions=${ways} />`;
+}
+/** Another client who already has this name, so the same person isn't added twice. */
+const sameName = (data, client) => client.name.trim() && data.clients.find(c => c.id !== client.id && c.name.trim().toLowerCase() === client.name.trim().toLowerCase());
+/** Name, phone and email, shared by the client form and the new client on a booking. */
+export function ClientBasics({ client, onChange, nameError }) {
+  const { data } = useHarpy(), same = sameName(data, client);
+  return html`<${Field} label="Name" capitals="words" value=${client.name} onChange=${name => onChange({ name })} error=${nameError} help=${same && `You already have a client called ${same.name}.`} />
+    <${Field} label="Phone" type="tel" value=${client.phone} onChange=${phone => onChange({ phone })} />
+    <${Field} label="Email" type="email" value=${client.email} onChange=${email => onChange({ email })} />`;
+}
+export const NEW_CLIENT = { name: '', greetingName: '', phone: '', email: '', address: '', notes: '' };
+/** Finds a client, or starts a new one. */
+export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No client' }) {
+  const { data } = useHarpy(), [search, setSearch] = useState(''), typed = search.trim(), name = /\p{L}/u.test(typed) && !typed.includes('@') ? typed : '';
+  return html`<${Dialog} title="Choose a client" onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Cancel<//>`}>
+    <${SearchBox} hint="Name, phone or email" value=${search} onChange=${setSearch} autofocus />
+    <div class="rows">
+      ${onNew && html`<${Row} icon="add" title=${name ? `Add “${name}” as a new client` : 'Add a new client'} onClick=${() => onNew(name)} />`}
+      ${matching(data.clients, search, students).map(c => {
+        const theirs = students.filter(s => s.clientId === c.id && s.name !== c.name).map(s => s.name).join(', ');
+        return html`<${Row} key=${c.id} title=${c.name} detail=${theirs} onClick=${() => onPick(c)} />`;
+      })}
+      ${!typed && none && html`<${Row} title=${none} onClick=${() => onPick(null)} />`}
+    </div><//>`;
+}
+
+// Messages
+
+/** Opens a message that is already written, for the harpist to change and send. */
+export function MessageButtons({ client, subject, message }) {
+  const copy = useCopy(), email = client?.email.trim(), phone = client?.phone.replace(/[^\d+]/g, '');
+  return html`<div class="buttons-row">
+    ${email && html`<${Button} icon="mail" href=${mailto(email, subject, message)}>Email<//>`}
+    ${phone && html`<${Button} icon="sms" href=${`sms:${phone}?&body=${encodeURIComponent(message)}`}>Text<//>`}
+    <${Button} icon="copy" onClick=${() => copy(message, 'Message copied')}>Copy<//>
+  </div>`;
+}
+export const MessageDialog = ({ title, client, subject, message, onClose }) => html`<${Dialog} title=${title} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Close<//>`}>
+  <p class="words-only">${message}</p><${MessageButtons} ...${{ client, subject, message }} /><//>`;
+/** Messages about a booking that are there whenever one is wanted, already written. */
+export function ReadyMessages({ booking }) {
+  const { data, today, minute } = useHarpy(), [open, setOpen] = useState(null), messages = readyMessages(data, booking, today * 1440 + minute), chosen = messages.find(m => m.label === open);
+  return html`${messages.map(m => html`<${Row} title=${m.label} detail=${m.detail} onClick=${() => setOpen(m.label)} />`)}
+    ${chosen && html`<${MessageDialog} title=${chosen.label} client=${data.client(booking.clientId)} subject=${chosen.subject} message=${chosen.text} onClose=${() => setOpen(null)} />`}`;
+}
+/** A client who hasn't heard about a change, with the message to send them. */
+export function TellPanel({ item, href }) {
+  const { act } = useHarpy();
+  return html`<${Panel}>
+    ${href ? html`<a href=${href}><b>${tellTitle(item)}</b></a>` : html`<b>${tellTitle(item)}</b>`}<p class="quiet">${tellSummary(item)}</p>
+    <${MessageButtons} client=${item.client} subject=${item.subject} message=${item.message} />
+    <div class="buttons-row end"><${Button} kind="plain" onClick=${() => act(s => item.changes.forEach(c => s.remove('untold_changes', c.told.bookingId)))}>They know<//></div>
+  <//>`;
+}
+
+// Rows
+
+export const bookingString = b => (isActive(b) ? b.type.toLowerCase() : 'outline');
+export function BookingRow({ booking: b, title, detail, short }) {
+  const { data, today } = useHarpy();
+  return html`<${Row} href=${`#/booking/${b.id}`} title=${title ?? data.titleOf(b)} detail=${detail ?? b.venue} trailing=${asRelativeDate(b.date, today)}
+    under=${short || b.status === 'CONFIRMED' ? asTime(b.startMinute) : BOOKING_STATUSES[b.status]} tone=${!short && b.status === 'ENQUIRY' && 'warning'} string=${bookingString(b)} open=${b.status === 'ENQUIRY'} />`;
+}
+export const STATE_TONES = { PAID: 'good', ACCEPTED: 'good', OVERDUE: 'error', UNPAID: 'warning', PART_PAID: 'warning' };
+export function InvoiceRow({ invoice, title, detail }) {
+  const { data, today } = useHarpy(), s = summarise(data, invoice, today);
+  return html`<${Row} href=${`#/invoice/${invoice.id}`} title=${title ?? invoice.number} detail=${detail ?? KINDS[invoice.kind]} trailing=${asMoney(s.totalCents)} under=${STATES[s.state]} tone=${STATE_TONES[s.state]} />`;
+}
+/** Starts a quote or an invoice, for a client or one of their bookings. */
+export const BillingButtons = ({ clientId, bookingId }) => {
+  const about = [bookingId && `booking=${bookingId}`, clientId && `client=${clientId}`].filter(Boolean).join('&');
+  return html`<${QuickActions} actions=${[{ label: 'Add quote', icon: 'newInvoice', href: `#/invoice/new?quote=1&${about}` }, { label: 'Add invoice', icon: 'newExpense', href: `#/invoice/new?${about}` }]} />`;
+};

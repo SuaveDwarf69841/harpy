@@ -45,6 +45,9 @@ object Routes {
     const val OTHER_INCOME = "otherIncome"
     const val HOME_HOURS = "homeHours"
     const val TIME_OFF = "timeOff"
+    const val SYNC = "sync"
+    /** From the button on the website that connects this phone to it. */
+    fun joinSync(host: String, code: String) = "$SYNC?join=${Uri.encode("$host/$code")}"
 
     /** These go by the year a financial year ends in. */
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"

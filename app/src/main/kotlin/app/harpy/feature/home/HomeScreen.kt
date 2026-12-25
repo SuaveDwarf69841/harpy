@@ -33,6 +33,7 @@ import app.harpy.domain.upcoming
 import app.harpy.feature.backup.backupAttention
 import app.harpy.feature.email.EmailButton
 import app.harpy.feature.email.emailAttention
+import app.harpy.feature.sync.syncAttention
 import app.harpy.feature.harps.harpsSummary
 import app.harpy.feature.homehours.HoursTimer
 import app.harpy.feature.invoices.receivedByMonth
@@ -87,7 +88,7 @@ fun HarpyScope.HomeScreen() = Screen(
         }
 
         val emails = emailAttention()
-        val attention = Reminders.attention(data, today) + listOfNotNull(backupAttention())
+        val attention = listOfNotNull(syncAttention()) + Reminders.attention(data, today) + listOfNotNull(backupAttention())
         if (attention.isNotEmpty() || emails.isNotEmpty() || data.settings.businessName.isBlank()) {
             SectionTitle("Needs attention")
             if (data.settings.businessName.isBlank()) {

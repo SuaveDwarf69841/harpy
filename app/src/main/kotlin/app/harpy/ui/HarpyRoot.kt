@@ -98,6 +98,7 @@ import app.harpy.feature.phonecalendar.PhoneCalendarScreen
 import app.harpy.feature.reminders.PackingScreen
 import app.harpy.feature.search.SearchScreen
 import app.harpy.feature.settings.SettingsScreen
+import app.harpy.feature.sync.SyncScreen
 import app.harpy.feature.students.EditLessonNoteScreen
 import app.harpy.feature.students.EditStudentScreen
 import app.harpy.feature.students.StudentScreen
@@ -105,6 +106,7 @@ import app.harpy.feature.tax.TaxScreen
 import app.harpy.feature.tax.YearChecklistScreen
 import app.harpy.feature.undo.DeletedScreen
 import app.harpy.feature.welcome.WelcomeScreen
+import kotlinx.coroutines.flow.first
 
 /** Marks whatever stays fixed at the bottom of a screen, for the preview tour. */
 const val BOTTOM_BAR = "bottomBar"
@@ -132,6 +134,8 @@ fun HarpyRoot(
 
     LaunchedEffect(openRoute) {
         if (openRoute != null) {
+            // There is nowhere to go until NavHost has been laid out, which can come later than this.
+            nav.currentBackStackEntryFlow.first()
             // Each shared receipt gets a form of its own, even while another one is still open.
             if ("shared=" in openRoute) nav.navigate(openRoute) else nav.open(openRoute)
             onRouteOpened()
@@ -149,6 +153,7 @@ fun HarpyRoot(
             screen(Routes.SETTINGS) { latest.SettingsScreen() }
             screen(Routes.BACKUP) { latest.BackupScreen() }
             screen(Routes.RESTORE) { latest.RestoreScreen() }
+            screen("${Routes.SYNC}?join={join}") { latest.SyncScreen(it.text("join")) }
             screen(Routes.APP_LOCK) { latest.AppLockScreen() }
             screen(Routes.FOLLOW_UPS) { latest.FollowUpsScreen() }
             screen(Routes.DELETED) { latest.DeletedScreen() }

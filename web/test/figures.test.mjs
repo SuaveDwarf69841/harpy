@@ -1,0 +1,157 @@
+/*
+ * The website works everything out for itself, so this checks that it gets the same as the phone does
+ * from the same records. FiguresTest.kt wrote figures.json, and makes each line here in the same way.
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { Data } from '../site/js/data.js';
+import { asLongDate, yearLabel } from '../site/js/formats.js';
+import { TABLES } from '../site/js/schema.js';
+import * as attention from '../site/js/sums/attention.js';
+import * as billing from '../site/js/sums/billing.js';
+import * as care from '../site/js/sums/care.js';
+import * as contracts from '../site/js/sums/contracts.js';
+import * as documents from '../site/js/sums/documents.js';
+import * as expenses from '../site/js/sums/expenses.js';
+import * as followups from '../site/js/sums/followups.js';
+import * as music from '../site/js/sums/music.js';
+import * as planning from '../site/js/sums/planning.js';
+import * as settling from '../site/js/sums/settling.js';
+import * as tax from '../site/js/sums/tax.js';
+import { forWhat, occasion } from '../site/js/sums/wording.js';
+
+const DAY = 1440, words = value => value ?? '-', ids = list => list.map(item => item.id), yes = value => Boolean(value);
+/** As the phone writes a line. A record is named "bookings #0012" here, and is number 12 there. What the screens say has curly apostrophes here, and straight ones there. */
+const line = (...parts) => parts.map(p => (Array.isArray(p) ? p.map(x => x ?? 'null').join('; ') : words(p))).join(' | ').replaceAll('’', "'").replace(/(\w+ #|run #)0*(\d+)/g, '$2');
+
+const money = p => p.map(f => `${f.label} ${f.value} ${f.strong}`).join(', ');
+const paper = p => [
+  p.title, documents.paperSubject(p), documents.paperName(p), [p.brand.name, p.brand.tagline, ...p.brand.details].join(', '), money(documents.numbered(p)), p.client.join(', '), p.occasion,
+  p.rows.map(r => `${r.description} ${r.quantity} ${r.each} ${r.amount}`).join(', '), money(p.totals), p.sections.map(s => `${s.heading}: ${s.text}`).join(', '),
+  p.signatures.map(s => `${s.role} ${s.name} ${s.note} ${s.strokes.length}`).join(', '),
+];
+const about = i => [i.kind, i.status, i.incomeType, i.clientId, i.bookingId, i.issueDate, i.dueDate, i.depositCents, i.depositDueDate, yes(i.includesGst), i.notes, i.quoteId];
+const form = f => [...about(f.invoice).map(words), ...f.lines.map(l => `${l.kind} ${l.description} ${l.quantity} ${l.cents} ${l.group}`), `${f.asksDeposit} [${f.covers.join(', ')}] ${f.depositPercent} ${billing.formTotal(f)}`];
+
+function yearLines(data, year, today, minute) {
+  const t = tax.taxYear(data, year), r = tax.returnLines(t);
+  return [
+    line(t.incomeCents, t.receivedCents, t.expensesCents, t.equipmentCents, t.equipmentIncomeCents, t.carCents, t.homeCents, t.profitCents, t.gstCollectedCents, t.gstPaidCents, t.hasGst, t.isEmpty, t.withoutReceipt),
+    line('income', t.income.map(e => `${e.date} ${e.netCents} ${e.source} ${e.payer} ${e.method}`)), line('sources', t.sources.map(s => `${s.source} ${s.netCents}`)),
+    line('categories', t.categories.map(c => `${c.name} ${c.netCents} ${c.count}`)), line('covered', ids(t.coveredExpenses)),
+    line('cars', `${t.carRate.cents} ${t.carRate.isOwn} ${t.carRate.confirmed}`, t.cars.map(c => `${c.car} ${c.drivenTenths} ${c.claimCents}`)),
+    line('home', [t.home.minutes, t.home.rate.cents, t.home.rate.isOwn, t.home.rate.confirmed, t.home.isClaimed, t.home.claimCents]),
+    ...t.depreciation.items.map(i => line(i.item.name, i.openingCents, i.addedCents, i.soldForCents, i.claimCents, i.incomeCents, i.closingCents, i.missing)),
+    ...[...r.income, ...r.costs].map(l => line(l.letter, l.name, l.cents, l.parts.map(p => `${p.label} ${p.cents}`))), line('result', r.resultCents),
+    ...tax.basQuarters(data, year, today).map(b => line(b.quarter.label, b.quarter.dueDay, b.g1, b.a1, b.b1, b.toPay)),
+    ...tax.yearChecks(data, year, today, minute).map(c => line(c.state, c.title, c.detail)),
+    ...['RECEIPT', 'SUPPLIER', 'ABN'].map(gap => line(gap, expenses.purchasesWith(data, gap, year).map(i => `${i.date} ${i.isEquipment} ${i.id}`))),
+    line('lessons to count', ids(expenses.lessonsToCount(data, year, today, minute))),
+  ];
+}
+
+function figures(data, today, minute) {
+  const { bookings, invoices, clients } = data, now = today * DAY + minute, years = tax.taxYears(data, today), made = {};
+  made.invoices = invoices.map(i => {
+    const s = billing.summarise(data, i, today);
+    return line(i.number, s.totalCents, s.gstCents, s.paidCents, s.owingCents, s.state, s.nextDue && [s.nextDue.cents, s.nextDue.date, s.nextDue.isDeposit], forWhat(data, i), billing.creditOn(data, i), billing.isOverdrawn(data, i));
+  });
+  made.unpaid = billing.unpaidInvoices(data, today).map(s => line(s.invoice.number, billing.reminderMessage(data, s, today)));
+  made.paper = invoices.map(i => line(paper(documents.invoicePaper(data, i)), documents.invoiceMessage(data, i, today)));
+  made.receipts = data.payments.map(p => {
+    const kept = tax.setAsideFrom(data, p, today);
+    return line(p.id, billing.creditLabel(data, p), paper(documents.receiptPaper(data, p)), documents.receiptMessage(data, p), kept && [kept.taxCents, kept.gstCents, kept.totalCents]);
+  });
+  made.credit = [
+    ...clients.map(c => line(c.id, billing.creditsFor(data, c.id).map(x => `${x.from.number} ${x.cents}`))),
+    ...invoices.map(i => line(i.number, billing.creditsToUse(data, i).map(x => x.from.number), billing.placesForCredit(data, i).map(to => `${to.number} ${billing.creditToMove(data, i, to)}`))),
+  ];
+  made.clients = clients.map(c => line(
+    c.id, billing.invoicesOf(data, c.id, today).map(i => i.number), billing.owedBy(data, c.id, today), billing.usualIncome(data, c.id),
+    ids(billing.quotable(data, c.id, today)), ids(billing.billable(data, c.id, today)), ids(billing.toBillNow(data, c.id, today)),
+  ));
+  made.months = years.map(y => line(yearLabel(y), billing.receivedByMonth(data, y).map(m => `${m.month}/${m.year} ${m.cents}`)));
+  for (const year of years) made[`tax ${yearLabel(year)}`] = yearLines(data, year, today, minute);
+
+  const g = tax.gstTurnover(data, today), a = tax.setAside(data, today);
+  made.ahead = [
+    line(g && [g.pastCents, g.bookedCents, g.reachedOn, g.highestCents, g.level, g.registerBy]),
+    line([a.incomeTaxCents, a.alreadyPaidCents, a.gstCents, a.nextPercent, a.hasRates, a.stillToPayCents, a.totalCents]), line(tax.basToLodge(data, today)?.quarter.label),
+  ];
+  made.attention = attention.needsAttention(data, today, minute).map(i => line(i.title, i.detail, yes(i.urgent)));
+  made['follow up'] = [
+    ...followups.toFollowUp(data, today).map(i => line(i.kind, i.recordId, i.title, i.detail, i.subject, i.message, i.doneUntil)),
+    ...planning.toTell(data, today).map(i => line(i.client.id, i.changes.map(c => c.booking.id), i.subject, i.message)),
+  ];
+  made.lessons = [...billing.lessonsToBill(data, today).map(w => line(w.client.id, ids(w.lessons))), line(billing.lessonsWaiting(data, today).map(w => w.client.id)), line(ids(billing.lessonsWithoutClient(data, today)))];
+
+  made.bookings = bookings.map(b => {
+    const block = planning.timeBlock(b);
+    return line(
+      b.id, data.titleOf(b), [block.leave, block.arrive, block.start, block.end, block.home], planning.playingTimes(b), planning.departure(b, today), occasion(b), billing.lineName(data, b),
+      ids(planning.clashesWith(bookings, b)), billing.needsInvoice(data, b), data.invoicesCovering(b.id).map(i => i.number),
+    );
+  });
+  made.days = bookings.map(b => {
+    const packed = attention.packingProgress(data, b.id);
+    return line(b.id, planning.daySteps(b).map(s => `${s.at} ${s.label} ${s.length}`), ids(planning.runOf(bookings, b)), `${packed.packed} ${packed.total}`, attention.usualItemsMissing(data, b.id), contracts.contractFor(data, b.id)?.id);
+  });
+  made.messages = bookings.filter(b => b.date >= today).flatMap(b => {
+    const { leave } = planning.timeBlock(b), all = [now, leave - 30, leave + 50].flatMap(at => followups.readyMessages(data, b, at));
+    return [...new Set(all.map(m => line(b.id, m.label, m.detail, m.subject, m.text)))];
+  });
+  made['time off'] = data.timeOff.map(off => line(
+    off.id, ids(planning.bookingsIn(data, off, today, minute)), ids(planning.canPutBack(data, off, today, minute)), settling.stillInvoiced(data, off, today).map(s => `${s.booking.id} [${s.invoices.map(i => i.number).join(', ')}]`),
+  ));
+  made.settling = bookings.map(b => line(b.id, settling.toSettle(data, b, today).map(s => `${s.what} ${s.document?.invoice.number ?? s.contract.id}`)));
+  made.moving = bookings.filter(b => b.date >= today && b.status !== 'CANCELLED').map(b => {
+    const change = settling.followOn(data, [[b, { ...b, date: b.date + 7, startMinute: 11 * 60 }]], today);
+    return line(
+      b.id, change.size, settling.describeFollowOn(data, change).join(' '), change.invoices.map(i => `${i.number} ${i.dueDate} ${i.depositDueDate}`), change.contracts.map(c => c.clauses), change.dates.map(f => `[${form(f).join(', ')}]`),
+    );
+  });
+
+  made['new invoices'] = [
+    ...bookings.filter(b => b.clientId !== null).flatMap(b => [true, false].map(quote => line(b.id, form(billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))))),
+    ...clients.map(c => line(c.id, form(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
+  ];
+  made['edited invoices'] = invoices.map(i => { const f = billing.invoiceFormFor(data, i); return line(i.number, form(f), form(billing.withDeposit(data, f, true)), billing.invoiceProblems(f).first); });
+  made['copied invoices'] = invoices.map(i => {
+    const copy = i.kind === 'QUOTE' ? billing.invoiceFromQuote(data, i, today) : billing.repeatOf(data, i, today);
+    return line(i.number, about(copy.invoice), copy.lines.map(l => `${l.description} ${l.quantity} ${l.unitCents}`));
+  });
+  made.numbers = ['QUOTE', 'INVOICE'].map(kind => line(kind, billing.lowestNextNumber(data, kind)));
+
+  made.contracts = [
+    ...data.contracts.map(c => line(c.id, paper(documents.contractPaper(data, c)), contracts.contractMessage(data, c), ids(contracts.bookingsUnder(data, c)), contracts.missesDate(data, c, today), contracts.cancelledDates(data, c, today))),
+    ...bookings.filter(b => b.clientId !== null).map(b => { const c = contracts.newContract(data, { bookingId: b.id }, today); return line(b.id, c.kind, c.clauses); }),
+  ];
+
+  made.bills = expenses.billsDue(data, today).map(b => line(b.last.id, b.howOften, b.due));
+  made.suppliers = expenses.suppliers(data).map(e => line(e.supplier, expenses.usualShare(data, e.supplier), expenses.abnOf(data, e.supplier)));
+  made.trips = [
+    line(expenses.usualStart(data), expenses.knownCars(data)), line(ids(expenses.bookingsWithoutTrip(data, today))), line(expenses.startsLike(data, '')), line(expenses.endsLike(data, '', null)), line(ids(expenses.pastTrips(data, ''))),
+    ...bookings.map(b => { const t = expenses.tripFrom(data, b); return line(b.id, t.date, t.purpose, t.fromPlace, t.toPlace, t.kmTenths, t.car, yes(t.returnTrip)); }), ...data.trips.map(t => line(t.id, expenses.legTenths(t))),
+  ];
+  made.hours = [line(expenses.usualWork(data).work, ['TEACHING', 'PRACTICE', 'ADMIN', 'OTHER'].map(w => `[${expenses.usualMinutes(data, w).join(', ')}]`))];
+  made.harps = [
+    ...data.harps().map(h => line(h.name, care.jobsFor(data, h.id, today).map(s => `${s.job.title} ${care.statusText(s, today)} ${care.everyText(s.job.everyMonths)}`))), line(care.harpsSummary(data, today)),
+    ...data.careEntries.map(e => line(e.id, care.ago(e.date, today))),
+  ];
+  made['set lists'] = [
+    ...bookings.map(b => line(b.id, music.setListSummary(data, b.id), music.setListText(data, b))), line(ids(music.bookingsNeedingMusic(data, today))), line(ids(music.earlierSetLists(data, today))),
+    ...data.songs.map(s => line(s.id, ids(music.bookingsWith(data, s.id)))),
+  ];
+  return made;
+}
+
+for (const { name, today, minute, records, figures: phone } of JSON.parse(readFileSync(new URL('./figures.json', import.meta.url), 'utf8'))) {
+  test(`the figures for the ${name} come out the same as on the phone`, async t => {
+    const tables = Object.fromEntries(Object.keys(TABLES).map(table => [table, new Map()]));
+    for (const [table, id, row] of records) tables[table].set(id, { ...TABLES[table].columns, ...row, id });
+    const here = figures(Data.from(tables, table => tables[table].values().next().value), today, minute);
+    assert.deepEqual(Object.keys(here), Object.keys(phone));
+    for (const what of Object.keys(phone)) await t.test(what, () => assert.deepEqual(here[what], phone[what]));
+  });
+}

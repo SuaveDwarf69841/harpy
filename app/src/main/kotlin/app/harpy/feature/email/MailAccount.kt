@@ -86,8 +86,8 @@ class KeystoreLock : MailLock {
 }
 
 /** A secret in one encrypted file, outside everything that a backup or a move to another phone copies. */
-class LockedFile<T : Any>(context: Context, name: String, private val kind: KSerializer<T>, private val lock: MailLock) {
-    private val file = AtomicFile(File(mailFolder(context), name))
+class LockedFile<T : Any>(path: File, private val kind: KSerializer<T>, private val lock: MailLock) {
+    private val file = AtomicFile(path)
 
     /** Null when there is nothing in it, or when this phone can no longer open it. */
     @Synchronized

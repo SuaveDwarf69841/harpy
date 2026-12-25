@@ -1,0 +1,20 @@
+{
+  // Harpy's website and its sync server, for Cloudflare. See "Website and sync" in README.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Has to match the project's name in the Cloudflare dashboard.
+  "name": "harpy",
+  "main": "web/server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "web/site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "BUSINESS", "class_name": "Business" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Business"] }],
+  // How many businesses may keep an online copy here, so that a stranger who finds the address can't fill it up.
+  "vars": { "MOST_BUSINESSES": 3 }
+}

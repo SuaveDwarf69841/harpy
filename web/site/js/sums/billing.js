@@ -1,0 +1,434 @@
+/*
+ * The thinking behind quotes, invoices and payments, with no screens in it. The same as
+ * domain/Invoicing.kt and feature/invoices/{Billing,SeveralBookings,Credit}.kt on the phone.
+ */
+import { asDuration, asKm, asLongDate, asMoney, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
+import { NUMBER_PREFIX } from '../words.js';
+import { greeting } from '../data.js';
+import { bookingCount, isActive, playingMinutes, runOf, startOf } from './planning.js';
+import { asDates, kindOfEvent } from './wording.js';
+
+export const documentNumber = (kind, n) => NUMBER_PREFIX[kind] + String(n).padStart(4, '0');
+export const STATES = {
+  DRAFT: 'Draft', SENT: 'Sent', ACCEPTED: 'Accepted', DECLINED: 'Declined', EXPIRED: 'Expired',
+  UNPAID: 'Unpaid', PART_PAID: 'Part paid', OVERDUE: 'Overdue', PAID: 'Paid', VOID: 'Void',
+};
+export const totalOf = lines => sum(lines, l => l.quantity * l.unitCents);
+
+/** Everything worked out from an invoice, its lines and its payments. Use this and never repeat the sums. */
+export function summarise(data, invoice, today) {
+  const total = totalOf(data.linesOf(invoice.id)), paid = sum(data.paymentsOf(invoice.id), p => p.amountCents), owing = total - paid;
+  const depositDate = invoice.depositDueDate ?? invoice.dueDate;
+  let nextDue = null;
+  if (invoice.kind === 'INVOICE' && invoice.status === 'SENT' && owing > 0) {
+    // Once the final date passes, everything is owed, not just a deposit that was never paid.
+    nextDue = paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate
+      ? { cents: Math.min(invoice.depositCents - paid, owing), date: depositDate, isDeposit: true }
+      : { cents: owing, date: invoice.dueDate, isDeposit: false };
+  }
+  let state = invoice.status;
+  if (state === 'SENT') {
+    if (invoice.kind === 'QUOTE') state = invoice.dueDate < today ? 'EXPIRED' : 'SENT';
+    else state = owing <= 0 ? 'PAID' : nextDue && nextDue.date < today ? 'OVERDUE' : paid > 0 ? 'PART_PAID' : 'UNPAID';
+  }
+  return { invoice, totalCents: total, gstCents: invoice.includesGst ? gstIn(total) : 0, paidCents: paid, owingCents: owing, state, nextDue };
+}
+/** Sent invoices with money still to come, soonest due first. */
+export const unpaidInvoices = (data, today) => sorted(data.invoices.map(i => summarise(data, i, today)).filter(s => s.nextDue), s => s.nextDue.date);
+export const owedBy = (data, clientId, today) => sum(unpaidInvoices(data, today).filter(s => s.invoice.clientId === clientId), s => s.owingCents);
+/** A client's quotes and invoices, newest first. Any with money still to come go before the rest, so that newer ones already paid never hide them. */
+export function invoicesOf(data, clientId, today) {
+  const owing = unpaidInvoices(data, today).map(s => s.invoice).filter(i => i.clientId === clientId), first = new Set(owing);
+  return [...owing, ...data.invoices.filter(i => i.clientId === clientId && !first.has(i))];
+}
+
+/** "Due tomorrow", "6 days late". */
+export function whenDue(due, today) {
+  const days = due.date - today;
+  if (days === 0) return 'Due today';
+  if (days === 1) return 'Due tomorrow';
+  if (days === -1) return '1 day late';
+  if (days < 0) return `${-days} days late`;
+  return days <= 14 ? `Due in ${days} days` : `Due ${asShortDate(due.date, today)}`;
+}
+/** "$300.00 deposit due tomorrow", or just "Due tomorrow" when that is the whole amount. */
+export function nextText(summary, today) {
+  const due = summary.nextDue;
+  if (!due) return '';
+  if (!due.isDeposit && summary.paidCents <= 0) return whenDue(due, today);
+  return `${asMoney(due.cents)} ${due.isDeposit ? 'deposit' : 'balance'} ${lower(whenDue(due, today))}`;
+}
+export const stillOwed = summary => `${summary.invoice.number} still asks for ${asMoney(summary.owingCents)}`;
+
+// Which bookings have been charged for
+
+const LESSONS_WAIT_DAYS = 28, NEXT_LESSON_DAYS = 14, LOOK_BACK_DAYS = 180, LOOK_AHEAD_DAYS = 84, QUOTE_AHEAD_DAYS = 370, QUOTE_DAYS = 30;
+
+/** Going ahead or might be, and not already on an invoice. */
+export const isOpen = (data, booking, exceptInvoice = null) => isActive(booking) && !booking.noCharge &&
+  !data.invoicesCovering(booking.id).some(i => i.id !== exceptInvoice && i.kind === 'INVOICE' && i.status !== 'VOID');
+/** Nobody has been asked to pay for this booking yet, and somebody could be. */
+export const isUnbilled = (data, booking, exceptInvoice = null) => booking.status !== 'ENQUIRY' && isOpen(data, booking, exceptInvoice);
+/** Whether a booking that was played still has nothing to charge for it. Lessons are looked after by lessonsToBill. */
+export const needsInvoice = (data, booking) => booking.type !== 'LESSON' && isUnbilled(data, booking);
+const between = (day, from, to) => day >= from && day <= to;
+
+/** What a quote to this client could be for, soonest first. */
+export const quotable = (data, clientId, today) => sorted(data.bookings.filter(b => b.clientId === clientId && between(b.date, today, today + QUOTE_AHEAD_DAYS) && isOpen(data, b)), startOf);
+/** Which bookings a quote asked for on this one starts with. An enquiry about a run is about all of it. */
+export function toQuote(data, booking, today) {
+  if (booking.type !== 'LESSON' && booking.seriesId === null) return [];
+  if (booking.status !== 'ENQUIRY') return [booking];
+  return runOf(data.bookings, booking).filter(b => b.id === booking.id || (b.status === 'ENQUIRY' && b.clientId === booking.clientId && b.date >= today && isOpen(data, b)));
+}
+/** What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, whose own bookings can stay on it. */
+export const billable = (data, clientId, today, invoiceId = null) => sorted(
+  data.bookings.filter(b => b.clientId === clientId && between(b.date, today - LOOK_BACK_DAYS, today + LOOK_AHEAD_DAYS) && isUnbilled(data, b, invoiceId)), startOf);
+/** The last time this client was invoiced for lessons without saying which ones. Lessons up to then were probably on it. */
+const lessonsPaidUpTo = (data, clientId) => Math.max(-Infinity, ...data.invoices
+  .filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && i.incomeType === 'LESSONS' && i.bookingId === null && !data.bookingsOn(i.id).length)
+  .map(i => i.issueDate));
+/** Which of [billable] to start with: what has already happened, unless an earlier invoice was probably for it. */
+export function toBillNow(data, clientId, today) {
+  const paidUpTo = lessonsPaidUpTo(data, clientId), past = billable(data, clientId, today).filter(b => b.date < today || b.status === 'COMPLETED');
+  const lessons = past.filter(b => b.type === 'LESSON' && b.date > paidUpTo);
+  return lessons.length ? lessons : past.filter(b => b.type !== 'LESSON');
+}
+/** What an invoice could be for: [now] is due already, [ahead] is still to come, and the rest of [open] was probably on an earlier invoice. */
+export function waitingToBill(now, ahead, open) {
+  const notYet = bookings => `${bookingCount(bookings)} ${bookings.length === 1 ? 'isn’t' : 'aren’t'} on an invoice yet`;
+  if (now.length) return notYet(now);
+  if (ahead.length) return notYet(ahead) + (ahead.length === 1 ? ', still to come' : ', all still to come');
+  return `${bookingCount(open)} from before your last invoice`;
+}
+/** Lessons each client has had and not been invoiced for. The one whose lessons have waited longest comes first. */
+export const lessonsToBill = (data, today) => sorted(data.clients
+  .map(client => ({ client, lessons: toBillNow(data, client.id, today).filter(b => b.type === 'LESSON') }))
+  .filter(w => w.lessons.length), w => w.lessons[0].date);
+/** Lessons that have happened with nobody down to pay for them, oldest first. */
+export const lessonsWithoutClient = (data, today) => sorted(
+  data.bookings.filter(b => b.type === 'LESSON' && b.clientId === null && b.date >= today - LOOK_BACK_DAYS && b.date < today && isUnbilled(data, b)), startOf);
+/** The ones worth a reminder, because they have waited a month or no more are booked for now. */
+export const lessonsWaiting = (data, today) => lessonsToBill(data, today).filter(w => w.lessons[0].date <= today - LESSONS_WAIT_DAYS ||
+  !data.bookings.some(b => b.clientId === w.client.id && b.type === 'LESSON' && isActive(b) && b.status !== 'COMPLETED' && between(b.date, today, today + NEXT_LESSON_DAYS)));
+
+// Quotes and invoices while they are being edited. A form is {invoice, lines, asksDeposit, covers, depositPercent, lastKey},
+// and a line is {key, kind, description, quantity, cents, group}. Cents are what was typed, so a discount is positive.
+
+const LINE_ORDER = { ITEM: 0, TRAVEL: 1, DISCOUNT: 2 };
+export const newLine = (kind = 'ITEM', more = {}) => ({ key: 0, kind, description: '', quantity: 1, cents: 0, group: '', ...more });
+export const isBlankLine = line => line.cents === 0 && (!line.description.trim() || line.kind === 'DISCOUNT');
+export const lineTotal = line => (line.kind === 'DISCOUNT' ? -line.cents : line.quantity * line.cents);
+export const formTotal = form => sum(form.lines, lineTotal);
+const formFor = (invoice, lines, covers = [], depositPercent = 0) => ({ invoice, lines, asksDeposit: invoice.depositCents > 0, covers, depositPercent, lastKey: Math.max(0, ...lines.map(l => l.key)) });
+export const editInvoice = (form, change) => ({ ...form, invoice: { ...form.invoice, ...change } });
+/** The shares of the total to offer as a deposit. */
+export const DEPOSIT_PERCENTS = [20, 25, 30, 50];
+/** Asks for a share of the total. Without [percent], one that was chosen before follows the lines as they change. 0 is an amount that was typed. */
+export function withDepositShare(form, percent = form.depositPercent) {
+  return percent ? editInvoice({ ...form, depositPercent: percent }, { depositCents: percentOf(formTotal(form), percent) }) : form;
+}
+/** Travel stays under what was played, and discounts stay last. */
+export function addLine(form, line) {
+  const keyed = { ...line, key: form.lastKey + 1 }, at = form.lines.findIndex(l => LINE_ORDER[l.kind] > LINE_ORDER[line.kind]);
+  const lines = [...form.lines];
+  lines.splice(at < 0 ? lines.length : at, 0, keyed);
+  return { ...form, lines, lastKey: keyed.key };
+}
+/** An untouched first line is only a starting point, so whatever is chosen takes its place. */
+const withoutBlanks = form => ({ ...form, lines: form.lines.filter(l => !(l.kind === 'ITEM' && isBlankLine(l))) });
+export const addInstead = (form, line) => addLine(withoutBlanks(form), line);
+export const packageLine = item => newLine('ITEM', { description: [item.name, item.description].filter(t => t.trim()).join('\n'), cents: item.priceCents });
+/** Puts a price list item on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
+export function addPackage(form, item) {
+  const line = packageLine(item), unpriced = form.lines.filter(l => l.group && l.cents === 0);
+  if (unpriced.length !== 1) return addInstead(form, line);
+  return addLine({ ...form, lines: form.lines.filter(l => l !== unpriced[0]) }, { ...unpriced[0], description: `${unpriced[0].description}\n${line.description}`, cents: line.cents });
+}
+export const editLine = (form, key, change) => ({ ...form, lines: form.lines.map(l => (l.key === key ? { ...l, ...change } : l)) });
+/** What to store, once there are no problems. */
+export const savedInvoice = ({ invoice, asksDeposit }) => ({
+  ...invoice, depositCents: asksDeposit ? invoice.depositCents : 0, depositDueDate: asksDeposit && invoice.kind !== 'QUOTE' ? invoice.depositDueDate : null, notes: invoice.notes.trim(),
+});
+export const savedLines = form => form.lines.filter(l => !isBlankLine(l)).map(l => ({ description: l.description.trim(), quantity: l.quantity, unitCents: l.kind === 'DISCOUNT' ? -l.cents : l.cents }));
+
+/** What has to be fixed, by where it is on the form. [first] is the first of them, or null. */
+export function invoiceProblems(form) {
+  const { invoice } = form, isQuote = invoice.kind === 'QUOTE', filledIn = form.lines.filter(l => !isBlankLine(l)), total = formTotal(form), deposit = invoice.depositDueDate;
+  const lines = {};
+  for (const line of filledIn) {
+    if (!line.description.trim()) lines[line.key] = 'Say what this is for';
+    // Harpy put this line here, so one without a price is easy to miss.
+    else if (line.group && line.cents === 0) lines[line.key] = 'Add the price';
+  }
+  const found = {
+    client: invoice.clientId ? '' : 'Choose a client',
+    lines,
+    total: !filledIn.length ? 'Add at least one item' : total <= 0 ? 'The total has to be more than $0' : '',
+    dueDate: invoice.dueDate >= invoice.issueDate ? '' : isQuote ? 'A quote can’t end before its date' : 'Payment can’t be due before the invoice date',
+    deposit: !form.asksDeposit ? '' : invoice.depositCents <= 0 ? 'Enter the deposit, or turn it off' : total > 0 && invoice.depositCents >= total ? 'The deposit has to be less than the total' : '',
+    depositDate: !form.asksDeposit || isQuote || deposit === null ? '' : deposit < invoice.issueDate ? 'The deposit can’t be due before the invoice date' : deposit >= invoice.dueDate ? 'The deposit has to be due before the balance' : '',
+  };
+  return { ...found, first: [found.client, ...form.lines.map(l => lines[l.key]), found.total, found.dueDate, found.deposit, found.depositDate].find(Boolean) ?? null };
+}
+
+/** The day that a deposit holds, and that the rest is due by. With several bookings it is the first one going ahead. */
+const firstDay = bookings => { const days = bookings.filter(isActive).map(b => b.date); return days.length ? Math.min(...days) : null; };
+/**
+ * Without a deposit, payment is due after the usual number of days. With one, the deposit is due then
+ * and the balance on the day of the booking, or the deposit is due at once if the booking is too soon.
+ */
+export function dueDates(issued, termDays, bookingDate, hasDeposit) {
+  const usual = issued + termDays;
+  if (!hasDeposit) return { balance: usual, deposit: null };
+  const balance = bookingDate !== null && bookingDate > issued ? bookingDate : usual > issued ? usual : issued + 14;
+  return { balance, deposit: usual < balance ? usual : issued };
+}
+export const quoteEnds = (issued, bookingDate) => (bookingDate !== null && bookingDate > issued ? Math.min(issued + QUOTE_DAYS, bookingDate) : issued + QUOTE_DAYS);
+export const travelCents = (kmTenths, centsPerKm) => Math.trunc((kmTenths * centsPerKm + 5) / 10);
+export const travelLine = (kmTenths, centsPerKm) => newLine('TRAVEL', { description: `Travel, ${asKm(kmTenths)}`, cents: travelCents(kmTenths, centsPerKm) });
+const travelLineFor = (data, bookings) => {
+  const tenths = sum(bookings, b => b.returnKmTenths), rate = data.settings.travelFeeCentsPerKm;
+  return tenths > 0 && rate > 0 ? travelLine(tenths, rate) : null;
+};
+const sameLine = (a, b) => ['kind', 'description', 'quantity', 'cents', 'group'].every(k => a[k] === b[k]);
+
+/** What this client pays for when an invoice isn't for one booking, such as a month of lessons. */
+export function usualIncome(data, clientId) {
+  if (!clientId) return 'EVENTS';
+  const theirs = data.bookings.filter(b => b.clientId === clientId && b.status !== 'CANCELLED');
+  return (theirs.length ? theirs.every(b => b.type === 'LESSON') : data.studentsOf(clientId).length > 0) ? 'LESSONS' : 'EVENTS';
+}
+
+/** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. */
+export function lineName(data, booking) {
+  const thing = booking.title.trim() || (booking.type === 'LESSON' ? 'Harp lesson' : kindOfEvent(booking));
+  const student = data.student(booking.studentId)?.name.trim();
+  return filled([thing, student !== undefined && student !== data.client(booking.clientId)?.name.trim() && !thing.includes(student) ? student : '', asDuration(playingMinutes(booking))]).join(', ');
+}
+const firstLine = text => text.split('\n')[0].trim();
+
+/** The price kept with the student, or what was charged for the same thing last time, or their only price for a lesson. */
+function usualPrice(data, clientId, name, like) {
+  const lesson = like.type === 'LESSON', own = data.student(like.studentId)?.lessonCents;
+  if (lesson && own > 0) return own;
+  const theirs = data.invoices.filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID');
+  const before = theirs.flatMap(i => data.linesOf(i.id)).find(l => l.unitCents > 0 && firstLine(l.description) === name);
+  if (before) return before.unitCents;
+  if (!lesson) return 0;
+  // An invoice for four lessons may be one line of four, or one line for the lot, which says nothing about the price of one.
+  for (const invoice of theirs.filter(i => i.incomeType === 'LESSONS')) {
+    const lines = data.linesOf(invoice.id).filter(l => l.unitCents > 0);
+    if (lines.length === 1 && (lines[0].quantity > 1 || data.booking(invoice.bookingId)?.type === 'LESSON')) return lines[0].unitCents;
+  }
+  const listed = data.packages.filter(p => p.name.toLowerCase().includes('lesson'));
+  return listed.length === 1 ? listed[0].priceCents : 0;
+}
+
+/** Links the form to one booking, swapping the travel fee unless the harpist has changed it. */
+export function withBooking(data, form, booking) {
+  const oldTravel = travelLineFor(data, [data.booking(form.invoice.bookingId)].filter(Boolean));
+  const kept = form.lines.filter(l => !(oldTravel && sameLine(l, oldTravel)));
+  let next = editInvoice({ ...form, lines: kept }, {
+    bookingId: booking?.id ?? null, clientId: form.invoice.clientId || (booking?.clientId ?? null),
+    incomeType: booking ? (booking.type === 'LESSON' ? 'LESSONS' : 'EVENTS') : form.invoice.incomeType,
+  });
+  const travel = travelLineFor(data, [booking].filter(Boolean));
+  if (travel && !kept.some(l => l.kind === 'TRAVEL')) next = addLine(next, travel);
+  // The dates of something already saved are the harpist's own choice.
+  if (form.invoice.id) return next;
+  if (form.invoice.kind === 'QUOTE') return editInvoice(next, { dueDate: quoteEnds(form.invoice.issueDate, booking?.date ?? null) });
+  return form.asksDeposit ? withDeposit(data, next, true) : next;
+}
+
+export function withDeposit(data, form, wanted) {
+  if (form.invoice.kind === 'QUOTE') return { ...form, asksDeposit: wanted };
+  const bookings = [form.invoice.bookingId, ...form.covers].map(id => data.booking(id)).filter(Boolean);
+  const dates = dueDates(form.invoice.issueDate, data.settings.paymentTermDays, firstDay(bookings), wanted);
+  return editInvoice({ ...form, asksDeposit: wanted }, { dueDate: dates.balance, depositDueDate: dates.deposit });
+}
+
+/**
+ * Makes the form charge for exactly these bookings, in place of any it had. A line that stays keeps
+ * its price, and the travel fee follows unless the harpist has changed it.
+ */
+export function withBookings(data, form, chosen) {
+  const isQuote = form.invoice.kind === 'QUOTE', oldTravel = travelLineFor(data, form.covers.map(id => data.booking(id)).filter(Boolean));
+  const old = new Map(form.lines.filter(l => l.group).map(l => [l.group, l]));
+  const loose = withBooking(data, form, null);
+  let next = { ...loose, lines: loose.lines.filter(l => !l.group && !isBlankLine(l) && !(oldTravel && sameLine(l, oldTravel))), covers: chosen.map(b => b.id) };
+  next = editInvoice(next, {
+    clientId: next.invoice.clientId || (chosen.find(b => b.clientId !== null)?.clientId ?? null),
+    // The dates of something already saved are the harpist's own choice.
+    dueDate: isQuote && !next.invoice.id ? quoteEnds(next.invoice.issueDate, chosen.length ? Math.min(...chosen.map(b => b.date)) : null) : next.invoice.dueDate,
+  });
+  if (next.asksDeposit && !isQuote && !next.invoice.id) next = withDeposit(data, next, true);
+  for (const [name, group] of groupBy(sorted(chosen, startOf), b => lineName(data, b))) {
+    const line = old.get(name);
+    // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
+    const theirs = line ? group : group.filter(b => !form.covers.includes(b.id));
+    if (!theirs.length) continue;
+    // The harpist may have reworded the name or added something under the dates.
+    const words = line ? line.description.split('\n') : [name];
+    next = addLine(next, newLine('ITEM', {
+      description: [words[0], asDates(theirs.map(b => b.date)), ...words.slice(2)].join('\n'), quantity: theirs.length,
+      cents: line?.cents ?? usualPrice(data, next.invoice.clientId, name, theirs[0]), group: name,
+    }));
+  }
+  const travel = travelLineFor(data, chosen);
+  if (travel && !next.lines.some(l => l.kind === 'TRAVEL')) next = addLine(next, travel);
+  if (!chosen.length) return !next.lines.length && !data.packages.length ? addLine(next, newLine()) : next;
+  // Once there are some, the kind of income may be the harpist's own choice.
+  if (form.covers.length) return next;
+  return editInvoice(next, { incomeType: chosen.every(b => b.type === 'LESSON') ? 'LESSONS' : 'EVENTS' });
+}
+/** Taking a line off also lets go of the bookings it was for, so that they still count as not invoiced. */
+export const withoutLine = (data, form, line) => ({
+  ...form, lines: form.lines.filter(l => l.key !== line.key),
+  covers: !line.group ? form.covers : form.covers.filter(id => { const b = data.booking(id); return !b || lineName(data, b) !== line.group; }),
+});
+
+/** Makes it out to someone else. A booking that isn't theirs goes, and so does the kind of income, unless the harpist chose it. */
+export function withClient(data, form, clientId) {
+  const isTheirs = id => { const who = data.booking(id)?.clientId ?? null; return who === null || who === clientId; };
+  const kept = !form.covers.every(isTheirs) ? withBookings(data, form, []) : !isTheirs(form.invoice.bookingId) ? withBooking(data, form, null) : form;
+  const untouched = kept.invoice.bookingId === null && kept.invoice.incomeType === usualIncome(data, form.invoice.clientId);
+  return editInvoice(kept, { clientId, incomeType: untouched ? usualIncome(data, clientId) : kept.invoice.incomeType });
+}
+
+/** [toBill] starts it with whatever this client has had and not been invoiced for. */
+export function newInvoiceForm(data, { quote = false, bookingId = null, clientId = null, toBill = false }, today) {
+  const booking = data.booking(bookingId), client = data.client(clientId);
+  const blank = formFor({
+    kind: quote ? 'QUOTE' : 'INVOICE', number: '', status: 'DRAFT', incomeType: usualIncome(data, client?.id), clientId: booking?.clientId ?? client?.id ?? null, bookingId: null,
+    issueDate: today, dueDate: quote ? quoteEnds(today, null) : dueDates(today, data.settings.paymentTermDays, null, false).balance,
+    depositCents: 0, depositDueDate: null, includesGst: data.settings.gstRegistered, notes: '', quoteId: null,
+    // With nothing on the price list, the only way to start is to type an item.
+  }, data.packages.length ? [] : [newLine('ITEM', { key: 1 })]);
+  const several = toBill && client ? toBillNow(data, client.id, today) : [];
+  if (several.length) return withBookings(data, blank, several);
+  if (!booking) return blank;
+  if (quote) { const run = toQuote(data, booking, today); return run.length ? withBookings(data, blank, run) : withBooking(data, blank, booking); }
+  // A lesson says all that its line needs, and more of them can join it.
+  return booking.type === 'LESSON' ? withBookings(data, blank, [booking]) : withBooking(data, blank, booking);
+}
+
+/** Finds the lines of a stored invoice that were made from its bookings, so that they can be changed together. */
+function markCovered(data, form) {
+  const names = distinct(form.covers.map(id => data.booking(id)).filter(Boolean).map(b => lineName(data, b))), items = form.lines.filter(l => l.kind === 'ITEM');
+  return {
+    ...form, lines: form.lines.map(line => {
+      // With one line for one kind of booking, they belong together whatever the harpist has called it.
+      const name = names.find(n => n === firstLine(line.description)) ?? (names.length === 1 && items.length === 1 && items[0] === line ? names[0] : undefined);
+      return line.kind === 'ITEM' && name !== undefined ? { ...line, group: name } : line;
+    }),
+  };
+}
+export function invoiceFormFor(data, invoice) {
+  const lines = data.linesOf(invoice.id).map((l, i) => ({
+    key: i + 1, kind: l.unitCents < 0 ? 'DISCOUNT' : l.description.startsWith('Travel') ? 'TRAVEL' : 'ITEM', description: l.description,
+    quantity: l.unitCents < 0 ? 1 : l.quantity, cents: l.unitCents < 0 ? -l.unitCents * l.quantity : l.unitCents, group: '',
+  }));
+  const covers = data.bookingsOn(invoice.id).map(b => b.id), one = data.booking(invoice.bookingId);
+  // An invoice from before Harpy could cover several lessons is for the one it was made from, and more can join it.
+  // A deposit that's been paid, or partly, stays as it was asked for.
+  const share = invoice.depositCents > 0 && !data.paymentsOf(invoice.id).length ? DEPOSIT_PERCENTS.find(p => percentOf(sum(lines, lineTotal), p) === invoice.depositCents) ?? 0 : 0;
+  return markCovered(data, one?.type === 'LESSON' ? formFor({ ...invoice, bookingId: null }, lines, [...covers, one.id], share) : formFor(invoice, lines, covers, share));
+}
+
+/** An invoice or quote for several bookings, once it is only for some of them. A deposit that nobody has paid keeps its share of the total. */
+export function onlyFor(data, document, some) {
+  const form = withBookings(data, invoiceFormFor(data, document), some), before = totalOf(data.linesOf(document.id));
+  const share = before <= 0 ? 0 : Math.trunc((document.depositCents * Math.max(formTotal(form), 0) * 2 + before) / (before * 2));
+  const deposit = data.paymentsOf(document.id).length ? document.depositCents : share, first = firstDay(some);
+  const days = data.bookingsOn(document.id).map(b => b.date), dueOnTheDay = document.kind === 'INVOICE' && days.length > 0 && document.dueDate === Math.min(...days);
+  return editInvoice({ ...form, asksDeposit: deposit > 0 }, { depositCents: deposit, dueDate: dueOnTheDay && first !== null ? first : form.invoice.dueDate });
+}
+
+function copyOf(data, source, today, bookingDate, lines) {
+  const isQuote = source.kind === 'QUOTE', dates = dueDates(today, data.settings.paymentTermDays, bookingDate, source.depositCents > 0), { id, ...rest } = source;
+  return {
+    invoice: { ...rest, number: '', status: 'DRAFT', issueDate: today, dueDate: isQuote ? quoteEnds(today, bookingDate) : dates.balance, depositDueDate: isQuote ? null : dates.deposit, includesGst: data.settings.gstRegistered },
+    lines: lines.map(({ description, quantity, unitCents }) => ({ description, quantity, unitCents })),
+  };
+}
+/** The invoice for an accepted quote, dated today. It can be for only [some] of the quote's bookings. */
+export function invoiceFromQuote(data, quote, today, some = null) {
+  const asInvoice = document => ({ ...document, kind: 'INVOICE', quoteId: quote.id });
+  if (!some) return copyOf(data, asInvoice(quote), today, firstDay(data.bookingsFor(quote)), data.linesOf(quote.id));
+  const form = onlyFor(data, quote, some);
+  return copyOf(data, asInvoice(savedInvoice(form)), today, firstDay(some), savedLines(form));
+}
+/** The same client and items again, for a repeat performance or another month of lessons. */
+export const repeatOf = (data, invoice, today) => copyOf(data, { ...invoice, bookingId: null, quoteId: null }, today, null, data.linesOf(invoice.id));
+export const invoiceMadeFrom = (data, quote) => data.invoices.find(i => i.quoteId === quote.id) ?? null;
+
+/** Details from Settings that a client will expect to see, for a warning before sending. */
+export const missingDetails = (settings, invoice) => [
+  !settings.businessName.trim() && 'business name', !settings.abn.trim() && 'ABN', !settings.paymentDetails.trim() && invoice.kind === 'INVOICE' && 'bank details',
+].filter(Boolean);
+
+/** A polite message to the client about money that is due. */
+export function reminderMessage(data, summary, today) {
+  const due = summary.nextDue;
+  if (!due) return '';
+  const part = due.isDeposit || summary.paidCents > 0, thing = due.isDeposit ? `deposit of ${asMoney(due.cents)}` : part ? `balance of ${asMoney(due.cents)}` : asMoney(due.cents);
+  const verb = due.date < today ? 'was due on' : due.date === today ? 'is due today,' : 'is due on', pay = data.settings.paymentDetails.trim(), { number } = summary.invoice;
+  return filled([
+    greeting(data.client(summary.invoice.clientId)),
+    `This is a friendly reminder that ${part ? 'the ' : ''}${thing} for invoice ${number} ${verb} ${asLongDate(due.date)}.`,
+    pay && `You can pay to:\n${pay}\nReference: ${number}`,
+    "If you've already paid, please ignore this message.",
+    `Thank you,\n${data.settings.businessName}`,
+  ]).join('\n\n');
+}
+
+/** What came in during each month of a financial year, less refunds, July first. */
+export function receivedByMonth(data, year) {
+  const months = Array.from({ length: 12 }, (_, i) => ({ month: ((i + 6) % 12) + 1, year: i < 6 ? year - 1 : year, cents: 0 }));
+  for (const { date, amountCents } of [...data.payments, ...data.otherIncome]) if (inYear(date, year)) months[(dateOf(date).month + 5) % 12].cents += amountCents;
+  return months;
+}
+
+/** Everything about a quote or invoice that someone might search for. */
+export function invoiceSearchText(data, summary) {
+  const { invoice } = summary, total = asMoney(summary.totalCents);
+  return [data.client(invoice.clientId)?.name, invoice.number, data.bookingsFor(invoice).map(b => `${data.titleOf(b)} ${b.venue}`).join(' '), total, total.replaceAll(',', ''), STATES[summary.state]].join(' ');
+}
+export const matchesSearch = (data, summary, typed) => { const text = invoiceSearchText(data, summary).toLowerCase(); return typed.toLowerCase().split(' ').every(word => text.includes(word.trim())); };
+
+/** The lowest number that the next invoice or quote can have. It is past every one in use, because the numbers after it have to be free as well. */
+export const lowestNextNumber = (data, kind) => Math.max(0, ...data.invoices.map(i => Number(new RegExp(`^${NUMBER_PREFIX[kind]}(\\d{1,8})\\b`).exec(i.number)?.[1] ?? 0))) + 1;
+
+// Money a client has already paid that their invoice no longer asks for. Putting it towards another
+// invoice is stored as two payments on the same day, one taking it off and one putting it on.
+
+export const CREDIT_METHOD = 'Credit';
+/** What this invoice has been paid beyond what it asks for. A void one asks for nothing. */
+export function creditOn(data, invoice) {
+  if (invoice.kind !== 'INVOICE') return 0;
+  const { paidCents, owingCents } = summarise(data, invoice, 0);
+  return Math.max(0, invoice.status === 'VOID' ? paidCents : -owingCents);
+}
+/** More credit has been taken from this invoice than there was on it. */
+export const isOverdrawn = (data, invoice) => { const { paidCents, owingCents } = summarise(data, invoice, 0); return invoice.status === 'VOID' ? paidCents < 0 : owingCents > 0; };
+/** Money on a void invoice may be a deposit that the harpist is keeping, so only they know if it is owed. */
+export const isOwedCredit = credit => credit.from.status !== 'VOID';
+/** Everything a client could have put towards something else. What they are owed comes first, then the oldest. */
+export const creditsFor = (data, clientId) => sorted(
+  data.invoices.filter(i => i.clientId === clientId).map(from => ({ from, cents: creditOn(data, from) })).filter(c => c.cents > 0), c => !isOwedCredit(c), c => c.from.issueDate, c => c.from.id);
+const canTakeCredit = (data, invoice) => invoice.kind === 'INVOICE' && (invoice.status === 'DRAFT' || invoice.status === 'SENT') && summarise(data, invoice, 0).owingCents > 0;
+export const creditsToUse = (data, invoice) => (canTakeCredit(data, invoice) ? creditsFor(data, invoice.clientId).filter(c => c.from.id !== invoice.id) : []);
+/** The client's other invoices with something to pay, for the credit on this one to go to. */
+export const placesForCredit = (data, invoice) => (creditOn(data, invoice) === 0 ? [] : sorted(data.invoices.filter(i => i.clientId === invoice.clientId && i.id !== invoice.id && canTakeCredit(data, i)), i => i.dueDate));
+/** How much would move: all of the credit, or as much as there is left to pay. */
+export const creditToMove = (data, from, to) => (canTakeCredit(data, to) ? Math.min(creditOn(data, from), summarise(data, to, 0).owingCents) : 0);
+/** The other half of a payment that moved credit. */
+export const otherHalf = (data, payment) => (payment.creditInvoiceId === null ? null
+  : data.paymentsOf(payment.creditInvoiceId).find(p => p.creditInvoiceId === payment.invoiceId && p.amountCents === -payment.amountCents && p.date === payment.date) ?? null);
+/** "Credit from INV-0003" or "Moved to INV-0007". Null for money that really came in or went out. */
+export function creditLabel(data, payment) {
+  if (payment.creditInvoiceId === null) return null;
+  const number = data.invoice(payment.creditInvoiceId)?.number ?? '';
+  return payment.amountCents > 0 ? `Credit from ${number}` : `Moved to ${number}`;
+}

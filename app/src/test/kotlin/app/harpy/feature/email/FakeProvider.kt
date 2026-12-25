@@ -44,7 +44,7 @@ class FakeProvider {
     fun mailbox(app: Context, microsoft: Microsoft = Microsoft(id = ""), records: () -> HarpyDb) = Mailbox(app, Backwards, records, { servers }, microsoft) { Link(it) }
 
     /** Stands in for the Android Keystore. Enough to show that the file isn't plain text. */
-    private object Backwards : MailLock {
+    object Backwards : MailLock {
         override fun lock(plain: ByteArray) = plain.reversedArray()
         override fun unlock(locked: ByteArray) = locked.reversedArray()
     }

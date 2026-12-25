@@ -47,7 +47,8 @@ class ShadowPdfRenderer {
 
         @Implementation fun render(target: Bitmap, clip: Rect?, transform: Matrix?, mode: Int) {
             val canvas = Canvas(target)
-            canvas.concat(transform!!)
+            // Without a transform, Android stretches the page over the whole picture.
+            if (transform != null) canvas.concat(transform) else canvas.scale(target.width.toFloat() / WIDTH, target.height.toFloat() / HEIGHT)
             val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 26f }
             canvas.drawText("Page ${index + 1}", LEFT, 100f, ink)
             for (staff in 0 until 9) {

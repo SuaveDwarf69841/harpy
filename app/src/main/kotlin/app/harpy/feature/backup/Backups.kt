@@ -5,6 +5,7 @@ import android.content.Intent
 import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Build
+import androidx.room.withTransaction
 import app.harpy.HarpyApp
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
@@ -418,6 +419,25 @@ class Backups(private val app: HarpyApp) {
         NextUpWidget.refresh(app)
         app.calendarCopy.afterRestore()
         app.mail.afterRestore()
+        app.sync.afterRestore()
+    }
+
+    /** Runs [replace], which swaps the records for the website's, in one go with keeping a copy. Like after a restore, it can be undone for a while. */
+    internal suspend fun <T> replacing(replace: suspend () -> T): T = alone {
+        val hadRecords = hasAnythingToLose()
+        replaced.deleteRecursively()
+        replaced.mkdirs()
+        val old = Unpacked(replaced)
+        old.list(attachments(app.filesDir))
+        val result = try {
+            app.db.withTransaction { app.db.copyTo(old.database); replace() }
+        } catch (e: Exception) {
+            forgetReplaced()
+            throw e
+        }
+        if (hadRecords) change { it.copy(replacedAt = System.currentTimeMillis()) } else forgetReplaced()
+        app.calendarCopy.again()
+        result
     }
 
     private suspend fun hasAnythingToLose(): Boolean {

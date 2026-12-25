@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import app.harpy.feature.email.FakeMicrosoft
 import app.harpy.feature.email.FakeProvider
 import app.harpy.feature.email.Microsoft
+import app.harpy.feature.sync.FakeWebsite
+import app.harpy.feature.sync.Sync
 
 /** Used by every test, through robolectric.properties. */
 open class TestHarpyApp : HarpyApp() {
@@ -16,6 +18,10 @@ open class TestHarpyApp : HarpyApp() {
     protected open val microsoft get() = outlook.microsoft
 
     override fun makeMailbox() = provider.mailbox(this, microsoft) { db }
+
+    /** Harpy's own website, for syncing. */
+    val website = FakeWebsite()
+    override fun makeSync() = Sync(this, FakeProvider.Backwards, website)
 
     override fun onCreate() {
         // FileProvider remembers where the first test kept its files, but every test has its own folder.

@@ -1,0 +1,13 @@
+{
+  "name": "harpy-website",
+  "private": true,
+  "type": "module",
+  "description": "Harpy's website and sync server. The Android app doesn't need this file.",
+  "scripts": {
+    "start": "wrangler dev",
+    "test": "node --test \"web/test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

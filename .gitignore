@@ -9,3 +9,6 @@ keystore.properties
 *.aab
 .idea/
 *.iml
+node_modules/
+.wrangler/
+.dev.vars

@@ -3,6 +3,7 @@ package app.harpy.feature.sync
 import android.util.Log
 import androidx.room.withTransaction
 import app.harpy.HarpyApp
+import app.harpy.data.DeletedRecord
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
@@ -16,9 +17,12 @@ import app.harpy.feature.email.Web
 import app.harpy.feature.reminders.LeaveAlerts
 import app.harpy.feature.reminders.Reminders
 import app.harpy.feature.tax.watchingLockedYears
+import app.harpy.feature.undo.alreadyBack
 import app.harpy.feature.undo.deletingAmongChanges
+import app.harpy.feature.undo.forgetDeleted
 import app.harpy.feature.widget.NextUpWidget
 import app.harpy.platform.SheetFiles
+import app.harpy.platform.online
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -156,6 +160,8 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
                 val tables = app.db.openHelper.writableDatabase.tables() - NOT_SYNCED
                 app.db.invalidationTracker.createFlow(*tables.toTypedArray()).conflate().collect { changed = true; nudge.trySend(Unit) }
             }
+            // After a failed try the next one can be minutes away, but not once the signal is back.
+            launch { app.online().collect { if (it && current.value.trouble == SyncTrouble.OFFLINE) nudge.trySend(Unit) } }
             open.collectLatest { isOpen ->
                 var wait = LOOK_EVERY
                 while (isOpen) {
@@ -225,15 +231,25 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
     }
 
     /**
-     * All the records have just been swapped for others, so the harpist has to say which ones the website should have.
-     * While syncing is off the question waits until this phone is connected to the same records again.
+     * [swap] exchanges all the records for others, and then the harpist has to say which ones the website should have.
+     * That is written down first, because a round may be under way and would take the swap for the harpist's own changes.
      */
-    suspend fun afterRestore() = withContext(Dispatchers.IO) {
-        turn.withLock {
-            if (store[SyncStore.JOINED] == null) return@withLock
-            if (login != null) ask(SyncQuestion.RESTORED) else store[SyncStore.QUESTION] = SyncQuestion.RESTORED.name
+    suspend fun <T> restoring(swap: suspend () -> T): T = withContext(Dispatchers.IO) {
+        val before = store[SyncStore.QUESTION]
+        askAboutRestore()
+        try { swap() } catch (e: Exception) {
+            askLater(SyncQuestion.entries.firstOrNull { it.name == before })
+            throw e
         }
     }
+
+    /** Asks again once any round is over, because one that began with the harpist's answer ends by taking the question away. */
+    suspend fun afterRestore() = withContext(Dispatchers.IO) { turn.withLock { askAboutRestore() } }
+
+    private fun askAboutRestore() { if (store[SyncStore.JOINED] != null) askLater(SyncQuestion.RESTORED) }
+
+    /** While syncing is off, a question waits until this phone is connected to the same records again. */
+    private fun askLater(question: SyncQuestion?) = if (login != null) ask(question) else store[SyncStore.QUESTION] = question?.name
 
     /** For tests, which don't wait for the database to say that something changed, or for a minute to pass. */
     internal fun markChanged() { changed = true }
@@ -345,14 +361,17 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
         var saved = false
         var lockedYears = emptyList<FinancialYear>()
         var dropped = emptySet<String>()
+        var cameBack = emptyList<DeletedRecord>()
         suspend fun work(): Outcome = app.db.withTransaction {
+            if (keep == null && store[SyncStore.QUESTION] == SyncQuestion.RESTORED.name) throw Asks(SyncQuestion.RESTORED)
             val live = app.db.openHelper.writableDatabase
             val shape = live.shape()
             val columns = shape.tables.mapValues { it.value.columns.keys }
             val then = store[SyncStore.COLUMNS]?.let { Json.decodeFromString<Map<String, Set<String>>>(it) }.orEmpty()
             val kept = store.records()
             val runs = store.runs()
-            val seen = live.read(shape, kept, runs, then, keys::idFor)
+            val gone = store.gone()
+            val seen = live.read(shape, kept, runs, then, gone, keys::idFor)
             val merge = Merge(shape)
             val first = store[SyncStore.JOINED] == null
             if (keep == null && first && looksTheSame(shape, seen.local.values, incoming.values.filterNotNull())) throw Asks(SyncQuestion.BOTH)
@@ -379,26 +398,30 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
             }
 
             var written = Written(emptyMap(), seen.runs)
+            // The numbers of rows that were deleted here. A record that comes back takes its own again.
+            val before = if (keep == null) gone.mapValues { it.value.id } + kept.filter { (uid, its) -> its.id != null && uid !in seen.ids }.mapValues { it.value.id!! } else emptyMap()
             if (!changes.none) {
                 saved = true
                 // What the harpist gave up for the website's records can be brought back, and then needs its files.
                 if (keep == null) dropped = seen.rows.values.files() - target.values.files()
                 app.db.watchingLockedYears({
-                    if (changes.gone.isEmpty() || keep != null) written = live.write(shape, seen, changes, target)
+                    if (changes.gone.isEmpty() || keep != null) written = live.write(shape, seen, changes, target, before)
                     else deletingAmongChanges(load().nameOf(changes.gone.map { (uid, record) -> record to (seen.ids[uid] ?: 0) }), dropped.toList().also { dropped = emptySet() }) {
-                        written = live.write(shape, seen, changes, target)
+                        written = live.write(shape, seen, changes, target, before)
                     }
                 }) { lockedYears = it }
+                if (changes.new.keys.any { it in before }) cameBack = app.db.alreadyBack()
                 check(live.query("PRAGMA foreign_key_check").use { it.count == 0 }) { "Synced records don't match up" }
             }
 
             val away = merged.unplaced + target.keys.filter { it !in seen.rows && it !in changes.new }
             val now = (target.keys + base.keys).associateWith { uid ->
-                Kept((target[uid] ?: base.getValue(uid)).t, written.ids[uid] ?: seen.ids[uid], base[uid], uid in away)
+                Kept((target[uid] ?: base.getValue(uid)).t, written.ids[uid] ?: seen.ids[uid] ?: before[uid], base[uid], uid in away)
             }
             val remember = now.filter { (uid, its) -> kept[uid] != its } + (kept.keys - now.keys).associateWith { null }
             val newRuns = written.runs.filter { (uid, id) -> runs[uid] != id }
-            val facts = mapOf(SyncStore.SEQ to "$seq", SyncStore.JOINED to "1", SyncStore.COLUMNS to Json.encodeToString(columns))
+            val facts = mapOf(SyncStore.SEQ to "$seq", SyncStore.JOINED to "1", SyncStore.COLUMNS to Json.encodeToString(columns)) +
+                if (keep == null) (kept - now.keys).mapNotNull { (uid, its) -> its.id?.let { SyncStore.wasRow(uid, SyncStore.Row(its.t, it)) } } else emptyList()
             if (saved) {
                 val token = Random.nextInt(1, Int.MAX_VALUE)
                 store.stage(token, remember, newRuns, facts)
@@ -415,6 +438,7 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
         if (saved) {
             store.finish()
             dropped.forEach { File(app.filesDir, it).delete() }
+            if (cameBack.isNotEmpty()) app.db.forgetDeleted(app, cameBack)
             lockedYears.firstOrNull()?.let { year ->
                 store[SyncStore.LOCKED_YEAR] = "${year.endYear}"
                 current.update { it.copy(lockedYear = year) }

@@ -136,6 +136,22 @@ class SyncScreenTest {
         assertTrue(website.records().values.any { it["name"] == "Only here" })
     }
 
+    @Test fun aRestoreLeadsStraightToTheQuestion() {
+        fill()
+        runBlocking {
+            app.sync.state.first { it.ready }
+            app.sync.connect(website.host, website.code)
+            // Leaves the phone something to go back to.
+            app.sync.answer(Keep.WEBSITE).join()
+            app.backups.undoRestore()
+        }
+        open(Routes.RESTORE)
+        waitFor("Your records are back")
+        compose.screenshot("restore-done-syncing")
+        press("Choose which records to keep")
+        waitFor("You restored a backup")
+    }
+
     @Test fun whatHomeAndSettingsSay() {
         val now = System.currentTimeMillis()
         val on = SyncState(ready = true, host = "harpy.example.com", syncedAt = now)

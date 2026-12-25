@@ -74,12 +74,15 @@ fun HarpyScope.RestoreScreen() {
                     WideButton("Choose another file", ::choose)
                 }
                 is RestoreStep.Compare -> Compare(now, backups::restoreOpened)
-                is RestoreStep.Done -> Done(now, ::home) {
-                    // Only possible when the app holding the file allows it. Otherwise set backups up the usual way.
-                    if (backups.mayWriteToSource()) backups.continueThere()
-                    home()
-                    go(Routes.BACKUP)
-                }
+                is RestoreStep.Done -> Done(
+                    now, ::home, onChoose = { home(); go(Routes.SYNC) },
+                    onContinue = {
+                        // Only possible when the app holding the file allows it. Otherwise set backups up the usual way.
+                        if (backups.mayWriteToSource()) backups.continueThere()
+                        home()
+                        go(Routes.BACKUP)
+                    },
+                )
             }
         }
     }
@@ -152,14 +155,19 @@ private fun CompareRow(label: String, here: String, there: String, style: TextSt
 }
 
 @Composable
-private fun HarpyScope.Done(step: RestoreStep.Done, onHome: () -> Unit, onContinue: () -> Unit) {
+private fun HarpyScope.Done(step: RestoreStep.Done, onHome: () -> Unit, onChoose: () -> Unit, onContinue: () -> Unit) {
+    val sync by sync().state.collectAsStateWithLifecycle()
     Text("Your records are back", style = MaterialTheme.typography.titleLarge)
     Quiet("Harpy is as it was ${step.info.madeAt.asMoment()}.")
     if (data.invoices.isNotEmpty()) {
         Quiet("If you sent any invoices after that, add them again before making new ones, so that no number is used twice. The next invoice will be ${DocumentKind.INVOICE.number(data.settings.nextInvoiceNumber)}, which you can change in Settings.")
     }
     if (step.canUndo) Quiet("What was on this phone before is kept for 30 days. To put it back, open Backup and restore.")
-    if (step.canContinueThere) {
+    if (sync.question != null) {
+        Quiet("Your website still has the records from before, and nothing goes there until you choose which ones to keep on both.")
+        WideButton("Choose which records to keep", onChoose)
+        OutlinedButton(onHome, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Not now") }
+    } else if (step.canContinueThere) {
         Quiet("This phone isn't being backed up yet. Harpy can keep the same file up to date from now on.")
         WideButton("Keep this backup up to date", onContinue)
         OutlinedButton(onHome, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Not now") }

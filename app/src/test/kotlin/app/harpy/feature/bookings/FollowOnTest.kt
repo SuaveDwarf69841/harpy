@@ -98,6 +98,43 @@ class FollowOnTest {
         assertFalse("no dates at all, so it was never about one", moved.missesDate(moved.contracts.single().copy(clauses = listOf(Clause("Hello", "Thanks")).stored()), today))
     }
 
+    @Test fun openPaperworkGoesToTheNewClient() {
+        val unpaid = data.copy(clients = data.clients + Client(2, "Ada Finch"), payments = emptyList())
+        val toAda: Booking.() -> Booking = { copy(clientId = 2) }
+        val change = unpaid.change(toAda)
+        assertEquals(setOf(1L), change.madeOut)
+        assertEquals(listOf(2L), change.contracts.map { it.clientId })
+        assertTrue(change.text(), "will play for Ada Finch" in change.text())
+        assertEquals(2, change.size)
+        assertEquals(
+            "INV-0001 would be made out to Ada Finch instead of Mia Hart. You've already sent it, so send it again afterwards.\n\nThe contract isn't signed yet, so it can still get the new details.",
+            unpaid.describe(change),
+        )
+        assertEquals("one invoice, for two reasons", 2, unpaid.change { copy(clientId = 2, date = new) }.size)
+        assertEquals("Mia has paid some of it", emptySet<Long>(), unpaid.copy(payments = data.payments).change(toAda).madeOut)
+        assertEquals("void", emptySet<Long>(), unpaid.withInvoice { copy(status = DocumentStatus.VOID) }.change(toAda).madeOut)
+        assertEquals("called off", emptySet<Long>(), unpaid.change { copy(clientId = 2, status = BookingStatus.CANCELLED) }.madeOut)
+        assertEquals("no client any more", emptySet<Long>(), unpaid.change { copy(clientId = null) }.madeOut)
+        assertTrue(change.text(), "The fee is $900.00. A deposit of $300.00" in change.text())
+        val new = unpaid.booking(7)!!.let { unpaid.followOn(listOf(it to it.copy(clientId = UNSAVED_CLIENT)), today, Client(name = "Bea Lark")) }
+        assertEquals(setOf(1L) to listOf(UNSAVED_CLIENT), new.madeOut to new.contracts.map { it.clientId })
+        assertTrue(new.text(), "will play for Bea Lark" in new.text() && "The fee is $900.00." in new.text())
+        assertTrue("the fee is kept when the invoice stays", "The fee is $900.00." in unpaid.copy(payments = data.payments).change(toAda).text())
+        val ownWords = unpaid.copy(contracts = unpaid.contracts.map { it.copy(clauses = listOf(Clause("", "Mia Hart, please note that Mia Harte isn't coming on 13 February 2027.")).stored()) })
+        assertEquals("Ada Finch, please note that Mia Harte isn't coming on 13 February 2027.", ownWords.change(toAda).text())
+        val planner = unpaid.copy(clients = unpaid.clients + Client(3, "Planner")).withInvoice { copy(clientId = 3) }
+        assertEquals("somebody else was paying all along", emptySet<Long>(), planner.change(toAda).madeOut)
+    }
+
+    @Test fun anInvoiceForSeveralBookingsStaysUntilTheyAllMove() {
+        val unpaid = data.copy(clients = data.clients + Client(2, "Ada Finch"), payments = emptyList())
+        val both = unpaid.copy(bookings = unpaid.bookings + unpaid.booking(7)!!.copy(id = 8, date = old + 7), invoiceBookings = listOf(InvoiceBooking(1, 7), InvoiceBooking(1, 8)))
+            .withInvoice { copy(bookingId = null) }
+        fun Booking.moved() = this to copy(clientId = 2)
+        assertEquals(emptySet<Long>(), both.followOn(listOf(both.booking(7)!!.moved()), today).madeOut)
+        assertEquals(setOf(1L), both.followOn(both.bookings.map { it.moved() }, today).madeOut)
+    }
+
     @Test fun aCancelledBookingPointsOutWhatIsStillOwed() {
         val booking = data.booking(7)!!
         assertTrue(data.toSettle(booking, today).isEmpty())
@@ -138,6 +175,27 @@ class FollowOnScreensTest {
 
     @Test fun leavingThem() {
         assertEquals(data.contracts, newVenue("Leave it").contracts)
+    }
+
+    @Test fun aNewClientGetsTheInvoiceAndTheContract() {
+        val app = LiveApp(compose, Routes.editBooking(7), data.copy(payments = emptyList()))
+        compose.onNodeWithText("Mia Hart").performScrollTo().performClick()
+        compose.onNodeWithText("Add a new client").performClick()
+        compose.onNodeWithText("Name").performScrollTo().performTextReplacement("Ada Finch")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Change these too?").assertIsDisplayed()
+        compose.onNodeWithText("INV-0001 would be made out to Ada Finch instead of Mia Hart.", substring = true).assertIsDisplayed()
+        compose.screenshot("booking-new-client")
+        compose.onNodeWithText("Change them").performClick()
+        val saved = app.until { it.clients.size == 2 && it.booking(7)!!.clientId != 1L }
+        val ada = saved.clients.first { it.name == "Ada Finch" }.id
+        assertEquals(listOf(ada, ada, ada), listOf(saved.booking(7)!!.clientId, saved.invoice(1)!!.clientId, saved.contracts.single().clientId))
+        assertTrue(saved.contracts.single().clauses, "will play for Ada Finch" in saved.contracts.single().clauses)
+    }
+
+    @Test fun anInvoiceForSomebodyElseSaysSo() {
+        compose.openHarpy(Routes.booking(7), data.copy(clients = data.clients + Client(2, "Ada Finch"), bookings = data.bookings.map { it.copy(clientId = 2) }))
+        compose.onNodeWithText("Invoice, made out to Mia Hart").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun everythingIsSavedTogether() {

@@ -130,7 +130,7 @@ suspend fun HarpyDb.putBack(record: DeletedRecord): Unit = try {
     withTransaction {
         val db = openHelper.writableDatabase
         val removal = Json.decodeFromString<Removal>(record.rows)
-        db.parentsFirst().forEach { table -> removal.rows[table]?.forEach { db.insert(table, it) } }
+        db.parentsFirst().forEach { table -> removal.rows[table]?.forEach { if (!db.isBack(table, it)) db.insert(table, it) } }
         val known = db.tables()
         removal.links.filter { link -> link.table in known && db.columnsOf(link.table).any { it.name == link.column } }.forEach { link ->
             // Left alone if it was changed again in the meantime.
@@ -148,6 +148,26 @@ suspend fun HarpyDb.putBack(record: DeletedRecord): Unit = try {
     }
 } catch (e: SQLiteConstraintException) {
     throw CantPutBack("Something newer has taken its place, so it can't be put back.", e)
+}
+
+/**
+ * Whether [row] is here again already, because it was changed on the website while it was being deleted here.
+ * No other row is ever given its number. One that goes by something else, such as a year, may be a newer one.
+ */
+private fun SupportSQLiteDatabase.isBack(table: String, row: Row): Boolean {
+    val columns = columnsOf(table)
+    val key = columns.filter { it.inKey }.map { it.name }
+    val same = if (key == listOf("id")) key else columns.map { it.name }.filter { it in row }
+    return same.isNotEmpty() && query("SELECT 1 FROM `$table` WHERE ${same.joinToString(" AND ") { "`$it` IS ?" }}", same.map { row.getValue(it).asValue() }.toTypedArray()).use { it.count > 0 }
+}
+
+/** What there is nothing left to put back of. */
+internal suspend fun HarpyDb.alreadyBack(): List<DeletedRecord> {
+    val db = openHelper.writableDatabase
+    return undo().all().filter { record ->
+        val rows = Json.decodeFromString<Removal>(record.rows).rows
+        rows.isNotEmpty() && rows.all { (table, its) -> its.all { db.isBack(table, it) } }
+    }
 }
 
 /** An update to the app may have added columns since, which then get their usual starting values. */

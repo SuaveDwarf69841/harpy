@@ -124,7 +124,7 @@ fun HarpyRoot(
     data: HarpyData,
     viewModel: HarpyViewModel,
     openRoute: String? = null,
-    onRouteOpened: () -> Unit = {},
+    onRouteOpened: (String) -> Unit = {},
     nav: NavHostController = rememberNavController(),
 ) {
     val current by nav.currentBackStackEntryAsState()
@@ -138,7 +138,7 @@ fun HarpyRoot(
             nav.currentBackStackEntryFlow.first()
             // Each shared receipt gets a form of its own, even while another one is still open.
             if ("shared=" in openRoute) nav.navigate(openRoute) else nav.open(openRoute)
-            onRouteOpened()
+            onRouteOpened(openRoute)
         }
     }
 

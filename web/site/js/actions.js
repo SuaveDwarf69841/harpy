@@ -7,6 +7,7 @@ import { asShortDate, distinct } from './formats.js';
 import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceMadeFrom, isOpen, otherHalf, savedInvoice, savedLines } from './sums/billing.js';
 import { bookingsUnder } from './sums/contracts.js';
 import { bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
+import { UNSAVED_CLIENT } from './sums/settling.js';
 import { newId } from './crypt.js';
 
 const saveSettings = (step, changes) => step.put('settings', { id: 1, ...changes });
@@ -31,9 +32,10 @@ function remember(step, before, after, today) {
 /** Saves the form, with any new client or student in it, and brings the rest of its run and its paperwork along if asked. */
 export function saveBooking(step, data, form, today, { wholeRun = false, follow = null } = {}) {
   follow?.invoices.forEach(i => step.put('invoices', i));
-  follow?.contracts.forEach(c => step.put('contracts', c));
   follow?.dates.forEach(f => saveInvoice(step, data, f));
   const clientId = form.newClient ? step.put('clients', trimmedClient({ greetingName: '', address: '', notes: '', phone: '', email: '', ...form.newClient })) : form.booking.clientId;
+  follow?.contracts.forEach(c => step.put('contracts', c.clientId === UNSAVED_CLIENT ? { ...c, clientId } : c));
+  follow?.madeOut.forEach(id => step.put('invoices', { id, clientId }));
   const lesson = form.booking.type === 'LESSON';
   const studentId = !lesson ? null : form.newStudent !== null && clientId ? step.put('students', { clientId, name: form.newStudent.trim() }) : form.booking.studentId;
   const booking = { ...trimmedBooking(form.booking), clientId, studentId };

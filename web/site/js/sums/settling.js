@@ -10,18 +10,36 @@ import { isActive } from './planning.js';
 
 const sameLines = (a, b) => JSON.stringify(savedLines(a)) === JSON.stringify(savedLines(b));
 
+/** The client of a booking whose new client isn't saved yet. */
+export const UNSAVED_CLIENT = 'unsaved';
+
 /**
  * What should follow changes to bookings, given as [before, after] pairs: balances due around the day,
  * contracts nobody has signed, and invoices for several bookings with dates on them. Each is as it
- * would be saved.
+ * would be saved. [madeOut] are quotes and invoices, by id, that go to the booking's new client, who
+ * is called [client]. With a [newClient], the bookings after have UNSAVED_CLIENT.
  */
-export function followOn(data, changes, today) {
+export function followOn(data, changes, today, newClient = null) {
   const ahead = changes.filter(([, after]) => after.date >= today && after.status !== 'CANCELLED'), moved = new Map(ahead.map(([before, after]) => [before.id, after]));
+  const madeOut = new Map(changes.flatMap(([before, after]) => toNewClient(data, before, changes).map(id => [id, after.clientId])));
   const invoices = ahead.flatMap(([before, after]) => movedBalances(data, before, after, today)), due = new Map(invoices.map(i => [i.id, i]));
-  const changed = data.with({ bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => due.get(i.id) ?? i) });
-  const contracts = distinct(ahead.flatMap(([before]) => contractsCovering(data, before.id))).map(c => refilled(changed, c, data)).filter(Boolean);
+  const changed = data.with({ clients: newClient ? [...data.clients, { ...newClient, id: UNSAVED_CLIENT }] : data.clients, bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => { const now = due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }) });
+  const contracts = distinct(ahead.flatMap(([before]) => contractsCovering(data, before.id))).map(c => {
+    const under = bookingsUnder(data, c), to = distinct(under.map(b => changed.booking(b.id)?.clientId));
+    return refilled(changed, c, data, undefined, to.length === 1 && to[0] && under.every(b => b.clientId === c.clientId) ? to[0] : undefined);
+  }).filter(Boolean);
   const dates = movedDates(data, changes);
-  return { invoices, contracts, dates, size: invoices.length + contracts.length + dates.length };
+  return {
+    invoices, contracts, dates, madeOut: [...madeOut.keys()], client: changed.client([...madeOut.values()][0])?.name ?? '',
+    size: distinct([...invoices.map(i => i.id), ...dates.map(f => f.invoice.id), ...madeOut.keys()]).length + contracts.length,
+  };
+}
+/** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
+function toNewClient(data, before, changes) {
+  const after = new Map(changes.map(([old, now]) => [old.id, now])), to = after.get(before.id);
+  if (!before.clientId || !to.clientId || before.clientId === to.clientId || to.status === 'CANCELLED') return [];
+  return data.invoicesCovering(before.id).filter(i => i.clientId === before.clientId && (i.status === 'DRAFT' || i.status === 'SENT') && !data.paymentsOf(i.id).length &&
+    data.bookingsFor(i).every(b => (after.get(b.id) ?? b).clientId === to.clientId)).map(i => i.id);
 }
 /** Invoices for several bookings, such as a term of lessons, that print the day of one that moved. */
 function movedDates(data, changes) {
@@ -63,7 +81,11 @@ export function describeFollowOn(data, change) {
   });
   const dates = change.dates.map(({ invoice }) => `${invoice.number} lists the days it’s for, so it would get the new date.${invoice.status === 'SENT' ? sent : ''}`);
   const n = change.contracts.length, contracts = !n ? [] : [n === 1 ? 'The contract isn’t signed yet, so it can still get the new details.' : `${n} contracts aren’t signed yet, so they can still get the new details.`];
-  return [...balances, ...dates, ...contracts];
+  const madeOut = change.madeOut.map(id => data.invoice(id)).filter(Boolean).map(i => {
+    const again = i.status === 'SENT' && !change.invoices.some(o => o.id === i.id) && !change.dates.some(f => f.invoice.id === i.id);
+    return `${i.number} would be made out to ${change.client} instead of ${data.client(i.clientId)?.name}.${again ? sent : ''}`;
+  });
+  return [...madeOut, ...balances, ...dates, ...contracts];
 }
 
 const ORDER = ['OWED', 'SHARED', 'DRAFT', 'QUOTE', 'CONTRACT', 'PAID'];

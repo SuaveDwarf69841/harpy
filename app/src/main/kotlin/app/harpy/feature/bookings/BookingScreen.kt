@@ -128,7 +128,10 @@ fun HarpyScope.BookingScreen(id: Long) {
 
             SectionTitle("Money")
             val invoices = data.invoicesCovering(id)
-            invoices.forEach { InvoiceRow(it) }
+            invoices.forEach { invoice ->
+                val payer = data.client(invoice.clientId)?.takeIf { it.id != booking.clientId }
+                InvoiceRow(invoice, if (payer == null) invoice.kind.label else "${invoice.kind.label}, made out to ${payer.name}")
+            }
             if (invoices.isEmpty()) Text(if (booking.noCharge) "This one doesn't need an invoice." else "No quote or invoice yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!booking.noCharge) BillingButtons(booking.clientId, id)
             if (booking.noCharge) TextButton(onClick = { write { bookings().setNoCharge(listOf(id), false) } }) { Text("Charge for it after all") }

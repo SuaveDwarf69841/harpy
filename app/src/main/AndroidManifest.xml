@@ -15,6 +15,7 @@
     <!-- Only for email and for syncing with the harpist's own website, and only once each is connected. The parts
          of the receipt reader that would use it to send statistics are taken out below. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".HarpyApp"

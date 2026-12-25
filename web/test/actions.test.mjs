@@ -5,7 +5,9 @@ import { Data } from '../site/js/data.js';
 import { dayOf } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
 import { summarise } from '../site/js/sums/billing.js';
+import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
+import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { openStore } from './browser.mjs';
 import { sample } from './sample.mjs';
 
@@ -70,6 +72,25 @@ test('a new booking brings its client, its packing list and the rest of its run'
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => [b.date - today, b.startMinute, b.venue]), [[40, 600, 'The Quarry'], [47, 600, 'The Quarry'], [54, 600, 'The Quarry']]);
   await act(s => actions.cancelBookings(s, run.slice(1), today));
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => b.status), ['CONFIRMED', 'CANCELLED', 'CANCELLED']);
+});
+
+test('open paperwork goes to the new client of its booking', async () => {
+  const id = await act(s => actions.saveBooking(s, data, { ...bookingForm(newBooking(data.settings, today + 40, null)), newClient: { name: 'Mia Hart' } }, today)), mia = data.booking(id).clientId;
+  const about = { kind: 'INVOICE', status: 'SENT', incomeType: 'EVENTS', clientId: mia, issueDate: today, dueDate: today + 14, depositCents: 0, depositDueDate: null, includesGst: 0, notes: '', quoteId: null, bookingId: null };
+  const invoice = await act(s => actions.saveDocument(s, data, { invoice: about, lines: [{ description: 'Ceremony', quantity: 1, unitCents: 90_000 }] }, [id]));
+  const contract = await act(s => s.put('contracts', newContract(data, { bookingId: id }, today))), before = data.booking(id), words = () => data.contracts.find(c => c.id === contract).clauses;
+  assert.ok(words().includes('will play for Mia Hart') && words().includes('The fee is $900.00'));
+  const newClient = { name: 'Ada Finch' }, follow = followOn(data, [[before, { ...before, clientId: UNSAVED_CLIENT }]], today, newClient);
+  assert.equal(follow.size, 2);
+  assert.deepEqual(describeFollowOn(data, follow)[0], `${data.invoice(invoice).number} would be made out to Ada Finch instead of Mia Hart. You’ve already sent it, so send it again afterwards.`);
+  await act(s => actions.saveBooking(s, data, { ...bookingForm(before), newClient }, today, { follow }));
+  const ada = data.booking(id).clientId;
+  assert.deepEqual([data.client(ada).name, data.invoice(invoice).clientId, data.contracts.find(c => c.id === contract).clientId], ['Ada Finch', ada, ada]);
+  assert.ok(words().includes('will play for Ada Finch') && words().includes('The fee is $900.00') && !words().includes('Mia'));
+  // Whoever has paid towards it keeps it.
+  await act(s => s.put('payments', { invoiceId: invoice, date: today, amountCents: 30_000, method: 'Cash', creditInvoiceId: null }));
+  const now = data.booking(id);
+  assert.deepEqual(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut, []);
 });
 
 test('signing, songs, harp care and students', async () => {

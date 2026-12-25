@@ -81,20 +81,24 @@ export const draftClauses = (data, contract) => storedClauses(fillIn(data, wordi
 const escaped = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * A contract with what Harpy filled in from [before] now filled in from these records, or null if that
- * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date changes.
- * [was] is the booking it was written from, when that is another one.
+ * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date and the client's name change.
+ * [was] is the booking it was written from, when that is another one, and [to] is the client it is for from now on.
  */
-export function refilled(data, contract, before, was = contract.bookingId) {
+export function refilled(data, contract, before, was = contract.bookingId, to = contract.clientId) {
   if (contract.status !== 'DRAFT') return null;
   const lines = wordingFor(data, contract.kind).flatMap(c => c.text.split('\n')).map(text => ({ heading: '', text }));
-  const fill = (records, bookingId) => fillIn(records, lines, contract.clientId, records.booking(bookingId)).map(c => c.text);
-  const old = fill(before, was), now = fill(data, contract.bookingId), changes = new Map(old.flatMap((text, i) => (text.trim() ? [[text, now[i]]] : [])));
-  const day = before.booking(was)?.date, dates = new Map(day === undefined ? [] : [[asLongDate(day), asLongDate(data.booking(contract.bookingId).date)]]);
-  if ([...changes, ...dates].every(([a, b]) => a === b)) return null;
-  // A whole line is tried before a date inside it, so a payment date that isn't moving is left alone.
-  const either = new RegExp([...[...changes.keys()].map(t => `^${escaped(t)}$`), ...[...dates.keys()].map(t => `\\b${escaped(t)}\\b`)].join('|'), 'gm');
-  const clauses = storedClauses(clausesOf(contract.clauses).map(c => ({ ...c, text: c.text.replace(either, found => changes.get(found) ?? dates.get(found) ?? found) })));
-  return clauses === storedClauses(clausesOf(contract.clauses)) ? null : { ...contract, clauses };
+  const fill = (records, clientId, bookingId) => fillIn(records, lines, clientId, records.booking(bookingId)).map(c => c.text);
+  const old = fill(before, contract.clientId, was), now = fill(data, to, contract.bookingId),
+    // The fee stays if whoever had the booking before is still the one paying it.
+    changes = new Map(old.flatMap((text, i) => (text.trim() && (to === contract.clientId || !now[i].includes(BLANK)) ? [[text, now[i]]] : [])));
+  const day = before.booking(was)?.date, name = before.client(contract.clientId)?.name.trim(), words = new Map(day === undefined ? [] : [[asLongDate(day), asLongDate(data.booking(contract.bookingId).date)]]);
+  // A client who is only called May would be mistaken for the month.
+  if (to !== contract.clientId && name && !MONTHS.includes(name)) words.set(name, data.client(to).name.trim());
+  if ([...changes, ...words].every(([a, b]) => a === b)) return to === contract.clientId ? null : { ...contract, clientId: to };
+  // A whole line is tried before the words inside it, so a payment date that isn't moving is left alone.
+  const either = new RegExp([...[...changes.keys()].map(t => `^${escaped(t)}$`), ...[...words.keys()].map(t => `(?<![\\p{L}\\p{N}_])${escaped(t)}(?![\\p{L}\\p{N}_])`)].join('|'), 'gmu');
+  const clauses = storedClauses(clausesOf(contract.clauses).map(c => ({ ...c, text: c.text.replace(either, found => changes.get(found) ?? words.get(found) ?? found) })));
+  return to === contract.clientId && clauses === storedClauses(clausesOf(contract.clauses)) ? null : { ...contract, clientId: to, clauses };
 }
 
 const DATES = new RegExp(`\\b(\\d{1,2}(?:(?:, | and )\\d{1,2})*) (${MONTHS.join('|')})\\b(?: (\\d{4})\\b)?`, 'g');

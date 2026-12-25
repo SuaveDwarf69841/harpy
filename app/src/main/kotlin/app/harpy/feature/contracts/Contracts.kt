@@ -145,20 +145,24 @@ fun HarpyData.draftClauses(contract: Contract): String = fillIn(wordingFor(contr
 
 /**
  * [contract] with what Harpy filled in from [before] now filled in from these records, or null if that
- * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date changes.
- * [was] is the booking it was written from, when that is another one.
+ * changes nothing or it is signed. In lines the harpist has reworded, only the booking's date and the client's name change.
+ * [was] is the booking it was written from, when that is another one, and [to] is the client it is for from now on.
  */
-fun HarpyData.refilled(contract: Contract, before: HarpyData, was: Long? = contract.bookingId): Contract? {
+fun HarpyData.refilled(contract: Contract, before: HarpyData, was: Long? = contract.bookingId, to: Long = contract.clientId): Contract? {
     if (contract.status != ContractStatus.DRAFT) return null
     val lines = wordingFor(contract.kind).flatMap { it.text.lines() }.map { Clause(text = it) }
-    fun HarpyData.fill(bookingId: Long?) = fillIn(lines, contract.clientId, booking(bookingId)).map { it.text }
-    val changes = before.fill(was).zip(fill(contract.bookingId)).filter { it.first.isNotBlank() }.toMap()
-    val dates = listOfNotNull(before.booking(was)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }).toMap()
-    if (changes.all { (old, new) -> old == new } && dates.all { (old, new) -> old == new }) return null
-    // A whole line is tried before a date inside it, so a payment date that isn't moving is left alone.
-    val either = Regex((changes.keys.map { "^${Regex.escape(it)}$" } + dates.keys.map { "\\b${Regex.escape(it)}\\b" }).joinToString("|"), RegexOption.MULTILINE)
-    val clauses = clausesOf(contract.clauses).map { clause -> clause.copy(text = either.replace(clause.text) { changes[it.value] ?: dates[it.value] ?: it.value }) }.stored()
-    return contract.copy(clauses = clauses).takeIf { it.clauses != contract.clauses }
+    fun HarpyData.fill(clientId: Long, bookingId: Long?) = fillIn(lines, clientId, booking(bookingId)).map { it.text }
+    // The fee stays if whoever had the booking before is still the one paying it.
+    val changes = before.fill(contract.clientId, was).zip(fill(to, contract.bookingId)).filter { (old, new) -> old.isNotBlank() && (to == contract.clientId || BLANK !in new) }.toMap()
+    val date = before.booking(was)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }
+    // A client who is only called May would be mistaken for the month.
+    val name = before.client(contract.clientId)?.name?.trim()?.takeIf { to != contract.clientId && it.isNotEmpty() && it !in MONTHS }?.let { it to client(to)!!.name.trim() }
+    val words = listOfNotNull(date, name).toMap()
+    if ((changes + words).all { (old, new) -> old == new }) return contract.copy(clientId = to).takeIf { it != contract }
+    // A whole line is tried before the words inside it, so a payment date that isn't moving is left alone.
+    val either = Regex((changes.keys.map { "^${Regex.escape(it)}$" } + words.keys.map { "(?<!\\w)${Regex.escape(it)}(?!\\w)" }).joinToString("|"), RegexOption.MULTILINE)
+    val clauses = clausesOf(contract.clauses).map { clause -> clause.copy(text = either.replace(clause.text) { changes[it.value] ?: words[it.value] ?: it.value }) }.stored()
+    return contract.copy(clientId = to, clauses = clauses).takeIf { it != contract }
 }
 
 private val MONTHS = Month.entries.associateBy { it.getDisplayName(TextStyle.FULL, Locale.ENGLISH) }

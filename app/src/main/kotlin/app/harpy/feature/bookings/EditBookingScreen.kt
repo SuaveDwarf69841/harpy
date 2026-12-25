@@ -93,9 +93,10 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 
     fun followOn(wholeRun: Boolean): FollowOn {
         val before = data.booking(id) ?: return FollowOn()
-        val after = finished().booking
+        val finished = finished()
+        val after = if (finished.newClient == null) finished.booking else finished.booking.copy(clientId = UNSAVED_CLIENT)
         val later = if (wholeRun) data.bookings.laterInRun(before).map { it to it.withSameChange(before, after) } else emptyList()
-        return data.followOn(listOf(before to after) + later, today)
+        return data.followOn(listOf(before to after) + later, today, finished.newClient)
     }
 
     fun save(wholeRun: Boolean? = null, match: Boolean? = null) {

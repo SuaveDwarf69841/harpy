@@ -143,10 +143,10 @@ private fun PickerRow(text: String, color: Color = Color.Unspecified, onClick: (
 
 /** A quote or invoice, with its total and where it is up to. */
 @Composable
-fun HarpyScope.InvoiceRow(invoice: Invoice) {
+fun HarpyScope.InvoiceRow(invoice: Invoice, detail: String = invoice.kind.label) {
     val summary = data.summarise(invoice, today)
     ListRow(
-        invoice.number, detail = invoice.kind.label, trailing = summary.totalCents.asMoney(), trailingDetail = summary.state.label,
+        invoice.number, detail = detail, trailing = summary.totalCents.asMoney(), trailingDetail = summary.state.label,
         trailingDetailColor = when (summary.state) {
             InvoiceState.PAID, InvoiceState.ACCEPTED -> MaterialTheme.strings.good
             InvoiceState.OVERDUE -> MaterialTheme.colorScheme.error

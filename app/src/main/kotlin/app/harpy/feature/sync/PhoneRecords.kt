@@ -28,13 +28,14 @@ internal class Seen(
 )
 
 /**
- * Reads every synced table. A row that isn't in [kept] yet gets a new uid.
+ * Reads every synced table. A row that isn't in [kept] yet gets a new uid, or the one it had if it was in [gone] and has been put back.
  * @param then the columns that Harpy knew at the last sync. Any newer one still holds what an update to the app put in it, so what the server has wins.
  */
 internal fun SupportSQLiteDatabase.read(
-    shape: Shape, kept: Map<String, Kept>, runs: Map<String, Long>, then: Map<String, Set<String>> = emptyMap(), idFor: (String) -> String,
+    shape: Shape, kept: Map<String, Kept>, runs: Map<String, Long>, then: Map<String, Set<String>> = emptyMap(), gone: Map<String, SyncStore.Row> = emptyMap(), idFor: (String) -> String,
 ): Seen {
     val uids = mutableMapOf<String, MutableMap<Long, String>>()
+    val before = gone.entries.filter { it.key !in kept }.associate { it.value to it.key }
     for ((uid, its) in kept) if (its.id != null) uids.getOrPut(its.t, ::mutableMapOf)[its.id] = uid
     val runUids = runs.entries.associateTo(mutableMapOf()) { it.value to it.key }
 
@@ -44,7 +45,7 @@ internal fun SupportSQLiteDatabase.read(
         val columns = if (its.key == null) listOf("id") + names else names
         query("SELECT ${columns.joinToString { "`$it`" }} FROM `$table` ORDER BY ${if (its.key == null) "id" else its.key.joinToString { "`$it`" }}").rows()
             .map { values -> columns.zip(values).toMap() }
-            .onEach { if (its.key == null) uids.getOrPut(table, ::mutableMapOf).getOrPut(it["id"] as Long, ::newId) }
+            .onEach { if (its.key == null) uids.getOrPut(table, ::mutableMapOf).getOrPut(it["id"] as Long) { before[SyncStore.Row(table, it["id"] as Long)] ?: newId() } }
     }
     val rows = LinkedHashMap<String, Record>()
     val ids = mutableMapOf<String, Long>()
@@ -97,15 +98,21 @@ internal fun changes(shape: Shape, seen: Seen, target: Map<String, Record>): Cha
 /** The numbers that new rows were given, and the numbers of the runs. */
 internal class Written(val ids: Map<String, Long>, val runs: Map<String, Long>)
 
-/** Makes [changes], which lead to [target]. Call it inside a transaction. */
-internal fun SupportSQLiteDatabase.write(shape: Shape, seen: Seen, changes: Changes, target: Map<String, Record>): Written {
+/**
+ * Makes [changes], which lead to [target]. Call it inside a transaction. A record that was here
+ * [before] gets the same number again, so that Recently deleted knows it is back.
+ */
+internal fun SupportSQLiteDatabase.write(shape: Shape, seen: Seen, changes: Changes, target: Map<String, Record>, before: Map<String, Long> = emptyMap()): Written {
     val fresh = mutableMapOf<String, Long>()
     changes.new.entries.groupBy({ it.value.t }) { it.key }.forEach { (table, new) ->
         if (shape.tables.getValue(table).key != null) return@forEach
         // The sequence remembers the numbers of deleted rows too, which are never used again.
         val last = query("SELECT max(coalesce((SELECT max(id) FROM `$table`), 0), coalesce((SELECT seq FROM sqlite_sequence WHERE name = ?), 0))", arrayOf(table)).rows().single().single() as Long
+        val back = new.filter { uid -> before[uid]?.let { id -> query("SELECT 1 FROM `$table` WHERE id = ?", arrayOf<Any>(id)).use { it.count == 0 } } == true }.associateWith(before::getValue)
+        fresh += back
         // In the order they were made, on whichever device.
-        new.sorted().forEachIndexed { i, uid -> fresh[uid] = last + 1 + i }
+        val next = maxOf(last, back.values.maxOrNull() ?: 0) + 1
+        (new - back.keys).sorted().forEachIndexed { i, uid -> fresh[uid] = next + i }
     }
     fun idOf(uid: String?): Long? = uid?.let { seen.ids[it] ?: fresh[it] }
 

@@ -160,6 +160,7 @@ abstract class InvoiceDao {
 
     @Insert protected abstract suspend fun insert(invoice: Invoice): Long
     @Update abstract suspend fun update(invoice: Invoice)
+    @Query("UPDATE invoices SET clientId = :clientId WHERE id IN (:ids)") abstract suspend fun makeOut(ids: Collection<Long>, clientId: Long)
     @Insert protected abstract suspend fun insertLines(lines: List<InvoiceLine>)
     @Query("DELETE FROM invoice_lines WHERE invoiceId = :invoiceId") protected abstract suspend fun clearLines(invoiceId: Long)
     @Query("SELECT * FROM settings WHERE id = 1") protected abstract suspend fun settings(): Settings?

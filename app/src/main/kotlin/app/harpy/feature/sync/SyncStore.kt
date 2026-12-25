@@ -59,6 +59,11 @@ internal class SyncStore(context: Context) : SQLiteOpenHelper(context, File(sync
         }
     }
 
+    /** Which row each deleted record was, for one that comes back. */
+    fun gone(): Map<String, Row> = readableDatabase.rawQuery("SELECT name, value FROM facts WHERE name LIKE '$GONE%'", null).use { row ->
+        buildMap { while (row.moveToNext()) put(row.getString(0).removePrefix(GONE), row.getString(1).split('|').let { (_, t, id) -> Row(t, id.toLong()) }) }
+    }
+
     /** What the phone calls each run of bookings. */
     fun runs(): Map<String, Long> = readableDatabase.rawQuery("SELECT uid, id FROM runs", null).use { row -> buildMap { while (row.moveToNext()) put(row.getString(0), row.getLong(1)) } }
 
@@ -83,6 +88,7 @@ internal class SyncStore(context: Context) : SQLiteOpenHelper(context, File(sync
         execSQL("DELETE FROM records WHERE gone = 1")
         put(runs)
         note(facts)
+        forgetOldRows()
     }
 
     fun stage(token: Int, records: Map<String, Kept?>, runs: Map<String, Long>, facts: Map<String, String?>) = change {
@@ -100,9 +106,14 @@ internal class SyncStore(context: Context) : SQLiteOpenHelper(context, File(sync
         val facts = rawQuery("SELECT name, value FROM facts WHERE name LIKE 'staged %'", null).use { row -> buildMap { while (row.moveToNext()) put(row.getString(0).removePrefix("staged "), row.getString(1)) } }
         clearStaged()
         note(facts)
+        forgetOldRows()
     }
 
     fun forgetStaged() = change { clearStaged() }
+
+    /** By then no device is likely to send it again. */
+    private fun SQLiteDatabase.forgetOldRows() =
+        delete("facts", "name LIKE '$GONE%' AND CAST(value AS INTEGER) < ?", arrayOf("${System.currentTimeMillis() - REMEMBERED}"))
 
     private fun SQLiteDatabase.clearStaged() {
         delete("staged", null, null)
@@ -112,7 +123,10 @@ internal class SyncStore(context: Context) : SQLiteOpenHelper(context, File(sync
     /** The server took these. */
     fun sent(changes: List<Pair<String, Record?>>, seq: Long) = change {
         for ((uid, record) in changes) {
-            if (record == null) delete("records", "uid = ?", arrayOf(uid))
+            if (record == null) {
+                rawQuery("SELECT t, id FROM records WHERE uid = ? AND id IS NOT NULL", arrayOf(uid)).use { if (it.moveToFirst()) note(mapOf(wasRow(uid, Row(it.getString(0), it.getLong(1))))) }
+                delete("records", "uid = ?", arrayOf(uid))
+            }
             else update("records", ContentValues().apply { put("base", record.toJson().toString()) }, "uid = ?", arrayOf(uid))
         }
         note(mapOf(SEQ to "$seq"))
@@ -132,7 +146,16 @@ internal class SyncStore(context: Context) : SQLiteOpenHelper(context, File(sync
 
     fun clear() = change { for (table in listOf("records", "staged", "runs", "files", "facts")) delete(table, null, null) }
 
+    /** A row of table [t] by its number. */
+    data class Row(val t: String, val id: Long)
+
     companion object {
+        private const val GONE = "gone "
+        private const val REMEMBERED = 90 * 86_400_000L
+
+        /** Something to remember when record [uid] is deleted, for [gone]. */
+        fun wasRow(uid: String, row: Row): Pair<String, String> = GONE + uid to "${System.currentTimeMillis()}|${row.t}|${row.id}"
+
         /** How far this phone has read. */
         const val SEQ = "seq"
         /** Which business all of this is about. */

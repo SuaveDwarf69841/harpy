@@ -397,7 +397,7 @@ class Backups(private val app: HarpyApp) {
                 added += path
                 File(new.files, path).moveTo(live(path))
             }
-            app.db.replaceWith(new.database, keep = old.database)
+            app.sync.restoring { app.db.replaceWith(new.database, keep = old.database) }
         } catch (e: Exception) {
             added.forEach { path ->
                 if (live(path).exists()) live(path).moveTo(File(new.files, path))

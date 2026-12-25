@@ -1,5 +1,7 @@
 package app.harpy.feature.sync
 
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.TestHarpyApp
@@ -9,10 +11,13 @@ import app.harpy.feature.backup.RestoreStep
 import app.harpy.feature.email.FakeProvider
 import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.feature.tax.detailsFor
+import app.harpy.feature.undo.alreadyBack
+import app.harpy.feature.undo.deleting
 import app.harpy.feature.undo.putBack
 import app.harpy.insert
 import app.harpy.ui.dataForEveryScreen
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -27,6 +32,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The phone's real database and sync, with a website that exists only in memory. */
@@ -184,6 +190,92 @@ class SyncTest {
         both()
         assertTrue(browser.find("bookings").any { it.second["title"] == booking.title && it.second["date"] == "${booking.date}" })
         assertAllAgree()
+    }
+
+    /** A booking with a set list, and its name on the website. */
+    private fun bookingWithSongs(): Pair<Booking, String> {
+        val booking = load().run { bookings.first { b -> setListItems.any { it.bookingId == b.id } } }
+        return booking to browser.find("bookings").first { it.second["title"] == booking.title && it.second["date"] == "${booking.date}" }.first
+    }
+
+    @Test fun somethingDeletedHereAndChangedOnTheWebsiteIsNotPutBackTwice() {
+        fill()
+        connect()
+        browser.sync()
+        val (before, all) = bookingWithSongs() to load()
+        val (booking, id) = before
+        val gone = phone { deleting("Booking") { bookings().delete(booking) } }!!
+        browser.edit(id, "notes", "Use the back door")
+        browser.sync()
+        round()
+        // It is back as it was, under the same number, so there is nothing to put back.
+        assertEquals(booking.copy(notes = "Use the back door"), load().bookings.first { it.id == booking.id })
+        assertEquals(all.setListItems.toSet(), load().setListItems.toSet())
+        assertEquals(emptyList<DeletedRecord>(), load().deleted)
+        phone { putBack(gone) }
+        assertEquals(all.bookings.size, load().bookings.size)
+        assertEquals("Use the back door", load().booking(booking.id)!!.notes)
+        both()
+        assertAllAgree()
+    }
+
+    @Test fun aDeletionTakenBackOnTheWebsiteIsNotPutBackTwice() {
+        fill()
+        connect()
+        browser.sync()
+        val all = load()
+        val (booking, id) = bookingWithSongs()
+        val before = browser.local
+        assertTrue(browser.remove(id))
+        both()
+        val gone = load().deleted.single()
+        assertEquals(all.bookings.size - 1, load().bookings.size)
+        (before - browser.local.keys).forEach { (other, record) -> browser.put(record, other) }
+        browser.put(before.getValue(id), id)
+        both()
+        assertEquals(all.bookings.toSet(), load().bookings.toSet())
+        assertEquals(all.setListItems.toSet(), load().setListItems.toSet())
+        assertEquals(emptyList<DeletedRecord>(), load().deleted)
+        phone { putBack(gone) }
+        assertEquals(all.bookings.size, load().bookings.size)
+        assertEquals(booking, load().booking(booking.id))
+        both()
+        assertAllAgree()
+    }
+
+    @Test fun somethingPutBackIsStillTheSameRecordEverywhere() {
+        fill()
+        connect()
+        browser.sync()
+        val all = load()
+        val (booking, id) = bookingWithSongs()
+        val away = FakeBrowser(website, shape).also { it.sync() }
+        val gone = phone { deleting("Booking") { bookings().delete(booking) } }!!
+        both()
+        assertTrue(id !in browser.local)
+        phone { putBack(gone) }
+        both()
+        assertTrue(id in browser.local)
+        // A computer that was off all along, and had a change of its own to send.
+        away.edit(id, "dressCode", "Long black")
+        away.sync()
+        both()
+        assertEquals(all.bookings.size, load().bookings.size)
+        assertEquals("Long black", load().booking(booking.id)!!.dressCode)
+        assertAllAgree()
+    }
+
+    /** What came back is left alone, and the rest still can be. */
+    @Test fun halfOfADeletionCanBePutBack() {
+        fill()
+        val student = load().run { students.first { s -> lessonNotes.count { it.studentId == s.id } > 0 } }
+        val notes = load().lessonNotes.filter { it.studentId == student.id }
+        val gone = phone { deleting("Student") { students().delete(student) } }!!
+        phone { students().save(student.copy(goals = "Learn a hymn")) }
+        assertEquals(emptyList<DeletedRecord>(), phone { alreadyBack() })
+        phone { putBack(gone) }
+        assertEquals("Learn a hymn", load().students.first { it.id == student.id }.goals)
+        assertEquals(notes.toSet(), load().lessonNotes.filter { it.studentId == student.id }.toSet())
     }
 
     @Test fun aLostAnswerDoesNotMakeTwoOfAnything() {
@@ -354,6 +446,34 @@ class SyncTest {
         assertNull(state.question)
         browser.sync()
         assertEquals(restored.clients, load().clients)
+        assertAllAgree()
+    }
+
+    /** The records change all at once, and a round that is under way must not take that for the harpist's own changes. */
+    @Test fun nothingIsSentWhileABackupIsBeingRestored() {
+        fill()
+        connect()
+        answer(Keep.WEBSITE)
+        val before = load()
+        phone { clients().save(Client(name = "Added since the backup")) }
+        both()
+        val sent = website.business.seq
+        var restoring = false
+        website.drops = { op, _ ->
+            if (op == "pull" && !restoring) {
+                restoring = true
+                app.backups.undoRestore()
+                runBlocking { withTimeout(30_000) { while (load().clients.size > before.clients.size) delay(20) } }
+            }
+            false
+        }
+        round()
+        runBlocking { withTimeout(30_000) { app.backups.restore.first { it is RestoreStep.Done } } }
+        assertEquals(SyncQuestion.RESTORED, state.question)
+        assertEquals("Nothing is sent before there is an answer", sent, website.business.seq)
+        assertEquals(before.clients, load().clients)
+        answer(Keep.WEBSITE)
+        assertEquals(1, load().clients.count { it.name == "Added since the backup" })
         assertAllAgree()
     }
 
@@ -534,6 +654,22 @@ class SyncTest {
         assertEquals("A locked year has changed", state.attention(System.currentTimeMillis())!!.title)
         runBlocking { sync.lockedYearSeen().join() }
         assertNull(state.lockedYear)
+    }
+
+    @Test fun aSignalThatComesBackIsUsedAtOnce() {
+        connect()
+        sync.opened()
+        website.drops = { _, _ -> true }
+        phone { clients().save(Client(name = "Mia")) }
+        fun wait(what: String, check: () -> Boolean) = repeat(200) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); if (check()) return; Thread.sleep(50) }.also { throw AssertionError(what) }
+        wait("trouble") { state.trouble == SyncTrouble.OFFLINE && !state.busy }
+        website.drops = { _, _ -> false }
+        val connections = app.getSystemService(ConnectivityManager::class.java)
+        wait("listening") { shadowOf(connections).networkCallbacks.isNotEmpty() }
+        val good = NetworkCapabilities().also { shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) }
+        shadowOf(connections).networkCallbacks.forEach { it.onCapabilitiesChanged(connections.activeNetwork!!, good) }
+        wait("sent") { state.trouble == null && website.records().values.any { it["name"] == "Mia" } }
+        sync.left()
     }
 
     @Test fun stoppingKeepsEverythingAndCanBeUndone() = runBlocking {

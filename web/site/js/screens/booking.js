@@ -1,12 +1,12 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, IconButton, KmField, Labelled, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { DAY, asFullDate, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, sum } from '../formats.js';
-import { BOOKING_STATUSES, BOOKING_TYPES, ownWords, pastBookingTypes, typeName } from '../words.js';
+import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, ownWords, pastBookingTypes, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
 import { setListSummary } from '../sums/music.js';
-import { describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
+import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
 import { again, atVenueOf, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoice } from '../actions.js';
@@ -48,7 +48,7 @@ export function Booking({ id }) {
       ${client ? html`<${Rows}><${Row} title=${client.name} detail=${[client.phone, client.email].filter(t => t.trim()).join('\n')} href=${`#/client/${client.id}`} /><${ReadyMessages} booking=${booking} /><//><${ContactButtons} client=${client} />`
         : html`<${Rows}><${Row} title="No client yet" detail="Add one to send a quote or invoice" href=${`#/booking/${id}/edit`} /><//>`}
       <${SectionTitle}>Money<//>
-      ${invoices.length > 0 ? html`<${Rows}>${invoices.map(i => html`<${InvoiceRow} key=${i.id} invoice=${i} />`)}<//>` : html`<${Quiet}>${booking.noCharge ? 'This one doesn’t need an invoice.' : 'No quote or invoice yet.'}<//>`}
+      ${invoices.length > 0 ? html`<${Rows}>${invoices.map(i => html`<${InvoiceRow} key=${i.id} invoice=${i} detail=${i.clientId !== booking.clientId && data.client(i.clientId) ? `${KINDS[i.kind]}, made out to ${data.client(i.clientId).name}` : undefined} />`)}<//>` : html`<${Quiet}>${booking.noCharge ? 'This one doesn’t need an invoice.' : 'No quote or invoice yet.'}<//>`}
       ${!booking.noCharge && html`<${BillingButtons} clientId=${booking.clientId} bookingId=${id} />`}
       ${booking.noCharge ? html`<${Button} kind="plain" onClick=${() => charge(0)}>Charge for it after all<//>` : !invoices.length && isUnbilled(data, booking) && html`<${Button} kind="plain" onClick=${() => charge(1)}>It doesn’t need an invoice<//>`}
       <${Rows}><${ContractRow} booking=${booking} /><${TripRow} booking=${booking} />
@@ -145,7 +145,11 @@ export function EditBooking({ id, date, client, student, again: like }) {
   }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, booking) : { count: 0 };
-  const follow = wholeRun => (id ? followOn(data, [[stored, booking], ...(wholeRun ? laterInRun(data.bookings, stored).map(b => [b, withSameChange(b, stored, booking)]) : [])], today) : { size: 0 });
+  const follow = wholeRun => {
+    if (!id) return { size: 0 };
+    const after = form.newClient ? { ...booking, clientId: UNSAVED_CLIENT } : booking;
+    return followOn(data, [[stored, after], ...(wholeRun ? laterInRun(data.bookings, stored).map(b => [b, withSameChange(b, stored, after)]) : [])], today, form.newClient);
+  };
   const save = (wholeRun = null, match = null) => {
     setTried(true);
     if (problem) return;

@@ -33,8 +33,8 @@ object TaxSample {
             ),
             trips = listOf(
                 Trip(1, today - 70, "Rehearsal", "Home", "Fremantle", 215, "Subaru Outback"),
-                Trip(2, today - 12, "Event, Harbour View Events", "Home", "Harbour View Hotel", 384, "Subaru Outback"),
-                Trip(3, today - 30, "Regional tour", "Home", "Albany", 8_400, "Mazda CX-5"),
+                Trip(2, today - 12, "Event, Harbour View Events", "12 Sample Street, Fremantle WA 6160", "Harbour View Hotel, 1 Example Quay, Perth WA 6000", 384, "Subaru Outback", returnTrip = true),
+                Trip(3, today - 30, "Regional tour", "Home", "Albany", 8_400, "Mazda CX-5", returnTrip = false),
             ),
         )
     }

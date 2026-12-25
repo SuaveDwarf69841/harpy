@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +35,8 @@ import app.harpy.domain.asKm
 import app.harpy.domain.asShortDate
 import app.harpy.domain.byCar
 import app.harpy.feature.undo.DELETED_NOTE
-import app.harpy.platform.directionsTo
+import app.harpy.platform.routeBetween
+import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
@@ -108,7 +108,7 @@ fun HarpyScope.TripsScreen() {
 
     if (asking) {
         ConfirmDialog(
-            "Add ${ready.size} trips?", "Each one uses the date and place from its booking, and the distance from the booking or your last trip there. Only add them if you drove your own car to all of them.",
+            "Add ${ready.size} trips?", "Each one is logged as a return trip. It takes the date and place from its booking, and the distance from the booking or your last trip there. Only add them if you drove your own car to all of them.",
             confirm = "Add trips", onDismiss = { asking = false },
             onConfirm = {
                 asking = false
@@ -151,21 +151,16 @@ private fun HarpyScope.MissingTripRow(booking: Booking) = ListRow(
 @Composable
 private fun HarpyScope.TripRow(trip: Trip) = ListRow(
     trip.purpose,
-    detail = listOf(trip.date.asShortDate(today), trip.toPlace).filter { it.isNotBlank() }.joinToString(", "),
-    trailing = trip.kmTenths.asKm(),
+    detail = listOf(trip.date.asShortDate(today), trip.route).filter { it.isNotBlank() }.joinToString(", "),
+    trailing = trip.kmTenths.asKm(), trailingDetail = trip.wayLabel,
     onClick = { go(Routes.editTrip(trip.id)) },
 )
 
-/** Finds out how far it is, and turns the one-way distance that maps give into a return trip. */
+/** Takes an address or the name of a place, and offers ones used before. */
 @Composable
-private fun DistanceHelp(trip: Trip, typed: Boolean, onDistance: (Long) -> Unit) {
-    val context = LocalContext.current
-    var doubled by rememberSaveable { mutableLongStateOf(0) }
-    if (trip.kmTenths == 0L && trip.toPlace.isNotBlank()) {
-        TextButton(onClick = { context.directionsTo(trip.toPlace.trim()) }) { Text("See how far it is in Maps") }
-    } else if (typed && trip.kmTenths > 0 && trip.kmTenths != doubled) {
-        TextButton(onClick = { doubled = trip.kmTenths * 2; onDistance(doubled) }) { Text("Double it for the way back") }
-    }
+private fun PlaceField(label: String, value: String, known: List<String>, onChange: (String) -> Unit) = Column {
+    Field(label, value, onChange, lines = 2, capitals = KeyboardCapitalization.Words)
+    Suggestions(known, { it }, onChange)
 }
 
 /** [bookingId] fills in a new trip from that booking. */
@@ -173,11 +168,15 @@ private fun DistanceHelp(trip: Trip, typed: Boolean, onDistance: (Long) -> Unit)
 fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
     val stored = data.trips.firstOrNull { it.id == id }
     if (id != 0L && stored == null) return
+    val context = LocalContext.current
 
     val original by rememberDraft {
-        stored ?: data.booking(bookingId)?.let(data::tripFrom) ?: Trip(date = today, car = data.knownCars().firstOrNull().orEmpty())
+        stored ?: data.booking(bookingId)?.let(data::tripFrom) ?: Trip(date = today, fromPlace = data.usualStart(), car = data.knownCars().firstOrNull().orEmpty(), returnTrip = true)
     }
     var draft by rememberDraft { original }
+    // As it was filled in, before anything is typed over it. Trying one way and then return gives back the same total.
+    var untyped by rememberDraft { original }
+    var typed by rememberSaveable { mutableStateOf(false) }
     var checked by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
     var filledIn by rememberSaveable { mutableIntStateOf(0) }
@@ -189,11 +188,18 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
     val choices = (listOfNotNull(linked) + data.bookingsWithoutTrip(today, skipped = true)).distinctBy { it.id }
     val sameBooking = data.trips.firstOrNull { it.bookingId != null && it.bookingId == draft.bookingId && it.id != draft.id }
 
+    fun fillIn(trip: Trip) {
+        draft = trip
+        untyped = trip
+        typed = false
+        filledIn++
+    }
+
     fun save() {
         checked = true
         if (saving || draft.purpose.isBlank() || draft.kmTenths == 0L) return
         saving = true
-        val edited = draft.copy(purpose = draft.purpose.trim(), fromPlace = draft.fromPlace.trim(), toPlace = draft.toPlace.trim(), car = draft.car.trim())
+        val edited = draft.trimmed()
         write(then = { _: Unit -> back() }, refused = { saving = false }) { expenses().save(edited) }
     }
 
@@ -209,8 +215,7 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
                     { if (it == null) "Not for a booking" else "${it.date.asShortDate(today)}, ${data.titleOf(it)}" },
                     { booking ->
                         // A new trip takes everything from the booking. One already saved only gains the link.
-                        draft = if (booking == null || id != 0L) draft.copy(bookingId = booking?.id) else data.tripFrom(booking).copy(car = draft.car)
-                        filledIn++
+                        if (booking == null || id != 0L) draft = draft.copy(bookingId = booking?.id) else fillIn(data.tripFrom(booking).copy(car = draft.car))
                     },
                 )
             }
@@ -226,20 +231,30 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
             Field("Purpose", draft.purpose, { draft = draft.copy(purpose = it) }, error = purposeError, help = "Such as the performance, rehearsal or repair it was for")
             if (id == 0L && draft.bookingId == null && draft.kmTenths == 0L) {
                 Suggestions(data.pastTrips(draft.purpose), { listOf(it.purpose, it.toPlace).filter(String::isNotBlank).joinToString(", ") }) { past ->
-                    draft = past.copy(id = 0, date = draft.date)
-                    filledIn++
+                    fillIn(past.copy(id = 0, date = draft.date, returnTrip = past.returnTrip ?: true))
                 }
             }
             DateField("Date", draft.date, { draft = draft.copy(date = it) })
             if (draft.date > today) SmallNote("This date hasn't happened yet.")
-            Field("From", draft.fromPlace, { draft = draft.copy(fromPlace = it) }, capitals = KeyboardCapitalization.Words)
-            Field("To", draft.toPlace, { draft = draft.copy(toPlace = it) }, capitals = KeyboardCapitalization.Words)
-            key(filledIn) {
-                KmField("Distance driven", draft.kmTenths, { draft = draft.copy(kmTenths = it) }, error = kmError, help = "The whole trip, there and back")
+            PlaceField("Start address or place", draft.fromPlace, data.startsLike(if (draft.fromPlace == untyped.fromPlace) "" else draft.fromPlace, not = draft.fromPlace)) { draft = draft.copy(fromPlace = it) }
+            PlaceField("End address or place", draft.toPlace, data.endsLike(draft.toPlace, linked, not = draft.fromPlace)) { draft = draft.copy(toPlace = it) }
+            if (draft.toPlace.isNotBlank()) {
+                TextButton(onClick = { draft.trimmed().let { context.routeBetween(it.fromPlace, it.toPlace) } }) { Text("See how far it is in Maps") }
             }
+            ChoiceChips(draft.returnTrip, listOf(false, true), { if (it == true) "Return trip" else "One way" }, { back ->
+                draft = if (typed) draft.withReturn(back == true) else draft.copy(returnTrip = back, kmTenths = untyped.withReturn(back == true).kmTenths)
+                filledIn++
+            })
+            key(filledIn) {
+                KmField(
+                    if (draft.returnTrip == true) "Distance each way" else "Distance driven", draft.legTenths,
+                    { if (it != draft.legTenths) { typed = true; draft = draft.withLeg(it) } }, error = kmError,
+                    help = if (draft.returnTrip == null) "The whole trip, there and back" else "",
+                )
+            }
+            if (draft.returnTrip == true && draft.kmTenths > 0) FactRow("Total, there and back", draft.kmTenths.asKm(), strong = true)
             val earlier = linked?.takeIf { id == 0L && it.returnKmTenths == 0L }?.let(data::earlierTripTo)
             if (earlier != null && earlier.kmTenths == draft.kmTenths) SmallNote("The same as your trip there on ${earlier.date.asShortDate(today)}.")
-            DistanceHelp(draft, typed = draft.kmTenths != original.kmTenths) { draft = draft.copy(kmTenths = it); filledIn++ }
             Field("Car", draft.car, { draft = draft.copy(car = it) }, capitals = KeyboardCapitalization.Words, help = "Each car has its own 5,000 km limit")
             Suggestions(data.knownCars().filterNot { it.equals(draft.car.trim(), ignoreCase = true) }.take(3), { it }) { draft = draft.copy(car = it) }
         }

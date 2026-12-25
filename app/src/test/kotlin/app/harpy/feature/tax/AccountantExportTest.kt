@@ -169,6 +169,21 @@ class AccountantExportTest {
         assertTrue(sheets.getValue("xl/worksheets/sheet6.xml").contains("October to December 2026"))
     }
 
+    /** A trip's kilometres are the whole drive already, so a return trip is never doubled again. */
+    @Test fun returnTripsAreCountedOnce() {
+        val data = TaxSample.create(today)
+        val tax = data.taxYear(year)
+        val sheets = ZipFile(export(data)).use { sheets(it.read("Tax records 2026-27.xlsx")) }
+        val trips = sheets.getValue("xl/worksheets/sheet${sheetNames(sheets).indexOf("Trips") + 1}.xml")
+        val rows = Regex("<row .*?</row>").findAll(trips).map { row -> Regex("<(?:t|v)[^>]*>([^<]*)</").findAll(row.value).map { it.groupValues[1] }.toList() }.toList()
+        assertEquals(listOf("Date", "Purpose", "From", "To", "Trip", "Car", "Total km"), rows.first())
+        assertEquals(listOf("" to "21.5", "One way" to "840.0", "Return" to "38.4"), rows.drop(1).dropLast(1).map { it[it.size - 3] to it.last() })
+        assertEquals("899.9", rows.last().last())
+        assertEquals(8_999L, tax.trips.sumOf { it.kmTenths })
+        assertEquals("the claim is the same as before anyone said which were return trips", data.copy(trips = data.trips.map { it.copy(returnTrip = null) }).taxYear(year).carCents, tax.carCents)
+        assertEquals("21.5 + 38.4 km, and 840 km in the other car, at 91c", 5_451L + 76_440L, tax.carCents)
+    }
+
     private fun sheets(book: ByteArray) = ZipInputStream(book.inputStream()).use { zip -> generateSequence { zip.nextEntry }.map { it.name to zip.readBytes().decodeToString() }.toMap() }
     private fun sheetNames(sheets: Map<String, String>) = Regex("<sheet name=\"([^\"]+)\"").findAll(sheets.getValue("xl/workbook.xml")).map { it.groupValues[1] }.toList()
 

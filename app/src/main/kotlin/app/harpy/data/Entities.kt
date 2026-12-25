@@ -309,6 +309,7 @@ data class Trip(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val date: Long,
     val purpose: String = "",
+    /** Where it started, as an address or the name of a place. The same goes for [toPlace]. */
     val fromPlace: String = "Home",
     val toPlace: String = "",
     /** Total distance driven for this trip, both ways if it was a return trip. */
@@ -316,6 +317,8 @@ data class Trip(
     /** The 5,000 km cap applies to each car separately. */
     val car: String = "",
     val bookingId: Long? = null,
+    /** Whether they drove back as well, which [kmTenths] already counts. Null when it was logged before Harpy asked. */
+    val returnTrip: Boolean? = null,
 )
 
 /** Cents-per-kilometre rate that replaces the built-in one for a financial year. */

@@ -1,11 +1,8 @@
 package app.harpy.feature.expenses
 
-import app.harpy.data.Booking
-import app.harpy.data.BookingStatus
 import app.harpy.data.Expense
 import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
-import app.harpy.data.Trip
 import app.harpy.data.ownWords
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.gstIn
@@ -91,44 +88,6 @@ fun HarpyData.pastSuppliers(typed: String): List<Expense> = suppliers()
     .filter { it.supplier.contains(typed.trim(), ignoreCase = true) }
     .filterNot { it.supplier.trim().equals(typed.trim(), ignoreCase = true) }
     .take(3)
-
-/** Up to three different trips that were not for a booking, such as a regular rehearsal, newest first. */
-fun HarpyData.pastTrips(typed: String): List<Trip> = trips
-    .filter { it.bookingId == null && it.purpose.contains(typed.trim(), ignoreCase = true) }
-    .distinctBy { it.purpose.trim().lowercase() to it.toPlace.trim().lowercase() }
-    .take(3)
-
-/** Every car named so far, the usual one first. */
-fun HarpyData.knownCars(): List<String> =
-    (listOf(settings.defaultCar) + trips.map { it.car }).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
-
-/** Bookings that have happened, were probably driven to, and have no trip yet. Newest first. [skipped] brings back the ones marked as not driven. */
-fun HarpyData.bookingsWithoutTrip(today: Long, skipped: Boolean = false): List<Booking> {
-    val logged = trips.mapNotNull { it.bookingId }.toSet()
-    return bookings.filter {
-        it.date <= today && it.id !in logged && (skipped || !it.tripSkipped) && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) &&
-            (it.returnKmTenths > 0 || it.venue.isNotBlank() || it.address.isNotBlank())
-    }.sortedByDescending { it.date }
-}
-
-/** The latest trip to the same place, for a booking that doesn't say how far away it is. */
-fun HarpyData.earlierTripTo(booking: Booking): Trip? {
-    if (booking.place.isBlank()) return null
-    return trips.firstOrNull { trip -> trip.kmTenths > 0 && listOf(booking.place, booking.venue, booking.address).any { it.isNotBlank() && it.isSame(trip.toPlace) } }
-}
-
-private fun String.isSame(other: String) = trim().equals(other.trim(), ignoreCase = true)
-
-private val Booking.place: String get() = listOf(venue, address).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")
-
-fun HarpyData.tripFrom(booking: Booking) = Trip(
-    date = booking.date,
-    purpose = titleOf(booking),
-    toPlace = booking.place,
-    kmTenths = if (booking.returnKmTenths > 0) booking.returnKmTenths else earlierTripTo(booking)?.kmTenths ?: 0,
-    car = knownCars().firstOrNull().orEmpty(),
-    bookingId = booking.id,
-)
 
 /** How often something is paid for, and how many days either side still count. */
 enum class HowOften(val label: String, val days: Long, private val slack: Long, val next: (LocalDate) -> LocalDate) {

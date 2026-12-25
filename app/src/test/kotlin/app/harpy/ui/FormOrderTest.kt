@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import org.junit.Assert.assertEquals
@@ -90,6 +92,17 @@ class FormOrderTest {
         field("Name").performClick()
         field("Name").performImeAction()
         field("Phone").assertIsFocused()
+    }
+
+    @Test fun typingAfterAZeroReplacesIt() {
+        var minutes = 0
+        compose.setContent { IntField("Setup", minutes, { minutes = it }, suffix = "min") }
+        field("Setup").performTextInputSelection(TextRange(1))
+        field("Setup").performTextInput("2")
+        field("Setup").performTextInput("5")
+        field("Setup").assertTextContains("25")
+        assertEquals(TextRange(2), selection("Setup"))
+        assertEquals(25, minutes)
     }
 
     @Test fun theLastFieldClosesTheKeyboard() {

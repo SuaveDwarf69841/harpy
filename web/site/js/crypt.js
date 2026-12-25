@@ -22,8 +22,12 @@ export function readCode(typed) {
   return code.length === CODE_LENGTH && [...code].every(c => LETTERS.includes(c)) ? code : null;
 }
 
-/** A name for a new record that no other device will ever choose. */
-export const newId = () => hex(random(16));
+let lastId = 0;
+/** A name for a new record that no other device will ever choose. It starts with the time, so records made later sort later. */
+export function newId() {
+  lastId = Math.max(lastId + 1, Date.now() * 16);
+  return lastId.toString(16).padStart(13, '0') + hex(random(10)).slice(1);
+}
 export const newUuid = () => crypto.randomUUID();
 
 const toBase64 = bytes => {

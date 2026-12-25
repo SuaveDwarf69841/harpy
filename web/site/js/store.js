@@ -132,7 +132,7 @@ export class Store {
         const id = key ? this.idOf(t, { ...columns, ...STARTS[t], ...row }) : row.id || newId();
         const old = now(t).get(id);
         note(t, id);
-        table(t).set(id, { ...(old ?? { ...columns, ...STARTS[t] }), ...row, ...(key ? {} : { id }) });
+        table(t).set(id, { ...(old ?? { ...columns, ...STARTS[t] }), ...row, ...(key?.includes('id') ? {} : { id }) });
         return id;
       },
       remove: (t, id) => {

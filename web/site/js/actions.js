@@ -55,23 +55,24 @@ export function cancelBookings(step, bookings, today) {
 
 // Quotes and invoices
 
-/** Saves a quote or invoice with all its lines and the bookings it is for. A new one is given the next number. */
-export function saveInvoice(step, data, form) {
-  const invoice = savedInvoice(form);
+/** Saves a quote or invoice with all its [lines] and the bookings it is for. A new one is given the next number. */
+export function saveDocument(step, data, { invoice, lines }, bookingIds) {
   if (!invoice.id) {
     const settings = step.get('settings', '1') ?? data.settings, column = invoice.kind === 'QUOTE' ? 'nextQuoteNumber' : 'nextInvoiceNumber';
     const used = new Set(step.all('invoices').map(i => i.number));
     let next = settings[column];
     while (used.has(documentNumber(invoice.kind, next))) next++;
-    invoice.number = documentNumber(invoice.kind, next);
+    invoice = { ...invoice, number: documentNumber(invoice.kind, next) };
     saveSettings(step, { [column]: next + 1 });
   }
   const id = step.put('invoices', invoice);
   for (const table of ['invoice_lines', 'invoice_bookings']) step.all(table).filter(l => l.invoiceId === id).forEach(l => step.remove(table, l.id));
-  savedLines(form).forEach((line, position) => step.put('invoice_lines', { ...line, id: undefined, invoiceId: id, position }));
-  distinct(form.covers).forEach(bookingId => step.put('invoice_bookings', { invoiceId: id, bookingId }));
+  lines.forEach((line, position) => step.put('invoice_lines', { ...line, id: undefined, invoiceId: id, position }));
+  distinct(bookingIds).forEach(bookingId => step.put('invoice_bookings', { invoiceId: id, bookingId }));
   return id;
 }
+/** The same for one that was filled in on a form. */
+export const saveInvoice = (step, data, form) => saveDocument(step, data, { invoice: savedInvoice(form), lines: savedLines(form) }, form.covers);
 /** For drafts and quotes. An invoice that was sent is a tax record, so it is made void instead. */
 export function deleteInvoice(step, invoice) {
   // A draft can have credit put towards it, which goes back to the invoice it came from.
@@ -86,7 +87,7 @@ export function acceptQuote(step, data, quote, today) {
   data.bookingsFor(quote).filter(b => b.status === 'ENQUIRY').forEach(b => step.put('bookings', { ...b, status: 'CONFIRMED' }));
   // Since the quote went out, some may have been cancelled or put on an invoice of their own.
   const covered = data.bookingsOn(quote.id), open = covered.filter(b => isOpen(data, b)), on = open.length ? open : covered;
-  return saveInvoice(step, data, invoiceFromQuote(data, quote, today, on.length < covered.length ? on : null));
+  return saveDocument(step, data, invoiceFromQuote(data, quote, today, on.length < covered.length ? on : null), on.map(b => b.id));
 }
 /** Puts what is over on one invoice towards another, as a payment on each. */
 export function useCredit(step, data, from, to, today) {

@@ -129,7 +129,11 @@ export class Store {
       all: t => [...now(t).values()],
       get: (t, id) => now(t).get(id) ?? null,
       put: (t, row) => {
-        const { key, columns } = TABLES[t];
+        const { key, columns, links } = TABLES[t];
+        // A price or a date that got lost on the way would be kept, sent to the phone, and read there as 0.
+        for (const [column, start] of Object.entries(columns)) {
+          if (Number.isNaN(row[column]) || (column in row && (row[column] ?? null) === null && typeof start === 'number' && !(column in links))) throw new Error(`${t}.${column} has no value`);
+        }
         const id = key ? this.idOf(t, { ...columns, ...STARTS[t], ...row }) : row.id || newId();
         const old = now(t).get(id);
         note(t, id);

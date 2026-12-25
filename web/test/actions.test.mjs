@@ -1,0 +1,92 @@
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import * as actions from '../site/js/actions.js';
+import { Data } from '../site/js/data.js';
+import { dayOf } from '../site/js/formats.js';
+import { TABLES } from '../site/js/schema.js';
+import { summarise } from '../site/js/sums/billing.js';
+import { bookingForm, newBooking } from '../site/js/sums/planning.js';
+import { openStore } from './browser.mjs';
+import { sample } from './sample.mjs';
+
+// What the website saves, looked at the way its screens then read it.
+
+const today = dayOf(2026, 12, 25);
+let store, data;
+const look = () => { data = Data.from(store.tables, t => store.one(t)); };
+beforeEach(async () => {
+  store = await openStore();
+  await store.change(step => { for (const [table, row] of sample(today)) step.put(table, row); });
+  look();
+});
+/** Does it, and checks that every number that was kept is one. */
+async function act(work) {
+  const { result } = await store.change(step => work(step));
+  for (const [id, { t, r }] of store.records()) for (const [column, start] of Object.entries(TABLES[t].columns)) {
+    if (typeof start === 'number' && !(column in TABLES[t].links) && column !== 'recordId') assert.ok(Number.isFinite(r[column]), `${t} ${id} ${column}: ${r[column]}`);
+  }
+  look();
+  return result;
+}
+const lines = id => data.linesOf(id).map(l => [l.description, l.quantity, l.unitCents]);
+
+test('an accepted quote becomes an invoice with its prices, deposit and bookings', async () => {
+  await act(s => actions.deleteInvoice(s, data.invoice('i4')));
+  const about = { kind: 'QUOTE', status: 'SENT', incomeType: 'EVENTS', clientId: 'c3', issueDate: today - 2, dueDate: today + 28, depositCents: 30_000, depositDueDate: null, includesGst: 0, notes: 'Thank you', quoteId: null, bookingId: null };
+  const items = [{ description: 'Atrium performance', quantity: 2, unitCents: 60_000 }, { description: 'Discount', quantity: 1, unitCents: -5_000 }];
+  const quote = await act(s => actions.saveDocument(s, data, { invoice: about, lines: items }, ['b3', 'b10']));
+  assert.equal(data.invoice(quote).number, 'Q-0002');
+  const made = await act(s => actions.acceptQuote(s, data, data.invoice(quote), today)), invoice = data.invoice(made);
+  assert.equal(data.invoice(quote).status, 'ACCEPTED');
+  assert.deepEqual([invoice.kind, invoice.status, invoice.number, invoice.quoteId, invoice.notes], ['INVOICE', 'DRAFT', 'INV-0005', quote, 'Thank you']);
+  assert.deepEqual(lines(made), items.map(l => Object.values(l)));
+  assert.equal(invoice.depositCents, 30_000);
+  assert.deepEqual(data.bookingsOn(made).map(b => b.id).sort(), ['b10', 'b3']);
+  assert.equal(summarise(data, invoice, today).totalCents, 115_000);
+  assert.equal(data.settings.nextInvoiceNumber, 6);
+  // Pressing it again opens the same one.
+  assert.equal(await act(s => actions.acceptQuote(s, data, data.invoice(quote), today)), made);
+});
+
+test('credit moves between two invoices, and back', async () => {
+  await act(s => s.put('payments', { invoiceId: 'i2', date: today, amountCents: 58_000, method: 'Cash', creditInvoiceId: null }));
+  await act(s => actions.useCredit(s, data, data.invoice('i2'), data.invoice('i4'), today));
+  assert.deepEqual(['i2', 'i4'].map(i => summarise(data, data.invoice(i), today).owingCents), [0, 62_000]);
+  await act(s => actions.deletePayment(s, data, data.paymentsOf('i4')[0]));
+  assert.deepEqual(['i2', 'i4'].map(i => summarise(data, data.invoice(i), today).owingCents), [-10_000, 72_000]);
+  await act(s => actions.useCredit(s, data, data.invoice('i2'), data.invoice('i4'), today));
+  await act(s => actions.deleteInvoice(s, data.invoice('i4')));
+  assert.equal(data.invoice('i4'), null);
+  assert.equal(summarise(data, data.invoice('i2'), today).owingCents, -10_000);
+});
+
+test('a new booking brings its client, its packing list and the rest of its run', async () => {
+  const form = { ...bookingForm(newBooking(data.settings, today + 40, null)), newClient: { name: ' Mia Hart ', phone: '0400 000 009' }, everyWeeks: 1, times: 3 };
+  const id = await act(s => actions.saveBooking(s, data, form, today)), booking = data.booking(id), run = data.bookings.filter(b => b.seriesId === booking.seriesId);
+  assert.deepEqual([data.client(booking.clientId).name, data.client(booking.clientId).phone], ['Mia Hart', '0400 000 009']);
+  assert.deepEqual(run.map(b => b.date - today), [40, 47, 54]);
+  assert.ok(run.every(b => b.addedOn === today && data.packingFor(b.id).length > 0));
+  await act(s => actions.saveBooking(s, data, { ...bookingForm(booking), booking: { ...booking, startMinute: 600, endMinute: 660, venue: ' The Quarry ' } }, today, { wholeRun: true }));
+  assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => [b.date - today, b.startMinute, b.venue]), [[40, 600, 'The Quarry'], [47, 600, 'The Quarry'], [54, 600, 'The Quarry']]);
+  await act(s => actions.cancelBookings(s, run.slice(1), today));
+  assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => b.status), ['CONFIRMED', 'CANCELLED', 'CANCELLED']);
+});
+
+test('signing, songs, harp care and students', async () => {
+  const enquiry = data.bookings.find(b => b.status === 'ENQUIRY');
+  await act(s => actions.signContract(s, data, { ...data.contracts[0], id: undefined, bookingId: enquiry.id }));
+  assert.equal(data.booking(enquiry.id).status, 'CONFIRMED');
+  await act(s => actions.saveSong(s, data, { ...data.song('s1'), title: 'Canon in D major' }));
+  assert.equal(data.setListItems.find(i => i.songId === 's1').title, 'Canon in D major');
+  await act(s => s.put('care_jobs', { id: 'j1', bookedFor: today }));
+  await act(s => actions.saveCare(s, { equipmentId: 'q1', jobId: 'j1', date: today, kind: 'REGULATION', title: 'Regulation' }));
+  assert.equal(data.careJobs.find(j => j.id === 'j1').bookedFor, null);
+  await act(s => actions.deleteStudent(s, data, data.student('st1')));
+  assert.ok(data.bookings.filter(b => b.type === 'LESSON').length > 0 && data.bookings.every(b => b.studentId === null));
+});
+
+test('something without its price or date is not kept', async () => {
+  const before = store.records().size;
+  for (const row of [{ unitCents: undefined }, { unitCents: NaN }, { quantity: null }]) await assert.rejects(store.change(s => s.put('invoice_lines', { invoiceId: 'i4', description: 'Playing', quantity: 1, unitCents: 100, ...row })), /has no value/);
+  assert.equal(store.records().size, before);
+});

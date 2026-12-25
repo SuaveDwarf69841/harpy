@@ -190,6 +190,8 @@ dialog::backdrop { background: rgb(5 20 16 / .5); }
 .menu [role=menuitem]:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .menu [role=menuitem] .icon { color: var(--quiet); } .menu .bad, .menu .bad .icon { color: var(--error) !important; }
 .toast { position: fixed; left: 50%; bottom: 28px; translate: -50% 0; z-index: 20; display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 32px)); padding: 12px 20px; border-radius: 12px; background: var(--ink); color: var(--ground); box-shadow: var(--shade); }
+/* Clear of the button that the screen is for. */
+body:has(.savebar) .toast { bottom: 84px; }
 .toast button { font-weight: 700; color: var(--gilt); padding: 6px 8px; margin: -6px -8px -6px 0; white-space: nowrap; }
 @media (prefers-color-scheme: dark) { .toast button { color: #17493F; } }
 
@@ -251,7 +253,7 @@ dialog::backdrop { background: rgb(5 20 16 / .5); }
 .plucked { position: relative; height: 14px; margin: 6px 0; }
 .plucked i { position: absolute; top: 50%; translate: 0 -50%; background: var(--string); }
 .plucked .thin { height: 2px; opacity: .55; } .plucked .mid { height: 7px; opacity: .45; } .plucked .full { height: 14px; border-radius: 7px; min-width: 14px; }
-.plan { display: grid; grid-template-columns: 92px 14px minmax(0, 1fr); column-gap: 14px; }
+.plan { display: grid; grid-template-columns: 104px 14px minmax(0, 1fr); column-gap: 14px; }
 .plan time { font-weight: 500; } .plan .knot { position: relative; }
 .plan .knot::after { content: ''; position: absolute; left: 1px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--string); }
 .plan .knot::before { content: ''; position: absolute; left: 6px; width: 2px; top: 12px; bottom: -12px; background: color-mix(in srgb, var(--string) 50%, transparent); }
@@ -334,7 +336,7 @@ iframe.sheet { height: min(80dvh, 1000px); }
   .bar { padding: 6px 10px 6px 16px; } .body { padding: 4px 16px 40px; }
   .add { right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .savebar { bottom: calc(68px + env(safe-area-inset-bottom)); } .savebar > div { padding: 10px 16px; }
-  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); } body:has(.savebar, .add) .toast { bottom: calc(152px + env(safe-area-inset-bottom)); }
   .cover { padding: 4px 16px 12px; } .cover .inner { gap: 12px; } .cover .harp { height: 190px; grid-row: 1; } .cover .wide-left { grid-column: 1 / -1; }
   .cover h2 { font-size: 30px; line-height: 34px; } .cover .leave { font-size: 27px; line-height: 31px; }
   .weekgrid { grid-template-columns: 40px repeat(7, minmax(0, 1fr)); padding-right: 4px; } .hours span { right: 4px; font-size: 12px; }

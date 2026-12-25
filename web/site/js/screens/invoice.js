@@ -8,7 +8,7 @@ import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper }
 import { bookingCount, isActive, startOf } from '../sums/planning.js';
 import { setAsideFrom } from '../sums/tax.js';
 import { asDates } from '../sums/wording.js';
-import { acceptQuote, deleteInvoice, saveInvoice, trimmedClient } from '../actions.js';
+import { acceptQuote, deleteInvoice, saveDocument, saveInvoice, trimmedClient } from '../actions.js';
 import { Missing } from './missing.js';
 import { CreditDialog, CreditOffers, PaymentDialog } from './payment.js';
 import { PaperScreen, Pages, SendDialog, printPaper, useLogo } from './paper-view.js';
@@ -27,7 +27,7 @@ export function Invoice({ id }) {
   if (!invoice) return html`<${Missing} />`;
   const summary = summarise(data, invoice, today), isQuote = invoice.kind === 'QUOTE', { status } = invoice, isDraft = status === 'DRAFT', noun = nounOf(invoice), covered = data.bookingsOn(id), about = data.bookingsFor(invoice), payments = data.paymentsOf(id), client = data.client(invoice.clientId), made = isQuote && invoiceMadeFrom(data, invoice), from = data.invoice(invoice.quoteId);
   const setStatus = to => act(s => s.put('invoices', { id, status: to })), close = () => setAsking(''), missing = missingDetails(data.settings, invoice), last = payments.filter(p => p.creditInvoiceId === null).at(-1), share = last && setAsideFrom(data, last, today);
-  const copy = async () => { const { done, result } = await act(s => saveInvoice(s, data, copyForm(data, invoice, today, covered))); if (done) go(`invoice/${result}`); };
+  const copy = async () => { const { done, result } = await act(s => saveDocument(s, data, repeatOf(data, invoice, today), covered.map(b => b.id))); if (done) go(`invoice/${result}`); };
   const open = about.find(b => isActive(b) && (b.type !== 'LESSON' || !covered.length)), main = isDraft ? { label: 'Send', run: () => setAsking('SEND') }
     : isQuote && (status === 'SENT' || (status === 'ACCEPTED' && !made)) ? { label: status === 'SENT' ? 'Accepted: make the invoice' : 'Make the invoice', run: () => setAsking('ACCEPT') } : summary.nextDue && { label: 'Record a payment', run: () => setAsking('PAY') };
   const next = summary.nextDue ? nextText(summary, today) : isQuote && status === 'SENT' ? `${invoice.dueDate < today ? 'Ended' : 'Open until'} ${asShortDate(invoice.dueDate, today)}` : summary.owingCents < 0 && status === 'SENT' ? `Paid ${asMoney(-summary.owingCents)} too much` : '';
@@ -75,11 +75,6 @@ export function Invoice({ id }) {
     ${asking === 'DELETE' && html`<${Confirm} title=${`Delete ${invoice.number}?`} yes="Delete" danger onClose=${close} onYes=${() => { close(); remove(`${isQuote ? 'Quote' : 'Invoice'} ${invoice.number}, ${client?.name ?? ''}`, s => deleteInvoice(s, invoice), 'money'); }}>${DELETED_NOTE}<//>`}
     ${credit && html`<${CreditDialog} payment=${credit} onClose=${() => setCredit(null)} />`}
   <//>`;
-}
-/** The same thing again, as a form that is ready to save. */
-function copyForm(data, invoice, today, covered) {
-  const { invoice: again, lines } = repeatOf(data, invoice, today);
-  return { invoice: again, asksDeposit: again.depositCents > 0, covers: covered.map(b => b.id), depositPercent: 0, lastKey: lines.length, lines: lines.map((l, i) => (l.unitCents < 0 ? newLine('DISCOUNT', { ...l, key: i + 1, quantity: 1, cents: -l.unitCents * l.quantity }) : newLine('ITEM', { ...l, key: i + 1, cents: l.unitCents }))) };
 }
 function Covered({ booking: b }) {
   const { data, today } = useHarpy();

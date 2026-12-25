@@ -41,12 +41,8 @@ export const suppliers = data => distinctBy(data.expenses.filter(e => e.supplier
 export const pastSuppliers = (data, typed) => suppliers(data).filter(e => e.supplier.toLowerCase().includes(typed.trim().toLowerCase()) && !same(e.supplier, typed)).slice(0, 3);
 const lastFrom = (data, supplier) => (supplier?.trim() ? suppliers(data).find(e => same(e.supplier, supplier)) : undefined);
 export const usualShare = (data, supplier) => lastFrom(data, supplier)?.businessPercent ?? 100;
-/** The ABN last kept for a supplier, unless it is the harpist's own. */
-export function abnOf(data, supplier) {
-  if (!supplier.trim()) return '';
-  const own = data.settings.abn.replace(/\D/g, '');
-  return [...data.expenses, ...data.equipment].filter(e => same(e.supplier, supplier)).map(e => e.supplierAbn).find(abn => isValidAbn(abn) && abn.replace(/\D/g, '') !== own) ?? '';
-}
+/** The ABN last kept for a supplier, or an empty text. */
+export const abnOf = (data, supplier) => (supplier.trim() ? [...data.expenses, ...data.equipment].find(e => e.supplierAbn.trim() && same(e.supplier, supplier))?.supplierAbn ?? '' : '');
 
 /** Over this, claiming the GST needs a tax invoice, and that shows the seller's ABN. */
 const TAX_INVOICE_OVER_CENTS = 8_250;

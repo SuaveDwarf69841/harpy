@@ -1,9 +1,9 @@
 /* Clients, and the students who come with them, with their lesson notes. */
 import { Button, Chips, DateField, DeleteButton, Empty, Fact, Field, FirstFew, Labelled, MoneyField, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, html, useCopy, useDraft, useHarpy, useState } from '../ui.js';
-import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, sorted, sum, upper } from '../formats.js';
+import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, sorted, upper } from '../formats.js';
 import { typeInSentence, typeName } from '../words.js';
 import { greeting } from '../data.js';
-import { creditsFor, isOwedCredit, lessonsToBill, unpaidInvoices } from '../sums/billing.js';
+import { creditsFor, invoicesOf, isOwedCredit, lessonsToBill, owedBy } from '../sums/billing.js';
 import { isActive, lessonCount, notOver, startOf, upcoming } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { deleteStudent, trimmed, trimmedClient } from '../actions.js';
@@ -12,7 +12,6 @@ import { CreditRow } from './payment.js';
 import { BillingButtons, BookingRow, ClientBasics, ContactButtons, DELETED_NOTE, InvoiceRow, NEW_CLIENT, mapOf, matching } from './parts.js';
 
 const nextOf = (bookings, today, minute) => notOver(upcoming(bookings, today), today, minute)[0];
-const owedBy = (data, clientId, today) => sum(unpaidInvoices(data, today).filter(s => s.invoice.clientId === clientId), s => s.owingCents);
 let search = '';
 
 export function Clients() {
@@ -31,7 +30,7 @@ export function Clients() {
 export function Client({ id }) {
   const { data, today } = useHarpy(), client = data.client(id);
   if (!client) return html`<${Missing} />`;
-  const bookings = data.bookings.filter(b => b.clientId === id), ahead = upcoming(bookings, today), coming = new Set(ahead), past = sorted(bookings.filter(b => !coming.has(b)), b => -startOf(b)), invoices = data.invoices.filter(i => i.clientId === id), students = data.studentsOf(id), owed = owedBy(data, id, today);
+  const bookings = data.bookings.filter(b => b.clientId === id), ahead = upcoming(bookings, today), coming = new Set(ahead), past = sorted(bookings.filter(b => !coming.has(b)), b => -startOf(b)), invoices = invoicesOf(data, id, today), students = data.studentsOf(id), owed = owedBy(data, id, today);
   // The client's own name is already at the top of the screen.
   const row = b => html`<${BookingRow} key=${b.id} booking=${b} title=${b.title.trim() || [typeName(b), data.student(b.studentId)?.name].filter(Boolean).join(', ')} />`, which = past.some(b => !isActive(b)) ? 'past and cancelled' : 'past';
   return html`<${Screen} title=${client.name} back="clients" wide actions=${html`<${Button} icon="edit" href=${`#/client/${id}/edit`}>Edit<//>`}><div class="columns"><div>
@@ -42,7 +41,7 @@ export function Client({ id }) {
       <${SectionTitle}>Quotes and invoices<//>
       <${Rows}><${LessonsToBillRow} clientId=${id} /><${CreditRows} clientId=${id} /><//>
       ${owed > 0 && html`<${Panel}><${Fact} strong label="Still owed to you" value=${asMoney(owed)} /><//>`}
-      ${!invoices.length && html`<${Quiet}>No quotes or invoices yet.<//>`}<${FirstFew} items=${invoices} more="Show older ones">${i => html`<${InvoiceRow} key=${i.id} invoice=${i} />`}<//>
+      ${!invoices.length && html`<${Quiet}>No quotes or invoices yet.<//>`}<${FirstFew} items=${invoices} more=${`Show all ${invoices.length}`}>${i => html`<${InvoiceRow} key=${i.id} invoice=${i} />`}<//>
       <${BillingButtons} clientId=${id} />
     </div><div>
       <${ContactButtons} client=${client} />

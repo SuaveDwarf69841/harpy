@@ -35,6 +35,12 @@ export function summarise(data, invoice, today) {
 }
 /** Sent invoices with money still to come, soonest due first. */
 export const unpaidInvoices = (data, today) => sorted(data.invoices.map(i => summarise(data, i, today)).filter(s => s.nextDue), s => s.nextDue.date);
+export const owedBy = (data, clientId, today) => sum(unpaidInvoices(data, today).filter(s => s.invoice.clientId === clientId), s => s.owingCents);
+/** A client's quotes and invoices, newest first. Any with money still to come go before the rest, so that newer ones already paid never hide them. */
+export function invoicesOf(data, clientId, today) {
+  const owing = unpaidInvoices(data, today).map(s => s.invoice).filter(i => i.clientId === clientId), first = new Set(owing);
+  return [...owing, ...data.invoices.filter(i => i.clientId === clientId && !first.has(i))];
+}
 
 /** "Due tomorrow", "6 days late". */
 export function whenDue(due, today) {

@@ -3,6 +3,7 @@ package app.harpy.feature.clients
 import app.harpy.data.Booking
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
+import app.harpy.data.Invoice
 import app.harpy.data.Student
 import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.notOver
@@ -24,6 +25,12 @@ fun HarpyData.nextBookingFor(clientId: Long, today: Long, minute: Int): Booking?
 
 fun HarpyData.owedBy(clientId: Long, today: Long): Long =
     unpaidInvoices(today).filter { it.invoice.clientId == clientId }.sumOf { it.owingCents }
+
+/** Their quotes and invoices, newest first. Any with money still to come go before the rest, first due first, so that newer ones already paid never hide them. */
+fun HarpyData.invoicesOf(clientId: Long, today: Long): List<Invoice> {
+    val owing = unpaidInvoices(today).map { it.invoice }.filter { it.clientId == clientId }
+    return owing + (invoices.filter { it.clientId == clientId } - owing.toSet())
+}
 
 /** A client on a booking, invoice or contract can't be deleted, because those records need their name. Nor can one with students. */
 fun HarpyData.canDeleteClient(clientId: Long): Boolean =

@@ -229,6 +229,29 @@ export class Store {
     this.#changed(false);
   }
 
+  /** The server has lost what it had, or this is another one. So everything here has to be sent again, photos and PDFs too. */
+  async forgetAgreed(meta) {
+    // Something that belongs to a record nobody has can't be sent. If it is anywhere, it comes again.
+    for (const [id, { t }] of [...this.strangers]) if (TABLES[t]) this.strangers.delete(id);
+    this.base = new Map();
+    // These ids are made with the code, which may be another one from now on.
+    for (const key of this.names.keys()) this.names.set(key, `new|${key.replace('/', '|')}`);
+    Object.assign(this.meta, meta);
+    this.version++;
+    const at = this.idb.transaction(['records', 'meta', 'files'], 'readwrite'), records = at.objectStore('records');
+    records.clear();
+    for (const [id, { t, r }] of this.records()) records.put({ t, r, b: null }, id);
+    for (const [key, value] of Object.entries(meta)) at.objectStore('meta').put(value, key);
+    at.objectStore('files').openCursor().onsuccess = ({ target: { result: file } }) => {
+      if (!file) return;
+      if (file.value.sent) file.update({ ...file.value, sent: false });
+      file.continue();
+    };
+    await finished(at);
+    this.#channel?.postMessage('changed');
+    this.#changed(false);
+  }
+
   /** The server took these, so they are what it holds now. */
   async sent(changes, meta) {
     for (const [id, record] of changes) if (record) this.base.set(id, record); else this.base.delete(id);

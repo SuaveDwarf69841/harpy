@@ -145,6 +145,20 @@
       "target": { "n": ["something_new", { "words": "Hello" }] }
     },
     {
+      "name": "a draft deleted on the other device comes back whole when something was paid towards it here",
+      "base": { "c": ["clients", { "name": "Mia" }], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "l": ["invoice_lines", { "invoiceId": "i", "description": "Playing" }] },
+      "local": { "c": ["clients", { "name": "Mia" }], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "l": ["invoice_lines", { "invoiceId": "i", "description": "Playing" }], "p": ["payments", { "invoiceId": "i", "amountCents": 5000 }] },
+      "incoming": { "i": null, "l": null },
+      "target": { "c": ["clients", { "name": "Mia" }], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "l": ["invoice_lines", { "invoiceId": "i", "description": "Playing" }], "p": ["payments", { "invoiceId": "i", "amountCents": 5000 }] }
+    },
+    {
+      "name": "a draft deleted here comes back whole when something was paid towards it on the other device",
+      "base": { "c": ["clients", { "name": "Mia" }], "b": ["bookings", { "clientId": "c", "title": "Wedding" }], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "l": ["invoice_lines", { "invoiceId": "i", "description": "Playing" }], "ib": ["invoice_bookings", { "invoiceId": "i", "bookingId": "b" }] },
+      "local": { "c": ["clients", { "name": "Mia" }], "b": ["bookings", { "clientId": "c", "title": "Wedding" }] },
+      "incoming": { "p": ["payments", { "invoiceId": "i", "amountCents": 5000 }] },
+      "target": { "c": ["clients", { "name": "Mia" }], "b": ["bookings", { "clientId": "c", "title": "Wedding" }], "i": ["invoices", { "clientId": "c", "number": "INV-0001" }], "l": ["invoice_lines", { "invoiceId": "i", "description": "Playing" }], "ib": ["invoice_bookings", { "invoiceId": "i", "bookingId": "b" }], "p": ["payments", { "invoiceId": "i", "amountCents": 5000 }] }
+    },
+    {
       "name": "a record that belongs to something nobody has is left out",
       "base": {},
       "local": {},

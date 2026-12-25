@@ -83,16 +83,19 @@ export function merge(base, local, incoming, untouched = {}) {
     } else target.set(id, b ? together(b, l, remote) : firstMeeting(l, remote, untouched));
   }
   // Whatever went along with a record that stays after all, such as the set list of a booking, stays too.
-  for (let more = kept.size + restored.size > 0; more;) {
-    more = false;
+  const keepWhatBelongs = () => {
     const belongs = (record, to) => linksOf(record).some(([column, link]) => link.gone === 'CASCADE' && to.has(record.r[column]));
-    for (const [id, remote] of incoming) {
-      if (remote === null && local.has(id) && !target.has(id) && belongs(local.get(id), kept)) { target.set(id, local.get(id)); kept.add(id); more = true; }
+    for (let more = kept.size + restored.size > 0; more;) {
+      more = false;
+      for (const [id, remote] of incoming) {
+        if (remote === null && local.has(id) && !target.has(id) && belongs(local.get(id), kept)) { target.set(id, local.get(id)); kept.add(id); more = true; }
+      }
+      if (restored.size) for (const [id, b] of base) {
+        if (!target.has(id) && !(incoming.has(id) && incoming.get(id) === null) && belongs(b, restored)) { target.set(id, b); restored.add(id); more = true; }
+      }
     }
-    if (restored.size) for (const [id, b] of base) {
-      if (!target.has(id) && !(incoming.has(id) && incoming.get(id) === null) && belongs(b, restored)) { target.set(id, b); restored.add(id); more = true; }
-    }
-  }
+  };
+  keepWhatBelongs();
   for (let more = true; more;) {
     more = false;
     for (const [id, record] of [...target]) {
@@ -103,7 +106,13 @@ export function merge(base, local, incoming, untouched = {}) {
         const inKey = TABLES[record.t].key?.includes(column);
         if (link.gone === 'RESTRICT') {
           const parent = local.get(to) ?? base.get(to);
-          if (parent) { target.set(to, parent); continue; }
+          if (parent) {
+            // An invoice that something was paid towards comes back with its lines.
+            target.set(to, parent);
+            (local.has(to) ? kept : restored).add(to);
+            keepWhatBelongs();
+            continue;
+          }
           unplaced.add(id);
           target.delete(id);
         } else if (link.gone === 'CASCADE' || inKey) target.delete(id);

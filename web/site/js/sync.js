@@ -51,25 +51,25 @@ export class Sync extends EventTarget {
 
   /** Starts using [code]. With [join], the business has to be there already. */
   async start(code, { join = false } = {}) {
-    const keys = await keysFrom(code), before = this.#keys;
-    this.#keys = keys;
+    const keys = await keysFrom(code);
     try {
-      await this.#ask(join ? 'pull' : 'start', { since: Number.MAX_SAFE_INTEGER });
+      await this.#ask(join ? 'pull' : 'start', { since: Number.MAX_SAFE_INTEGER }, { keys });
     } catch (e) {
-      this.#keys = before;
       if (join && e.kind === 'unknown') throw new SyncProblem('code');
       throw e;
     }
-    await this.store.remember({ code, seq: 0 });
+    // What agreed with an online copy that has since been removed says nothing about this one.
+    await this.store.forgetAgreed({ code, seq: 0 });
+    this.#keys = keys;
     await this.now();
   }
 
-  async #ask(op, body, { method = 'POST', raw = false } = {}) {
+  async #ask(op, body, { method = 'POST', raw = false, keys = this.#keys } = {}) {
     let reply;
     try {
-      reply = await fetch(`${this.server}/api/${this.#keys.business}/${op}`, {
+      reply = await fetch(`${this.server}/api/${keys.business}/${op}`, {
         method, cache: 'no-store', signal: AbortSignal.timeout(120_000),
-        headers: { Authorization: `Bearer ${this.#keys.token}`, ...(raw || method === 'GET' ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { Authorization: `Bearer ${keys.token}`, ...(raw || method === 'GET' ? {} : { 'Content-Type': 'application/json' }) },
         body: method === 'GET' ? undefined : raw ? body : JSON.stringify(body),
       });
     } catch { throw new SyncProblem('offline'); }
@@ -122,7 +122,7 @@ export class Sync extends EventTarget {
       while (more) {
         const page = await this.#ask('pull', { since: seq });
         // The server has less than it did, so it was cleared and started again. Read it all, and send whatever it lacks.
-        if (page.seq < seq) { await store.agree(store.records(), new Map(), { seq: 0 }); incoming.clear(); seq = 0; continue; }
+        if (page.seq < seq) { await store.forgetAgreed({ seq: 0 }); incoming.clear(); seq = 0; continue; }
         for (const { id, x } of page.recs) {
           try { incoming.set(id, x === null ? null : await keys.openRecord(id, x)); } catch { console.warn('A record could not be read', id); }
         }
@@ -199,7 +199,8 @@ export class Sync extends EventTarget {
 
   /** Removes the online copy, for every device. What each device holds stays. */
   async close() {
-    await this.#ask('close', {});
+    // Another device may have removed it already.
+    try { await this.#ask('close', {}); } catch (e) { if (e.kind !== 'unknown') throw e; }
     this.#keys = null;
     this.#tell('off');
   }

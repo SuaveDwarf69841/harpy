@@ -224,9 +224,15 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
         null
     }
 
-    /** All the records have just been swapped for others, so the harpist has to say which ones the website should have. */
+    /**
+     * All the records have just been swapped for others, so the harpist has to say which ones the website should have.
+     * While syncing is off the question waits until this phone is connected to the same records again.
+     */
     suspend fun afterRestore() = withContext(Dispatchers.IO) {
-        if (login != null && store[SyncStore.JOINED] != null) turn.withLock { ask(SyncQuestion.RESTORED) }
+        turn.withLock {
+            if (store[SyncStore.JOINED] == null) return@withLock
+            if (login != null) ask(SyncQuestion.RESTORED) else store[SyncStore.QUESTION] = SyncQuestion.RESTORED.name
+        }
     }
 
     /** For tests, which don't wait for the database to say that something changed, or for a minute to pass. */
@@ -353,8 +359,9 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
 
             val agreed = if (keep == null) kept.filterValues { it.base != null }.mapValues { it.value.base!! } else emptyMap()
             val merged = when (keep) {
-                null -> if (incoming.isEmpty()) Merged(seen.local.toMutableMap(), emptySet()) else merge.merge(agreed, seen.local, incoming)
-                Keep.PHONE -> Merged(seen.local.toMutableMap(), emptySet())
+                null -> if (incoming.isEmpty() && kept.values.none { it.away }) Merged(seen.local.toMutableMap(), emptySet()) else merge.merge(agreed, seen.local, incoming)
+                // What is away may still have to wait.
+                Keep.PHONE -> merge.merge(emptyMap(), seen.local, emptyMap())
                 Keep.WEBSITE -> merge.merge(emptyMap(), emptyMap(), incoming).also { theirs ->
                     // The website may have none yet, and Harpy always needs its settings.
                     for ((uid, record) in seen.local) if (record.t in STARTS && uid !in theirs.target) theirs.target[uid] = record

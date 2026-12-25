@@ -101,7 +101,13 @@ internal class Merge(private val shape: Shape, private val untouched: Map<String
                 val inKey = shape.tables.getValue(record.t).key?.contains(column) == true
                 if (link.gone == "RESTRICT") {
                     val parent = local[to] ?: base[to]
-                    if (parent != null) { target[to] = parent; continue }
+                    if (parent != null) {
+                        // An invoice that something was paid towards comes back with its lines.
+                        target[to] = parent
+                        (if (to in local) kept else restored) += to
+                        keepWhatBelongs(base, local, incoming, target, kept, restored)
+                        continue
+                    }
                     unplaced += id
                     target -= id
                 } else if (link.gone == "CASCADE" || inKey) target -= id

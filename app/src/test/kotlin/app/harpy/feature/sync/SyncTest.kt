@@ -357,6 +357,30 @@ class SyncTest {
         assertAllAgree()
     }
 
+    /** Syncing is turned off, an older backup is restored, and syncing is turned on again with the same code. */
+    @Test fun aRestoreMadeWhileApartIsAskedAboutToo() {
+        fill()
+        connect()
+        // The records from before, which undoing brings back.
+        answer(Keep.WEBSITE)
+        val before = load()
+        phone { clients().save(Client(name = "Added since the backup")) }
+        both()
+        runBlocking {
+            sync.disconnect(everywhere = false)
+            withTimeout(30_000) { app.backups.undoRestore(); app.backups.restore.first { it is RestoreStep.Done } }
+        }
+        assertNull("There is nothing to ask while it is off", state.question)
+        assertEquals(before.clients.size, load().clients.size)
+        connect()
+        assertEquals(SyncQuestion.RESTORED, state.question)
+        assertEquals("Nothing has been deleted from the website", before.clients.size + 1, website.records().values.count { it.t == "clients" })
+        answer(Keep.WEBSITE)
+        assertEquals(before.clients.size + 1, load().clients.size)
+        both()
+        assertAllAgree()
+    }
+
     @Test fun anEmptiedWebsiteDoesNotEmptyThePhone() {
         fill()
         connect()
@@ -474,6 +498,24 @@ class SyncTest {
         assertEquals("Mimi", load().clients.first().greetingName)
         assertEquals("Mimi", website.records().getValue(id)["greetingName"])
         assertTrue(load().clients.drop(1).all { it.greetingName.isEmpty() })
+    }
+
+    @Test fun aRecordThatHasToWaitDoesNotHoldUpTheRest() {
+        fill()
+        connect()
+        browser.sync()
+        val waiting = "e".repeat(32)
+        website.save(waiting to booking("For a client that hasn't come yet", "d".repeat(32)))
+        round()
+        assertNull(state.trouble)
+        phone { clients().save(load().clients.first().copy(phone = "0400 999 999")) }
+        round()
+        assertNull(state.trouble)
+        assertEquals(1, website.records().values.count { it["phone"] == "0400 999 999" })
+        website.save("d".repeat(32) to client("Late"))
+        round()
+        assertNull(state.trouble)
+        assertEquals("Late", load().run { client(bookings.single { it.title == "For a client that hasn't come yet" }.clientId)?.name })
     }
 
     @Test fun aLockedYearIsNotChangedQuietly() {

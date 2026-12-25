@@ -109,7 +109,7 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 - **Nothing goes in bulk by itself.** If most of the records are gone from one side, or a backup was restored, both stop until the harpist says which records to keep. What the website deletes can be put back on the phone for a week, and Home says so when something from the website changed a locked year.
 - **The sums on the website** are in `web/site/js/sums`, one file for each on the phone. `FiguresTest` writes down what the phone makes of the sample records, and `web/test/figures.test.mjs` checks that the website makes the same of them. When a sum changes on the phone, change it there too.
 
-`SyncSoakTest` makes hundreds of random changes on three devices over a connection that keeps dropping. `./gradlew :app:testDebugUnitTest --tests '*RealWebsiteTest*' -Pwebsite=https://localhost:8787` syncs the phone's side with `npx wrangler dev --local-protocol https`.
+`SyncSoakTest` makes hundreds of random changes on three devices over a connection that keeps dropping. `web/test/sync.test.mjs` does the website's side with two browsers in memory, including stopping and starting again with a new code. `./gradlew :app:testDebugUnitTest --tests '*RealWebsiteTest*' -Pwebsite=https://localhost:8787` syncs the phone's side with `npx wrangler dev --local-protocol https`.
 
 ## Quotes, invoices and contracts
 

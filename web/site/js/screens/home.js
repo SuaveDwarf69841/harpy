@@ -1,5 +1,5 @@
 /* What is next and when to leave, the week ahead, and whatever needs attention. */
-import { Button, Figure, Panel, QuickActions, Row, Rows, Screen, SectionTitle, cx, html, useHarpy, useState } from '../ui.js';
+import { IconButton, Button, Figure, Panel, QuickActions, Row, Rows, Screen, SectionTitle, cx, html, useHarpy, useState } from '../ui.js';
 import { DAY, asFullDate, asMoney, asTime, dateOf, shortWeekday, sum, yearLabel, yearOf } from '../formats.js';
 import { receivedByMonth, unpaidInvoices } from '../sums/billing.js';
 import { needsAttention, packingProgress } from '../sums/attention.js';
@@ -11,7 +11,7 @@ import { BookingRow, MessageDialog, mapOf } from './parts.js';
 
 export function Home() {
   const { data, today, minute } = useHarpy(), ahead = notOver(upcoming(data.bookings, today), today, minute), attention = needsAttention(data, today, minute), year = yearOf(today), harps = data.harps();
-  return html`<${Screen} title=${data.settings.businessName.trim() || 'Harpy'} wide cover=${html`<${Cover} ahead=${ahead} />`}>
+  return html`<${Screen} title=${data.settings.businessName.trim() || 'Harpy'} wide cover=${html`<${Cover} ahead=${ahead} />`} actions=${html`<span class="phone-only"><${IconButton} icon="people" label="Clients" href="#/clients" /><${IconButton} icon="search" label="Search" href="#/search" /><${IconButton} icon="settings" label="Settings" href="#/settings" /></span>`}>
     <div class="columns" style="margin-top: 16px">
       <div>
         ${(attention.length > 0 || !data.settings.businessName.trim()) && html`<${SectionTitle}>Needs attention<//><${Rows}>

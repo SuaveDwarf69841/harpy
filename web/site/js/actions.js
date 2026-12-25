@@ -87,7 +87,7 @@ export function acceptQuote(step, data, quote, today) {
 }
 /** Puts what is over on one invoice towards another, as a payment on each. */
 export function useCredit(step, data, from, to, today) {
-  const cents = from.id === to.id || from.clientId !== to.clientId ? 0 : creditToMove(data, from, to, today);
+  const cents = from.id === to.id || from.clientId !== to.clientId ? 0 : creditToMove(data, from, to);
   if (cents <= 0) return;
   step.put('payments', { invoiceId: from.id, date: today, amountCents: -cents, method: CREDIT_METHOD, creditInvoiceId: to.id });
   step.put('payments', { invoiceId: to.id, date: today, amountCents: cents, method: CREDIT_METHOD, creditInvoiceId: from.id });

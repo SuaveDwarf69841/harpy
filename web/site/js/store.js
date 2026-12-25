@@ -97,7 +97,7 @@ export class Store {
   all(t) { return [...this.tables[t].values()]; }
   get(t, id) { return this.tables[t].get(id) ?? null; }
   /** A row that there is only one of. */
-  one(t) { return { ...TABLES[t].columns, ...STARTS[t], ...this.tables[t].values().next().value }; }
+  one(t, tables = this.tables) { return { ...TABLES[t].columns, ...STARTS[t], ...tables[t].values().next().value }; }
 
   /** The columns alone, the way they are sent. */
   #record(t, row) {

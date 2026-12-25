@@ -65,6 +65,8 @@ android {
             it.maxParallelForks = 2
             it.systemProperty("harpy.preview", providers.gradleProperty("preview").getOrElse(""))
             it.systemProperty("harpy.taps", providers.gradleProperty("taps").isPresent)
+            it.systemProperty("harpy.website", providers.gradleProperty("website").getOrElse(""))
+            it.systemProperty("harpy.code", providers.gradleProperty("code").getOrElse(""))
             it.systemProperty("robolectric.graphicsMode", "NATIVE")
             it.systemProperty("roborazzi.test.record", "true")
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")

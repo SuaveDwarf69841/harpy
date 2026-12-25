@@ -131,10 +131,10 @@ export class Sync extends EventTarget {
       await store.nameThem(name => keys.idFor(name));
       // From here to agree() nothing waits, so nothing can be changed in between.
       if (incoming.size) {
-        const { target } = merge(store.base, store.records(), incoming, STARTS);
+        const { target, unplaced } = merge(store.base, store.records(), incoming, STARTS);
         const base = new Map(store.base);
         for (const [id, remote] of incoming) if (remote) base.set(id, remote); else base.delete(id);
-        await store.agree(target, base, { seq });
+        await store.agree(target, base, { seq }, unplaced);
       } else if (seq !== store.meta.seq) await store.remember({ seq });
 
       await this.#sendFiles();

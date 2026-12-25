@@ -9,7 +9,7 @@ export function useFile(path) {
   useEffect(() => {
     if (!path) { setFound(null); return; }
     let url = null, left = false;
-    setFound(undefined);
+    setFound(was => (was === null ? null : undefined));
     sync.file(path).then(blob => {
       if (left) return;
       url = blob && URL.createObjectURL(blob);

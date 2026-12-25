@@ -27,7 +27,7 @@ const asked = request => new Promise((done, fail) => { request.onsuccess = () =>
 export class Store {
   /** t -> Map(id -> row) */
   tables = Object.fromEntries(Object.keys(TABLES).map(t => [t, new Map()]));
-  /** Records from a newer Harpy, in tables that this page doesn't know. Kept as they are. */
+  /** Records from a newer Harpy, in tables that this page doesn't know, and any that belong to something nobody has. Kept as they are, by sync id. */
   strangers = new Map();
   /** sync id -> {t, r}, as last agreed with the server. */
   base = new Map();
@@ -78,9 +78,10 @@ export class Store {
     this.names = new Map();
     this.meta = Object.fromEntries(keys.map((k, i) => [k, values[i]]));
     ids.forEach((id, i) => {
-      const { t, r, b } = records[i];
+      const { t, r, b, away } = records[i];
       if (b) this.base.set(id, { t, r: b });
-      if (r) this.#place(id, { t, r });
+      if (r && away) this.strangers.set(id, { t, r });
+      else if (r) this.#place(id, { t, r });
     });
   }
 
@@ -210,18 +211,21 @@ export class Store {
 
   /**
    * After syncing: this device now holds [target], and the server holds [base]. It takes effect at
-   * once, before anyone can change something else, and only what is different is written.
+   * once, before anyone can change something else, and only what is different is written. [unplaced]
+   * have nowhere to go yet, and are kept out of sight until they do.
    */
-  async agree(target, base, meta) {
+  async agree(target, base, meta, unplaced = []) {
     const here = this.records(), was = this.base;
     this.tables = Object.fromEntries(Object.keys(TABLES).map(t => [t, new Map()]));
     this.strangers = new Map();
     this.base = base;
     for (const [id, record] of target) this.#place(id, record);
+    for (const id of unplaced) if (base.has(id)) this.strangers.set(id, base.get(id));
     Object.assign(this.meta, meta);
     this.version++;
-    const changed = [...new Set([...was.keys(), ...base.keys(), ...here.keys(), ...target.keys()])].filter(id => here.get(id) !== target.get(id) || was.get(id) !== base.get(id));
-    await this.#write(changed, target, meta);
+    const now = new Map([...target, ...this.strangers]);
+    const changed = [...new Set([...was.keys(), ...base.keys(), ...here.keys(), ...target.keys()])].filter(id => here.get(id) !== now.get(id) || was.get(id) !== base.get(id));
+    await this.#write(changed, now, meta);
     this.#changed(false);
   }
 
@@ -237,7 +241,7 @@ export class Store {
     for (const id of ids) {
       const record = here.get(id), b = this.base.get(id);
       if (!record && !b) records.delete(id);
-      else records.put({ t: (record ?? b).t, r: record?.r ?? null, b: b?.r ?? null }, id);
+      else records.put({ t: (record ?? b).t, r: record?.r ?? null, b: b?.r ?? null, ...(TABLES[(record ?? b).t] && this.strangers.has(id) ? { away: true } : {}) }, id);
     }
     for (const [key, value] of Object.entries(meta)) at.objectStore('meta').put(value, key);
     await finished(at);

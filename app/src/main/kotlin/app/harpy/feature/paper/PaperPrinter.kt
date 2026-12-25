@@ -26,6 +26,12 @@ private const val EDGE = PAPER_WIDTH - MARGIN
 private const val SIDEBAR = 158f
 private const val SIDEBAR_PAD = 22f
 
+/**
+ * Text is laid out this many times too big and drawn that much smaller. Android 9 rounds the width
+ * of each word to a whole unit, and at one unit to the point that leaves uneven gaps between words.
+ */
+private const val FINE = 8f
+
 internal const val PAPER_INK = 0xFF17212B.toInt()
 internal const val PAPER_FAINT = 0xFF4B5865.toInt()
 internal const val PAPER_LINE = 0xFFCBD3DB.toInt()
@@ -70,7 +76,7 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
     private var page = 0
 
     private fun paint(size: Float, face: Typeface = sans, color: Int = PAPER_INK) = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
-        textSize = size
+        textSize = size * FINE
         typeface = face
         this.color = color
         // A joined "ff" can't be copied out of a PDF.
@@ -154,8 +160,8 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
         val textWidth = right - titleWidth - 12f - textLeft
         val nameLayout = lay(brand.name.ifEmpty { " " }, white, textWidth)
         val taglineLayout = if (brand.tagline.isEmpty()) null else lay(brand.tagline, whiteSmall, textWidth)
-        val textHeight = nameLayout.height + (taglineLayout?.height ?: 0)
-        val content = maxOf(plate, textHeight.toFloat())
+        val textHeight = nameLayout.height + (taglineLayout?.height ?: 0f)
+        val content = maxOf(plate, textHeight)
         val band = content + 52f
 
         canvas.drawRect(0f, 0f, PAPER_WIDTH.toFloat(), band, fill(accent))
@@ -167,11 +173,11 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
             canvas.drawBitmap(logo, null, fit(box), PICTURE)
         }
         y = 26f + (content - textHeight) / 2
-        val baseline = y + nameLayout.getLineBaseline(0)
+        val baseline = y + nameLayout.baseline
         place(nameLayout, textLeft)
         taglineLayout?.let { place(it, textLeft) }
         val titleLayout = lay(paper.title, titlePaint, titleWidth, Layout.Alignment.ALIGN_OPPOSITE)
-        y = baseline - titleLayout.getLineBaseline(0)
+        y = baseline - titleLayout.baseline
         place(titleLayout, right - titleWidth)
 
         y = band + 22f
@@ -368,15 +374,28 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
 
     // Drawing text and pictures
 
-    private fun lay(text: String, paint: TextPaint, space: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL): StaticLayout =
-        StaticLayout.Builder.obtain(text, 0, text.length, paint, space.toInt()).setAlignment(align).setIncludePad(false).setLineSpacing(0f, 1.12f).build()
+    /** Wrapped text, measured in points. */
+    private class Words(val layout: StaticLayout) {
+        val height = layout.height / FINE
+        val baseline = layout.getLineBaseline(0) / FINE
+    }
 
-    private fun place(layout: StaticLayout, x: Float) {
+    private fun lay(text: String, paint: TextPaint, space: Float, align: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL) = Words(
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, (space * FINE).toInt()).setAlignment(align).setIncludePad(false).setLineSpacing(0f, 1.06f).build(),
+    )
+
+    private fun place(words: Words, x: Float) {
+        fine(x, y) { words.layout.draw(canvas) }
+        y += words.height
+    }
+
+    /** Runs [draw] with the canvas starting at [x] and [y], and scaled for text from [paint]. */
+    private inline fun fine(x: Float, y: Float, draw: () -> Unit) {
         canvas.save()
         canvas.translate(x, y)
-        layout.draw(canvas)
+        canvas.scale(1 / FINE, 1 / FINE)
+        draw()
         canvas.restore()
-        y += layout.height
     }
 
     /** Wrapped text at [x], moving down past it. */
@@ -385,15 +404,15 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
 
     /** Text ending at [end], on the line starting at [top]. */
     private fun ending(text: String, paint: TextPaint, end: Float, top: Float) =
-        canvas.drawText(text, end - paint.measureText(text), top - paint.fontMetrics.ascent, paint)
+        fine(end - paint.measureText(text) / FINE, top - paint.fontMetrics.ascent / FINE) { canvas.drawText(text, 0f, 0f, paint) }
 
     /** Full-width text of any length, carried over to the next page line by line. */
     private fun flow(text: String, paint: TextPaint) {
-        val layout = lay(text, paint, width)
+        val layout = lay(text, paint, width).layout
         for (line in 0 until layout.lineCount) {
-            val height = (layout.getLineBottom(line) - layout.getLineTop(line)).toFloat()
+            val height = (layout.getLineBottom(line) - layout.getLineTop(line)) / FINE
             room(height)
-            canvas.drawText(text, layout.getLineStart(line), layout.getLineVisibleEnd(line), left, y - paint.fontMetrics.ascent, paint)
+            fine(left, y - paint.fontMetrics.ascent / FINE) { canvas.drawText(text, layout.getLineStart(line), layout.getLineVisibleEnd(line), 0f, 0f, paint) }
             y += height
         }
     }

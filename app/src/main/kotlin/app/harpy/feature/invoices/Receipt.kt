@@ -16,6 +16,8 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.OTHER_METHOD
 import app.harpy.data.Payment
+import app.harpy.domain.AmountDue
+import app.harpy.domain.amountDue
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
@@ -45,10 +47,16 @@ fun HarpyData.receiptsFor(invoiceId: Long): List<Payment> = paymentsOf(invoiceId
 /** What had been paid once [payment] was in, so that a receipt still says the same after later payments. */
 private fun HarpyData.paidBy(payment: Payment): List<Payment> = paymentsOf(payment.invoiceId).let { all -> all.take(all.indexOfFirst { it.id == payment.id } + 1) }
 
+/** What was still to pay after a payment: the next of it, and [balance] after that when the next is only the rest of a deposit. */
+private class Left(val next: AmountDue, val balance: Long)
+
 /** What was left to pay after [payment]. Nothing for a refund, or on a void invoice, which asks for nothing more. */
-private fun HarpyData.leftAfter(payment: Payment): Long {
-    val nothingMore = payment.amountCents < 0 || invoice(payment.invoiceId)?.status == DocumentStatus.VOID
-    return if (nothingMore) 0 else maxOf(0, linesOf(payment.invoiceId).totalCents() - paidBy(payment).sumOf { it.amountCents })
+private fun HarpyData.leftAfter(payment: Payment): Left? {
+    val invoice = invoice(payment.invoiceId)
+    if (invoice == null || payment.amountCents < 0 || invoice.status == DocumentStatus.VOID) return null
+    val total = linesOf(invoice.id).totalCents()
+    val paid = paidBy(payment).sumOf { it.amountCents }
+    return invoice.amountDue(total, paid, payment.date)?.let { Left(it, total - paid - it.cents) }
 }
 
 fun HarpyData.receiptPaper(payment: Payment): Paper? {
@@ -74,11 +82,17 @@ fun HarpyData.receiptPaper(payment: Payment): Paper? {
             if (invoice.includesGst) add(PaperFact("Includes GST of", gstIn(total).asMoney()))
             paidBy(payment).dropLast(1).forEach { add(PaperFact(label(it), it.amountCents.asMoney())) }
             add(PaperFact(label(payment), payment.amountCents.asMoney(), strong = true))
-            if (!refund && !void) add(PaperFact("Still to pay", left.asMoney()))
+            if (!refund && !void) add(PaperFact("Still to pay", (left?.run { next.cents + balance } ?: 0).asMoney()))
         },
         sections = buildList {
             when {
-                left > 0 -> add(PaperSection("What's left to pay", "${left.asMoney()} by ${invoice.dueDate.asLongDate()}"))
+                left != null -> add(
+                    PaperSection(
+                        "What's left to pay",
+                        if (left.next.isDeposit) "${left.next.cents.asMoney()} of the deposit by ${left.next.date.asLongDate()}\nBalance of ${left.balance.asMoney()} by ${invoice.dueDate.asLongDate()}"
+                        else "${left.next.cents.asMoney()} by ${left.next.date.asLongDate()}",
+                    ),
+                )
                 !refund && !void -> add(PaperSection("Paid in full", "Thank you."))
             }
             add(PaperSection("", if (invoice.includesGst) "Your tax invoice is ${invoice.number}, dated ${invoice.issueDate.asLongDate()}." else "No GST has been charged."))
@@ -94,7 +108,8 @@ fun HarpyData.receiptMessage(payment: Payment): String {
     val left = leftAfter(payment)
     val body = when {
         payment.amountCents < 0 -> "I've refunded $amount$about. The receipt is attached."
-        left > 0 -> "Thank you for your payment of $amount$about. Your receipt is attached. The ${left.asMoney()} left to pay is due by ${invoice.dueDate.asLongDate()}."
+        left != null -> "Thank you for your payment of $amount$about. Your receipt is attached. The ${left.next.cents.asMoney()} left ${if (left.next.isDeposit) "of the deposit" else "to pay"} " +
+            "${if (left.next.date < payment.date) "was" else "is"} due by ${left.next.date.asLongDate()}${if (left.next.isDeposit) ", and the balance of ${left.balance.asMoney()} is due by ${invoice.dueDate.asLongDate()}" else ""}."
         invoice.status == DocumentStatus.VOID -> "Your receipt for $amount$about is attached."
         else -> "Thank you for your payment of $amount$about. Your receipt is attached, and everything is now paid."
     }

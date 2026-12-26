@@ -68,7 +68,8 @@ private fun HarpyData.neverInvoiced(year: FinancialYear, today: Long): List<Book
 
 private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
     val bought = tax.expenses.size + tax.bought.size
-    if (bought == 0) return listOf(Check(CheckState.NOTE, "Nothing bought", "Add strings, repairs, insurance and anything else you paid for.", Routes.EXPENSES))
+    val expenses = Routes.inYear(Routes.EXPENSES, tax.year.endYear)
+    if (bought == 0) return listOf(Check(CheckState.NOTE, "Nothing bought", "Add strings, repairs, insurance and anything else you paid for.", expenses))
     val gaps = PurchaseGap.entries.mapNotNull { gap ->
         val items = purchasesWith(gap, tax.year)
         if (items.isEmpty()) return@mapNotNull null
@@ -78,7 +79,7 @@ private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
             PurchaseGap.ABN -> count(items.size, "purchase needs the supplier's ABN", "purchases need the supplier's ABN") to "You've claimed GST on more than $82.50, which needs a tax invoice."
         }
         Check(CheckState.TO_DO, title, detail, items.first().route(gap))
-    }.ifEmpty { listOf(Check(CheckState.DONE, "Every purchase has its receipt", count(bought, "purchase", "purchases"), Routes.EXPENSES)) }
+    }.ifEmpty { listOf(Check(CheckState.DONE, "Every purchase has its receipt", count(bought, "purchase", "purchases"), expenses)) }
     val unfinished = tax.depreciation.toFillIn
     return gaps + listOfNotNull(
         if (unfinished.isEmpty()) null else Check(
@@ -90,11 +91,12 @@ private fun HarpyData.purchaseChecks(tax: TaxYear): List<Check> {
 
 private fun HarpyData.carChecks(tax: TaxYear, today: Long): List<Check> {
     val missing = bookingsWithoutTrip(today).filter { it.date in tax.year }
+    val trips = Routes.inYear(Routes.TRIPS, tax.year.endYear)
     return listOfNotNull(
         when {
-            missing.isNotEmpty() -> Check(CheckState.TO_DO, count(missing.size, "booking has no trip", "bookings have no trip"), "Log the drive, or say you didn't drive there.", Routes.TRIPS)
-            tax.trips.isNotEmpty() -> Check(CheckState.DONE, "Trips are logged", tax.trips.sumOf { it.kmTenths }.asKm(), Routes.TRIPS)
-            else -> Check(CheckState.NOTE, "No trips", "If you drove to anything, each trip adds to what you can claim.", Routes.TRIPS)
+            missing.isNotEmpty() -> Check(CheckState.TO_DO, count(missing.size, "booking has no trip", "bookings have no trip"), "Log the drive, or say you didn't drive there.", trips)
+            tax.trips.isNotEmpty() -> Check(CheckState.DONE, "Trips are logged", tax.trips.sumOf { it.kmTenths }.asKm(), trips)
+            else -> Check(CheckState.NOTE, "No trips", "If you drove to anything, each trip adds to what you can claim.", trips)
         },
         if (tax.cars.isEmpty() || tax.carRate.confirmed) null
         else Check(CheckState.TO_DO, "Check the ATO's car rate", "Harpy doesn't have the ${tax.year.label} rate yet. You can type it in on the Tax tab.", Routes.TAX),
@@ -103,11 +105,12 @@ private fun HarpyData.carChecks(tax: TaxYear, today: Long): List<Check> {
 
 private fun HarpyData.homeChecks(tax: TaxYear, today: Long, minute: Int): List<Check> {
     val lessons = if (tax.home.isClaimed) lessonsToCount(tax.year, today, minute) else emptyList()
+    val hours = Routes.inYear(Routes.HOME_HOURS, tax.year.endYear)
     return listOfNotNull(
         when {
-            lessons.isNotEmpty() -> Check(CheckState.TO_DO, count(lessons.size, "lesson at home isn't counted", "lessons at home aren't counted"), "${lessons.sumOf { it.minutes }.asDuration()} of teaching you may be able to claim for.", Routes.HOME_HOURS)
-            tax.home.minutes > 0 -> Check(CheckState.DONE, "Hours at home are written down", tax.home.minutes.asDuration(), Routes.HOME_HOURS)
-            else -> Check(CheckState.NOTE, "No hours at home", "If you teach, practise or do paperwork at home, you can claim a rate for each hour.", Routes.HOME_HOURS)
+            lessons.isNotEmpty() -> Check(CheckState.TO_DO, count(lessons.size, "lesson at home isn't counted", "lessons at home aren't counted"), "${lessons.sumOf { it.minutes }.asDuration()} of teaching you may be able to claim for.", hours)
+            tax.home.minutes > 0 -> Check(CheckState.DONE, "Hours at home are written down", tax.home.minutes.asDuration(), hours)
+            else -> Check(CheckState.NOTE, "No hours at home", "If you teach, practise or do paperwork at home, you can claim a rate for each hour.", hours)
         },
         if (tax.homeCents == 0L || tax.home.rate.confirmed) null
         else Check(CheckState.TO_DO, "Check the ATO's rate for working at home", "Harpy doesn't have the ${tax.year.label} rate yet. You can type it in on the Tax tab.", Routes.TAX),

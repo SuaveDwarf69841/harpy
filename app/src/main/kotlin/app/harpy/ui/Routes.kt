@@ -50,6 +50,8 @@ object Routes {
     fun joinSync(host: String, code: String) = "$SYNC?join=${Uri.encode("$host/$code")}"
 
     /** These go by the year a financial year ends in. */
+    /** [route] is a list that shows a financial year at a time: [EXPENSES], [TRIPS], [HOME_HOURS] or [OTHER_INCOME]. Alone, it starts with this year. */
+    fun inYear(route: String, endYear: Int) = route + query("year" to endYear)
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"
     fun bankCheck(endYear: Int) = "bankCheck/$endYear"
     /** [lineId] is any of several lines from one place on a bank statement. */
@@ -171,6 +173,11 @@ class HarpyScope(val data: HarpyData, private val viewModel: HarpyViewModel, pri
 
     fun back() {
         if (nav.previousBackStackEntry != null) nav.popBackStack()
+    }
+
+    /** Goes back to [route] if it's underneath, or opens it. Opening a tab from inside it only brings back what was open there. */
+    fun backTo(route: String) {
+        if (!nav.popBackStack(route, inclusive = false)) go(route)
     }
 
     /**

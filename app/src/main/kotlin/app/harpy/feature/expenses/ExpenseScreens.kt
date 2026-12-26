@@ -71,8 +71,8 @@ import app.harpy.ui.strings
 import kotlinx.coroutines.launch
 
 @Composable
-fun HarpyScope.ExpensesScreen() {
-    var endYear by rememberSaveable { mutableIntStateOf(FinancialYear.of(today).endYear) }
+fun HarpyScope.ExpensesScreen(first: FinancialYear? = null) {
+    var endYear by rememberSaveable { mutableIntStateOf((first ?: FinancialYear.of(today)).endYear) }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var missingOnly by rememberSaveable { mutableStateOf(false) }
 
@@ -94,7 +94,7 @@ fun HarpyScope.ExpensesScreen() {
             }
             item {
                 QuickActions(
-                    listOf(QuickAction("Trip log", Icons.Outlined.DirectionsCar) { go(Routes.TRIPS) }, QuickAction("Equipment", Icons.Outlined.Inventory2) { go(Routes.EQUIPMENT) }),
+                    listOf(QuickAction("Trip log", Icons.Outlined.DirectionsCar) { go(Routes.inYear(Routes.TRIPS, endYear)) }, QuickAction("Equipment", Icons.Outlined.Inventory2) { go(Routes.EQUIPMENT) }),
                 )
             }
             if (inYear.isNotEmpty() || gear.isNotEmpty()) item { YearTotals(inYear, gear) }
@@ -311,7 +311,7 @@ fun HarpyScope.EditExpenseScreen(
 
 @Composable
 internal fun YearField(year: FinancialYear, years: List<FinancialYear>, onChange: (FinancialYear) -> Unit) =
-    ChoiceField("Financial year", year, years, { it.label }, onChange)
+    ChoiceField("Financial year", year, (years + year).distinct().sortedByDescending { it.endYear }, { it.label }, onChange)
 
 /** The label is on the icon as well, because this button hides its text from screen readers. */
 @Composable

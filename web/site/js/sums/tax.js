@@ -410,8 +410,8 @@ export function yearChecks(data, year, today, minute) {
   const unpaid = unpaidInvoices(data, today).filter(s => inYear(s.invoice.issueDate, year));
   if (unpaid.length) add('NOTE', count(unpaid.length, 'invoice isn’t paid yet', 'invoices aren’t paid yet'), `${asMoney(sum(unpaid, s => s.owingCents))} altogether. It counts in the year you’re paid.`, 'money');
 
-  const bought = tax.expenses.length + tax.bought.length;
-  if (!bought) add('NOTE', 'Nothing bought', 'Add strings, repairs, insurance and anything else you paid for.', 'expenses');
+  const list = route => `${route}?year=${year}`, bought = tax.expenses.length + tax.bought.length;
+  if (!bought) add('NOTE', 'Nothing bought', 'Add strings, repairs, insurance and anything else you paid for.', list('expenses'));
   else {
     const gaps = {
       RECEIPT: [['purchase has no receipt photo', 'purchases have no receipt photo'], 'The ATO wants proof of each one for 5 years.'],
@@ -423,21 +423,21 @@ export function yearChecks(data, year, today, minute) {
       const items = purchasesWith(data, gap, year);
       if (items.length) { missing++; add('TO_DO', count(items.length, one, many), detail, gapRoute(items[0], gap)); }
     }
-    if (!missing) add('DONE', 'Every purchase has its receipt', count(bought, 'purchase', 'purchases'), 'expenses');
+    if (!missing) add('DONE', 'Every purchase has its receipt', count(bought, 'purchase', 'purchases'), list('expenses'));
     const [unfinished] = tax.depreciation.toFillIn, n = tax.depreciation.toFillIn.length;
     if (n) add('TO_DO', count(n, 'harp or other item needs more detail', 'harps and other items need more detail'), `${unfinished.item.name.trim() || equipmentKindName(unfinished.item)} can’t be claimed until it’s filled in.`, `equipment/${unfinished.item.id}/edit`);
   }
 
   const noTrip = bookingsWithoutTrip(data, today).filter(b => inYear(b.date, year));
-  if (noTrip.length) add('TO_DO', count(noTrip.length, 'booking has no trip', 'bookings have no trip'), 'Log the drive, or say you didn’t drive there.', 'trips');
-  else if (tax.trips.length) add('DONE', 'Trips are logged', asKm(sum(tax.trips, t => t.kmTenths)), 'trips');
-  else add('NOTE', 'No trips', 'If you drove to anything, each trip adds to what you can claim.', 'trips');
+  if (noTrip.length) add('TO_DO', count(noTrip.length, 'booking has no trip', 'bookings have no trip'), 'Log the drive, or say you didn’t drive there.', list('trips'));
+  else if (tax.trips.length) add('DONE', 'Trips are logged', asKm(sum(tax.trips, t => t.kmTenths)), list('trips'));
+  else add('NOTE', 'No trips', 'If you drove to anything, each trip adds to what you can claim.', list('trips'));
   if (tax.cars.length && !tax.carRate.confirmed) add('TO_DO', 'Check the ATO’s car rate', `Harpy doesn’t have the ${yearLabel(year)} rate yet. You can type it in on the Tax page.`, 'tax');
 
   const uncounted = tax.home.isClaimed ? lessonsToCount(data, year, today, minute) : [];
-  if (uncounted.length) add('TO_DO', count(uncounted.length, 'lesson at home isn’t counted', 'lessons at home aren’t counted'), `${asDuration(sum(uncounted, playingMinutes))} of teaching you may be able to claim for.`, 'home-hours');
-  else if (tax.home.minutes > 0) add('DONE', 'Hours at home are written down', asDuration(tax.home.minutes), 'home-hours');
-  else add('NOTE', 'No hours at home', 'If you teach, practise or do paperwork at home, you can claim a rate for each hour.', 'home-hours');
+  if (uncounted.length) add('TO_DO', count(uncounted.length, 'lesson at home isn’t counted', 'lessons at home aren’t counted'), `${asDuration(sum(uncounted, playingMinutes))} of teaching you may be able to claim for.`, list('home-hours'));
+  else if (tax.home.minutes > 0) add('DONE', 'Hours at home are written down', asDuration(tax.home.minutes), list('home-hours'));
+  else add('NOTE', 'No hours at home', 'If you teach, practise or do paperwork at home, you can claim a rate for each hour.', list('home-hours'));
   if (tax.homeCents !== 0 && !tax.home.rate.confirmed) add('TO_DO', 'Check the ATO’s rate for working at home', `Harpy doesn’t have the ${yearLabel(year)} rate yet. You can type it in on the Tax page.`, 'tax');
 
   if (tax.profitCents > 250_000) add('NOTE', 'Ask about income averaging', 'Performers can pay less tax on a good year that follows quieter ones. The return has to show your “taxable professional income” under Other income, or it isn’t worked out. Ask if your teaching counts.', 'tax');

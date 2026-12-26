@@ -31,19 +31,24 @@ data class InvoiceSummary(
     val owingCents: Long get() = totalCents - paidCents
 }
 
+/** What has to be paid next on an invoice for [total], once [paid] is in. */
+fun Invoice.amountDue(total: Long, paid: Long, today: Long): AmountDue? {
+    val owing = total - paid
+    val depositDate = depositDueDate ?: dueDate
+    return when {
+        owing <= 0 -> null
+        // Once the final date passes, everything is owed, not just a deposit that was never paid.
+        paid < depositCents && depositDate < dueDate && today <= dueDate -> AmountDue(minOf(depositCents - paid, owing), depositDate, isDeposit = true)
+        else -> AmountDue(owing, dueDate, isDeposit = false)
+    }
+}
+
 fun HarpyData.summarise(invoice: Invoice, today: Long): InvoiceSummary {
     val total = linesOf(invoice.id).totalCents()
     val paid = paymentsOf(invoice.id).sumOf { it.amountCents }
     val owing = total - paid
     val collectable = invoice.kind == DocumentKind.INVOICE && invoice.status == DocumentStatus.SENT
-    val depositDate = invoice.depositDueDate ?: invoice.dueDate
-    val nextDue = when {
-        !collectable || owing <= 0 -> null
-        // Once the final date passes, everything is owed, not just a deposit that was never paid.
-        paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate ->
-            AmountDue(minOf(invoice.depositCents - paid, owing), depositDate, isDeposit = true)
-        else -> AmountDue(owing, invoice.dueDate, isDeposit = false)
-    }
+    val nextDue = if (collectable) invoice.amountDue(total, paid, today) else null
     val state = when (invoice.status) {
         DocumentStatus.DRAFT -> InvoiceState.DRAFT
         DocumentStatus.ACCEPTED -> InvoiceState.ACCEPTED

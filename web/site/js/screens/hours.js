@@ -7,10 +7,10 @@ import { playingMinutes } from '../sums/planning.js';
 import { homeClaim, isLockedDay } from '../sums/tax.js';
 import { Missing } from './missing.js';
 import { DELETED_NOTE } from './parts.js';
-import { KEEP_RECORDS, YearField } from './spending.js';
+import { KEEP_RECORDS, YearField, useYear } from './spending.js';
 
-export function HomeHours() {
-  const { data, today, minute, act } = useHarpy(), [year, setYear] = useState(yearOf(today)), [editing, setEditing] = useState(null), [counting, setCounting] = useState(false);
+export function HomeHours({ year: first }) {
+  const { data, today, minute, act } = useHarpy(), [year, setYear] = useYear('home-hours', first), [editing, setEditing] = useState(null), [counting, setCounting] = useState(false);
   const shown = hoursIn(data, year), lessons = lessonsToCount(data, year, today, minute), claim = homeClaim(data, year);
   return html`<${Screen} title="Hours at home" back="tax" add=${{ label: 'Add hours', run: () => setEditing({ date: today, minutes: 0, notes: '', bookingId: null, ...usualWork(data) }) }}>
     <${YearField} year=${year} years=${yearsWith(data.homeHours.map(h => h.date), today)} onChange=${setYear} />
@@ -51,8 +51,8 @@ function HoursDialog({ original, onClose }) {
     <${Field} label="Notes" value=${draft.notes} onChange=${notes => set({ notes })} /><${Quiet}>Put in the time you really worked. The ATO doesn’t accept an estimate.<//><//>`;
 }
 
-export function OtherIncome() {
-  const { data, today, go } = useHarpy(), [year, setYear] = useState(yearOf(today)), shown = data.otherIncome.filter(i => inYear(i.date, year));
+export function OtherIncome({ year: first }) {
+  const { data, today, go } = useHarpy(), [year, setYear] = useYear('other-income', first), shown = data.otherIncome.filter(i => inYear(i.date, year));
   return html`<${Screen} title="Tips and other income" back="tax" add=${{ label: 'Add income', run: () => go('other-income/new') }}>
     <${YearField} year=${year} years=${yearsWith(data.otherIncome.map(i => i.date), today)} onChange=${setYear} />
     ${shown.length ? html`<${Panel}><${Fact} strong label=${`Received in ${yearLabel(year)}`} value=${asMoney(sum(shown, i => i.amountCents))} /><//>

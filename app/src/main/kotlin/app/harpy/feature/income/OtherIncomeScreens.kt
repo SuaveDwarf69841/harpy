@@ -57,8 +57,8 @@ import app.harpy.ui.rememberDraft
 
 /** Business income that never had an invoice, such as tips on the day and royalties. */
 @Composable
-fun HarpyScope.OtherIncomeScreen() {
-    var endYear by rememberSaveable { mutableIntStateOf(FinancialYear.of(today).endYear) }
+fun HarpyScope.OtherIncomeScreen(first: FinancialYear? = null) {
+    var endYear by rememberSaveable { mutableIntStateOf((first ?: FinancialYear.of(today)).endYear) }
     val year = FinancialYear(endYear)
     val shown = data.otherIncome.filter { it.date in year }
     Screen("Tips and other income", ::back, floatingAction = { AddButton("Add income") { go(Routes.editOtherIncome()) } }) { padding ->

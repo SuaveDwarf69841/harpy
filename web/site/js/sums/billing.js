@@ -15,17 +15,19 @@ export const STATES = {
 };
 export const totalOf = lines => sum(lines, l => l.quantity * l.unitCents);
 
+/** What has to be paid next on an invoice for a total, once some of it is paid. */
+export function amountDue(invoice, total, paid, today) {
+  const owing = total - paid, depositDate = invoice.depositDueDate ?? invoice.dueDate;
+  if (owing <= 0) return null;
+  // Once the final date passes, everything is owed, not just a deposit that was never paid.
+  return paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate
+    ? { cents: Math.min(invoice.depositCents - paid, owing), date: depositDate, isDeposit: true }
+    : { cents: owing, date: invoice.dueDate, isDeposit: false };
+}
 /** Everything worked out from an invoice, its lines and its payments. Use this and never repeat the sums. */
 export function summarise(data, invoice, today) {
   const total = totalOf(data.linesOf(invoice.id)), paid = sum(data.paymentsOf(invoice.id), p => p.amountCents), owing = total - paid;
-  const depositDate = invoice.depositDueDate ?? invoice.dueDate;
-  let nextDue = null;
-  if (invoice.kind === 'INVOICE' && invoice.status === 'SENT' && owing > 0) {
-    // Once the final date passes, everything is owed, not just a deposit that was never paid.
-    nextDue = paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate
-      ? { cents: Math.min(invoice.depositCents - paid, owing), date: depositDate, isDeposit: true }
-      : { cents: owing, date: invoice.dueDate, isDeposit: false };
-  }
+  const nextDue = invoice.kind === 'INVOICE' && invoice.status === 'SENT' ? amountDue(invoice, total, paid, today) : null;
   let state = invoice.status;
   if (state === 'SENT') {
     if (invoice.kind === 'QUOTE') state = invoice.dueDate < today ? 'EXPIRED' : 'SENT';

@@ -62,8 +62,8 @@ private const val SUGGESTIONS_SHOWN = 3
 
 /** Trip log, with trips suggested from past bookings. */
 @Composable
-fun HarpyScope.TripsScreen() {
-    var endYear by rememberSaveable { mutableIntStateOf(FinancialYear.of(today).endYear) }
+fun HarpyScope.TripsScreen(first: FinancialYear? = null) {
+    var endYear by rememberSaveable { mutableIntStateOf((first ?: FinancialYear.of(today)).endYear) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
 

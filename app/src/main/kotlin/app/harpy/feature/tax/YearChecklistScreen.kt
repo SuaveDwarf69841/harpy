@@ -37,6 +37,7 @@ import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.Panel
 import app.harpy.ui.Screen
+import app.harpy.ui.Routes
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.strings
@@ -74,7 +75,7 @@ fun HarpyScope.YearChecklistScreen(year: FinancialYear) {
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )
-            checks.forEach { CheckRow(it) { go(it.route) } }
+            checks.forEach { CheckRow(it) { if (it.route == Routes.TAX) backTo(it.route) else go(it.route) } }
 
             SectionTitle("Send it to your accountant")
             ExportButton(tax, remember(data, year, today) { data.basQuarters(year, today) }, data.settings, today)

@@ -110,6 +110,36 @@ class YearEndScreensTest {
         compose.screenshot("fix-receipt")
     }
 
+    private val last = FinancialYear(year.endYear - 1)
+    private fun lastYear(day: Long = last.lastDay - 20) = HarpyData(
+        otherIncome = listOf(OtherIncome(1, day, OtherIncomeKind.TIPS, "Garden party", 300_000)), expenses = listOf(Expense(1, day, "Harp Strings Direct", amountCents = 5_000, receiptFile = "a.jpg")),
+        trips = listOf(Trip(1, day, "Garden party", kmTenths = 300)), homeHours = listOf(HomeHours(1, day, 90)),
+    )
+
+    @Test fun whatTheChecklistOpensIsForTheSameYear() {
+        compose.openHarpy(Routes.yearChecklist(last.endYear), lastYear())
+        for ((row, title) in listOf("Every purchase has its receipt" to "Expenses", "Trips are logged" to "Trip log", "Hours at home are written down" to "Hours at home")) {
+            compose.onNodeWithText(row).performScrollTo().performClick()
+            compose.onNodeWithText(title).assertIsDisplayed()
+            compose.onNodeWithText(last.label).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back").performClick()
+        }
+        compose.onNodeWithText("Checklist for ${last.label}").assertIsDisplayed()
+    }
+
+    @Test fun aNoteAboutTheReturnGoesBackToThatYearsFigures() {
+        compose.openHarpy(Routes.TAX, lastYear())
+        compose.onNodeWithText("Financial year").performClick()
+        compose.onAllNodesWithText(last.label).onLast().performClick()
+        compose.onNodeWithText("Year-end checklist").performScrollTo().performClick()
+        compose.onNodeWithText("Ask about income averaging").performScrollTo().performClick()
+        compose.onNodeWithText("Checklist for ${last.label}").assertDoesNotExist()
+        compose.onNodeWithText("Year-end checklist").assertIsDisplayed()
+        compose.onNodeWithText(last.label).assertIsDisplayed()
+        compose.onNodeWithText("Home hours").performScrollTo().performClick()
+        compose.onNodeWithText(last.label).assertIsDisplayed()
+    }
+
     /** The app may have put its own settings in already. */
     private fun registerForGst() = runBlocking { ApplicationProvider.getApplicationContext<HarpyApp>().db.settings().run { insertIfMissing(Settings()); update(Settings(gstRegistered = true)) } }
 
@@ -126,7 +156,6 @@ class YearEndScreensTest {
     }
 
     @Test fun aFinishedYearIsLockedAndUnlocked() {
-        val last = FinancialYear(year.endYear - 1)
         val expense = Expense(1, last.lastDay - 20, "Harp Strings Direct", amountCents = 11_000)
         val app = LiveApp(compose, Routes.yearChecklist(last.endYear), HarpyData(expenses = listOf(expense)))
         compose.onNodeWithText("Lock ${last.label}").performScrollTo().performClick()

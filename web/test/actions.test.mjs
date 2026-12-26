@@ -7,6 +7,7 @@ import { TABLES } from '../site/js/schema.js';
 import { summarise } from '../site/js/sums/billing.js';
 import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
+import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { openStore } from './browser.mjs';
 import { sample } from './sample.mjs';
@@ -110,4 +111,9 @@ test('something without its price or date is not kept', async () => {
   const before = store.records().size;
   for (const row of [{ unitCents: undefined }, { unitCents: NaN }, { quantity: null }]) await assert.rejects(store.change(s => s.put('invoice_lines', { invoiceId: 'i4', description: 'Playing', quantity: 1, unitCents: 100, ...row })), /has no value/);
   assert.equal(store.records().size, before);
+});
+
+test('the checklist for a year opens that year of a list', () => {
+  const lists = yearChecks(data, 2020, today, 600).map(c => c.route).filter(r => /^(expenses|trips|home-hours)/.test(r));
+  assert.deepEqual(lists, ['expenses?year=2020', 'trips?year=2020', 'home-hours?year=2020']);
 });

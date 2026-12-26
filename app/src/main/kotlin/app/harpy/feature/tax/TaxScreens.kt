@@ -187,7 +187,7 @@ private const val EMAIL_LIMIT_BYTES = 18_000_000L
 @Composable
 private fun HarpyScope.Costs(tax: TaxYear) {
     if (tax.expenses.isEmpty()) return
-    SectionTitle("Running costs") { TextButton(onClick = { go(Routes.EXPENSES) }) { Text("Expenses") } }
+    SectionTitle("Running costs") { TextButton(onClick = { go(Routes.inYear(Routes.EXPENSES, tax.year.endYear)) }) { Text("Expenses") } }
     Panel {
         tax.categories.forEach { FactRow(it.name, it.netCents.asMoney()) }
         FactRow("Total", tax.expensesCents.asMoney(), strong = true)
@@ -199,7 +199,7 @@ private fun HarpyScope.Costs(tax: TaxYear) {
 
 @Composable
 private fun HarpyScope.CarTravel(tax: TaxYear) {
-    SectionTitle("Car travel") { TextButton(onClick = { go(Routes.TRIPS) }) { Text("Trips") } }
+    SectionTitle("Car travel") { TextButton(onClick = { go(Routes.inYear(Routes.TRIPS, tax.year.endYear)) }) { Text("Trips") } }
     Panel {
         if (tax.cars.isEmpty()) Note("No trips logged for ${tax.year.label}.")
         tax.cars.forEach { car ->
@@ -221,7 +221,7 @@ private fun HarpyScope.HoursAtHome(tax: TaxYear) {
     if (home.minutes == 0) return
     val year = tax.year
     val details = data.detailsFor(year)
-    SectionTitle("Hours at home") { TextButton(onClick = { go(Routes.HOME_HOURS) }) { Text("Hours") } }
+    SectionTitle("Hours at home") { TextButton(onClick = { go(Routes.inYear(Routes.HOME_HOURS, tax.year.endYear)) }) { Text("Hours") } }
     Panel {
         FactRow("${home.minutes.asDuration()} at ${home.rate.cents}c an hour", home.claimCents.asMoney())
         SwitchRow(
@@ -283,8 +283,8 @@ private fun HarpyScope.ChecklistRow(year: FinancialYear) {
 @Composable
 private fun HarpyScope.TaxLinks(year: FinancialYear) = QuickActions(
     listOf(
-        QuickAction("Other income", Icons.Outlined.Savings) { go(Routes.OTHER_INCOME) },
-        QuickAction("Home hours", Icons.Outlined.HomeWork) { go(Routes.HOME_HOURS) },
+        QuickAction("Other income", Icons.Outlined.Savings) { go(Routes.inYear(Routes.OTHER_INCOME, year.endYear)) },
+        QuickAction("Home hours", Icons.Outlined.HomeWork) { go(Routes.inYear(Routes.HOME_HOURS, year.endYear)) },
         QuickAction("Bank check", Icons.Outlined.AccountBalance) { go(Routes.bankCheck(year.endYear)) },
     ),
 )

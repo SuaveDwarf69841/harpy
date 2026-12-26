@@ -1,14 +1,14 @@
 /* The trip log: where each drive started and ended, how far it was, and whether it was there and back. */
 import { Button, Chips, Choice, Confirm, DateField, DeleteButton, Empty, Fact, Field, KmField, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, html, useDraft, useHarpy, useState } from '../ui.js';
-import { asKm, asShortDate, distinctBy, groupBy, inYear, monthLabel, sum, yearLabel, yearOf } from '../formats.js';
+import { asKm, asShortDate, distinctBy, groupBy, inYear, monthLabel, sum, yearLabel } from '../formats.js';
 import { bookingsWithoutTrip, earlierTripTo, endsLike, knownCars, legTenths, newTrip, onOneLine, pastTrips, startsLike, tripFrom, tripRoute, trimmedTrip, wayLabel, withLeg, withReturn, yearsWith } from '../sums/expenses.js';
 import { CAR_CAP_TENTHS, carClaims } from '../sums/tax.js';
 import { Missing } from './missing.js';
 import { DELETED_NOTE } from './parts.js';
-import { KEEP_RECORDS, YearField } from './spending.js';
+import { KEEP_RECORDS, YearField, useYear } from './spending.js';
 
-export function Trips() {
-  const { data, today, act, go } = useHarpy(), [year, setYear] = useState(yearOf(today)), [all, setAll] = useState(false), [asking, setAsking] = useState(false);
+export function Trips({ year: first }) {
+  const { data, today, act, go } = useHarpy(), [year, setYear] = useYear('trips', first), [all, setAll] = useState(false), [asking, setAsking] = useState(false);
   const trips = data.trips.filter(t => inYear(t.date, year)), everyMissing = bookingsWithoutTrip(data, today), missing = everyMissing.filter(b => inYear(b.date, year)), ready = missing.map(b => tripFrom(data, b)).filter(t => t.kmTenths > 0);
   return html`<${Screen} title="Trip log" back="money" add=${{ label: 'Add trip', run: () => go('trip/new') }}>
     <${YearField} year=${year} years=${yearsWith([...data.trips, ...everyMissing].map(t => t.date), today)} onChange=${y => { setYear(y); setAll(false); }} />

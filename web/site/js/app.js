@@ -56,6 +56,8 @@ function App() {
     /** Does it now, or once someone has said that what they were filling in can go. */
     const free = go => (keep.unsaved ? setLeaving({ go }) : go());
     const go = (to, { replace = false } = {}) => free(() => move(to, replace));
+    /** Changes the address without opening anything, so that coming back here later shows the same. */
+    const settle = to => { keep.address = to; history.replaceState(history.state, '', `#/${to}`); };
     const goBack = parent => free(() => (keep.depth > 0 ? history.back() : move(parent || 'home', true)));
     const say = (text, undo = null) => setToast({ text, undo, id: Math.random() });
     async function act(work, said) {
@@ -71,7 +73,7 @@ function App() {
       }
     }
     return {
-      show, go, goBack, say, act, guard: unsaved => { keep.unsaved = unsaved; },
+      show, go, goBack, settle, say, act, guard: unsaved => { keep.unsaved = unsaved; },
       /** Saves a form and leaves it, for [to] in its place or back to where it was opened from. */
       async finish(work, to, parent) {
         const { done, result } = await act(work);

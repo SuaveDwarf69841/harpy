@@ -74,6 +74,23 @@ class ReceiptTest {
         assertTrue("and everything is now paid." in paid.message(9))
     }
 
+    @Test fun partOfADepositSaysWhatIsLeftOfIt() {
+        val part = sample.copy(payments = sample.payments.map { if (it.id == 1L) it.copy(amountCents = 10_000) else it })
+        val paper = part.receipt(1)
+        assertEquals("$1,093.00", paper.total("Still to pay"))
+        assertEquals("$200.00 of the deposit by 15 November 2026\nBalance of $893.00 by 2 December 2026", paper.section("What's left to pay"))
+        assertTrue(part.message(1), "The $200.00 left of the deposit is due by 15 November 2026, and the balance of $893.00 is due by 2 December 2026." in part.message(1))
+        assertEquals("the rest of it leaves only the balance", "$893.00 by 2 December 2026", part.with(Payment(9, 1, today, 20_000)).receipt(9).section("What's left to pay"))
+        val late = part.with(Payment(9, 1, today, 5_000))
+        assertTrue(late.message(9), "The $150.00 left of the deposit was due by 15 November 2026, and the balance of $893.00 is due by 2 December 2026." in late.message(9))
+    }
+
+    @Test fun afterTheFinalDateAllOfItWasDue() {
+        val late = sample.copy(payments = emptyList()).with(Payment(9, 1, today + 5, 10_000))
+        assertEquals("$1,093.00 by 2 December 2026", late.receipt(9).section("What's left to pay"))
+        assertTrue(late.message(9), "The $1,093.00 left to pay was due by 2 December 2026." in late.message(9))
+    }
+
     @Test fun payingTooMuchNeverLeavesLessThanNothing() {
         assertEquals("$0.00", sample.with(Payment(9, 1, today, 100_000)).receipt(9).total("Still to pay"))
     }

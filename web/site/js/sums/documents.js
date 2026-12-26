@@ -5,7 +5,7 @@
 import { asLongDate, asMoney, filled, gstIn } from '../formats.js';
 import { greeting, signOff } from '../data.js';
 import { CONTRACT_KINDS, KINDS, OTHER_METHOD, spacedAbn } from '../words.js';
-import { creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
+import { amountDue, creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
 import { bookingsUnder, clausesOf, signedText } from './contracts.js';
 import { addressLines, forWhat, occasion } from './wording.js';
 
@@ -84,10 +84,12 @@ export function invoiceMessage(data, invoice, today) {
 
 /** What had been paid once this payment was in, so that a receipt still says the same after later payments. */
 const paidBy = (data, payment) => { const all = data.paymentsOf(payment.invoiceId); return all.slice(0, all.findIndex(p => p.id === payment.id) + 1); };
-/** What was left to pay after a payment. Nothing for a refund, or on a void invoice, which asks for nothing more. */
+/** What was left to pay after a payment: the next of it, and the balance after that when the next is only the rest of a deposit. Nothing for a refund, or on a void invoice, which asks for nothing more. */
 function leftAfter(data, payment) {
-  if (payment.amountCents < 0 || data.invoice(payment.invoiceId)?.status === 'VOID') return 0;
-  return Math.max(0, totalOf(data.linesOf(payment.invoiceId)) - paidBy(data, payment).reduce((n, p) => n + p.amountCents, 0));
+  const invoice = data.invoice(payment.invoiceId);
+  if (payment.amountCents < 0 || invoice.status === 'VOID') return null;
+  const total = totalOf(data.linesOf(invoice.id)), paid = paidBy(data, payment).reduce((n, p) => n + p.amountCents, 0), next = amountDue(invoice, total, paid, payment.date);
+  return next && { ...next, balance: total - paid - next.cents };
 }
 /** A receipt is for one payment, or one refund. */
 export function receiptPaper(data, payment) {
@@ -99,10 +101,11 @@ export function receiptPaper(data, payment) {
     facts: [fact('Date', asLongDate(payment.date)), method && method !== OTHER_METHOD && fact(refund ? 'Refunded by' : 'Paid by', method), fact(KINDS.INVOICE, invoice.number + (isVoid ? ' (void)' : ''))].filter(Boolean),
     totals: [
       fact('Total', asMoney(total)), invoice.includesGst && fact('Includes GST of', asMoney(gstIn(total))), ...paidBy(data, payment).slice(0, -1).map(p => fact(label(p), asMoney(p.amountCents))),
-      fact(label(payment), asMoney(payment.amountCents), true), !refund && !isVoid && fact('Still to pay', asMoney(left)),
+      fact(label(payment), asMoney(payment.amountCents), true), !refund && !isVoid && fact('Still to pay', asMoney(left ? left.cents + left.balance : 0)),
     ].filter(Boolean),
     sections: [
-      left > 0 ? section('What\'s left to pay', `${asMoney(left)} by ${asLongDate(invoice.dueDate)}`) : !refund && !isVoid && section('Paid in full', 'Thank you.'),
+      left ? section('What\'s left to pay', left.isDeposit
+        ? `${asMoney(left.cents)} of the deposit by ${asLongDate(left.date)}\nBalance of ${asMoney(left.balance)} by ${asLongDate(invoice.dueDate)}` : `${asMoney(left.cents)} by ${asLongDate(left.date)}`) : !refund && !isVoid && section('Paid in full', 'Thank you.'),
       section('', invoice.includesGst ? `Your tax invoice is ${invoice.number}, dated ${asLongDate(invoice.issueDate)}.` : 'No GST has been charged.'),
     ].filter(Boolean),
   };
@@ -110,7 +113,8 @@ export function receiptPaper(data, payment) {
 export function receiptMessage(data, payment) {
   const invoice = data.invoice(payment.invoiceId), amount = asMoney(Math.abs(payment.amountCents)), about = forWhat(data, invoice), left = leftAfter(data, payment);
   const body = payment.amountCents < 0 ? `I've refunded ${amount}${about}. The receipt is attached.`
-    : left > 0 ? `Thank you for your payment of ${amount}${about}. Your receipt is attached. The ${asMoney(left)} left to pay is due by ${asLongDate(invoice.dueDate)}.`
+    : left ? `Thank you for your payment of ${amount}${about}. Your receipt is attached. The ${asMoney(left.cents)} left ${left.isDeposit ? 'of the deposit' : 'to pay'} ` +
+      `${left.date < payment.date ? 'was' : 'is'} due by ${asLongDate(left.date)}${left.isDeposit ? `, and the balance of ${asMoney(left.balance)} is due by ${asLongDate(invoice.dueDate)}` : ''}.`
       : invoice.status === 'VOID' ? `Your receipt for ${amount}${about} is attached.` : `Thank you for your payment of ${amount}${about}. Your receipt is attached, and everything is now paid.`;
   return `${greeting(data.client(invoice.clientId))}\n\n${body}\n\n${signOff(data)}`;
 }

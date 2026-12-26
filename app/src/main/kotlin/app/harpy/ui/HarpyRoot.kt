@@ -212,22 +212,22 @@ fun HarpyRoot(
             screen("editCare/{id}?harp={harp}&job={job}&string={string}") { latest.EditCareScreen(it.id, it["harp"], it["job"], it["string"]) }
             screen("editCareJob/{id}?harp={harp}") { latest.EditCareJobScreen(it.id, it["harp"]) }
 
-            screen(Routes.EXPENSES) { latest.ExpensesScreen() }
+            screen("${Routes.EXPENSES}?year={year}") { latest.ExpensesScreen(it.year) }
             screen("editExpense/{id}?category={category}&date={date}&supplier={supplier}&like={like}&shared={shared}&cents={cents}&fix={fix}") {
                 latest.EditExpenseScreen(it.id, it["category"]?.let { i -> ExpenseCategory.entries[i.toInt()] }, it.text("supplier"), it["date"], it["like"], it.text("shared"), it["cents"], it.text("fix")?.let(PurchaseGap::valueOf))
             }
-            screen(Routes.TRIPS) { latest.TripsScreen() }
+            screen("${Routes.TRIPS}?year={year}") { latest.TripsScreen(it.year) }
             screen("editTrip/{id}?booking={booking}") { latest.EditTripScreen(it.id, it["booking"]) }
             screen(Routes.EQUIPMENT) { latest.EquipmentScreen() }
             screen("editEquipment/{id}?kind={kind}&fix={fix}") {
                 latest.EditEquipmentScreen(it.id, it["kind"]?.let { i -> EquipmentKind.entries[i.toInt()] }, it.text("fix")?.let(PurchaseGap::valueOf))
             }
 
-            screen(Routes.OTHER_INCOME) { latest.OtherIncomeScreen() }
+            screen("${Routes.OTHER_INCOME}?year={year}") { latest.OtherIncomeScreen(it.year) }
             screen("editOtherIncome/{id}?date={date}&cents={cents}") { latest.EditOtherIncomeScreen(it.id, it["date"], it["cents"]) }
 
             screen(Routes.TAX) { latest.TaxScreen() }
-            screen(Routes.HOME_HOURS) { latest.HomeHoursScreen() }
+            screen("${Routes.HOME_HOURS}?year={year}") { latest.HomeHoursScreen(it.year) }
             screen("bankCheck/{id}") { latest.BankCheckScreen(it.id.toInt()) }
             screen("addBankLines/{id}") { latest.AddBankLinesScreen(it.id) }
             screen("yearChecklist/{id}") { latest.YearChecklistScreen(FinancialYear(it.id.toInt())) }
@@ -245,6 +245,7 @@ private fun arrive(from: NavBackStackEntry, to: NavBackStackEntry, forward: Bool
 /** What a route carries. Nearly always numbers; anything missing is null. */
 private class Args(private val values: Map<String, String?>) {
     val id: Long get() = get("id")!!
+    val year: FinancialYear? get() = get("year")?.let { FinancialYear(it.toInt()) }
     operator fun get(name: String): Long? = values[name]?.toLongOrNull()
     fun text(name: String): String? = values[name]
 }

@@ -20,7 +20,7 @@ export function Tax() {
   const { data, today, minute } = useHarpy(), years = useMemo(() => taxYears(data, today), [data, today]), [year, setYear] = useState(() => chosen ?? startingYear(years, today));
   const tax = useMemo(() => taxYear(data, year), [data, year]), statements = useMemo(() => basQuarters(data, year, today), [data, year, today]), turnover = useMemo(() => gstTurnover(data, today), [data, today]);
   const now = yearOf(today) === year, warned = turnover && turnover.level !== 'CLEAR', left = yearChecks(data, year, today, minute).filter(c => c.state === 'TO_DO').length, locked = isLocked(data, year);
-  const links = html`<${QuickActions} actions=${[{ label: 'Other income', icon: 'income', href: '#/other-income' }, { label: 'Home hours', icon: 'hours', href: '#/home-hours' }, { label: 'Equipment', icon: 'packages', href: '#/equipment' }]} />`;
+  const links = html`<${QuickActions} actions=${[{ label: 'Other income', icon: 'income', href: `#/other-income?year=${year}` }, { label: 'Home hours', icon: 'hours', href: `#/home-hours?year=${year}` }, { label: 'Equipment', icon: 'packages', href: '#/equipment' }]} />`;
   return html`<${Screen} title="Tax" actions=${!tax.isEmpty && html`<${IconButton} icon="print" label="Print or save this year" onClick=${() => printThis(html`<${Summary} data=${data} tax=${tax} statements=${statements} today=${today} />`, `Tax summary ${yearLabel(year)}`, true)} />`}>
     <${Choice} label="Financial year" value=${year} choices=${distinct([...years, year]).map(y => [y, y === yearOf(today) ? `${yearLabel(y)}, so far` : yearLabel(y)])} onChange=${y => { chosen = y; setYear(y); }} />
     ${tax.isEmpty ? html`<${Empty} title=${`Nothing recorded for ${yearLabel(year)}`} action=${{ label: 'Add expense', href: '#/expense/new' }}>Payments you receive, expenses and trips are added up here for tax time.<//>${links}`
@@ -30,7 +30,7 @@ export function Tax() {
         <${Quiet}>To send your accountant everything in one file, with the receipts and a spreadsheet, use “Send to accountant” on the Tax page of the phone app.<//>
         ${warned && html`<${GstTracker} turnover=${turnover} />`}
         <${Statements} key=${year} statements=${statements} />
-        ${tax.expenses.length > 0 && html`<${SectionTitle} action=${html`<${Button} kind="plain" href="#/expenses">Expenses<//>`}>Running costs<//><${Panel}><${Costs} tax=${tax} /><//>`}
+        ${tax.expenses.length > 0 && html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/expenses?year=${year}`}>Expenses<//>`}>Running costs<//><${Panel}><${Costs} tax=${tax} /><//>`}
         <${Equipment} tax=${tax} /><${CarTravel} key=${`car${year}`} tax=${tax} /><${HoursAtHome} key=${`home${year}`} tax=${tax} /><${OnTheReturn} tax=${tax} />`}
     ${turnover && !(warned && !tax.isEmpty) && html`<${GstTracker} turnover=${turnover} />`}
     <${Quiet}>${ADDED_UP}<//><//>`;
@@ -102,14 +102,14 @@ function Gear({ claim, year, print }) {
 
 function CarTravel({ tax }) {
   const { act } = useHarpy(), { year } = tax;
-  return html`<${SectionTitle} action=${html`<${Button} kind="plain" href="#/trips">Trips<//>`}>Car travel<//><${Panel}>${!tax.cars.length && html`<${Note}>No trips logged for ${yearLabel(year)}.<//>`}<${Cars} tax=${tax} />
+  return html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/trips?year=${year}`}>Trips<//>`}>Car travel<//><${Panel}>${!tax.cars.length && html`<${Note}>No trips logged for ${yearLabel(year)}.<//>`}<${Cars} tax=${tax} />
     <${Rate} year=${year} rate=${tax.carRate} usual=${atoCarRate(year)} per="km" onSave=${cents => act(s => s.put('km_rates', { financialYear: year, cents }))} onForget=${() => act(s => s.remove('km_rates', String(year)))} /><//>`;
 }
 const Cars = ({ tax }) => tax.cars.map(c => html`<${Fact} label=${describeCar(c)} value=${asMoney(c.claimCents)} />${c.overCap && html`<${Note}>You can claim up to 5,000 km for each car this way. A logbook may let you claim more.<//>`}`);
 function HoursAtHome({ tax }) {
   const { data, act } = useHarpy(), { home, year } = tax, details = detailsFor(data, year), save = more => act(s => s.put('tax_years', { ...details, ...more }));
   if (!home.minutes) return null;
-  return html`<${SectionTitle} action=${html`<${Button} kind="plain" href="#/home-hours">Hours<//>`}>Hours at home<//><${Panel}><${Fact} label=${`${asDuration(home.minutes)} at ${home.rate.cents}c an hour`} value=${asMoney(home.claimCents)} />
+  return html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/home-hours?year=${year}`}>Hours<//>`}>Hours at home<//><${Panel}><${Fact} label=${`${asDuration(home.minutes)} at ${home.rate.cents}c an hour`} value=${asMoney(home.claimCents)} />
     <${Switch} label="Claim the hourly rate" on=${home.isClaimed} onChange=${on => save({ claimHomeHours: on ? 1 : 0 })} help="Turn this off if your accountant works out your home costs from the real bills instead." />
     ${home.isClaimed && html`<${Note}>The rate covers power, internet, phone, stationery and ink, so none of those can be claimed as well. Harpy leaves out your phone and internet expenses. Stationery and ink you have to leave out yourself. Keep one bill for each kind.<//>
       <${Rate} year=${year} rate=${home.rate} usual=${atoHomeRate(year)} per="hour" onSave=${homeRateCents => save({ homeRateCents })} onForget=${() => save({ homeRateCents: null })} />`}<//>`;

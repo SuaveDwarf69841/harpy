@@ -1,24 +1,28 @@
 /* Expenses, and the harps and other gear in the equipment register. */
-import { Button, Chips, Choice, DateField, Empty, Fact, Field, MoneyField, NumberIn, OtherField, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, DeleteButton, cx, html, useDraft, useHarpy, useState } from '../ui.js';
-import { asMoney, asShortDate, distinctBy, groupBy, gstIn, inYear, monthLabel, percentOf, sorted, sum, yearLabel, yearOf } from '../formats.js';
+import { Button, Chips, Choice, DateField, Empty, Fact, Field, MoneyField, NumberIn, OtherField, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, DeleteButton, at, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { asMoney, asShortDate, distinct, distinctBy, groupBy, gstIn, inYear, monthLabel, percentOf, sorted, sum, yearLabel, yearOf } from '../formats.js';
 import { CATEGORIES, EQUIPMENT_KINDS, categoryName, equipmentKindName, isValidAbn, ownWords, pastCategories, pastEquipmentKinds, placeIn } from '../words.js';
 import { GST_ON, HINTS, abnOf, billsDue, businessCents, claimableGst, deductibleCents, gapRoute, gapsAfter, gstDraft, needsAbn, pastSuppliers, tooMuchGst, usualShare, yearsWith } from '../sums/expenses.js';
 import { Missing } from './missing.js';
 import { PickFile, ShowFile, isPdf, shrink, tooBig } from './files.js';
 import { DELETED_NOTE } from './parts.js';
 
-/** One financial year at a time. The choice stays while Harpy is open. */
-export const YearField = ({ year, years, onChange }) => html`<${Choice} label="Financial year" value=${year} choices=${years.map(y => [y, yearLabel(y)])} onChange=${onChange} />`;
+/** The financial year that a list shows, starting with the one in its address. A choice goes into the address, so that it's still there after opening something and coming back. */
+export function useYear(route, first) {
+  const { today, settle } = useHarpy(), [year, setYear] = useState(Number(first) || yearOf(today));
+  return [year, y => { setYear(y); settle(at(route, { year: y })); }];
+}
+export const YearField = ({ year, years, onChange }) => html`<${Choice} label="Financial year" value=${year} choices=${sorted(distinct([...years, year]), y => -y).map(y => [y, yearLabel(y)])} onChange=${onChange} />`;
 export const KEEP_RECORDS = 'The ATO asks you to keep records for 5 years, so only delete a mistake.';
 
-export function Expenses() {
-  const { data, today, go } = useHarpy(), [year, setYear] = useState(yearOf(today)), [category, setCategory] = useState(null), [missingOnly, setMissing] = useState(false);
+export function Expenses({ year: first }) {
+  const { data, today, go } = useHarpy(), [year, setYear] = useYear('expenses', first), [category, setCategory] = useState(null), [missingOnly, setMissing] = useState(false);
   const all = data.expenses.filter(e => inYear(e.date, year)), gear = data.equipment.filter(e => inYear(e.boughtDate, year)), missing = all.filter(e => e.receiptFile === null).length, bills = yearOf(today) === year ? billsDue(data, today) : [];
   const shown = all.filter(e => (!category || categoryName(e).toLowerCase() === category.toLowerCase()) && (!missingOnly || e.receiptFile === null)), kinds = distinctBy([...sorted(all, e => placeIn(CATEGORIES, e.category)).map(categoryName), ...(category ? [category] : [])], k => k.toLowerCase());
   const gst = sum(all, e => e.gstCents) + sum(gear, e => e.gstCents);
   return html`<${Screen} title="Expenses" back="money" add=${{ label: 'Add expense', run: () => go('expense/new') }}>
     <${YearField} year=${year} years=${yearsWith([...data.expenses.map(e => e.date), ...data.equipment.map(e => e.boughtDate).filter(d => d !== null)], today)} onChange=${y => { setYear(y); setCategory(null); setMissing(false); }} />
-    <${QuickActions} actions=${[{ label: 'Trip log', icon: 'car', href: '#/trips' }, { label: 'Equipment', icon: 'item', href: '#/equipment' }]} />
+    <${QuickActions} actions=${[{ label: 'Trip log', icon: 'car', href: `#/${at('trips', { year })}` }, { label: 'Equipment', icon: 'item', href: '#/equipment' }]} />
     ${(all.length > 0 || gear.length > 0) && html`<${Panel}><${Fact} strong label="Business expenses" value=${asMoney(sum(all, deductibleCents))} />
       ${gear.length > 0 && html`<${Fact} label="Equipment bought" value=${asMoney(sum(gear, e => businessCents(e) - e.gstCents))} />`}${gst > 0 && html`<${Fact} label="GST to claim back" value=${asMoney(gst)} />`}
       ${[...all, ...gear].some(e => e.businessPercent < 100) && html`<${Quiet}>Counts only the business share of each one.<//>`}<//>`}

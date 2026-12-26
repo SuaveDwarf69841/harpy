@@ -69,8 +69,8 @@ private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
 /** Teaching, practice and paperwork done at home, for the ATO's hourly rate. */
 @Composable
-fun HarpyScope.HomeHoursScreen() {
-    var endYear by rememberSaveable { mutableIntStateOf(FinancialYear.of(today).endYear) }
+fun HarpyScope.HomeHoursScreen(first: FinancialYear? = null) {
+    var endYear by rememberSaveable { mutableIntStateOf((first ?: FinancialYear.of(today)).endYear) }
     val year = FinancialYear(endYear)
     val shown = data.hoursIn(year)
     val now = LocalTime.now().let { it.hour * 60 + it.minute }

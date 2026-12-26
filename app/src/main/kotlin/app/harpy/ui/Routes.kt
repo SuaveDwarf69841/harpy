@@ -49,9 +49,9 @@ object Routes {
     /** From the button on the website that connects this phone to it. */
     fun joinSync(host: String, code: String) = "$SYNC?join=${Uri.encode("$host/$code")}"
 
-    /** These go by the year a financial year ends in. */
     /** [route] is a list that shows a financial year at a time: [EXPENSES], [TRIPS], [HOME_HOURS] or [OTHER_INCOME]. Alone, it starts with this year. */
     fun inYear(route: String, endYear: Int) = route + query("year" to endYear)
+    /** These go by the year a financial year ends in. */
     fun yearChecklist(endYear: Int) = "yearChecklist/$endYear"
     fun bankCheck(endYear: Int) = "bankCheck/$endYear"
     /** [lineId] is any of several lines from one place on a bank statement. */

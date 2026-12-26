@@ -60,7 +60,8 @@ class MergeTest {
         val seen = app.db.openHelper.writableDatabase.read(shape, emptyMap(), emptyMap(), idFor = { it })
         for ((table, starts) in STARTS) {
             val record = seen.local.values.first { it.t == table }
-            assertEquals(shape.tables.getValue(table).columns + starts, record.r)
+            // Harpy makes up its calendar key in the background as it starts, which may be before or after this.
+            assertEquals(shape.tables.getValue(table).columns + starts - "calendarKey", record.r - "calendarKey")
         }
         val text = website("site/js/store.js").substringAfter("export const STARTS").substringBefore("};")
         for ((table, starts) in STARTS) for ((column, value) in starts) {

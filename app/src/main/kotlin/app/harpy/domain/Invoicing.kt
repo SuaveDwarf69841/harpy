@@ -37,8 +37,8 @@ fun Invoice.amountDue(total: Long, paid: Long, today: Long): AmountDue? {
     val depositDate = depositDueDate ?: dueDate
     return when {
         owing <= 0 -> null
-        // Once the final date passes, everything is owed, not just a deposit that was never paid.
-        paid < depositCents && depositDate < dueDate && today <= dueDate -> AmountDue(minOf(depositCents - paid, owing), depositDate, isDeposit = true)
+        // Once the final date passes, everything is owed, not just a deposit that was never paid. The same goes for a deposit as big as the total, which can happen when some of the bookings are called off.
+        paid < depositCents && depositCents < total && depositDate < dueDate && today <= dueDate -> AmountDue(depositCents - paid, depositDate, isDeposit = true)
         else -> AmountDue(owing, dueDate, isDeposit = false)
     }
 }

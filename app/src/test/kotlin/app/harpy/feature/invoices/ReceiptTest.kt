@@ -20,6 +20,8 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.PaperStyle
 import app.harpy.data.Payment
+import app.harpy.domain.AmountDue
+import app.harpy.domain.summarise
 import app.harpy.feature.music.LiveApp
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.writePdf
@@ -83,6 +85,17 @@ class ReceiptTest {
         assertEquals("the rest of it leaves only the balance", "$893.00 by 2 December 2026", part.with(Payment(9, 1, today, 20_000)).receipt(9).section("What's left to pay"))
         val late = part.with(Payment(9, 1, today, 5_000))
         assertTrue(late.message(9), "The $150.00 left of the deposit was due by 15 November 2026, and the balance of $893.00 is due by 2 December 2026." in late.message(9))
+    }
+
+    /** Part of a deposit was paid, then most of the bookings were called off. */
+    @Test fun aDepositForTheWholeAmountLeavesNoBalance() {
+        for (deposit in listOf(119_300L, 200_000L)) {
+            val data = sample.copy(payments = sample.payments.map { if (it.id == 1L) it.copy(amountCents = 10_000) else it }, invoices = sample.invoices.map { if (it.id == 1L) it.copy(depositCents = deposit) else it })
+            assertEquals("$1,093.00 by 2 December 2026", data.receipt(1).section("What's left to pay"))
+            assertTrue(data.message(1), "The $1,093.00 left to pay is due by 2 December 2026." in data.message(1))
+            assertEquals(null, data.paperFor(data.invoice(1)!!).section("When to pay"))
+            assertEquals(AmountDue(109_300, data.invoice(1)!!.dueDate, isDeposit = false), data.summarise(data.invoice(1)!!, today - 20).nextDue)
+        }
     }
 
     @Test fun afterTheFinalDateAllOfItWasDue() {

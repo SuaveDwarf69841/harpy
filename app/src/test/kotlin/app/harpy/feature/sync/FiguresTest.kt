@@ -241,6 +241,10 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
     invoices += Invoice(53, DocumentKind.INVOICE, DocumentKind.INVOICE.number(53), DocumentStatus.SENT, IncomeType.EVENTS, 1, null, today - 12, today + 30, depositCents = 30_000, depositDueDate = today - 5)
     lines += InvoiceLine(lines.size + 1L, 53, "Ceremony", 1, 90_000)
     for (day in listOf(today - 8, today - 2)) payments += Payment(payments.size + 1L, 53, day, 10_000, "Cash")
+    // Part of a deposit that is now the whole amount, because the rest was called off.
+    invoices += Invoice(54, DocumentKind.INVOICE, DocumentKind.INVOICE.number(54), DocumentStatus.SENT, IncomeType.EVENTS, 2, null, today - 12, today + 30, depositCents = 30_000, depositDueDate = today - 5)
+    lines += InvoiceLine(lines.size + 1L, 54, "Ceremony", 1, 30_000)
+    payments += Payment(payments.size + 1L, 54, today - 8, 10_000, "Cash")
 
     val expenses = List(60) {
         val amount = cents(60_000)

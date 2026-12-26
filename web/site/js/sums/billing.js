@@ -19,9 +19,9 @@ export const totalOf = lines => sum(lines, l => l.quantity * l.unitCents);
 export function amountDue(invoice, total, paid, today) {
   const owing = total - paid, depositDate = invoice.depositDueDate ?? invoice.dueDate;
   if (owing <= 0) return null;
-  // Once the final date passes, everything is owed, not just a deposit that was never paid.
-  return paid < invoice.depositCents && depositDate < invoice.dueDate && today <= invoice.dueDate
-    ? { cents: Math.min(invoice.depositCents - paid, owing), date: depositDate, isDeposit: true }
+  // Once the final date passes, everything is owed, not just a deposit that was never paid. The same goes for a deposit as big as the total, which can happen when some of the bookings are called off.
+  return paid < invoice.depositCents && invoice.depositCents < total && depositDate < invoice.dueDate && today <= invoice.dueDate
+    ? { cents: invoice.depositCents - paid, date: depositDate, isDeposit: true }
     : { cents: owing, date: invoice.dueDate, isDeposit: false };
 }
 /** Everything worked out from an invoice, its lines and its payments. Use this and never repeat the sums. */

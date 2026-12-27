@@ -101,7 +101,7 @@ function TripRow({ booking }) {
   const { data, today } = useHarpy(), trips = data.trips.filter(t => t.bookingId === booking.id);
   const on = isActive(booking), day = logged => (logged === booking.date ? undefined : asLongDate(logged)), hours = data.homeHours.filter(h => h.bookingId === booking.id && h.minutes > 0 && (!on || h.date !== booking.date));
   return html`${trips.map(t => html`<${Row} key=${t.id} icon="car" title="Drive logged" detail=${on ? day(t.date) : 'Still in your trip log. Delete it if you didn’t go.'} trailing=${asKm(t.kmTenths)} href=${`#/trip/${t.id}`} />`)}
-    ${hours.map(h => html`<${Row} key=${h.id} icon="clock" title="Counted as time at home" detail=${on ? day(h.date) : 'Still in your hours at home. Delete it if you didn’t teach.'} trailing=${asDuration(h.minutes)} href=${`#/hours?year=${yearOf(h.date)}`} />`)}
+    ${hours.map(h => html`<${Row} key=${h.id} icon="clock" title="Counted as time at home" detail=${on ? day(h.date) : 'Still in your hours at home. Delete it if you didn’t teach.'} trailing=${asDuration(h.minutes)} href=${`#/home-hours?year=${yearOf(h.date)}`} />`)}
     ${on && !trips.length && booking.date <= today && html`<${Row} icon="car" title="Log the drive" detail=${booking.returnKmTenths > 0 ? `${asKm(booking.returnKmTenths)} return, for your tax records` : 'For your tax records'} href=${`#/trip/new?booking=${booking.id}`} />`}`;
 }
 

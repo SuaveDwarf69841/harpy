@@ -87,6 +87,13 @@ fun HarpyData.earlierTripTo(booking: Booking): Trip? {
 
 private val Booking.place: String get() = listOf(venue, address).map { it.onOneLine() }.filter { it.isNotEmpty() }.joinToString(", ")
 
+/** What a trip logged for a booking should say once the booking is put right, where it still says what the booking did. */
+fun Trip.following(before: Booking, after: Booking): Trip = copy(
+    date = if (date == before.date) after.date else date,
+    toPlace = if (before.place.isNotEmpty() && after.place.isNotEmpty() && toPlace.isSame(before.place)) after.place else toPlace,
+    kmTenths = if (after.returnKmTenths > 0 && kmTenths == before.returnKmTenths) after.returnKmTenths else kmTenths,
+)
+
 /** A trip there and back, because that is how a booking's distance is entered. A distance from an earlier trip comes with where that one began. */
 fun HarpyData.tripFrom(booking: Booking): Trip {
     val earlier = if (booking.returnKmTenths > 0) null else earlierTripTo(booking)

@@ -107,6 +107,15 @@ export function waitingToBill(now, ahead, open) {
 export const lessonsToBill = (data, today) => sorted(data.clients
   .map(client => ({ client, lessons: toBillNow(data, client.id, today).filter(b => b.type === 'LESSON') }))
   .filter(w => w.lessons.length), w => w.lessons[0].date);
+/** For changing a student's price, which goes on every lesson that isn't on an invoice yet, even ones taught before it changed. Empty when there are none. */
+export function taughtAtOldPrice(data, changed, today) {
+  const lessons = !changed.lessonCents ? [] : toBillNow(data, changed.clientId, today)
+    .filter(b => b.type === 'LESSON' && b.studentId === changed.id && ![0, changed.lessonCents].includes(usualPrice(data, changed.clientId, lineName(data, b), b)));
+  if (!lessons.length) return '';
+  const day = asShortDate(lessons[0].date, today);
+  return lessons.length === 1 ? `The lesson on ${day} isn’t on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one.`
+    : `${lessons.length} lessons since ${day} aren’t on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one.`;
+}
 /** Lessons that have happened with nobody down to pay for them, oldest first. */
 export const lessonsWithoutClient = (data, today) => sorted(
   data.bookings.filter(b => b.type === 'LESSON' && b.clientId === null && b.date >= today - LOOK_BACK_DAYS && b.date < today && isUnbilled(data, b)), startOf);
@@ -194,6 +203,18 @@ const travelLineFor = (data, bookings) => {
   return tenths > 0 && rate > 0 ? travelLine(tenths, rate) : null;
 };
 const sameLine = (a, b) => ['kind', 'description', 'quantity', 'cents', 'group'].every(k => a[k] === b[k]);
+
+/**
+ * The travel fee for another distance, at the rate this document already has. Null when it doesn't
+ * charge for [from], because then the fee is the harpist's own, or there isn't one.
+ */
+export function withTravel(form, from, to) {
+  if (from <= 0 || from === to) return null;
+  const rateOf = line => Math.trunc((line.cents * 10 + Math.trunc(from / 2)) / from), line = form.lines.find(l => sameLine(l, travelLine(from, rateOf(l))));
+  if (!line) return null;
+  if (to > 0) return editLine(form, line.key, { ...travelLine(to, rateOf(line)), key: line.key });
+  return form.lines.length > 1 ? { ...form, lines: form.lines.filter(l => l !== line) } : null;
+}
 
 /** What this client pays for when an invoice isn't for one booking, such as a month of lessons. */
 export function usualIncome(data, clientId) {

@@ -228,6 +228,17 @@
 "4 | 0 |  |  |  | ",
 "3 | 1 | The contract isn't signed yet, so it can still get the new details. |  | [{\"heading\":\"The booking\",\"text\":\"Willow Harp (“the harpist”) will play for Harbour View Events (“you”).\\nEvent: Christmas in the atrium\\nDate: 9 January 2027\\nPlaying: 11:00 am to 9:00 pm\\nPlace: Harbour View Hotel\"},{\"heading\":\"Fee and payment\",\"text\":\"The fee is $720.00, due by 7 January 2027.\"},{\"heading\":\"Setting up\",\"text\":\"The harpist will arrive at about 10:20 am to set up and tune. Please make sure someone can let them in, and tell them beforehand about stairs, gravel, sand or a long walk from the car park.\"},{\"heading\":\"Looking after the harp\",\"text\":\"The harp needs a firm, level space about two metres square, out of direct sun, rain, strong wind and extreme heat. For an outdoor event, please arrange shade or cover and somewhere dry to move to. The harpist may move, pause or stop if the harp or anyone near it could be harmed. If that happens, they will do their best to carry on somewhere safe.\"},{\"heading\":\"Music\",\"text\":\"Please send song requests at least four weeks before the event. The harpist will play them where they suit the harp and there is time to prepare, and will choose the rest of the music to fit the occasion.\"},{\"heading\":\"If the event runs late\",\"text\":\"The harpist will stay longer if they can. Extra time is charged at a rate you both agree to on the day, before it starts.\"},{\"heading\":\"Changing the date\",\"text\":\"Tell the harpist as soon as you can. If they are free on the new date, everything you have paid moves to it.\"},{\"heading\":\"If you cancel\",\"text\":\"Please cancel in writing. The harpist will refund what you have paid, less a reasonable amount for costs already spent and for work turned away to keep your date free. If they fill the date with another booking, they will take that into account.\"},{\"heading\":\"If the harpist can't play\",\"text\":\"If illness, an accident or something else outside their control stops the harpist playing, they will tell you straight away and try to find a replacement you are happy with. If they can't, they will refund everything you have paid for the music you didn't receive.\"},{\"heading\":\"If the event can't go ahead\",\"text\":\"If something outside everyone's control stops the event, such as a flood, a fire or a government order, you and the harpist will first try to agree on a new date. If that isn't possible, the harpist will refund what you have paid, less reasonable costs already spent.\"},{\"heading\":\"Photos and recording\",\"text\":\"You and your guests are welcome to take photos and short videos. Please ask the harpist before streaming or publishing a whole performance.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}] | "
 ],
+"another venue":[
+"1 | 1 | Travel on INV-0001 would be $186.75 instead of $93.00, which makes it $1,286.75 altogether. You've already sent it, so send it again afterwards. |  | 20812 [INVOICE, SENT, EVENTS, 1, 1, 20781, 20812, 30000, 20795, false, , -, ITEM Ceremony and drinks 1 110000 , TRAVEL Travel, 124.5 km 1 18675 , true [] 0 128675]",
+"1 | 1 | The $93.00 for travel would come off INV-0001, which makes it $1,100.00 altogether. You've already sent it, so send it again afterwards. |  | 20812 [INVOICE, SENT, EVENTS, 1, 1, 20781, 20812, 30000, 20795, false, , -, ITEM Ceremony and drinks 1 110000 , true [] 0 110000]",
+"1 | 1 | The balance of INV-0001 would be due on 1 January 2027 instead of 25 December 2026. Travel on INV-0001 would be $112.50 instead of $93.00, which makes it $1,212.50 altogether. You've already sent it, so send it again afterwards. |  | 20819 [INVOICE, SENT, EVENTS, 1, 1, 20781, 20819, 30000, 20795, false, , -, ITEM Ceremony and drinks 1 110000 , TRAVEL Travel, 75 km 1 11250 , true [] 0 121250]"
+],
+"put right":[
+
+],
+"old prices":[
+"1 |  | "
+],
 "new invoices":[
 "5 | QUOTE; DRAFT; EVENTS; 3; 5; 20811; 20841; 0; -; false; ; -; TRAVEL Travel, 38.4 km 1 5760 ; false [] 0 5760",
 "5 | INVOICE; DRAFT; EVENTS; 3; 5; 20811; 20825; 0; -; false; ; -; TRAVEL Travel, 38.4 km 1 5760 ; false [] 0 5760",
@@ -1894,6 +1905,33 @@
 "79 | 0 |  |  |  | ",
 "77 | 0 |  |  |  | ",
 "78 | 0 |  |  |  | "
+],
+"another venue":[
+"70 | 1 | Travel on INV-0001 would be $186.75 instead of $93.00, which makes it $2,082.00 altogether. You've already sent it, so send it again afterwards. |  | 20717 [INVOICE, SENT, EVENTS, 8, 70, 20717, 20717, 0, -, false, , -, ITEM Ceremony and drinks 1 189525 , TRAVEL Travel, 124.5 km 1 18675 , false [] 0 208200]",
+"70 | 1 | The $93.00 for travel would come off INV-0001, which makes it $1,895.25 altogether. You've already sent it, so send it again afterwards. |  | 20717 [INVOICE, SENT, EVENTS, 8, 70, 20717, 20717, 0, -, false, , -, ITEM Ceremony and drinks 1 189525 , false [] 0 189525]",
+"70 | 2 | Travel on INV-0001 would be $112.50 instead of $93.00, which makes it $2,007.75 altogether. You've already sent it, so send it again afterwards. The drive in your trip log would change to 9 December 2026. |  | 20717 [INVOICE, SENT, EVENTS, 8, 70, 20717, 20717, 0, -, false, , -, ITEM Ceremony and drinks 1 189525 , TRAVEL Travel, 75 km 1 11250 , false [] 0 200775]"
+],
+"put right":[
+"95 | 2 | 2 drives in your trip log would change to match. | 17 19974 Sandalford Estate 13; 16 19974 Sandalford Estate 768 | ",
+"100 | 1 | The drive in your trip log would change to 17 January 2025. | 9 20105  58 | ",
+"102 | 1 | The drive in your trip log would change to 18 January 2025. | 22 20106  621 | ",
+"98 | 3 | 3 drives in your trip log would change to match. | 37 20124  779; 32 20124  216; 11 20124  241 | ",
+"92 | 2 | 2 drives in your trip log would change to match. | 35 20138 Sandalford Estate 307; 4 20138 Sandalford Estate 400 | ",
+"97 | 3 | 3 drives in your trip log would change to match. | 36 20209 Sandalford Estate 518; 27 20209 Sandalford Estate 22; 14 20209 Sandalford Estate 651 | ",
+"63 | 2 | 2 drives in your trip log would change to match. | 44 20769  558; 10 20769  873 | ",
+"58 | 2 | 2 drives in your trip log would change to match. | 34 20773 Sandalford Estate 253; 2 20773 Sandalford Estate 663 | ",
+"57 | 1 | The drive in your trip log would change to 23 November 2026. | 5 20780 Sandalford Estate 744 | ",
+"62 | 1 | The drive in your trip log would change to 25 November 2026. | 25 20782  368 | ",
+"64 | 2 | 2 drives in your trip log would change to match. | 40 20783  364; 1 20783  296 | ",
+"61 | 2 | 2 drives in your trip log would change to match. | 20 20787  765; 6 20787  467 | ",
+"60 | 1 | The drive in your trip log would change to 1 December 2026. | 28 20788 Harbour View Hotel 218 | ",
+"70 | 2 | Travel on INV-0001 would be $96.00 instead of $93.00, which makes it $1,991.25 altogether. You've already sent it, so send it again afterwards. The drive in your trip log would change to 1 December 2026. | 8 20788 Sandalford Estate 135 | "
+],
+"old prices":[
+"3 | 3 lessons since Sun 1 Nov aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"1 | 3 lessons since Fri 30 Oct aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"2 |  | ",
+"4 | 6 lessons since Mon 2 Nov aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | "
 ],
 "new invoices":[
 "91 | QUOTE; DRAFT; EVENTS; 1; 91; 20811; 20841; 0; -; false; ; -; ITEM  1 0 ; TRAVEL Travel, 62 km 1 5890 ; false [] 0 5890",
@@ -4264,6 +4302,35 @@
 "78 | 0 |  |  |  | ",
 "73 | 0 |  |  |  | "
 ],
+"another venue":[
+"102 | 1 | Travel on Q-0010 would be $186.75 instead of $93.00, which makes it $528.82 altogether. You've already sent it, so send it again afterwards. |  | 20847 [QUOTE, SENT, EVENTS, 4, 102, 20833, 20847, 0, -, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 36707 , TRAVEL Travel, 124.5 km 1 18675 , DISCOUNT Discount 1 2500 , false [] 0 52882]",
+"102 | 1 | The $93.00 for travel would come off Q-0010, which makes it $342.07 altogether. You've already sent it, so send it again afterwards. |  | 20847 [QUOTE, SENT, EVENTS, 4, 102, 20833, 20847, 0, -, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 36707 , DISCOUNT Discount 1 2500 , false [] 0 34207]",
+"102 | 1 | Travel on Q-0010 would be $112.50 instead of $93.00, which makes it $454.57 altogether. You've already sent it, so send it again afterwards. |  | 20847 [QUOTE, SENT, EVENTS, 4, 102, 20833, 20847, 0, -, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 36707 , TRAVEL Travel, 75 km 1 11250 , DISCOUNT Discount 1 2500 , false [] 0 45457]",
+"64 | 1 | Travel on Q-0005 would be $186.75 instead of $93.00, which makes it $567.50 altogether. |  | 20757 [QUOTE, DRAFT, EVENTS, 3, 64, 20750, 20757, 0, 20757, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 38075 , TRAVEL Travel, 124.5 km 1 18675 , false [] 0 56750]",
+"64 | 1 | The $93.00 for travel would come off Q-0005, which makes it $380.75 altogether. |  | 20757 [QUOTE, DRAFT, EVENTS, 3, 64, 20750, 20757, 0, 20757, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 38075 , false [] 0 38075]",
+"64 | 1 | Travel on Q-0005 would be $112.50 instead of $93.00, which makes it $493.25 altogether. |  | 20757 [QUOTE, DRAFT, EVENTS, 3, 64, 20750, 20757, 0, 20757, true,  Thank you for having me. , -, ITEM Ceremony and drinks 1 38075 , TRAVEL Travel, 75 km 1 11250 , false [] 0 49325]",
+"77 | 1 | Travel on Q-0016 would be $186.75 instead of $93.00, which makes it $1,165.75 altogether. You've already sent it, so send it again afterwards. |  | 20943 [QUOTE, SENT, EVENTS, 4, 77, 20883, 20943, 24475, 20890, true, , -, ITEM Ceremony and drinks 1 97900 , TRAVEL Travel, 124.5 km 1 18675 , true [] 0 116575]",
+"77 | 1 | The $93.00 for travel would come off Q-0016, which makes it $979.00 altogether. You've already sent it, so send it again afterwards. |  | 20943 [QUOTE, SENT, EVENTS, 4, 77, 20883, 20943, 24475, 20890, true, , -, ITEM Ceremony and drinks 1 97900 , true [] 0 97900]",
+"77 | 1 | Travel on Q-0016 would be $112.50 instead of $93.00, which makes it $1,091.50 altogether. You've already sent it, so send it again afterwards. |  | 20943 [QUOTE, SENT, EVENTS, 4, 77, 20883, 20943, 24475, 20890, true, , -, ITEM Ceremony and drinks 1 97900 , TRAVEL Travel, 75 km 1 11250 , true [] 0 109150]"
+],
+"put right":[
+"97 | 1 | The drive in your trip log would change to 28 October 2024. | 4 20024  294 | ",
+"91 | 1 | The drive in your trip log would change to 18 December 2026, Harbour View Hotel Hall. | 28 20805 Harbour View Hotel Hall 657 | ",
+"63 | 2 | 2 drives in your trip log would change to match. | 25 20814 Harbour View Hotel Hall 154; 13 20814 Harbour View Hotel Hall 670 | ",
+"61 | 2 | 2 drives in your trip log would change to match. | 42 20820 Sandalford Estate Hall 4; 29 20820 Sandalford Estate Hall 208 | ",
+"65 | 2 | 2 drives in your trip log would change to match. | 16 20820 Sandalford Estate 186; 6 20820 Sandalford Estate 584 | ",
+"58 | 1 | The drive in your trip log would change to 6 January 2027. | 11 20824 Sandalford Estate 114 | ",
+"59 | 1 | The drive in your trip log would change to 20 January 2027. | 8 20838 Harbour View Hotel 168 | ",
+"57 | 2 | 2 drives in your trip log would change to match. | 39 20841 Sandalford Estate 813; 23 20841 Sandalford Estate 672 | ",
+"68 | 3 | 3 drives in your trip log would change to match. | 45 20849 Harbour View Hotel Hall 314; 22 20849 Harbour View Hotel Hall 431; 3 20849 Harbour View Hotel Hall 568 | ",
+"67 | 3 | 3 drives in your trip log would change to match. | 43 20850  335; 31 20850  809; 27 20850  353 | "
+],
+"old prices":[
+"3 | 3 lessons since Sat 19 Dec 2026 aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"1 | 3 lessons since Thu 17 Dec 2026 aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"2 | 3 lessons since Fri 25 Dec 2026 aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"4 | 5 lessons since Sun 27 Dec 2026 aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | "
+],
 "new invoices":[
 "93 | QUOTE; DRAFT; EVENTS; 6; 93; 20859; 20889; 0; -; true; ; -; false [] 0 0",
 "93 | INVOICE; DRAFT; EVENTS; 6; 93; 20859; 20866; 0; -; true; ; -; false [] 0 0",
@@ -6597,6 +6664,22 @@
 "71 | 0 |  |  |  | ",
 "77 | 0 |  |  |  | ",
 "76 | 0 |  |  |  | "
+],
+"another venue":[
+
+],
+"put right":[
+"90 | 2 | 2 drives in your trip log would change to match. | 38 19739 Harbour View Hotel 315; 6 19739 Harbour View Hotel 562 | ",
+"101 | 2 | 2 drives in your trip log would change to match. | 40 19748 Harbour View Hotel 11; 5 19748 Harbour View Hotel 468 | ",
+"98 | 2 | 2 drives in your trip log would change to match. | 23 19896 Harbour View Hotel Hall 373; 12 19896 Harbour View Hotel Hall 18 | ",
+"92 | 1 | The drive in your trip log would change to 30 December 2024. | 3 20087  282 | ",
+"95 | 1 | The drive in your trip log would change to 24 March 2025. | 24 20171  890 | "
+],
+"old prices":[
+"3 | 4 lessons since Mon 8 Jun aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"1 | 6 lessons since Sat 23 May aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"2 | 6 lessons since Sun 24 May aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"4 | 2 lessons since Tue 23 Jun aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | "
 ],
 "new invoices":[
 "90 | QUOTE; DRAFT; EVENTS; 2; 90; 20637; 20667; 0; -; false; ; -; false [] 0 0",

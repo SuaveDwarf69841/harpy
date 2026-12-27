@@ -189,6 +189,17 @@ fun travelCents(kmTenths: Long, centsPerKm: Long): Long = (kmTenths * centsPerKm
 fun travelLine(kmTenths: Long, centsPerKm: Long): LineForm =
     LineForm(0, LineKind.TRAVEL, "Travel, ${kmTenths.asKm()}", cents = travelCents(kmTenths, centsPerKm))
 
+/**
+ * The travel fee for another distance, at the rate this document already has. Null when it doesn't
+ * charge for [from], because then the fee is the harpist's own, or there isn't one.
+ */
+fun InvoiceForm.withTravel(from: Long, to: Long): InvoiceForm? {
+    if (from <= 0 || from == to) return null
+    fun rateOf(line: LineForm) = (line.cents * 10 + from / 2) / from
+    val line = lines.firstOrNull { it.copy(key = 0) == travelLine(from, rateOf(it)) } ?: return null
+    return if (to > 0) editLine(line.key) { travelLine(to, rateOf(line)).copy(key = key) } else copy(lines = lines - line).takeIf { it.lines.isNotEmpty() }
+}
+
 fun packageLine(item: ServicePackage): LineForm =
     LineForm(0, description = listOf(item.name, item.description).filter { it.isNotBlank() }.joinToString("\n"), cents = item.priceCents)
 

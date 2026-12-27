@@ -7,31 +7,44 @@ import app.harpy.data.Contract
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
+import app.harpy.data.HomeHours
 import app.harpy.data.Invoice
+import app.harpy.data.Trip
 import app.harpy.domain.InvoiceSummary
+import app.harpy.domain.asDuration
+import app.harpy.domain.asKm
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
+import app.harpy.domain.totalCents
 import app.harpy.feature.contracts.bookingsUnder
 import app.harpy.feature.contracts.contractsCovering
 import app.harpy.feature.contracts.refilled
+import app.harpy.feature.expenses.following
+import app.harpy.feature.homehours.minutes
 import app.harpy.feature.invoices.InvoiceForm
+import app.harpy.feature.invoices.LineKind
 import app.harpy.feature.invoices.invoiceFormFor
 import app.harpy.feature.invoices.withBookings
+import app.harpy.feature.invoices.withTravel
+import app.harpy.feature.tax.isLocked
 
 /** The client of a booking whose new client isn't saved yet. */
 const val UNSAVED_CLIENT = -1L
 
 /**
  * What was written for a booking and has to change with it, each as it would be saved: balances due
- * around the day, contracts nobody has signed, and invoices for several bookings with [dates] on them.
+ * around the day, contracts nobody has signed, invoices for several bookings with [dates] on them, and
+ * [travel] fees for another distance. Those are saved last, as they have the other changes in them too.
+ * [trips] and [hours] were logged for a booking that has happened, before it was put right.
  * [madeOut] are quotes and invoices, by id, that go to the booking's new client, who is called [client].
  */
 data class FollowOn(
     val invoices: List<Invoice> = emptyList(), val contracts: List<Contract> = emptyList(), val dates: List<InvoiceForm> = emptyList(),
+    val travel: List<InvoiceForm> = emptyList(), val trips: List<Trip> = emptyList(), val hours: List<HomeHours> = emptyList(),
     val madeOut: Set<Long> = emptySet(), val client: String = "",
 ) {
-    val size: Int get() = (invoices.map { it.id } + dates.map { it.invoice.id } + madeOut).distinct().size + contracts.size
+    val size: Int get() = (invoices.map { it.id } + (dates + travel).map { it.invoice.id } + madeOut).distinct().size + contracts.size + trips.size + hours.size
     val isEmpty: Boolean get() = size == 0
 }
 
@@ -43,17 +56,21 @@ fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long, newCl
     val ahead = changes.filter { (_, after) -> after.date >= today && after.status != BookingStatus.CANCELLED }
     val balances = ahead.flatMap { (before, after) -> movedBalances(before, after, today) }
     val madeOut = changes.flatMap { (before, after) -> toNewClient(before, changes).map { it to after.clientId!! } }.toMap()
+    val dates = movedDates(changes)
+    val travel = movedTravel(changes, balances, dates, today)
     val changed = copy(
         clients = clients + listOfNotNull(newClient?.copy(id = UNSAVED_CLIENT)),
         bookings = bookings.map { old -> ahead.firstOrNull { it.first.id == old.id }?.second ?: old },
         invoices = invoices.map { old -> (balances.firstOrNull { it.id == old.id } ?: old).let { it.copy(clientId = madeOut[it.id] ?: it.clientId) } },
+        // A contract gives the fee, and that includes travel.
+        invoiceLines = invoiceLines.filter { line -> travel.none { it.invoice.id == line.invoiceId } } + travel.flatMap { form -> form.savedLines().map { it.copy(invoiceId = form.invoice.id) } },
     )
     val contracts = ahead.flatMap { (before, _) -> contractsCovering(before.id) }.distinct().mapNotNull { contract ->
         val under = bookingsUnder(contract)
         val to = under.map { changed.booking(it.id)?.clientId }.distinct().singleOrNull().takeIf { under.all { it.clientId == contract.clientId } }
         changed.refilled(contract, this, to = to ?: contract.clientId)
     }
-    return FollowOn(balances, contracts, movedDates(changes), madeOut.keys, changed.client(madeOut.values.firstOrNull())?.name.orEmpty())
+    return FollowOn(balances, contracts, dates, travel, movedTrips(changes, today), movedHours(changes, today), madeOut.keys, changed.client(madeOut.values.firstOrNull())?.name.orEmpty())
 }
 
 /** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
@@ -83,6 +100,22 @@ private fun HarpyData.movedDates(changes: List<Pair<Booking, Booking>>): List<In
 }
 
 /**
+ * Open quotes and invoices that charge for the distance a booking had, such as before a wedding moved to
+ * another venue. A travel fee in the harpist's own words is left alone, and so is what has been paid for.
+ */
+private fun HarpyData.movedTravel(changes: List<Pair<Booking, Booking>>, balances: List<Invoice>, dates: List<InvoiceForm>, today: Long): List<InvoiceForm> {
+    val after = changes.filter { (before, after) -> before.returnKmTenths != after.returnKmTenths && after.status != BookingStatus.CANCELLED }.associate { (before, after) -> before.id to after }
+    return after.keys.flatMap(::invoicesCovering).distinct()
+        .filter { it.status == DocumentStatus.DRAFT || it.status == DocumentStatus.SENT }
+        .filter { it.kind == DocumentKind.QUOTE || summarise(it, today).owingCents > 0 }
+        .mapNotNull { invoice ->
+            val covered = bookingsFor(invoice)
+            (dates.firstOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice))
+                .withTravel(covered.sumOf { it.returnKmTenths }, covered.sumOf { (after[it.id] ?: it).returnKmTenths })
+        }
+}
+
+/**
  * Invoices whose balance keeps its place beside the day of the booking, such as on the day or a week
  * before. Payment counted from the invoice date has nothing to do with the booking, so it stays.
  */
@@ -104,27 +137,55 @@ private fun HarpyData.movedBalances(before: Booking, after: Booking, today: Long
     }
 }
 
+/** Bookings that have happened, so a drive or some hours may have been logged for them. A locked year keeps what it was lodged with. */
+private fun HarpyData.putRight(changes: List<Pair<Booking, Booking>>, today: Long) =
+    changes.filter { (before, after) -> after.status != BookingStatus.CANCELLED && after.date <= today && !isLocked(before.date) && !isLocked(after.date) }
+
+/** Drives with the day, place or distance their booking had. Whatever the harpist changed on them stays. */
+private fun HarpyData.movedTrips(changes: List<Pair<Booking, Booking>>, today: Long): List<Trip> = putRight(changes, today).flatMap { (before, after) ->
+    trips.filter { it.bookingId == before.id && !isLocked(it.date) }.mapNotNull { trip -> trip.following(before, after).takeIf { it != trip } }
+}
+
+private fun HarpyData.movedHours(changes: List<Pair<Booking, Booking>>, today: Long): List<HomeHours> = putRight(changes, today).flatMap { (before, after) ->
+    homeHours.filter { it.bookingId == before.id && it.minutes > 0 && !isLocked(it.date) }.mapNotNull { hours ->
+        hours.copy(date = if (hours.date == before.date) after.date else hours.date, minutes = if (hours.minutes == before.minutes) after.minutes else hours.minutes).takeIf { it != hours }
+    }
+}
+
 /** Says what [change] would do, for asking first. */
 fun HarpyData.describe(change: FollowOn): String {
+    val madeOut = change.madeOut.mapNotNull(::invoice).map { it.id to "${it.number} would be made out to ${change.client} instead of ${client(it.clientId)?.name}." }
     val balances = change.invoices.map { new ->
         val old = invoice(new.id) ?: new
-        "The ${if (new.depositCents > 0) "balance of ${new.number}" else "payment for ${new.number}"} would be due on ${new.dueDate.asLongDate()} instead of ${old.dueDate.asLongDate()}." +
-            (if (new.depositDueDate != null && new.depositDueDate != old.depositDueDate) " The deposit would be due on ${new.depositDueDate.asLongDate()}." else "") +
-            if (old.status == DocumentStatus.SENT) " You've already sent it, so send it again afterwards." else ""
+        new.id to "The ${if (new.depositCents > 0) "balance of ${new.number}" else "payment for ${new.number}"} would be due on ${new.dueDate.asLongDate()} instead of ${old.dueDate.asLongDate()}." +
+            if (new.depositDueDate != null && new.depositDueDate != old.depositDueDate) " The deposit would be due on ${new.depositDueDate.asLongDate()}." else ""
     }
-    val madeOut = change.madeOut.mapNotNull(::invoice).map { invoice ->
-        val again = invoice.status == DocumentStatus.SENT && change.invoices.none { it.id == invoice.id } && change.dates.none { it.invoice.id == invoice.id }
-        "${invoice.number} would be made out to ${change.client} instead of ${client(invoice.clientId)?.name}." + if (again) " You've already sent it, so send it again afterwards." else ""
+    val dates = change.dates.map { it.invoice.id to "${it.invoice.number} lists the days it's for, so it would get the new date." }
+    val travel = change.travel.map { form ->
+        val fee = form.lines.filter { it.kind == LineKind.TRAVEL }.sumOf { it.totalCents }
+        val was = fee + linesOf(form.invoice.id).totalCents() - form.totalCents
+        form.invoice.id to (if (fee == 0L) "The ${was.asMoney()} for travel would come off ${form.invoice.number}" else "Travel on ${form.invoice.number} would be ${fee.asMoney()} instead of ${was.asMoney()}") +
+            ", which makes it ${form.totalCents.asMoney()} altogether."
     }
+    val documents = madeOut + balances + dates + travel
+    // Once for each, however much of it changes.
+    val again = documents.withIndex().associate { (at, it) -> it.first to at }.filterKeys { invoice(it)?.status == DocumentStatus.SENT }.values
     val contracts = when (change.contracts.size) {
         0 -> emptyList()
         1 -> listOf("The contract isn't signed yet, so it can still get the new details.")
         else -> listOf("${change.contracts.size} contracts aren't signed yet, so they can still get the new details.")
     }
-    val dates = change.dates.map { form ->
-        "${form.invoice.number} lists the days it's for, so it would get the new date." + if (form.invoice.status == DocumentStatus.SENT) " You've already sent it, so send it again afterwards." else ""
-    }
-    return (madeOut + balances + dates + contracts).joinToString("\n\n")
+    val trips = change.trips.singleOrNull()?.let { new ->
+        val old = trips.first { it.id == new.id }
+        "The drive in your trip log would change to " + listOfNotNull(
+            new.date.asLongDate().takeIf { new.date != old.date }, new.toPlace.takeIf { it != old.toPlace }, new.kmTenths.asKm().takeIf { new.kmTenths != old.kmTenths },
+        ).joinToString(", ") + "."
+    } ?: "${change.trips.size} drives in your trip log would change to match.".takeIf { change.trips.isNotEmpty() }
+    val hours = change.hours.singleOrNull()?.let { new ->
+        val old = homeHours.first { it.id == new.id }
+        "The time in your hours at home would change to " + listOfNotNull(new.date.asLongDate().takeIf { new.date != old.date }, new.minutes.asDuration().takeIf { new.minutes != old.minutes }).joinToString(", ") + "."
+    } ?: "${change.hours.size} lessons in your hours at home would change to match.".takeIf { change.hours.isNotEmpty() }
+    return (documents.mapIndexed { at, (_, text) -> if (at in again) "$text You've already sent it, so send it again afterwards." else text } + contracts + listOfNotNull(trips, hours)).joinToString("\n\n")
 }
 
 const val STILL_OWED = "The booking was cancelled. Void the invoice if they no longer have to pay it."

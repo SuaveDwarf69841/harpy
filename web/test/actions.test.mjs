@@ -94,6 +94,29 @@ test('open paperwork goes to the new client of its booking', async () => {
   assert.deepEqual(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut, []);
 });
 
+test('a wedding that moves to another venue takes its travel fee with it', async () => {
+  const id = await act(s => actions.saveBooking(s, data, { ...bookingForm({ ...newBooking(data.settings, today + 60, null), returnKmTenths: 400 }), newClient: { name: 'Isla May' } }, today)), clientId = data.booking(id).clientId;
+  const about = { kind: 'INVOICE', status: 'SENT', incomeType: 'EVENTS', clientId, issueDate: today, dueDate: today + 60, depositCents: 30_000, depositDueDate: today + 7, includesGst: 0, notes: '', quoteId: null, bookingId: id };
+  const invoice = await act(s => actions.saveDocument(s, data, { invoice: about, lines: [{ description: 'Ceremony', quantity: 1, unitCents: 90_000 }, { description: 'Travel, 40 km', quantity: 1, unitCents: 4_800 }] }, []));
+  const contract = await act(s => s.put('contracts', newContract(data, { bookingId: id }, today))), before = data.booking(id), after = { ...before, date: today + 67, venue: 'Yallingup Hall', returnKmTenths: 1500 };
+  const follow = followOn(data, [[before, after]], today), { number } = data.invoice(invoice);
+  assert.deepEqual([follow.size, describeFollowOn(data, follow)[1]], [2, `Travel on ${number} would be $180.00 instead of $48.00, which makes it $1,080.00 altogether. You’ve already sent it, so send it again afterwards.`]);
+  await act(s => actions.saveBooking(s, data, bookingForm(after), today, { follow }));
+  assert.deepEqual([data.invoice(invoice).dueDate, data.invoice(invoice).depositCents, data.linesOf(invoice).map(l => [l.description, l.unitCents])], [today + 67, 30_000, [['Ceremony', 90_000], ['Travel, 150 km', 18_000]]]);
+  assert.match(data.contracts.find(c => c.id === contract).clauses, /The fee is \$1,080\.00\./);
+});
+
+test('a drive and hours at home follow a booking that is put right', async () => {
+  const lesson = { ...newBooking(data.settings, today - 5, null), type: 'LESSON', startMinute: 600, endMinute: 645, travelMinutes: 0, returnKmTenths: 0 };
+  const id = await act(s => actions.saveBooking(s, data, bookingForm(lesson), today)), gig = await act(s => actions.saveBooking(s, data, bookingForm({ ...lesson, type: 'WEDDING', venue: 'Old Mill', returnKmTenths: 400 }), today));
+  const hours = await act(s => s.put('home_hours', { date: today - 5, minutes: 45, work: 'TEACHING', notes: '', bookingId: id, otherWork: '' }));
+  const trip = await act(s => s.put('trips', { date: today - 5, purpose: 'Wedding', fromPlace: 'Home', toPlace: 'Old Mill', kmTenths: 400, car: '', bookingId: gig, returnTrip: 1 }));
+  const put = async (which, change) => { const before = data.booking(which), after = { ...before, ...change }, follow = followOn(data, [[before, after]], today); await act(s => actions.saveBooking(s, data, bookingForm(after), today, { follow })); return follow.size; };
+  assert.deepEqual([await put(id, { date: today - 4, endMinute: 660 }), await put(gig, { date: today - 6, venue: 'Town Hall', returnKmTenths: 550 }), await put(gig, { status: 'CANCELLED', date: today - 7 })], [1, 1, 0]);
+  const h = data.homeHours.find(o => o.id === hours), t = data.trips.find(o => o.id === trip);
+  assert.deepEqual([h.date - today, h.minutes, t.date - today, t.toPlace, t.kmTenths], [-4, 60, -6, 'Town Hall', 550]);
+});
+
 test('signing, songs, harp care and students', async () => {
   const enquiry = data.bookings.find(b => b.status === 'ENQUIRY');
   await act(s => actions.signContract(s, data, { ...data.contracts[0], id: undefined, bookingId: enquiry.id }));

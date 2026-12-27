@@ -13,6 +13,7 @@ import app.harpy.feature.contracts.clausesOf
 import app.harpy.feature.contracts.missesDate
 import app.harpy.feature.contracts.newContract
 import app.harpy.feature.contracts.stored
+import app.harpy.feature.invoices.InvoiceForm
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -135,6 +136,78 @@ class FollowOnTest {
         assertEquals(setOf(1L), both.followOn(both.bookings.map { it.moved() }, today).madeOut)
     }
 
+    @Test fun theTravelFeeFollowsTheVenue() {
+        val travel = InvoiceLine(2, 1, "Travel, 40 km", 1, 4_800)
+        // $1.20 a kilometre on this invoice, whatever Settings says now.
+        val away = data.copy(settings = data.settings.copy(travelFeeCentsPerKm = 100), invoiceLines = data.invoiceLines + travel, bookings = data.bookings.map { it.copy(returnKmTenths = 400) })
+            .let { it.copy(contracts = listOf(it.copy(contracts = emptyList()).newContract(7, null, today).copy(id = 3))) }
+        fun FollowOn.lines() = this.travel.map { form -> form.savedLines().map { it.description to it.unitCents } }
+        val further: Booking.() -> Booking = { copy(venue = "Yallingup Hall", returnKmTenths = 1500) }
+        val change = away.change(further)
+        assertEquals(listOf(listOf("Ceremony" to 90_000L, "Travel, 150 km" to 18_000L)), change.lines())
+        assertEquals("the deposit stays as it was asked for", 30_000L, change.travel.single().savedInvoice().depositCents)
+        assertTrue(change.text(), "The fee is $1,080.00." in change.text() && "The balance of $780.00" in change.text())
+        assertEquals(
+            "Travel on INV-0001 would be $180.00 instead of $48.00, which makes it $1,080.00 altogether. You've already sent it, so send it again afterwards.\n\nThe contract isn't signed yet, so it can still get the new details.",
+            away.describe(change),
+        )
+        assertEquals("not at home any more", listOf(listOf("Ceremony" to 90_000L)), away.change { copy(returnKmTenths = 0) }.lines())
+        assertTrue("The $48.00 for travel would come off INV-0001, which makes it $900.00 altogether." in away.describe(away.change { copy(returnKmTenths = 0) }))
+        val both = away.change { further().copy(date = new) }
+        assertEquals("one invoice with both changes", listOf(new) to 2, both.travel.map { it.savedInvoice().dueDate } to both.size)
+        assertEquals("said once", 2, away.describe(both).split("send it again").size)
+        assertEquals("the drive was put right afterwards", 1, away.booking(7)!!.let { away.followOn(listOf(it to it.copy(date = today - 3, returnKmTenths = 420)), today) }.travel.size)
+        val none = emptyList<InvoiceForm>()
+        assertEquals("nothing charged for travel", none, away.copy(invoiceLines = data.invoiceLines).change(further).travel)
+        assertEquals("their own words", none, away.copy(invoiceLines = data.invoiceLines + travel.copy(description = "Travel to Yallingup")).change(further).travel)
+        assertEquals("another distance", none, away.copy(invoiceLines = data.invoiceLines + travel.copy(description = "Travel, 60 km")).change(further).travel)
+        assertEquals("all paid", none, away.copy(payments = listOf(Payment(1, 1, today, 94_800))).change(further).travel)
+        assertEquals("void", none, away.withInvoice { copy(status = DocumentStatus.VOID) }.change(further).travel)
+        assertEquals("called off", none, away.change { further().copy(status = BookingStatus.CANCELLED) }.travel)
+        assertEquals("a quote they haven't answered", 1, away.copy(payments = emptyList()).withInvoice { copy(kind = DocumentKind.QUOTE) }.change(further).travel.size)
+    }
+
+    @Test fun whatWasLoggedFollowsABookingThatIsPutRight() {
+        val played = today - 5
+        val data = HarpyData(
+            clients = listOf(Client(1, "Mia Hart")),
+            bookings = listOf(
+                Booking(7, "", BookingType.WEDDING, clientId = 1, date = played, startMinute = 900, endMinute = 1020, venue = "Old Mill", address = "2 Mill Rd", returnKmTenths = 400),
+                Booking(8, "", BookingType.LESSON, clientId = 1, date = played, startMinute = 600, endMinute = 645),
+            ),
+            trips = listOf(Trip(1, played, "Wedding", "Home", "Old Mill, 2 Mill Rd", 400, bookingId = 7), Trip(2, played, "Strings", "Home", "Old Mill, 2 Mill Rd", 400)),
+            homeHours = listOf(HomeHours(1, played, 45, HomeWork.TEACHING, bookingId = 8), HomeHours(2, played, 45, HomeWork.PRACTICE)),
+        )
+        fun put(id: Long, change: Booking.() -> Booking) = data.booking(id)!!.let { data.followOn(listOf(it to it.change()), today) }
+        val day = put(7) { copy(date = played - 1) }
+        assertEquals(listOf(data.trips[0].copy(date = played - 1)), day.trips)
+        assertEquals("The drive in your trip log would change to 18 December 2026.", data.describe(day))
+        assertEquals("The drive in your trip log would change to Town Hall, 55 km.", data.describe(put(7) { copy(venue = "Town Hall", address = "", returnKmTenths = 550) }))
+        assertEquals("The time in your hours at home would change to 20 December 2026, 1 hr.", data.describe(put(8) { copy(date = played + 1, endMinute = 660) }))
+        assertTrue("it hasn't happened after all", put(7) { copy(date = today + 7) }.isEmpty)
+        assertTrue("called off", put(7) { copy(date = played - 1, status = BookingStatus.CANCELLED) }.isEmpty)
+        assertTrue("nothing the trip says", put(7) { copy(startMinute = 930, notes = "Rained") }.isEmpty)
+        val own = data.copy(trips = listOf(data.trips[0].copy(date = played - 1, toPlace = "Mill car park", kmTenths = 452)))
+        assertTrue("the harpist's own details", own.booking(7)!!.let { own.followOn(listOf(it to it.copy(date = played - 2, venue = "Town Hall", returnKmTenths = 500)), today) }.isEmpty)
+        val lodged = data.copy(taxYearDetails = listOf(TaxYearDetails(2027, locked = true)))
+        assertTrue("a year that's locked", lodged.booking(7)!!.let { lodged.followOn(listOf(it to it.copy(date = played - 1)), today) }.isEmpty)
+        val run = data.copy(bookings = data.bookings + data.booking(7)!!.copy(id = 9), trips = data.trips + data.trips[0].copy(id = 3, bookingId = 9))
+        val both = run.followOn(listOf(7L, 9L).map { id -> run.booking(id)!!.let { it to it.copy(returnKmTenths = 420) } }, today)
+        assertEquals("2 drives in your trip log would change to match." to 2, run.describe(both) to both.size)
+    }
+
+    @Test fun aSharedTravelFeeCountsEveryDrive() {
+        val several = data.copy(
+            payments = emptyList(), bookings = listOf(7L, 8L).map { data.booking(7)!!.copy(id = it, date = old + (it - 7) * 7, returnKmTenths = 400) },
+            invoices = data.invoices.map { it.copy(bookingId = null) }, invoiceBookings = listOf(InvoiceBooking(1, 7), InvoiceBooking(1, 8)),
+            invoiceLines = listOf(InvoiceLine(1, 1, "Wedding\n13 and 20 February 2027", 2, 90_000), InvoiceLine(2, 1, "Travel, 80 km", 1, 8_000)),
+        )
+        val change = several.change { copy(date = old + 1, returnKmTenths = 1000) }
+        assertEquals(listOf("Wedding\n14 and 20 February 2027" to 90_000L, "Travel, 140 km" to 14_000L), change.travel.single().savedLines().map { it.description to it.unitCents })
+        assertEquals(listOf(7L, 8L), change.travel.single().covers)
+        assertEquals("one invoice and the contract", 2, change.size)
+    }
+
     @Test fun aCancelledBookingPointsOutWhatIsStillOwed() {
         val booking = data.booking(7)!!
         assertTrue(data.toSettle(booking, today).isEmpty())
@@ -175,6 +248,50 @@ class FollowOnScreensTest {
 
     @Test fun leavingThem() {
         assertEquals(data.contracts, newVenue("Leave it").contracts)
+    }
+
+    @Test fun aDifferentVenueChangesTheTravelFeeAndTheContract() {
+        val away = data.copy(bookings = data.bookings.map { it.copy(returnKmTenths = 400) }, invoiceLines = data.invoiceLines + InvoiceLine(2, 1, "Travel, 40 km", 1, 4_000), contracts = emptyList())
+        val app = LiveApp(compose, Routes.editBooking(7), away.copy(contracts = listOf(away.newContract(7, null, today).copy(id = 3))))
+        compose.onNodeWithText("Venue").performScrollTo().performTextReplacement("Yallingup Hall")
+        compose.onNodeWithText("Return trip").performScrollTo().performTextReplacement("150")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Travel on INV-0001 would be \$150.00 instead of \$40.00", substring = true).assertIsDisplayed()
+        compose.screenshot("booking-another-venue")
+        compose.onNodeWithText("Change them").performClick()
+        val saved = app.until { it.booking(7)!!.venue == "Yallingup Hall" }
+        assertEquals(listOf("Ceremony" to 90_000L, "Travel, 150 km" to 15_000L), saved.linesOf(1).map { it.description to it.unitCents })
+        assertTrue(saved.contracts.single().clauses, "The fee is \$1,050.00." in saved.contracts.single().clauses)
+        assertEquals("the deposit they paid", 30_000L, saved.paymentsOf(1).single().amountCents)
+    }
+
+    @Test fun aLoggedDriveFollowsAndIsStillThereOnceItIsCalledOff() {
+        val played = LocalDate.now().toEpochDay() - 5
+        val app = LiveApp(
+            compose, Routes.booking(7),
+            data.copy(
+                invoices = emptyList(), contracts = emptyList(), payments = emptyList(),
+                bookings = data.bookings.map { it.copy(date = played, returnKmTenths = 400) } + Booking(8, "", BookingType.LESSON, BookingStatus.CANCELLED, 1, played, 600, 645),
+                trips = listOf(Trip(1, played, "Wedding", "Home", "Old Mill", 400, bookingId = 7)), homeHours = listOf(HomeHours(1, played, 45, HomeWork.TEACHING, bookingId = 8)),
+            ),
+        )
+        val before = app.until { it.booking(7) != null }.booking(7)!!
+        val after = before.copy(date = played - 1)
+        app.write { save(BookingForm(after), followOn = app.until { true }.followOn(listOf(before to after), played + 5)) }
+        assertEquals(played - 1, app.until { it.booking(7)!!.date == played - 1 }.trips.single().date)
+        app.write { cancelBookings(listOf(7)) }
+        app.untilShown("Still in your trip log. Delete it if you didn't go.")
+        compose.screenshot("booking-cancelled-drive")
+        compose.onNodeWithText("Still in your trip log. Delete it if you didn't go.").performScrollTo().performClick()
+        app.untilShown("Edit trip")
+    }
+
+    @Test fun hoursForALessonThatWasCalledOffPointThemselvesOut() {
+        compose.openHarpy(Routes.booking(8), HarpyData(
+            clients = listOf(Client(1, "Mia Hart")), bookings = listOf(Booking(8, "", BookingType.LESSON, BookingStatus.CANCELLED, 1, today - 5, 600, 645)),
+            homeHours = listOf(HomeHours(1, today - 5, 45, HomeWork.TEACHING, bookingId = 8)),
+        ))
+        compose.onNodeWithText("Still in your hours at home. Delete it if you didn't teach.").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun aNewClientGetsTheInvoiceAndTheContract() {

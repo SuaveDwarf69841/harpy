@@ -24,7 +24,10 @@ import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.ownWords
 import app.harpy.data.typeName
+import app.harpy.domain.FinancialYear
+import app.harpy.domain.asDuration
 import app.harpy.domain.asKm
+import app.harpy.domain.asLongDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
@@ -47,7 +50,6 @@ import app.harpy.feature.students.noteOf
 import app.harpy.feature.students.practiceBefore
 import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceField
-import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
 import app.harpy.ui.ListRow
@@ -214,12 +216,22 @@ private fun HarpyScope.ClientPanel(booking: Booking) {
     }
 }
 
-/** The drive counts towards the tax claim only once it is in the trip log. */
+/** The drive counts towards the tax claim only once it is in the trip log. What is logged stays when a booking is called off, as they may have set out. */
 @Composable
 private fun HarpyScope.Trip(booking: Booking) {
+    fun day(logged: Long) = if (logged == booking.date) "" else logged.asLongDate()
     val trips = data.trips.filter { it.bookingId == booking.id }
+    trips.forEach {
+        ListRow("Drive logged", detail = if (booking.isActive) day(it.date) else "Still in your trip log. Delete it if you didn't go.", trailing = it.kmTenths.asKm(), onClick = { go(Routes.editTrip(it.id)) })
+    }
+    data.homeHours.filter { it.bookingId == booking.id && it.minutes > 0 && (!booking.isActive || it.date != booking.date) }.forEach {
+        ListRow(
+            "Counted as time at home", detail = if (booking.isActive) day(it.date) else "Still in your hours at home. Delete it if you didn't teach.",
+            trailing = it.minutes.asDuration(), onClick = { go(Routes.inYear(Routes.HOME_HOURS, FinancialYear.of(it.date).endYear)) },
+        )
+    }
     when {
-        trips.isNotEmpty() -> Panel { FactRow("Drive logged", trips.sumOf { it.kmTenths }.asKm()) }
+        trips.isNotEmpty() -> {}
         booking.isActive && booking.date <= today && booking.returnKmTenths > 0 ->
             ListRow("Log the drive", detail = "${booking.returnKmTenths.asKm()} return, for your tax records", onClick = { go(Routes.editTrip(bookingId = booking.id)) })
     }

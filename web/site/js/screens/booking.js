@@ -1,6 +1,6 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, IconButton, KmField, Labelled, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
-import { DAY, asFullDate, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, sum } from '../formats.js';
+import { DAY, asDuration, asFullDate, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, yearOf } from '../formats.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, ownWords, pastBookingTypes, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
@@ -96,11 +96,13 @@ function ContractRow({ booking }) {
   const detail = contract.bookingId === booking.id && missesDate(data, contract, today) ? `Doesn’t mention ${asLongDate(booking.date)}` : cancelledDates(data, contract, today).length ? 'Still gives a day that’s cancelled' : contract.status === 'SIGNED' ? signedText(contract) : 'Ready to be signed';
   return html`<${Row} icon="contract" title="Contract" detail=${detail} under=${{ DRAFT: 'Not signed', SIGNED: 'Signed', CANCELLED: 'Cancelled' }[contract.status]} href=${`#/contract/${contract.id}`} />`;
 }
-/** The drive counts towards the tax claim only once it is in the trip log. */
+/** The drive counts towards the tax claim only once it is in the trip log. What is logged stays when a booking is called off, as they may have set out. */
 function TripRow({ booking }) {
   const { data, today } = useHarpy(), trips = data.trips.filter(t => t.bookingId === booking.id);
-  if (trips.length) return html`<${Row} icon="car" title="Drive logged" trailing=${asKm(sum(trips, t => t.kmTenths))} href=${`#/trip/${trips[0].id}`} />`;
-  return isActive(booking) && booking.date <= today && html`<${Row} icon="car" title="Log the drive" detail=${booking.returnKmTenths > 0 ? `${asKm(booking.returnKmTenths)} return, for your tax records` : 'For your tax records'} href=${`#/trip/new?booking=${booking.id}`} />`;
+  const on = isActive(booking), day = logged => (logged === booking.date ? undefined : asLongDate(logged)), hours = data.homeHours.filter(h => h.bookingId === booking.id && h.minutes > 0 && (!on || h.date !== booking.date));
+  return html`${trips.map(t => html`<${Row} key=${t.id} icon="car" title="Drive logged" detail=${on ? day(t.date) : 'Still in your trip log. Delete it if you didn’t go.'} trailing=${asKm(t.kmTenths)} href=${`#/trip/${t.id}`} />`)}
+    ${hours.map(h => html`<${Row} key=${h.id} icon="clock" title="Counted as time at home" detail=${on ? day(h.date) : 'Still in your hours at home. Delete it if you didn’t teach.'} trailing=${asDuration(h.minutes)} href=${`#/hours?year=${yearOf(h.date)}`} />`)}
+    ${on && !trips.length && booking.date <= today && html`<${Row} icon="car" title="Log the drive" detail=${booking.returnKmTenths > 0 ? `${asKm(booking.returnKmTenths)} return, for your tax records` : 'For your tax records'} href=${`#/trip/new?booking=${booking.id}`} />`}`;
 }
 
 /** Everything left over from a cancelled booking, each with a button to settle it. */

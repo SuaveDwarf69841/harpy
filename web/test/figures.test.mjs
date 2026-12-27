@@ -111,6 +111,14 @@ function figures(data, today, minute) {
       b.id, change.size, settling.describeFollowOn(data, change).join(' '), change.invoices.map(i => `${i.number} ${i.dueDate} ${i.depositDueDate}`), change.contracts.map(c => c.clauses), change.dates.map(f => `[${form(f).join(', ')}]`),
     );
   });
+  made['another venue'] = bookings.filter(b => b.returnKmTenths > 0).flatMap(b => [{ ...b, returnKmTenths: b.returnKmTenths * 2 + 5 }, { ...b, returnKmTenths: 0 }, { ...b, date: b.date + 7, returnKmTenths: b.returnKmTenths + 130 }]
+    .map(after => settling.followOn(data, [[b, after]], today)).filter(c => c.travel.length)
+    .map(c => line(b.id, c.size, settling.describeFollowOn(data, c).join(' '), c.contracts.map(o => o.clauses), c.travel.map(f => `${f.invoice.dueDate} [${form(f).join(', ')}]`))));
+  made['put right'] = bookings.filter(b => b.date < today && b.status !== 'CANCELLED').flatMap(b => {
+    const change = settling.followOn(data, [[b, { ...b, date: b.date - 1, endMinute: b.endMinute + 15, venue: `${b.venue} Hall`, returnKmTenths: b.returnKmTenths + 20 }]], today);
+    return !change.trips.length && !change.hours.length ? [] : [line(b.id, change.size, settling.describeFollowOn(data, change).join(' '), change.trips.map(t => `${t.id} ${t.date} ${t.toPlace} ${t.kmTenths}`), change.hours.map(h => `${h.id} ${h.date} ${h.minutes}`))];
+  });
+  made['old prices'] = data.students.map(s => line(s.id, billing.taughtAtOldPrice(data, { ...s, lessonCents: 9_900 }, today), billing.taughtAtOldPrice(data, s, today)));
 
   made['new invoices'] = [
     ...bookings.filter(b => b.clientId !== null).flatMap(b => [true, false].map(quote => line(b.id, form(billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))))),

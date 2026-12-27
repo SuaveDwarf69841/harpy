@@ -37,7 +37,9 @@ import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.feature.bookings.asFullDate
 import app.harpy.feature.clients.ActionButton
+import app.harpy.feature.expenses.SmallNote
 import app.harpy.feature.invoices.LessonsToBillRow
+import app.harpy.feature.invoices.taughtAtOldPrice
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.shareText
 import app.harpy.feature.reminders.minuteNow
@@ -157,6 +159,7 @@ fun HarpyScope.EditStudentScreen(id: Long, clientId: Long?) {
             )
             Field("Level", draft.level, { draft = draft.copy(level = it) }, help = "Such as beginner, or the grade they are working on")
             MoneyField("Usual price of a lesson", draft.lessonCents, { draft = draft.copy(lessonCents = it) }, help = "Harpy fills it in on their invoices. Leave it empty to go by what you charged last time.")
+            if (id != 0L) data.taughtAtOldPrice(draft.copy(id = id), today).takeIf { it.isNotEmpty() }?.let { SmallNote(it) }
             Field("Goals", draft.goals, { draft = draft.copy(goals = it) }, lines = 3, help = "An exam, a concert, or a piece they want to play")
             if (id != 0L) TextButton(onClick = { deleting = true }) { Text("Delete student", color = MaterialTheme.colorScheme.error) }
         }

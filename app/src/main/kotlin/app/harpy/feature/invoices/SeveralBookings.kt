@@ -9,7 +9,9 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.IncomeType
 import app.harpy.data.Invoice
+import app.harpy.data.Student
 import app.harpy.domain.asDuration
+import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
@@ -117,6 +119,17 @@ fun HarpyData.lessonsToBill(today: Long): List<LessonsToBill> = clients
     .map { client -> LessonsToBill(client, toBillNow(client.id, today).filter { it.type == BookingType.LESSON }) }
     .filter { it.lessons.isNotEmpty() }
     .sortedBy { it.lessons.first().date }
+
+/** For changing a student's price, which goes on every lesson that isn't on an invoice yet, even ones taught before it changed. Empty when there are none. */
+fun HarpyData.taughtAtOldPrice(changed: Student, today: Long): String {
+    val lessons = if (changed.lessonCents == 0L) emptyList() else toBillNow(changed.clientId, today)
+        .filter { it.type == BookingType.LESSON && it.studentId == changed.id && usualPrice(changed.clientId, lineName(it), it) !in setOf(0L, changed.lessonCents) }
+    return when (lessons.size) {
+        0 -> ""
+        1 -> "The lesson on ${lessons.single().date.asShortDate(today)} isn't on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one."
+        else -> "${lessons.size} lessons since ${lessons.first().date.asShortDate(today)} aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one."
+    }
+}
 
 /** Lessons that have happened with nobody down to pay for them, oldest first. They aren't on any client's page, so they are easy to miss. */
 fun HarpyData.lessonsWithoutClient(today: Long): List<Booking> = bookings

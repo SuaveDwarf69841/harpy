@@ -135,6 +135,12 @@ export function earlierTripTo(data, booking) {
   return there.find(t => samePlace(t.fromPlace, start)) ?? there[0] ?? null;
 }
 export const newTrip = (data, today) => ({ date: today, purpose: '', fromPlace: usualStart(data), toPlace: '', kmTenths: 0, car: knownCars(data)[0] ?? '', bookingId: null, returnTrip: 1 });
+/** What a trip logged for a booking should say once the booking is put right, where it still says what the booking did. */
+export const followingTrip = (trip, before, after) => ({
+  ...trip, date: trip.date === before.date ? after.date : trip.date,
+  toPlace: placeOf(before) && placeOf(after) && samePlace(trip.toPlace, placeOf(before)) ? placeOf(after) : trip.toPlace,
+  kmTenths: after.returnKmTenths > 0 && trip.kmTenths === before.returnKmTenths ? after.returnKmTenths : trip.kmTenths,
+});
 /** A trip there and back, because that is how a booking's distance is entered. A distance from an earlier trip comes with where that one began. */
 export function tripFrom(data, booking) {
   const earlier = booking.returnKmTenths > 0 ? null : earlierTripTo(data, booking);

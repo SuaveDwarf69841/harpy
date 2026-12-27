@@ -140,6 +140,17 @@ class FiguresTest {
             val change = followOn(listOf(b to b.copy(date = b.date + 7, startMinute = 11 * 60)), today)
             line(b.id, change.size, describe(change).replace("\n\n", " "), change.invoices.map { "${it.number} ${it.dueDate} ${it.depositDueDate}" }, change.contracts.map { it.clauses }, change.dates.map(::shown))
         }
+        made["another venue"] = bookings.filter { it.returnKmTenths > 0 }.flatMap { b ->
+            listOf(b.copy(returnKmTenths = b.returnKmTenths * 2 + 5), b.copy(returnKmTenths = 0), b.copy(date = b.date + 7, returnKmTenths = b.returnKmTenths + 130)).map { followOn(listOf(b to it), today) }.filter { it.travel.isNotEmpty() }
+                .map { line(b.id, it.size, describe(it).replace("\n\n", " "), it.contracts.map { c -> c.clauses }, it.travel.map { form -> "${form.invoice.dueDate} ${shown(form)}" }) }
+        }
+
+        made["put right"] = bookings.filter { it.date < today && it.status != BookingStatus.CANCELLED }.mapNotNull { b ->
+            val change = followOn(listOf(b to b.copy(date = b.date - 1, endMinute = b.endMinute + 15, venue = b.venue + " Hall", returnKmTenths = b.returnKmTenths + 20)), today)
+            if (change.trips.isEmpty() && change.hours.isEmpty()) null
+            else line(b.id, change.size, describe(change).replace("\n\n", " "), change.trips.map { "${it.id} ${it.date} ${it.toPlace} ${it.kmTenths}" }, change.hours.map { "${it.id} ${it.date} ${it.minutes}" })
+        }
+        made["old prices"] = students.map { line(it.id, taughtAtOldPrice(it.copy(lessonCents = 9_900), today), taughtAtOldPrice(it, today)) }
 
         made["new invoices"] = bookings.filter { it.clientId != null }.flatMap { b -> listOf(true, false).map { quote -> line(b.id, shown(newInvoiceForm(quote, b.id, null, today))) } } +
             clients.map { line(it.id, shown(newInvoiceForm(false, null, it.id, today, toBill = true))) }

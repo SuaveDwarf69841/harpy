@@ -116,6 +116,7 @@ class CreditScreensTest {
         val start = SampleData.create().let { d -> d.copy(bookings = d.bookings + Booking(30, type = BookingType.LESSON, clientId = 2, date = today - 2, startMinute = 600, endMinute = 645, studentId = 1)) }
         val app = LiveApp(compose, Routes.editStudent(1), start)
         compose.onNodeWithText("Usual price of a lesson").performScrollTo().performTextInput("62.50")
+        compose.onNodeWithText("isn't on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one.", substring = true).performScrollTo().assertIsDisplayed()
         compose.screenshot("student-price")
         compose.onNodeWithText("Save").performClick()
         val data = app.until { it.student(1)!!.lessonCents == 6_250L }

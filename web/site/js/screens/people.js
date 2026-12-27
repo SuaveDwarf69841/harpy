@@ -3,7 +3,7 @@ import { Button, Chips, DateField, DeleteButton, Empty, Fact, Field, FirstFew, L
 import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, sorted, upper } from '../formats.js';
 import { typeInSentence, typeName } from '../words.js';
 import { greeting } from '../data.js';
-import { creditsFor, invoicesOf, isOwedCredit, lessonsToBill, owedBy } from '../sums/billing.js';
+import { creditsFor, invoicesOf, isOwedCredit, lessonsToBill, owedBy, taughtAtOldPrice } from '../sums/billing.js';
 import { isActive, lessonCount, notOver, startOf, upcoming } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { deleteStudent, trimmed, trimmedClient } from '../actions.js';
@@ -102,13 +102,14 @@ export function Student({ id }) {
     ${notes.slice(0, shown).map(n => html`<${NoteCard} key=${n.id} note=${n} />`)}${notes.length > shown && html`<${Button} kind="plain" onClick=${() => setShown(shown + 20)}>Show earlier notes<//>`}<//>`;
 }
 export function EditStudent({ id, client }) {
-  const { data, finish, remove } = useHarpy(), stored = data.student(id), [draft, edit] = useDraft(() => stored ?? { clientId: client, name: '', level: '', goals: '', lessonCents: 0 }, stored), [tried, setTried] = useState(false), notes = id ? data.notesFor(id).length : 0;
+  const { data, today, finish, remove } = useHarpy(), stored = data.student(id), [draft, edit] = useDraft(() => stored ?? { clientId: client, name: '', level: '', goals: '', lessonCents: 0 }, stored), [tried, setTried] = useState(false), notes = id ? data.notesFor(id).length : 0;
   if (!data.client(draft.clientId)) return html`<${Missing} />`;
   const save = () => { setTried(true); if (draft.name.trim()) finish(s => s.put('students', trimmed(draft, 'name', 'level', 'goals')), id ? null : made => `student/${made}`, `student/${id}`); };
   return html`<${Screen} title=${id ? 'Edit student' : 'New student'} back=${id ? `student/${id}` : `client/${draft.clientId}`} save=${{ label: id ? 'Save' : 'Add student', run: save }}>
     <${Field} label="Name" capitals="words" value=${draft.name} onChange=${name => edit({ name })} error=${tried && !draft.name.trim() && 'Add the student’s name.'} />
     <${Field} label="Level" value=${draft.level} onChange=${level => edit({ level })} help="Such as beginner, or the grade they are working on" />
     <${MoneyField} label="Usual price of a lesson" cents=${draft.lessonCents} onChange=${lessonCents => edit({ lessonCents })} help="Harpy fills it in on their invoices. Leave it empty to go by what you charged last time." />
+    ${id && taughtAtOldPrice(data, draft, today) && html`<${Quiet}>${taughtAtOldPrice(data, draft, today)}<//>`}
     <${Field} label="Goals" lines=${3} value=${draft.goals} onChange=${goals => edit({ goals })} help="An exam, a concert, or a piece they want to play" />
     ${id && html`<${DeleteButton} label="Delete student" title=${`Delete ${stored.name}?`} onDelete=${() => remove(`Student, ${stored.name}`, s => deleteStudent(s, data, stored), `client/${stored.clientId}`)}>
       ${notes ? `The notes from their ${notes === 1 ? 'lesson' : `${notes} lessons`} go too. ` : ''}Their bookings stay, without the student’s name. ${DELETED_NOTE}<//>`}<//>`;

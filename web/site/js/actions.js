@@ -32,10 +32,12 @@ function remember(step, before, after, today) {
 /** Saves the form, with any new client or student in it, and brings the rest of its run and its paperwork along if asked. */
 export function saveBooking(step, data, form, today, { wholeRun = false, follow = null } = {}) {
   follow?.invoices.forEach(i => step.put('invoices', i));
-  follow?.dates.forEach(f => saveInvoice(step, data, f));
+  if (follow) [...follow.dates, ...follow.travel].forEach(f => saveInvoice(step, data, f));
   const clientId = form.newClient ? step.put('clients', trimmedClient({ greetingName: '', address: '', notes: '', phone: '', email: '', ...form.newClient })) : form.booking.clientId;
   follow?.contracts.forEach(c => step.put('contracts', c.clientId === UNSAVED_CLIENT ? { ...c, clientId } : c));
   follow?.madeOut.forEach(id => step.put('invoices', { id, clientId }));
+  follow?.trips.forEach(t => step.put('trips', t));
+  follow?.hours.forEach(h => step.put('home_hours', h));
   const lesson = form.booking.type === 'LESSON';
   const studentId = !lesson ? null : form.newStudent !== null && clientId ? step.put('students', { clientId, name: form.newStudent.trim() }) : form.booking.studentId;
   const booking = { ...trimmedBooking(form.booking), clientId, studentId };

@@ -155,10 +155,12 @@ data class BookingForm(
  */
 suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn: FollowOn = FollowOn()): Long = withTransaction {
     followOn.invoices.forEach { invoices().update(it) }
-    followOn.dates.forEach { invoices().save(it.savedInvoice(), it.savedLines(), it.covers) }
+    (followOn.dates + followOn.travel).forEach { invoices().save(it.savedInvoice(), it.savedLines(), it.covers) }
     val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
     followOn.contracts.forEach { contracts().save(if (it.clientId == UNSAVED_CLIENT) it.copy(clientId = clientId!!) else it) }
     if (clientId != null) invoices().makeOut(followOn.madeOut, clientId)
+    expenses().saveTrips(followOn.trips)
+    tax().saveHours(followOn.hours)
     val lesson = form.booking.type == BookingType.LESSON
     val studentId = when {
         !lesson -> null

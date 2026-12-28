@@ -3,7 +3,7 @@ import { Button, Choice, Confirm, Empty, Fact, FormDialog, Icon, IconButton, Mon
 import { asDuration, asLongDate, asMoney, asShortDate, asWholeDollars, count, dateOf, distinct, inYear, sorted, sum, yearEnd, yearLabel, yearOf } from '../formats.js';
 import { DEPRECIATION, equipmentKindName } from '../words.js';
 import { deductibleCents } from '../sums/expenses.js';
-import { GST_THRESHOLD_CENTS, RETURN_FORM_YEAR, atoCarRate, atoHomeRate, basQuarters, describeCar, detailsFor, gstTurnover, isLocked, lockYear, returnLines, setAside, setAsideFrom, taxYear, taxYears, yearChecks } from '../sums/tax.js';
+import { GST_THRESHOLD_CENTS, RETURN_FORM_YEAR, atoCarRate, atoHomeRate, basQuarters, describeCar, detailsFor, firstSaleText, gstTurnover, isLocked, lockYear, returnLines, setAside, setAsideFrom, taxYear, taxYears, yearChecks } from '../sums/tax.js';
 import { Missing } from './missing.js';
 import { printThis } from './paper-view.js';
 
@@ -54,7 +54,7 @@ function SetAside() {
       ${share >= 100 && html`<p>About ${asWholeDollars(share)} of the ${asMoney(last.amountCents)} you got on ${asLongDate(last.date)} is for tax.</p>`}<hr />
       ${aside.incomeTaxCents > 0 && html`<${Fact} label="Income tax and Medicare so far" value=${asWholeDollars(aside.incomeTaxCents)} />`}${aside.alreadyPaidCents > 0 && html`<${Fact} label="Instalments you’ve paid" value=${asWholeDollars(-aside.alreadyPaidCents)} />`}
       ${aside.gstCents !== 0 && html`<${Fact} label=${aside.gstCents > 0 ? 'GST not yet due' : 'GST refund to come'} value=${asWholeDollars(aside.gstCents)} />`}
-      <${Note}>An estimate from this year’s profit${!aside.hasRates && ', using the rates for the closest year Harpy has'}. It leaves out study loans.<//>
+      <${Note}>An estimate from this year’s profit${!aside.hasRates && ', using the rates for the closest year Harpy has'}. It leaves out study loans${aside.mayMissSales && ', and anything you’ve earned that isn’t in Harpy yet'}.<//>
       <div class="buttons-row end"><${Button} kind="plain" onClick=${() => setAsking(true)}>${details.otherIncomeCents || details.taxPaidCents ? 'Change' : 'Add'} wages or instalments<//></div></div>
     ${asking && html`<${WagesDialog} year=${aside.year} onClose=${() => setAsking(false)} />`}`;
 }
@@ -140,7 +140,8 @@ function GstTracker({ turnover: t }) {
     : t.level === 'REACHED' && `${t.reachedOn === null ? `Your booked work reaches ${limit} over 12 months. That counts too, so register within 21 days.` : t.registerBy < today ? `Your sales reached ${limit} on ${asLongDate(t.reachedOn)}. The 21 days to register ended on ${asLongDate(t.registerBy)}, so talk to your accountant now.` : `Your sales reached ${limit} on ${asLongDate(t.reachedOn)}. Register by ${asLongDate(t.registerBy)}.`} Then turn on GST in Settings.`;
   const bar = (label, cents) => html`<div><${Fact} label=${label} value=${asMoney(cents)} /><progress class=${tone && 'over'} max=${GST_THRESHOLD_CENTS} value=${Math.max(0, cents)} aria-label=${label}></progress></div>`;
   return html`<${SectionTitle}>GST registration<//><${Panel}><b class=${tone}>${{ CLEAR: `Below the ${limit} limit`, NEAR: `Getting close to the ${limit} limit`, REACHED: 'You need to register for GST' }[t.level]}</b>${advice && html`<p>${advice}</p>`}
-    ${bar('Past 12 months', t.pastCents)}${bar('Next 12 months, booked so far', t.bookedCents)}<${Note}>Both totals include this month. They count work by the day you do it, not the day you’re paid, so they differ from your income above.<//><//>`;
+    ${bar('Past 12 months', t.pastCents)}${bar('Next 12 months, booked so far', t.bookedCents)}<${Note}>Both totals include this month. They count work by the day you do it, not the day you’re paid, so they differ from your income above.<//>
+    ${t.startsOn !== null && html`<${Note}>${firstSaleText(t.startsOn)} If you had any before that, add them under Tips and other income, or these totals will be too low.<//>`}<//>`;
 }
 
 /** The year on paper. */

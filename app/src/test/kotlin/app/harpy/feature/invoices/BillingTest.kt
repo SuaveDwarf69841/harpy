@@ -118,6 +118,32 @@ class BillingTest {
         assertEquals("on the last day", DueDates(114, 100), dueDates(100, 14, 114, true))
     }
 
+    @Test fun theDatesFollowOneThatWasSentLongAgo() {
+        val form = data.newInvoiceForm(false, 7, null, today)
+        val terms = form.invoice.dueDate - today
+        assertEquals(today - 90 + terms, data.withIssueDate(form, today - 90).invoice.dueDate)
+        val deposit = data.withIssueDate(data.withDeposit(form, true), today - 90).invoice
+        assertEquals("the balance is still due on the day", listOf(today - 90, today - 90 + terms, today + 60), listOf(deposit.issueDate, deposit.depositDueDate, deposit.dueDate))
+        assertEquals("a date the harpist chose stays", today + 5, data.withIssueDate(form.edit { copy(dueDate = today + 5) }, today - 90).invoice.dueDate)
+        assertEquals("and so do those of a saved one", form.invoice.dueDate, data.withIssueDate(form.edit { copy(id = 9) }, today - 90).invoice.dueDate)
+        val quote = data.newInvoiceForm(true, null, null, today)
+        assertEquals(quote.invoice.dueDate - 90, data.withIssueDate(quote, today - 90).invoice.dueDate)
+    }
+
+    @Test fun anOldInvoiceKeepsItsOwnNumber() {
+        val others = quoted.copy(clients = listOf(Client(1, "Ana")), invoices = listOf(quote, quote.copy(id = 6, kind = DocumentKind.INVOICE, number = "2026/14")))
+        val form = others.newInvoiceForm(false, null, 1, today)
+        fun typed(number: String) = others.numberProblem(form.edit { copy(number = number) })
+        assertEquals("Harpy gives it the next", "", typed(" "))
+        assertEquals("", typed("2026/15"))
+        assertEquals("2026/14 is already used for Ana", typed(" 2026/14 "))
+        assertEquals("Q-0005 is already used for Ana", typed("q-0005"))
+        val saved = others.invoiceFormFor(others.invoices[1])
+        assertEquals("", others.numberProblem(saved))
+        assertEquals("Enter the number", others.numberProblem(saved.edit { copy(number = "") }))
+        assertEquals("2026/15", saved.edit { copy(number = " 2026/15 ") }.savedInvoice().number)
+    }
+
     @Test fun problemsAreFoundBeforeSaving() {
         val good = data.withDeposit(data.newInvoiceForm(false, 7, null, today).add(packageLine(data.packages[0])), true).edit { copy(depositCents = 20_000) }
         assertNull(good.problems().first)

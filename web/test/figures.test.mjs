@@ -76,8 +76,8 @@ function figures(data, today, minute) {
 
   const g = tax.gstTurnover(data, today), a = tax.setAside(data, today);
   made.ahead = [
-    line(g && [g.pastCents, g.bookedCents, g.reachedOn, g.highestCents, g.level, g.registerBy]),
-    line([a.incomeTaxCents, a.alreadyPaidCents, a.gstCents, a.nextPercent, a.hasRates, a.stillToPayCents, a.totalCents]), line(tax.basToLodge(data, today)?.quarter.label),
+    line(g && [g.pastCents, g.bookedCents, g.reachedOn, g.highestCents, g.level, g.registerBy, g.startsOn]),
+    line([a.incomeTaxCents, a.alreadyPaidCents, a.gstCents, a.nextPercent, a.hasRates, a.stillToPayCents, a.totalCents, a.mayMissSales]), line(tax.basToLodge(data, today)?.quarter.label),
   ];
   made.attention = attention.needsAttention(data, today, minute).map(i => line(i.title, i.detail, yes(i.urgent)));
   made['follow up'] = [
@@ -125,6 +125,14 @@ function figures(data, today, minute) {
     ...clients.map(c => line(c.id, form(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
   ];
   made['edited invoices'] = invoices.map(i => { const f = billing.invoiceFormFor(data, i); return line(i.number, form(f), form(billing.withDeposit(data, f, true)), billing.invoiceProblems(f).first); });
+  made['sent before Harpy'] = [
+    ...bookings.filter(b => b.clientId !== null).slice(0, 12).flatMap(b => [true, false].map(quote => billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))).flatMap(f => [f, billing.withDeposit(data, f, true)])
+      .map(f => billing.withIssueDate(data, f, today - 100)).map(f => line(f.invoice.bookingId, f.invoice.dueDate, f.invoice.depositDueDate)),
+    ...invoices.slice(0, 12).map(i => {
+      const f = billing.editInvoice(billing.newInvoiceForm(data, { clientId: i.clientId }, today), { number: `${i.number.toLowerCase()} ` });
+      return line(billing.numberProblem(data, f), billing.numberProblem(data, billing.invoiceFormFor(data, i)), billing.numberProblem(data, billing.editInvoice(f, { number: '' })));
+    }),
+  ];
   made['copied invoices'] = invoices.map(i => {
     const copy = i.kind === 'QUOTE' ? billing.invoiceFromQuote(data, i, today) : billing.repeatOf(data, i, today);
     return line(i.number, about(copy.invoice), copy.lines.map(l => `${l.description} ${l.quantity} ${l.unitCents}`));

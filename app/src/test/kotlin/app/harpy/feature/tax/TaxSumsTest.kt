@@ -166,6 +166,17 @@ class TaxSumsTest {
         assertEquals(12L, business(quote to 10, made to 12, bookings = bookings).gstTurnover(today)!!.bookedCents)
     }
 
+    @Test fun salesFromBeforeHarpyAreMissed() {
+        val wedding = Booking(1, date = day(2027, 2, 13))
+        val movedIn = business(invoice(day(2026, 3, 1), booking = 1) to 85_000, invoice(day(2026, 10, 3)) to 60_000, bookings = listOf(wedding))
+        assertEquals("a deposit for later says nothing about the months before", day(2026, 10, 3), movedIn.gstTurnover(today)!!.startsOn)
+        assertTrue(movedIn.setAside(today).mayMissSales)
+        val filledIn = movedIn.copy(otherIncome = listOf(OtherIncome(1, day(2026, 1, 31), amountCents = 300_000)))
+        assertNull(filledIn.gstTurnover(today)!!.startsOn)
+        assertFalse(filledIn.setAside(today).mayMissSales)
+        assertNull("nothing to go by yet", HarpyData().gstTurnover(today)!!.startsOn)
+    }
+
     @Test fun aDepositKeptFromAVoidInvoiceIsStillASale() {
         val void = invoice(day(2026, 8, 1), status = DocumentStatus.VOID)
         val data = business(void to 100_000).copy(payments = listOf(Payment(1, void.id, day(2026, 8, 2), 30_000)))

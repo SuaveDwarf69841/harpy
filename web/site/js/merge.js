@@ -127,8 +127,8 @@ export function merge(base, local, incoming, untouched = {}) {
 
 /**
  * Two devices without a signal can give two invoices the same number. The one that the server
- * hasn't seen takes another. A draft gets the next free number. One that has gone to a client keeps
- * the number that they know, with a letter after it.
+ * hasn't seen takes another. A draft gets the next free number. One that has gone to a client, or has a
+ * number from before Harpy, keeps the number that they know, with a letter after it.
  */
 function numberApart(target, known) {
   const invoices = [...target].filter(([, record]) => record.t === 'invoices');
@@ -137,8 +137,8 @@ function numberApart(target, known) {
     const { number, status } = record.r;
     if (!taken.has(number)) { taken.set(number, id); continue; }
     let fresh;
-    const [, prefix, digits] = /^(.*?-)(\d+)/.exec(number) ?? [null, `${number}-`, '0'];
-    if (status === 'DRAFT') {
+    const [ours, prefix, digits] = /^(INV-|Q-)(\d{1,8})[A-Z]*$/.exec(number) ?? [];
+    if (status === 'DRAFT' && ours) {
       let next = Number(digits);
       const used = new Set(invoices.map(([, i]) => i.r.number));
       do fresh = prefix + String(++next).padStart(4, '0'); while (used.has(fresh) || taken.has(fresh));

@@ -169,7 +169,7 @@ enum class IncomeType(val label: String) { EVENTS("Events"), LESSONS("Lessons") 
 data class Invoice(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: DocumentKind = DocumentKind.INVOICE,
-    /** Given by InvoiceDao.create, for example INV-0001. */
+    /** Given by InvoiceDao.save, for example INV-0001, or typed for one that was sent before Harpy. */
     val number: String = "",
     val status: DocumentStatus = DocumentStatus.DRAFT,
     val incomeType: IncomeType = IncomeType.EVENTS,

@@ -321,8 +321,11 @@ private fun GstTracker(turnover: GstTurnover, today: Long) {
         TurnoverBar("Past 12 months", turnover.pastCents, color)
         TurnoverBar("Next 12 months, booked so far", turnover.bookedCents, color)
         Note("Both totals include this month. They count work by the day you do it, not the day you're paid, so they differ from your income above.")
+        turnover.startsOn?.let { Note("${firstSaleText(it)} If you had any before that, add them under Tips and other income, or these totals will be too low.") }
     }
 }
+
+internal fun firstSaleText(day: Long): String = "The first sale in Harpy is on ${day.asLongDate()}."
 
 internal fun gstHeadline(turnover: GstTurnover): String = when (turnover.level) {
     GstLevel.CLEAR -> "Below the ${GST_THRESHOLD} limit"

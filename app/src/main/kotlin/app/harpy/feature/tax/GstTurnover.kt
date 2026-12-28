@@ -21,6 +21,9 @@ const val GST_DAYS_TO_REGISTER = 21
 /** Our own early warning, at 80% of the threshold. */
 private const val GST_NEAR_CENTS = 6_000_000L
 
+/** A gap this long at the start can just be a month without work. */
+private const val SLOW_MONTH_DAYS = 31
+
 enum class GstLevel { CLEAR, NEAR, REACHED }
 
 data class GstTurnover(
@@ -29,6 +32,8 @@ data class GstTurnover(
     val bookedCents: Long,
     /** The day in the past 12 months when sales reached the threshold, if they have. */
     val reachedOn: Long?,
+    /** The day of the first sale, when that is too late for the past 12 months to be complete. */
+    val startsOn: Long? = null,
 ) {
     val highestCents: Long get() = maxOf(pastCents, bookedCents)
     val level: GstLevel
@@ -45,14 +50,23 @@ private data class Sale(val date: Long, val cents: Long)
 /** Null when already registered, because there is nothing left to watch for. */
 fun HarpyData.gstTurnover(today: Long): GstTurnover? {
     if (settings.gstRegistered) return null
-    val sales = (invoices.flatMap { salesFrom(it, today) } + otherIncome.map { Sale(it.date, it.amountCents - it.gstCents) }).sortedBy { it.date }
+    val sales = sales(today)
     fun total(days: LongRange) = sales.filter { it.date in days }.sumOf { it.cents }
 
     val past = monthStart(today, -11)..<monthStart(today, 1)
     val reached = sales.filter { it.date in past && it.date <= today }
         .firstOrNull { total(monthStart(it.date, -11)..it.date) >= GST_THRESHOLD_CENTS }
-    return GstTurnover(total(past), total(monthStart(today, 0)..<monthStart(today, 12)), reached?.date)
+    return GstTurnover(total(past), total(monthStart(today, 0)..<monthStart(today, 12)), reached?.date, startsOn(past.first, today))
 }
+
+private fun HarpyData.sales(today: Long): List<Sale> =
+    (invoices.flatMap { salesFrom(it, today) } + otherIncome.map { Sale(it.date, it.amountCents - it.gstCents) }).sortedBy { it.date }
+
+/**
+ * The day of the first sale, when it is more than a month after [from]. Someone who had a business
+ * before they had Harpy has more to add, or the totals since [from] are too low. Null before there are any.
+ */
+internal fun HarpyData.startsOn(from: Long, today: Long): Long? = sales(today).firstOrNull()?.date?.takeIf { it > from + SLOW_MONTH_DAYS }
 
 /** An invoice or quote for several bookings counts as an equal part on each of their days. */
 private fun HarpyData.salesFrom(invoice: Invoice, today: Long): List<Sale> {

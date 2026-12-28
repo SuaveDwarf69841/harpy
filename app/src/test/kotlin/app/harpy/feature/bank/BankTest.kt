@@ -198,6 +198,10 @@ class BankTest {
         assertEquals(listOf(2L, 1L), data.invoicesPaidBy(line(1, today, 50_000, "TRANSFER NAIR"), today).map { it.invoice.id })
         assertEquals(listOf(3L), data.invoicesPaidBy(line(1, today, 20_000), today).map { it.invoice.id })
         assertTrue(data.invoicesPaidBy(line(1, today, -50_000), today).isEmpty())
+        val (first, last) = data.invoicesPaidBy(line(1, today, 50_000), today).map { it.invoice.id }
+        val short = data.copy(invoices = data.invoices.map { if (it.id == last) it.copy(number = "14") else it })
+        assertEquals("a date isn't an invoice number", first, short.invoicesPaidBy(line(1, today, 50_000, "TRANSFER 14/09"), today).first().invoice.id)
+        assertEquals(last, short.invoicesPaidBy(line(1, today, 50_000, "HARP INVOICE 14"), today).first().invoice.id)
     }
 
     @Test fun severalLinesBecomeExpensesLikeTheLastOne() {

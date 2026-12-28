@@ -33,6 +33,8 @@ class NumberingTest {
     @Test fun aNumberThatHasBeenUsedIsRefused() {
         assertEquals("", HarpyData().numberProblem(INVOICE, 1))
         assertEquals(5, sample.lowestNextNumber(INVOICE))
+        val older = sample.copy(invoices = sample.invoices + sample.invoices.first().let { listOf(it.copy(id = 90, number = "INV-2026-014"), it.copy(id = 91, number = "INV-2025/3")) })
+        assertEquals("one from another system isn't in the run", 5, older.lowestNextNumber(INVOICE))
         assertEquals("quotes are counted apart", 2, sample.lowestNextNumber(QUOTE))
         assertEquals("", sample.numberProblem(INVOICE, 5))
         assertEquals("INV-0004 has been used, so choose 5 or higher.", sample.numberProblem(INVOICE, 3))
@@ -66,7 +68,7 @@ class NumberingTest {
         compose.onNodeWithText("It will be INV-0120").assertExists()
         compose.onNodeWithText("Save").performClick()
         app.until { it.settings.nextInvoiceNumber == 120 }
-        app.write { val quote = load().invoices.first { it.kind == INVOICE }; invoices().save(quote.copy(id = 0), emptyList()) }
+        app.write { val quote = load().invoices.first { it.kind == INVOICE }; invoices().save(quote.copy(id = 0, number = ""), emptyList()) }
         val after = app.load()
         assertEquals("INV-0120", after.invoices.maxBy { it.id }.number)
         assertEquals(121 to 2, after.settings.nextInvoiceNumber to after.settings.nextQuoteNumber)

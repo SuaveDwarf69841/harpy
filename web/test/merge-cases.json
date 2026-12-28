@@ -117,6 +117,17 @@
       "target": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0007B", "status": "SENT" }], "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] }
     },
     {
+      "name": "a number from another system stays, with a letter, and Harpy's own carry on as they were",
+      "base": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}] },
+      "local": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-2026-14", "status": "DRAFT" }], "k": ["invoices", { "clientId": "c", "number": "231", "status": "SENT" }] },
+      "incoming": { "j": ["invoices", { "clientId": "c", "number": "INV-2026-14", "status": "SENT" }], "m": ["invoices", { "clientId": "c", "number": "231", "status": "SENT" }] },
+      "target": {
+        "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}],
+        "i": ["invoices", { "clientId": "c", "number": "INV-2026-14B", "status": "DRAFT" }], "j": ["invoices", { "clientId": "c", "number": "INV-2026-14", "status": "SENT" }],
+        "k": ["invoices", { "clientId": "c", "number": "231B", "status": "SENT" }], "m": ["invoices", { "clientId": "c", "number": "231", "status": "SENT" }]
+      }
+    },
+    {
       "name": "the highest next number wins",
       "base": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7, "phone": "1" }] },
       "local": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 8, "phone": "1" }] },

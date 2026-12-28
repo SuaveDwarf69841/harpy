@@ -135,9 +135,11 @@ fun HarpyData.newLines(read: List<FileLine>, loadedAt: Long): List<BankLine> {
 fun HarpyData.invoicesPaidBy(line: BankLine, today: Long): List<InvoiceSummary> {
     if (line.amountCents <= 0) return emptyList()
     val text = line.description.lowercase()
+    // A number from another system can be as short as "14", which is also in dates and amounts.
+    fun has(number: String) = Regex("(?<![\\w/.-])${Regex.escape(number)}(?![\\w/.-])").containsMatchIn(text)
     fun named(summary: InvoiceSummary): Boolean {
         val names = client(summary.invoice.clientId)?.name.orEmpty().lowercase().split(' ').filter { it.length > 2 }
-        return summary.invoice.number.lowercase() in text || names.any { it in text }
+        return has(summary.invoice.number.lowercase()) || names.any { it in text }
     }
     return unpaidInvoices(today).filter { it.invoice.issueDate <= line.date + DAYS_APART && (it.owingCents == line.amountCents || it.nextDue?.cents == line.amountCents) }
         .sortedByDescending(::named).take(3)

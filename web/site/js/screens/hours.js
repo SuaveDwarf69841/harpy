@@ -66,7 +66,7 @@ export function EditOtherIncome({ id }) {
   const { withGst, ...income } = draft, payers = distinctBy(data.otherIncome.filter(i => i.kind === draft.kind && i.payer.trim()).map(i => i.payer), p => p.toLowerCase()).slice(0, 3), problem = !draft.amountCents && 'Enter what you received';
   const save = () => { setTried(true); if (!problem) finish(s => s.put('other_income', { ...income, payer: draft.payer.trim(), notes: draft.notes.trim(), gstCents: withGst ? gstIn(draft.amountCents) : 0, otherKind: ownWords(draft.kind === 'OTHER', draft.otherKind) }), null, 'other-income'); };
   return html`<${Screen} title=${id ? 'Edit income' : 'New income'} back="other-income" save=${{ label: 'Save income', run: save, problem: tried && problem }}>
-    ${!id && html`<${Quiet}>For money that isn’t on an invoice. Record a client’s payment on their invoice instead, so it’s only counted once.<//>`}
+    ${!id && html`<${Quiet}>For money that isn’t on an invoice in Harpy. Record a client’s payment on their invoice instead, so it’s only counted once.<//>`}
     <${MoneyField} label="Amount received" cents=${draft.amountCents} onChange=${amountCents => edit({ amountCents })} error=${tried && problem} />
     <${Choice} label="What it was" value=${draft.kind} choices=${OTHER_INCOME_KINDS} onChange=${kind => edit({ kind })} />
     ${draft.kind === 'OTHER' && html`<${OtherField} label="What kind of income" value=${draft.otherKind} onChange=${otherKind => edit({ otherKind })} past=${pastIncomeKinds(data)} otherwise=${OTHER_INCOME_KINDS.OTHER} example="arranging music" />`}

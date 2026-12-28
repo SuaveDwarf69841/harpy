@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
@@ -86,7 +87,7 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
     var form by rememberDraft { original }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    val problems = form.problems()
+    val problems = form.problems(data.numberProblem(form))
     val shown = if (tried) problems else FormProblems()
     val noun = if (form.isQuote) "quote" else "invoice"
 
@@ -154,6 +155,9 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         }
     }
 }
+
+/** Long enough for any system's numbers, and short enough for one line on paper. */
+private const val MOST_NUMBER = 24
 
 @Composable
 private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -336,7 +340,14 @@ private fun HarpyScope.TravelDialog(form: InvoiceForm, onAdd: (LineForm) -> Unit
 private fun HarpyScope.Dates(form: InvoiceForm, shown: FormProblems, onChange: (InvoiceForm) -> Unit) {
     val invoice = form.invoice
     SectionTitle(if (form.isQuote) "Dates and deposit" else "Getting paid")
-    DateField(if (form.isQuote) "Quote date" else "Invoice date", invoice.issueDate, { onChange(form.edit { copy(issueDate = it) }) })
+    DateField(if (form.isQuote) "Quote date" else "Invoice date", invoice.issueDate, { onChange(data.withIssueDate(form, it)) })
+    // Harpy numbers a new one itself, so this is only for one that was sent some other way first.
+    if (invoice.issueDate < today || invoice.number != data.invoice(invoice.id)?.number.orEmpty()) {
+        Field(
+            if (form.isQuote) "Quote number" else "Invoice number", invoice.number, { onChange(form.edit { copy(number = it.take(MOST_NUMBER)) }) }, capitals = KeyboardCapitalization.Characters,
+            help = if (invoice.id == 0L) "If you sent it before you had Harpy, type the number it had. Leave this empty for the next one." else "", error = shown.number,
+        )
+    }
     SwitchRow(
         "Ask for a deposit", form.asksDeposit, { onChange(data.withDeposit(form, it)) },
         help = if (form.isQuote) "To hold the date once they accept" else "Paid before the balance",

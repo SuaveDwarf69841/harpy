@@ -166,10 +166,10 @@ abstract class InvoiceDao {
     @Query("SELECT * FROM settings WHERE id = 1") protected abstract suspend fun settings(): Settings?
     @Upsert protected abstract suspend fun saveSettings(settings: Settings)
 
-    /** Saves a quote or invoice with all its lines. A new one is given the next number. */
+    /** Saves a quote or invoice with all its lines. A new one without a number is given the next. */
     @Transaction
     open suspend fun save(invoice: Invoice, lines: List<InvoiceLine>): Long {
-        val id = if (invoice.id == 0L) insert(invoice.copy(number = takeNumber(invoice.kind))) else {
+        val id = if (invoice.id == 0L) insert(if (invoice.number.isBlank()) invoice.copy(number = takeNumber(invoice.kind)) else invoice) else {
             update(invoice)
             clearLines(invoice.id)
             invoice.id

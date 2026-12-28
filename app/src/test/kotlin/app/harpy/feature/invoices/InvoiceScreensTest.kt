@@ -30,10 +30,12 @@ import app.harpy.data.Payment
 import app.harpy.data.Settings
 import app.harpy.data.TaxYearDetails
 import app.harpy.domain.FinancialYear
+import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
 import app.harpy.ui.screenshot
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +126,19 @@ class InvoiceScreensTest {
         compose.onNodeWithText("Set aside about $20 of the last payment for tax and GST.").performScrollTo().assertIsDisplayed()
         compose.screenshot("invoice-paid")
         compose.onAllNodesWithText("Receipt").onFirst().performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun anInvoiceSentBeforeHarpyCanHaveItsOwnNumber() {
+        val app = LiveApp(compose, Routes.editInvoice(1))
+        val number = compose.onNode(hasSetTextAction() and hasText("Invoice number"))
+        number.performScrollTo().performTextReplacement("inv-0002")
+        compose.onNodeWithText("Save").performClick()
+        compose.onAllNodesWithText("INV-0002 is already used for Harbour View Events").onFirst().assertExists()
+        compose.screenshot("invoice-number-used")
+        number.performScrollTo().performTextReplacement("2026/14 ")
+        compose.onNodeWithText("Save").performClick()
+        val after = app.until { it.invoice(1)?.number == "2026/14" }
+        assertEquals("Harpy's own carry on as they were", 5, after.settings.nextInvoiceNumber)
     }
 
     @Test fun invoiceDark() {

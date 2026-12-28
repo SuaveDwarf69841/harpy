@@ -48,7 +48,8 @@ internal fun HarpyScope.SetAsideCard(setAside: SetAside) {
             if (setAside.alreadyPaidCents > 0) HeroRow("Instalments you've paid", (-setAside.alreadyPaidCents).asWholeDollars())
             if (setAside.gstCents != 0L) HeroRow(if (setAside.gstCents > 0) "GST not yet due" else "GST refund to come", setAside.gstCents.asWholeDollars())
             Text(
-                "An estimate from this year's profit" + (if (setAside.hasRates) "." else ", using the rates for the closest year Harpy has.") + " It leaves out study loans.",
+                "An estimate from this year's profit" + (if (setAside.hasRates) "." else ", using the rates for the closest year Harpy has.") + " It leaves out study loans" +
+                    (if (!setAside.mayMissSales) "." else ", and anything you've earned that isn't in Harpy yet."),
                 Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
             )
             TextButton(onClick = { editing = true }, Modifier.align(Alignment.End), colors = ButtonDefaults.textButtonColors(contentColor = ink)) {

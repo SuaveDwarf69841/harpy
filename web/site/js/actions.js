@@ -59,9 +59,9 @@ export function cancelBookings(step, bookings, today) {
 
 // Quotes and invoices
 
-/** Saves a quote or invoice with all its [lines] and the bookings it is for. A new one is given the next number. */
+/** Saves a quote or invoice with all its [lines] and the bookings it is for. A new one without a number is given the next. */
 export function saveDocument(step, data, { invoice, lines }, bookingIds) {
-  if (!invoice.id) {
+  if (!invoice.id && !invoice.number) {
     const settings = step.get('settings', '1') ?? data.settings, column = invoice.kind === 'QUOTE' ? 'nextQuoteNumber' : 'nextInvoiceNumber';
     const used = new Set(step.all('invoices').map(i => i.number));
     let next = settings[column];

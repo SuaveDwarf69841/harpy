@@ -45,8 +45,13 @@ fun List<Check>.toDo(): Int = count { it.state == CheckState.TO_DO }
 private fun HarpyData.incomeChecks(year: FinancialYear, today: Long): List<Check> {
     val played = neverInvoiced(year, today)
     val unpaid = unpaidInvoices(today).filter { it.invoice.issueDate in year }
+    val start = startsOn(year.firstDay, today)?.takeIf { it <= year.lastDay }
     val lessons = (lessonsToBill(today).flatMap { it.lessons } + lessonsWithoutClient(today)).count { it.date in year }
     return listOfNotNull(
+        if (start == null) null else Check(
+            CheckState.NOTE, "Part of the year may be missing", "${firstSaleText(start)} If you earned anything from 1 July until then, add it here. One total for each month is enough.",
+            Routes.inYear(Routes.OTHER_INCOME, year.endYear),
+        ),
         when (played.size) {
             0 -> if (invoices.any { it.issueDate in year }) Check(CheckState.DONE, "Every job has an invoice", "That's everything you've played. Lessons are counted apart.", Routes.MONEY) else null
             1 -> Check(CheckState.TO_DO, "1 job has no invoice", titleOf(played.single()), Routes.booking(played.single().id))

@@ -2,7 +2,7 @@
  * Everything the Tax screen adds up. The same as feature/tax on the phone, down to the cent: the
  * figures are compared in web/test/figures.test.mjs. The ATO sets the rates, so check them every July.
  */
-import { MONTHS, asDuration, asKm, asMoney, count, dateOf, dayOf, gstIn, groupBy, inYear, percentOf, plusMonths, sorted, sum, tenthsText, yearEnd, yearLabel, yearOf, yearStart } from '../formats.js';
+import { MONTHS, asDuration, asKm, asLongDate, asMoney, count, dateOf, dayOf, gstIn, groupBy, inYear, percentOf, plusMonths, sorted, sum, tenthsText, yearEnd, yearLabel, yearOf, yearStart } from '../formats.js';
 import { CATEGORIES, INCOME_TYPES, OTHER_INCOME_KINDS, categoryName, equipmentKindName, incomeName, placeIn } from '../words.js';
 import { creditLabel, lessonsToBill, lessonsWithoutClient, needsInvoice, summarise, unpaidInvoices } from './billing.js';
 import { bookingsWithoutTrip, businessCents, deductibleCents, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
@@ -299,14 +299,26 @@ const monthStart = (day, later) => { const { year, month } = dateOf(day); return
 /** Null when already registered. bookedCents is only work that is already invoiced or accepted, so the real figure is likely to be higher. */
 export function gstTurnover(data, today) {
   if (data.settings.gstRegistered) return null;
-  const sales = sorted([...data.invoices.flatMap(i => salesFrom(data, i, today)), ...data.otherIncome.map(i => ({ date: i.date, cents: i.amountCents - i.gstCents }))], s => s.date);
+  const sales = salesOf(data, today);
   const total = (from, before) => sum(sales.filter(s => s.date >= from && s.date < before), s => s.cents);
   const from = monthStart(today, -11), to = monthStart(today, 1), pastCents = total(from, to), bookedCents = total(monthStart(today, 0), monthStart(today, 12));
   const reachedOn = sales.filter(s => s.date >= from && s.date < to && s.date <= today).find(s => total(monthStart(s.date, -11), s.date + 1) >= GST_THRESHOLD_CENTS)?.date ?? null;
   const highestCents = Math.max(pastCents, bookedCents);
   const level = highestCents >= GST_THRESHOLD_CENTS || reachedOn !== null ? 'REACHED' : highestCents >= GST_NEAR_CENTS ? 'NEAR' : 'CLEAR';
-  return { pastCents, bookedCents, reachedOn, highestCents, level, registerBy: reachedOn === null ? null : reachedOn + GST_DAYS_TO_REGISTER };
+  return { pastCents, bookedCents, reachedOn, highestCents, level, registerBy: reachedOn === null ? null : reachedOn + GST_DAYS_TO_REGISTER, startsOn: startsOn(data, from, today) };
 }
+const salesOf = (data, today) => sorted([...data.invoices.flatMap(i => salesFrom(data, i, today)), ...data.otherIncome.map(i => ({ date: i.date, cents: i.amountCents - i.gstCents }))], s => s.date);
+/** A gap this long at the start can just be a month without work. */
+const SLOW_MONTH_DAYS = 31;
+/**
+ * The day of the first sale, when it is more than a month after [from]. Someone who had a business before
+ * they had Harpy has more to add, or the totals since [from] are too low. Null before there are any.
+ */
+export function startsOn(data, from, today) {
+  const [first] = salesOf(data, today);
+  return first && first.date > from + SLOW_MONTH_DAYS ? first.date : null;
+}
+export const firstSaleText = day => `The first sale in Harpy is on ${asLongDate(day)}.`;
 /** An invoice or quote for several bookings counts as an equal part on each of their days. */
 function salesFrom(data, invoice, today) {
   const sale = saleFrom(data, invoice, today);
@@ -353,7 +365,7 @@ export function setAside(data, today) {
   const gstCents = sum([basToLodge(data, today), data.settings.gstRegistered ? bas(data, quarterOf(today)) : null].filter(Boolean), b => b.toPay * 100);
   const stillToPayCents = Math.max(0, incomeTaxCents - alreadyPaidCents);
   return {
-    year, incomeTaxCents, alreadyPaidCents, gstCents, stillToPayCents, totalCents: stillToPayCents + Math.max(0, gstCents), hasRates: RESIDENT_RATES[year] !== undefined,
+    year, incomeTaxCents, alreadyPaidCents, gstCents, stillToPayCents, totalCents: stillToPayCents + Math.max(0, gstCents), hasRates: RESIDENT_RATES[year] !== undefined, mayMissSales: startsOn(data, yearStart(year), today) !== null,
     nextPercent: Math.ceil(((taxOnProfit(data, year, profit + SAMPLE_CENTS) - incomeTaxCents) * 100) / SAMPLE_CENTS - 0.01),
   };
 }
@@ -401,6 +413,8 @@ export function lockYear(data, year) {
 /** Everything worth tidying up before a year goes to the accountant. Each is {state: DONE, TO_DO or NOTE, title, detail, route}. */
 export function yearChecks(data, year, today, minute) {
   const tax = taxYear(data, year), checks = [], add = (state, title, detail, route) => checks.push({ state, title, detail, route });
+  const start = startsOn(data, yearStart(year), today);
+  if (start !== null && start <= yearEnd(year)) add('NOTE', 'Part of the year may be missing', `${firstSaleText(start)} If you earned anything from 1 July until then, add it here. One total for each month is enough.`, `other-income?year=${year}`);
   const played = sorted(data.bookings.filter(b => inYear(b.date, year) && b.date < today && (b.status === 'CONFIRMED' || b.status === 'COMPLETED') && needsInvoice(data, b)), b => b.date);
   if (played.length === 1) add('TO_DO', '1 job has no invoice', data.titleOf(played[0]), `booking/${played[0].id}`);
   else if (played.length) add('TO_DO', `${played.length} jobs have no invoice`, played.slice(0, 3).map(b => data.titleOf(b)).join('; ') + (played.length > 3 ? ' and more' : ''), `booking/${played[0].id}`);

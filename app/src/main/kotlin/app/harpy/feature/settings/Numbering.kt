@@ -10,7 +10,8 @@ import app.harpy.data.Settings
  * counts, as it can be put back.
  */
 fun HarpyData.lowestNextNumber(kind: DocumentKind): Int {
-    val number = Regex("\\b${kind.numberPrefix}(\\d{1,8})\\b")
+    // One from another system, such as INV-2026-014, isn't one of these.
+    val number = Regex("\\b${kind.numberPrefix}(\\d{1,8})\\b(?![-/.]\\w)")
     return (invoices.map { it.number } + deleted.map { it.title }).flatMap { text -> number.findAll(text).map { it.groupValues[1].toInt() } }.maxOrNull().let { (it ?: 0) + 1 }
 }
 

@@ -140,11 +140,19 @@ class YearEndTest {
             bookings = listOf(Booking(1, "Gala", BookingType.EVENT, BookingStatus.COMPLETED, 1, may, returnKmTenths = 200)),
             invoices = listOf(Invoice(1, clientId = 1, bookingId = 1, issueDate = may, dueDate = may, status = DocumentStatus.SENT)), invoiceLines = listOf(InvoiceLine(1, 1, unitCents = 50_000)),
             payments = listOf(Payment(1, 1, may, 50_000)), expenses = listOf(Expense(1, may, "Strings Direct", amountCents = 5_000, receiptFile = "a.jpg")),
+            otherIncome = listOf(OtherIncome(1, day(2025, 7, 12), amountCents = 2_000)),
             trips = listOf(Trip(1, may, kmTenths = 200, bookingId = 1)), homeHours = listOf(HomeHours(1, may, 60)),
             bankLines = listOf(BankLine(1, may, "ANA", 50_000), BankLine(2, may, "STRINGS", -5_000), BankLine(3, day(2026, 6, 29), "FOOD", -900, BankLineAnswer.NOT_BUSINESS)),
         )
         val checks = data.checks(backedUpOn = august - 1)
         assertEquals(checks.joinToString("\n") { "${it.state} ${it.title}" }, 0, checks.toDo())
         assertTrue(checks.all { it.state == CheckState.DONE })
+
+        val movedIn = data.copy(otherIncome = emptyList())
+        val missing = movedIn.checks().titled("Part of the year may be missing")
+        assertEquals("The first sale in Harpy is on 10 May 2026. If you earned anything from 1 July until then, add it here. One total for each month is enough.", missing.detail)
+        assertEquals(CheckState.NOTE to Routes.inYear(Routes.OTHER_INCOME, 2026), missing.state to missing.route)
+        assertTrue("the year after is whole", movedIn.yearChecks(FinancialYear(2027), august, 720, null).none { it.title == missing.title })
+        assertTrue("nothing to go by yet", HarpyData().checks().none { it.title == missing.title })
     }
 }

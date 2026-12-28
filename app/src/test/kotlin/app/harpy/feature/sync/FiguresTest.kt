@@ -121,8 +121,8 @@ class FiguresTest {
                 line("lessons to count", lessonsToCount(year, today, minute).map { it.id })
         }
         made["ahead"] = listOf(
-            line(gstTurnover(today)?.run { listOf(pastCents, bookedCents, reachedOn, highestCents, level, registerBy) }),
-            line(setAside(today).run { listOf(incomeTaxCents, alreadyPaidCents, gstCents, nextPercent, hasRates, stillToPayCents, totalCents) }), line(basToLodge(today)?.quarter?.label),
+            line(gstTurnover(today)?.run { listOf(pastCents, bookedCents, reachedOn, highestCents, level, registerBy, startsOn) }),
+            line(setAside(today).run { listOf(incomeTaxCents, alreadyPaidCents, gstCents, nextPercent, hasRates, stillToPayCents, totalCents, mayMissSales) }), line(basToLodge(today)?.quarter?.label),
         )
         made["attention"] = needsAttention(today, minute).map { line(it.title, it.detail, it.urgent) }
         made["follow up"] = toFollowUp(today).map { line(it.kind, it.recordId, it.title, it.detail, it.subject, it.message, it.doneUntil) } + toTell(today).map { line(it.client.id, it.changes.map { c -> c.booking.id }, it.subject, it.message) }
@@ -155,6 +155,9 @@ class FiguresTest {
         made["new invoices"] = bookings.filter { it.clientId != null }.flatMap { b -> listOf(true, false).map { quote -> line(b.id, shown(newInvoiceForm(quote, b.id, null, today))) } } +
             clients.map { line(it.id, shown(newInvoiceForm(false, null, it.id, today, toBill = true))) }
         made["edited invoices"] = invoices.map { i -> line(i.number, shown(invoiceFormFor(i)), shown(withDeposit(invoiceFormFor(i), true)), invoiceFormFor(i).problems().first) }
+        made["sent before Harpy"] = bookings.filter { it.clientId != null }.take(12).flatMap { b -> listOf(true, false).map { quote -> newInvoiceForm(quote, b.id, null, today) } }.flatMap { listOf(it, withDeposit(it, true)) }
+            .map { withIssueDate(it, today - 100) }.map { line(it.invoice.bookingId, it.invoice.dueDate, it.invoice.depositDueDate) } +
+            invoices.take(12).map { i -> newInvoiceForm(false, null, i.clientId, today).edit { copy(number = i.number.lowercase() + " ") }.let { line(numberProblem(it), numberProblem(invoiceFormFor(i)), numberProblem(it.edit { copy(number = "") })) } }
         made["copied invoices"] = invoices.map { i -> (if (i.kind == DocumentKind.QUOTE) invoiceFromQuote(i, today) else repeatOf(i, today)).let { new -> line(i.number, about(new.invoice), new.lines.map { "${it.description} ${it.quantity} ${it.unitCents}" }) } }
         made["numbers"] = DocumentKind.entries.map { line(it, lowestNextNumber(it)) }
 

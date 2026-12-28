@@ -139,8 +139,8 @@ internal class Merge(private val shape: Shape, private val untouched: Map<String
 
     /**
      * Two devices without a signal can give two invoices the same number. The one that the server
-     * hasn't seen takes another. A draft gets the next free number. One that has gone to a client keeps
-     * the number that they know, with a letter after it.
+     * hasn't seen takes another. A draft gets the next free number. One that has gone to a client, or
+     * has a number from before Harpy, keeps the number that they know, with a letter after it.
      */
     private fun numberApart(target: MutableMap<String, Record>, known: Set<String>) {
         val invoices = target.filterValues { it.t == "invoices" }.toList().sortedWith(compareBy({ it.first !in known }, { it.first }))
@@ -149,8 +149,9 @@ internal class Merge(private val shape: Shape, private val untouched: Map<String
         for ((id, record) in invoices) {
             val number = record["number"].orEmpty()
             if (taken.add(number)) continue
-            val (prefix, digits) = Regex("^(.*?-)(\\d+)").find(number)?.destructured ?: Regex("(.*)(0)").find("$number-0")!!.destructured
-            val fresh = if (record["status"] == "DRAFT") {
+            val ours = Regex("(INV-|Q-)(\\d{1,8})[A-Z]*").matchEntire(number)
+            val fresh = if (record["status"] == "DRAFT" && ours != null) {
+                val (prefix, digits) = ours.destructured
                 val next = generateSequence(digits.toLong() + 1) { it + 1 }.first { n -> (prefix + "$n".padStart(4, '0')).let { it !in used && it !in taken } }
                 val column = if (prefix == "Q-") "nextQuoteNumber" else "nextInvoiceNumber"
                 for ((key, settings) in target.toList()) if (settings.t == "settings" && (settings.r[column]?.longOrNull ?: 0) <= next) {

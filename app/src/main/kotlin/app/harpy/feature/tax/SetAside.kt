@@ -15,6 +15,7 @@ import app.harpy.domain.FinancialYear
  * @property incomeTaxCents tax and Medicare levy caused by the business so far this year
  * @property gstCents GST for statements that aren't due yet
  * @property nextPercent how much of the next dollar of profit goes in income tax
+ * @property mayMissSales Harpy has none from early in the year, so the harpist may have some to add
  */
 data class SetAside(
     val year: FinancialYear,
@@ -23,6 +24,7 @@ data class SetAside(
     val gstCents: Long,
     val nextPercent: Int,
     val hasRates: Boolean,
+    val mayMissSales: Boolean = false,
 ) {
     val stillToPayCents: Long get() = maxOf(0, incomeTaxCents - alreadyPaidCents)
     val totalCents: Long get() = stillToPayCents + maxOf(0, gstCents)
@@ -46,6 +48,7 @@ fun HarpyData.setAside(today: Long): SetAside {
         gstCents = listOfNotNull(basToLodge(today), if (settings.gstRegistered) bas(Quarter.of(today)) else null).sumOf { it.toPayCents },
         nextPercent = ((taxOnProfit(year, profit + SAMPLE_CENTS) - tax) * 100.0 / SAMPLE_CENTS).let { kotlin.math.ceil(it - 0.01).toInt() },
         hasRates = hasTaxRates(year),
+        mayMissSales = startsOn(year.firstDay, today) != null,
     )
 }
 

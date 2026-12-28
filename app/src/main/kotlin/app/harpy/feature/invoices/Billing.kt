@@ -99,6 +99,7 @@ data class InvoiceForm(
 
     /** What to store, once [problems] is empty. */
     fun savedInvoice(): Invoice = invoice.copy(
+        number = invoice.number.trim(),
         depositCents = if (asksDeposit) invoice.depositCents else 0,
         depositDueDate = if (asksDeposit && !isQuote) invoice.depositDueDate else null,
         notes = invoice.notes.trim(),
@@ -116,12 +117,14 @@ data class FormProblems(
     val dueDate: String = "",
     val deposit: String = "",
     val depositDate: String = "",
+    val number: String = "",
 ) {
     /** The first thing to fix, reading down the form. Null when it can be saved. */
-    val first: String? get() = (listOf(client) + lines.values + listOf(total, dueDate, deposit, depositDate)).firstOrNull { it.isNotBlank() }
+    val first: String? get() = (listOf(client) + lines.values + listOf(total, number, dueDate, deposit, depositDate)).firstOrNull { it.isNotBlank() }
 }
 
-fun InvoiceForm.problems(): FormProblems {
+/** [number] is what [numberProblem] says. */
+fun InvoiceForm.problems(number: String = ""): FormProblems {
     val filled = lines.filterNot { it.isBlank }
     val deposit = invoice.depositDueDate
     return FormProblems(
@@ -156,7 +159,22 @@ fun InvoiceForm.problems(): FormProblems {
             deposit >= invoice.dueDate -> "The deposit has to be due before the balance"
             else -> ""
         },
+        number = number,
     )
+}
+
+/**
+ * What's wrong with the number that was typed, or blank. A new one can go without, as Harpy gives it
+ * the next. One sent before the harpist had Harpy keeps the number that the client knows.
+ */
+fun HarpyData.numberProblem(form: InvoiceForm): String {
+    val number = form.invoice.number.trim()
+    val other = invoices.firstOrNull { it.id != form.invoice.id && it.number.equals(number, ignoreCase = true) }
+    return when {
+        number.isEmpty() -> if (form.invoice.id == 0L) "" else "Enter the number"
+        other != null -> "${other.number} is already used" + client(other.clientId)?.name.orEmpty().let { if (it.isBlank()) "" else " for $it" }
+        else -> ""
+    }
 }
 
 /** The day that a deposit holds, and that the rest is due by. With several bookings it is the first one going ahead. */
@@ -308,9 +326,30 @@ fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
 
 fun HarpyData.withDeposit(form: InvoiceForm, wanted: Boolean): InvoiceForm {
     if (form.isQuote) return form.copy(asksDeposit = wanted)
-    val invoice = form.invoice
-    val dates = dueDates(invoice.issueDate, settings.paymentTermDays, (listOf(invoice.bookingId) + form.covers).mapNotNull(::booking).firstDay(), wanted)
+    val dates = usualDates(form.copy(asksDeposit = wanted))
     return form.copy(asksDeposit = wanted).edit { copy(dueDate = dates.balance, depositDueDate = dates.deposit) }
+}
+
+/** When [form] would be due if nobody had chosen the dates. */
+private fun HarpyData.usualDates(form: InvoiceForm): DueDates {
+    val first = (listOf(form.invoice.bookingId) + form.covers).mapNotNull(::booking).firstDay()
+    return if (form.isQuote) DueDates(quoteEnds(form.invoice.issueDate, first), form.invoice.depositDueDate)
+    else dueDates(form.invoice.issueDate, settings.paymentTermDays, first, form.asksDeposit)
+}
+
+/** Dates it [day]. On a new one, the dates that Harpy filled in follow, and any that the harpist chose stay. */
+fun HarpyData.withIssueDate(form: InvoiceForm, day: Long): InvoiceForm {
+    val dated = form.edit { copy(issueDate = day) }
+    // The dates of something already saved are the harpist's own choice.
+    if (form.invoice.id != 0L) return dated
+    val before = usualDates(form)
+    val after = usualDates(dated)
+    return dated.edit {
+        copy(
+            dueDate = if (dueDate == before.balance) after.balance else dueDate,
+            depositDueDate = if (depositDueDate == before.deposit) after.deposit else depositDueDate,
+        )
+    }
 }
 
 data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)

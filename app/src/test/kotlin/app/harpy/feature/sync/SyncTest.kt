@@ -366,7 +366,7 @@ class SyncTest {
         connect()
         browser.sync()
         val number = DocumentKind.INVOICE.number(load().settings.nextInvoiceNumber)
-        val mine = phone { invoices().save(load().invoices.first().copy(id = 0, kind = DocumentKind.INVOICE, number = number, status = DocumentStatus.DRAFT, quoteId = null, bookingId = null), emptyList()) }
+        val mine = phone { invoices().save(load().invoices.first().copy(id = 0, kind = DocumentKind.INVOICE, number = "", status = DocumentStatus.DRAFT, quoteId = null, bookingId = null), emptyList()) }
         val given = browser.find("invoices").first().second
         browser.put(given.copy(r = given.r + mapOf("kind" to JsonPrimitive("INVOICE"), "number" to JsonPrimitive(number), "status" to JsonPrimitive("SENT"), "notes" to JsonPrimitive("Theirs"))))
         browser.sync()

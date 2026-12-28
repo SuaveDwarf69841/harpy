@@ -159,12 +159,21 @@ export function addPackage(form, item) {
 export const editLine = (form, key, change) => ({ ...form, lines: form.lines.map(l => (l.key === key ? { ...l, ...change } : l)) });
 /** What to store, once there are no problems. */
 export const savedInvoice = ({ invoice, asksDeposit }) => ({
-  ...invoice, depositCents: asksDeposit ? invoice.depositCents : 0, depositDueDate: asksDeposit && invoice.kind !== 'QUOTE' ? invoice.depositDueDate : null, notes: invoice.notes.trim(),
+  ...invoice, depositCents: asksDeposit ? invoice.depositCents : 0, depositDueDate: asksDeposit && invoice.kind !== 'QUOTE' ? invoice.depositDueDate : null, notes: invoice.notes.trim(), number: invoice.number.trim(),
 });
 export const savedLines = form => form.lines.filter(l => !isBlankLine(l)).map(l => ({ description: l.description.trim(), quantity: l.quantity, unitCents: l.kind === 'DISCOUNT' ? -l.cents : l.cents }));
 
-/** What has to be fixed, by where it is on the form. [first] is the first of them, or null. */
-export function invoiceProblems(form) {
+/**
+ * What's wrong with the number that was typed, or ''. A new one can go without, as Harpy gives it the next.
+ * One sent before the harpist had Harpy keeps the number that the client knows.
+ */
+export function numberProblem(data, { invoice }) {
+  const number = invoice.number.trim().toLowerCase(), other = data.invoices.find(i => i.id !== invoice.id && i.number.toLowerCase() === number), who = other && data.client(other.clientId)?.name.trim();
+  if (!number) return invoice.id ? 'Enter the number' : '';
+  return other ? `${other.number} is already used${who ? ` for ${who}` : ''}` : '';
+}
+/** What has to be fixed, by where it is on the form. [first] is the first of them, or null. [number] is what numberProblem says. */
+export function invoiceProblems(form, number = '') {
   const { invoice } = form, isQuote = invoice.kind === 'QUOTE', filledIn = form.lines.filter(l => !isBlankLine(l)), total = formTotal(form), deposit = invoice.depositDueDate;
   const lines = {};
   for (const line of filledIn) {
@@ -178,9 +187,10 @@ export function invoiceProblems(form) {
     total: !filledIn.length ? 'Add at least one item' : total <= 0 ? 'The total has to be more than $0' : '',
     dueDate: invoice.dueDate >= invoice.issueDate ? '' : isQuote ? 'A quote can’t end before its date' : 'Payment can’t be due before the invoice date',
     deposit: !form.asksDeposit ? '' : invoice.depositCents <= 0 ? 'Enter the deposit, or turn it off' : total > 0 && invoice.depositCents >= total ? 'The deposit has to be less than the total' : '',
+    number,
     depositDate: !form.asksDeposit || isQuote || deposit === null ? '' : deposit < invoice.issueDate ? 'The deposit can’t be due before the invoice date' : deposit >= invoice.dueDate ? 'The deposit has to be due before the balance' : '',
   };
-  return { ...found, first: [found.client, ...form.lines.map(l => lines[l.key]), found.total, found.dueDate, found.deposit, found.depositDate].find(Boolean) ?? null };
+  return { ...found, first: [found.client, ...form.lines.map(l => lines[l.key]), found.total, found.number, found.dueDate, found.deposit, found.depositDate].find(Boolean) ?? null };
 }
 
 /** The day that a deposit holds, and that the rest is due by. With several bookings it is the first one going ahead. */
@@ -266,9 +276,21 @@ export function withBooking(data, form, booking) {
 
 export function withDeposit(data, form, wanted) {
   if (form.invoice.kind === 'QUOTE') return { ...form, asksDeposit: wanted };
-  const bookings = [form.invoice.bookingId, ...form.covers].map(id => data.booking(id)).filter(Boolean);
-  const dates = dueDates(form.invoice.issueDate, data.settings.paymentTermDays, firstDay(bookings), wanted);
+  const dates = usualDates(data, { ...form, asksDeposit: wanted });
   return editInvoice({ ...form, asksDeposit: wanted }, { dueDate: dates.balance, depositDueDate: dates.deposit });
+}
+/** When it would be due if nobody had chosen the dates. */
+function usualDates(data, { invoice, covers, asksDeposit }) {
+  const first = firstDay([invoice.bookingId, ...covers].map(id => data.booking(id)).filter(Boolean));
+  return invoice.kind === 'QUOTE' ? { balance: quoteEnds(invoice.issueDate, first), deposit: invoice.depositDueDate } : dueDates(invoice.issueDate, data.settings.paymentTermDays, first, asksDeposit);
+}
+/** Dates it [day]. On a new one, the dates that Harpy filled in follow, and any that the harpist chose stay. */
+export function withIssueDate(data, form, day) {
+  const dated = editInvoice(form, { issueDate: day }), { id, dueDate, depositDueDate } = form.invoice;
+  // The dates of something already saved are the harpist's own choice.
+  if (id) return dated;
+  const before = usualDates(data, form), after = usualDates(data, dated);
+  return editInvoice(dated, { dueDate: dueDate === before.balance ? after.balance : dueDate, depositDueDate: depositDueDate === before.deposit ? after.deposit : depositDueDate });
 }
 
 /**
@@ -421,7 +443,7 @@ export function invoiceSearchText(data, summary) {
 export const matchesSearch = (data, summary, typed) => { const text = invoiceSearchText(data, summary).toLowerCase(); return typed.toLowerCase().split(' ').every(word => text.includes(word.trim())); };
 
 /** The lowest number that the next invoice or quote can have. It is past every one in use, because the numbers after it have to be free as well. */
-export const lowestNextNumber = (data, kind) => Math.max(0, ...data.invoices.map(i => Number(new RegExp(`^${NUMBER_PREFIX[kind]}(\\d{1,8})\\b`).exec(i.number)?.[1] ?? 0))) + 1;
+export const lowestNextNumber = (data, kind) => Math.max(0, ...data.invoices.map(i => Number(new RegExp(`^${NUMBER_PREFIX[kind]}(\\d{1,8})\\b(?![-/.]\\w)`).exec(i.number)?.[1] ?? 0))) + 1;
 
 // Money a client has already paid that their invoice no longer asks for. Putting it towards another
 // invoice is stored as two payments on the same day, one taking it off and one putting it on.

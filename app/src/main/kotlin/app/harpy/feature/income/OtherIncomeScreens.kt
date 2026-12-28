@@ -110,7 +110,7 @@ fun HarpyScope.EditOtherIncomeScreen(id: Long, date: Long? = null, cents: Long? 
         bottomBar = { SaveBar("Save income") { save() } },
     ) { padding ->
         ScrollBody(padding) {
-            if (id == 0L) SmallNote("For money that isn't on an invoice. Record a client's payment on their invoice instead, so it's only counted once.")
+            if (id == 0L) SmallNote("For money that isn't on an invoice in Harpy. Record a client's payment on their invoice instead, so it's only counted once.")
             MoneyField(
                 "Amount received", draft.amountCents, { draft = draft.copy(amountCents = it) },
                 error = if (checked && draft.amountCents == 0L) "Enter what you received" else "",

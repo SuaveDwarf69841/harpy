@@ -62,7 +62,8 @@ class SyncSoakTest {
                 1 -> app.db.run { bookings().save(Booking(title = "Phone", type = BookingType.WEDDING, clientId = clients().all().random(random).id, date = 20_900, startMinute = 600, endMinute = 660)) }
                 2 -> app.db.run {
                     val client = clients().all().random(random).id
-                    val number = DocumentKind.INVOICE.number(settings().get()!!.nextInvoiceNumber)
+                    // Now and then it is one that was sent before Harpy, with a number that the other device may type too.
+                    val number = "2026/${random.nextInt(9)}".takeIf { old -> random.nextInt(3) == 0 && invoices().all().none { it.number == old } }.orEmpty()
                     invoices().save(Invoice(0, DocumentKind.INVOICE, number, DocumentStatus.entries.random(random), IncomeType.EVENTS, client, null, 20_900, 20_914), List(random.nextInt(3)) { InvoiceLine(0, 0, "Line", 1, 100) })
                 }
                 3 -> app.db.run { invoices().all().randomOrNull(random)?.let { invoices().save(it, List(1 + random.nextInt(3)) { i -> InvoiceLine(0, 0, "Phone $i", 1, random.nextLong(500)) }) } }
@@ -83,7 +84,8 @@ class SyncSoakTest {
                 1 -> put(any("bookings")?.second?.let { it.copy(r = it.r + ("title" to JsonPrimitive("Browser"))) } ?: return@run)
                 2 -> {
                     val like = any("invoices")?.second ?: return@run
-                    val number = find("settings").single().second.let { DocumentKind.INVOICE.number((it["nextInvoiceNumber"] ?: "1").toInt()) }
+                    val number = "2026/${random.nextInt(9)}".takeIf { old -> random.nextInt(3) == 0 && find("invoices").none { it.second["number"] == old } }
+                        ?: find("settings").single().second.let { DocumentKind.INVOICE.number((it["nextInvoiceNumber"] ?: "1").toInt()) }
                     val id = put(like.copy(r = like.r + mapOf("kind" to JsonPrimitive("INVOICE"), "number" to JsonPrimitive(number), "quoteId" to kotlinx.serialization.json.JsonNull)))
                     put(Record("invoice_lines", mapOf("invoiceId" to JsonPrimitive(id), "description" to JsonPrimitive("Browser"))))
                 }

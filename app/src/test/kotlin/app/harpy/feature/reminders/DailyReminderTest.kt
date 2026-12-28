@@ -78,8 +78,8 @@ class DailyReminderWorkerTest {
 
     @Test fun postsTomorrowsBookingWithAWayToItsPackingList() {
         run()
-        val posted = manager.allNotifications.single()
-        assertEquals("Wedding, Priya Nair", posted.extras.getString(Notification.EXTRA_TITLE))
+        // On a Monday there is one for the late payments and the harps too.
+        val posted = manager.allNotifications.single { it.extras.getString(Notification.EXTRA_TITLE) == "Wedding, Priya Nair" }
         assertTrue(posted.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().contains("2 of 4 packed."))
         assertEquals("booking/1", shadowOf(posted.contentIntent).savedIntent.getStringExtra("route"))
         assertEquals("packing/1", shadowOf(posted.actions.single().actionIntent).savedIntent.getStringExtra("route"))

@@ -6,7 +6,7 @@
 import { asLongDate, asRelativeDate, asShortDate, asTime, dateOf, filled, groupBy, least, most, plusYears, sorted, upper, weekday } from '../formats.js';
 import { greeting, signOff } from '../data.js';
 import { blockTime, clock, playingTimes, timeBlock, what } from './planning.js';
-import { forBooking, forWhat, kindOfEvent, ownName } from './wording.js';
+import { forBooking, forWhat, isForOthers, kindOfEvent, ownName, whose } from './wording.js';
 
 export const QUIET_DAYS = 7;
 const letter = (data, clientId, body) => `${greeting(data.client(clientId))}\n\n${body}\n\n${signOff(data)}`;
@@ -33,7 +33,7 @@ function quietEnquiries(data, today) {
   return sorted(oncePerRun(open, run => least(run, b => b.date))
     .filter(b => b.addedOn !== null && b.addedOn <= today - QUIET_DAYS && !data.invoicesCovering(b.id).some(i => i.kind === 'QUOTE' && i.status === 'SENT' && i.dueDate >= today)), b => b.date)
     .map(b => {
-      const lesson = b.type === 'LESSON', about = lesson ? ' about harp lessons' : ` about harp music${forBooking(b)}`;
+      const lesson = b.type === 'LESSON', about = lesson ? ' about harp lessons' : ` about harp music${forBooking(data, b, b.clientId)}`;
       return {
         kind: 'ENQUIRY', recordId: b.id, clientId: b.clientId, title: `No answer yet from ${nameOf(data, b.clientId)}`,
         detail: `${data.titleOf(b)}, ${asShortDate(b.date, today)}. Enquiry added ${asShortDate(b.addedOn, today)}.`, subject: lesson ? 'Harp lessons' : `Harp music for ${asLongDate(b.date)}`,
@@ -55,10 +55,10 @@ function detailsToCheck(data, today) {
   const real = data.bookings.filter(b => b.type !== 'LESSON' && b.type !== 'FUNERAL' && b.status !== 'CANCELLED');
   return sorted(oncePerRun(real, run => least(run, b => b.date)).filter(b => b.status === 'CONFIRMED' && b.clientId !== null && b.date - today >= 2 && b.date - today <= 7), b => b.date).map(b => ({
     kind: 'DETAILS', recordId: b.id, clientId: b.clientId, title: `Check the details with ${nameOf(data, b.clientId)}`, detail: `${data.titleOf(b)}, ${asShortDate(b.date, today)}`,
-    subject: detailsSubject(b), message: letter(data, b.clientId, detailsText(data, b)), doneUntil: null,
+    subject: detailsSubject(data, b), message: letter(data, b.clientId, detailsText(data, b)), doneUntil: null,
   }));
 }
-export const detailsSubject = b => `${b.type === 'WEDDING' ? 'Your wedding' : b.type === 'FUNERAL' ? 'The funeral' : kindOfEvent(b)} on ${asLongDate(b.date)}`;
+export const detailsSubject = (data, b) => `${b.type === 'WEDDING' ? `${upper(whose(data, b, b.clientId))} wedding` : b.type === 'FUNERAL' ? 'The funeral' : kindOfEvent(b)} on ${asLongDate(b.date)}`;
 /** What the harpist has written down for the day, and then a question about anything that is still missing. */
 export function detailsText(data, b) {
   const music = filled(data.setListFor(b.id).map(i => i.title)), place = filled([b.venue, b.address]).join(', ');
@@ -78,7 +78,7 @@ export function detailsText(data, b) {
   const ask = !missing.length ? 'Please let me know if anything has changed.'
     : missing.length === 1 ? `Could you also tell me ${missing[0]}? And please let me know if anything has changed.`
       : `Could you also tell me:\n${missing.map(m => `- ${m}`).join('\n')}\n\nAnd please let me know if anything has changed.`;
-  const opening = b.type === 'WEDDING' ? "I'm looking forward to playing at your wedding" : b.type === 'FUNERAL' ? "I'll be playing at the funeral" : `I'm looking forward to playing for ${ownName(b) || 'you'}`;
+  const opening = b.type === 'WEDDING' ? `I'm looking forward to playing at ${whose(data, b, b.clientId)} wedding` : b.type === 'FUNERAL' ? "I'll be playing at the funeral" : `I'm looking forward to playing for ${ownName(b) || 'you'}`;
   return `${opening} on ${weekday(b.date)} ${asLongDate(b.date)}. Here is what I have written down.\n\n${known}\n\n${ask}`;
 }
 /** One message to each client, about the last thing the harpist played for them. */
@@ -86,16 +86,16 @@ function thanks(data, today) {
   const played = data.bookings.filter(b => b.clientId !== null && b.type !== 'LESSON' && b.type !== 'FUNERAL' && (b.status === 'CONFIRMED' || b.status === 'COMPLETED'));
   const recent = oncePerRun(played, run => most(run, b => b.date)).filter(b => today - b.date >= 2 && today - b.date <= 30);
   return sorted([...groupBy(recent, b => b.clientId).values()].map(of => most(of, b => b.date)), b => -b.date).map(b => {
-    const where = b.venue.trim() ? ` at ${b.venue.trim()}` : '', link = data.settings.reviewLink.trim();
-    const opening = b.type === 'WEDDING' ? `Congratulations again, and thank you for having me play at your wedding${where}.` : `Thank you for having me play${where}.`;
+    const where = b.venue.trim() ? ` at ${b.venue.trim()}` : '', link = data.settings.reviewLink.trim(), forOthers = isForOthers(data, b);
+    const opening = forOthers ? `Thank you for having me play at the wedding${where}.` : b.type === 'WEDDING' ? `Congratulations again, and thank you for having me play at your wedding${where}.` : `Thank you for having me play${where}.`;
     return {
       kind: 'THANKS', recordId: b.id, clientId: b.clientId, title: `Thank ${nameOf(data, b.clientId)}`, detail: `${data.titleOf(b)}, ${asShortDate(b.date, today)}`, subject: 'Thank you',
-      message: letter(data, b.clientId, `${opening} I hope you enjoyed the day.${link ? `\n\nIf you have a moment, a short review would mean a lot to me:\n${link}` : ''}`), doneUntil: null,
+      message: letter(data, b.clientId, `${opening} I hope ${forOthers ? 'everyone' : 'you'} enjoyed the day.${link ? `\n\nIf you have a moment, a short review would mean a lot to me:\n${link}` : ''}`), doneUntil: null,
     };
   });
 }
 function anniversaries(data, today) {
-  const found = data.bookings.filter(b => b.type === 'WEDDING' && b.clientId !== null && b.status !== 'CANCELLED' && b.status !== 'ENQUIRY').flatMap(b => {
+  const found = data.bookings.filter(b => b.type === 'WEDDING' && b.clientId !== null && b.status !== 'CANCELLED' && b.status !== 'ENQUIRY' && !isForOthers(data, b)).flatMap(b => {
     // The next one, which is the wedding day itself in the year of the wedding.
     const apart = dateOf(today).year - dateOf(b.date).year, years = [apart, apart + 1].find(n => n >= 1 && plusYears(b.date, n) >= today);
     const day = years === undefined ? Infinity : plusYears(b.date, years);
@@ -120,7 +120,7 @@ function ordinal(n) {
 export function readyMessages(data, booking, now) {
   if (booking.status !== 'CONFIRMED' || !data.client(booking.clientId) || now >= timeBlock(booking).start) return [];
   return [onMyWay(data, booking, now), booking.type === 'LESSON' ? lessonReminder(data, booking) : {
-    label: 'Check the details', detail: 'Sends what you have written down, and asks for what’s missing', subject: detailsSubject(booking), text: letter(data, booking.clientId, detailsText(data, booking)),
+    label: 'Check the details', detail: 'Sends what you have written down, and asks for what’s missing', subject: detailsSubject(data, booking), text: letter(data, booking.clientId, detailsText(data, booking)),
   }].filter(Boolean);
 }
 /** From a couple of hours before it is time to leave until the harpist should have started. */

@@ -236,17 +236,26 @@ fun HarpyData.usualIncome(clientId: Long?): IncomeType {
     return if (onlyLessons) IncomeType.LESSONS else IncomeType.EVENTS
 }
 
-/** Makes it out to someone else. A booking that isn't theirs goes, and so does the kind of income, unless the harpist chose it. */
+/**
+ * Makes it out to someone else. It stays on its booking, because a planner, a venue or a plan manager can pay
+ * for one that somebody else made. Without a booking the kind of income follows, unless the harpist chose it.
+ */
 fun HarpyData.withClient(form: InvoiceForm, clientId: Long): InvoiceForm {
-    fun isTheirs(bookingId: Long?) = booking(bookingId)?.clientId.let { it == null || it == clientId }
-    val kept = when {
-        !form.covers.all(::isTheirs) -> withBookings(form, emptyList())
-        !isTheirs(form.invoice.bookingId) -> withBooking(form, null)
-        else -> form
-    }
-    val untouched = kept.invoice.bookingId == null && kept.invoice.incomeType == usualIncome(form.invoice.clientId.takeIf { it != 0L })
-    return kept.edit { copy(clientId = clientId, incomeType = if (untouched) usualIncome(clientId) else incomeType) }
+    val untouched = form.invoice.bookingId == null && form.covers.isEmpty() && form.invoice.incomeType == usualIncome(form.invoice.clientId.takeIf { it != 0L })
+    return form.edit { copy(clientId = clientId, incomeType = if (untouched) usualIncome(clientId) else incomeType) }
 }
+
+/** Says so when what is being written, such as an "invoice", goes to someone who didn't book it, because that can also be a slip. */
+fun HarpyData.goesToAnother(bookings: List<Booking>, clientId: Long, what: String): String {
+    val name = client(clientId)?.name?.trim().orEmpty()
+    val bookers = bookings.mapNotNull { bookerOf(it, clientId)?.name?.trim() }.distinct()
+    return if (name.isEmpty() || bookers.isEmpty()) "" else "Booked by ${bookers.asSentence()}. The $what goes to $name."
+}
+
+/** Whose bookings this client has been invoiced for along with others, such as a plan manager who pays for a student's lessons. */
+internal fun HarpyData.paysFor(clientId: Long): List<Long> = invoices
+    .filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
+    .flatMap { bookingsOn(it.id) }.mapNotNull { it.clientId }.distinct() - clientId
 
 private fun HarpyData.travelLineFor(booking: Booking?): LineForm? = travelLineFor(listOfNotNull(booking))
 
@@ -268,7 +277,7 @@ fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, 
         // With nothing on the price list, the only way to start is to type an item.
         lines = if (packages.isEmpty()) listOf(LineForm(1)) else emptyList(),
     )
-    val several = if (toBill && clientId != null) toBillNow(clientId, today) else emptyList()
+    val several = if (toBill && clientId != null) toBillNow(clientId, today).ifEmpty { paysFor(clientId).flatMap { toBillNow(it, today) } } else emptyList()
     return when {
         several.isNotEmpty() -> withBookings(blank, several)
         booking == null -> blank

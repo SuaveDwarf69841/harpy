@@ -51,9 +51,36 @@ class BillingTest {
         assertEquals(IncomeType.LESSONS, data.withClient(blank, 2).invoice.incomeType)
         assertEquals(IncomeType.EVENTS, data.withClient(data.withClient(blank, 2), 1).invoice.incomeType)
         assertEquals("chosen by the harpist", IncomeType.LESSONS, data.withClient(data.withClient(blank, 1).edit { copy(incomeType = IncomeType.LESSONS) }, 1).invoice.incomeType)
-        val swapped = data.withClient(data.newInvoiceForm(false, 7, null, today), 2)
-        assertNull("the wedding is someone else's", swapped.invoice.bookingId)
-        assertTrue("and so is its travel fee", swapped.lines.isEmpty())
+    }
+
+    @Test fun aPlannerCanPayForSomeoneElsesBooking() {
+        val planned = data.copy(clients = data.clients + Client(3, "Willow Events"))
+        val form = planned.withClient(planned.newInvoiceForm(false, 7, null, today), 3)
+        assertEquals(listOf(3L, 7L), listOf(form.invoice.clientId, form.invoice.bookingId))
+        assertEquals("the travel fee is for the booking", listOf(travel), form.lines.map { it.copy(key = 0) })
+        assertEquals(IncomeType.EVENTS, form.invoice.incomeType)
+        assertEquals("Booked by Priya. The invoice goes to Willow Events.", planned.goesToAnother(listOf(wedding), 3, "invoice"))
+        assertEquals("", planned.goesToAnother(listOf(wedding), 1, "invoice"))
+        assertEquals("nobody is chosen yet", "", planned.goesToAnother(listOf(wedding), 0, "invoice"))
+        assertEquals("one with no bookings may be paying for any of them", listOf(7L, 8L), planned.bookingsToChoose(3, null).map { it.id })
+        assertEquals(listOf(7L), planned.bookingsToChoose(1, null).map { it.id })
+        assertEquals("the one it's on stays", listOf(7L, 8L), planned.bookingsToChoose(1, 8).map { it.id })
+
+        val sent = planned.copy(
+            invoices = listOf(form.savedInvoice().copy(id = 5, number = "INV-0005", status = DocumentStatus.SENT)), invoiceLines = listOf(InvoiceLine(1, 5, "Ceremony", 1, 65_000)),
+            bookings = listOf(wedding.copy(status = BookingStatus.CONFIRMED), lesson),
+        )
+        assertFalse("the couple isn't asked as well", sent.isUnbilled(sent.booking(7)!!))
+        assertEquals("Wedding on 30 January 2027 at Old Mill, booked by Priya", sent.paperFor(sent.invoice(5)!!).occasion)
+        val message = sent.coverMessage(sent.invoice(5)!!, today)
+        assertTrue(message, message.startsWith("Hi Willow Events,\n\nHere is invoice INV-0005 for the wedding on 30 January 2027 at Old Mill."))
+    }
+
+    @Test fun aFamilyIsNotToldItsTheirFuneral() {
+        val funeral = data.copy(bookings = listOf(wedding.copy(type = BookingType.FUNERAL)))
+        val quote = funeral.newInvoiceForm(true, 7, null, today).savedInvoice().copy(id = 5, number = "Q-0005")
+        val message = funeral.copy(invoices = listOf(quote)).coverMessage(quote, today)
+        assertTrue(message, "Here is my quote for the funeral on 30 January 2027 at Old Mill" in message)
     }
 
     @Test fun aDepositTappedAsAShareFollowsTheTotal() {

@@ -7,6 +7,7 @@ import app.harpy.data.*
 import app.harpy.domain.*
 import app.harpy.feature.bookings.*
 import app.harpy.feature.clients.invoicesOf
+import app.harpy.feature.clients.madeOutToOthers
 import app.harpy.feature.clients.owedBy
 import app.harpy.feature.contracts.*
 import app.harpy.feature.expenses.*
@@ -68,6 +69,8 @@ class FiguresTest {
             data.kmRates.forEach { tax().save(it) }
             data.taxYearDetails.forEach { tax().save(it) }
             data.followUps.forEach { followUps().save(it) }
+            // Invoices got their numbers as they went in.
+            load().fees().forEach { expenses().save(it) }
         }
         // A record's name on the website holds its number here, so that ties are settled the same way in both.
         val kept = shape.tables.filter { it.value.key == null }.flatMap { (table, _) ->
@@ -154,6 +157,10 @@ class FiguresTest {
 
         made["new invoices"] = bookings.filter { it.clientId != null }.flatMap { b -> listOf(true, false).map { quote -> line(b.id, shown(newInvoiceForm(quote, b.id, null, today))) } } +
             clients.map { line(it.id, shown(newInvoiceForm(false, null, it.id, today, toBill = true))) }
+        made["paid by others"] = invoices.flatMap { i -> clients.take(5).map { c -> line(i.number, c.id, shown(withClient(invoiceFormFor(i), c.id)), goesToAnother(bookingsFor(i), c.id, "invoice")) } } +
+            clients.map { c -> line(c.id, paysFor(c.id), madeOutToOthers(c.id).map { it.id }, bookingsToChoose(c.id, bookings.first().id).map { it.id }) }
+        made["kept fees"] = payments.map { p -> line(p.id, keptText(p), keptFrom(p).map { it.id }) } +
+            sums.filter { it.nextDue != null }.map { s -> line(s.invoice.number, listOf(1L, 2L, 3L, 5L, 9L).map { s.missingFrom(s.owingCents * it / 10) }, s.missingFrom(s.nextDue!!.cents - 1)) }
         made["edited invoices"] = invoices.map { i -> line(i.number, shown(invoiceFormFor(i)), shown(withDeposit(invoiceFormFor(i), true)), invoiceFormFor(i).problems().first) }
         made["sent before Harpy"] = bookings.filter { it.clientId != null }.take(12).flatMap { b -> listOf(true, false).map { quote -> newInvoiceForm(quote, b.id, null, today) } }.flatMap { listOf(it, withDeposit(it, true)) }
             .map { withIssueDate(it, today - 100) }.map { line(it.invoice.bookingId, it.invoice.dueDate, it.invoice.depositDueDate) } +
@@ -186,6 +193,10 @@ class FiguresTest {
 
 /** Backups and bank statements are only on the phone. */
 private val PHONE_ONLY = setOf("Check your bank statement", "Backed up", "Make a backup")
+
+/** What an agency or a card reader took out of a few of the payments. */
+private fun HarpyData.fees(): List<Expense> = payments.filter { it.amountCents > 5_000 && it.creditInvoiceId == null }.filterIndexed { i, _ -> i % 4 == 0 }
+    .mapIndexed { i, p -> keptExpense(p, p.amountCents / 10, KeptFee.entries[i % 2], if (i % 3 == 0) "" else "Harp Agency") }
 
 /** Two and a half years of a business that has a bit of everything in it, some of it odd. */
 private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with(Random(seed)) {

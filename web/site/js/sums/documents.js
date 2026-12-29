@@ -7,7 +7,7 @@ import { greeting, signOff } from '../data.js';
 import { CONTRACT_KINDS, KINDS, OTHER_METHOD, spacedAbn } from '../words.js';
 import { amountDue, creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
 import { bookingsUnder, clausesOf, signedText } from './contracts.js';
-import { addressLines, forWhat, occasion } from './wording.js';
+import { addressLines, forWhat, occasionFor } from './wording.js';
 
 const fact = (label, value, strong = false) => ({ label, value, strong });
 const section = (heading, text) => ({ heading, text });
@@ -39,7 +39,7 @@ export function invoicePaper(data, invoice) {
   return paper(data, {
     title: (isQuote ? 'Quote' : invoice.includesGst ? 'Tax invoice' : 'Invoice') + (isVoid ? ' (void)' : ''), number: invoice.number,
     facts: [fact('Date', asLongDate(invoice.issueDate)), isQuote ? fact('Valid until', asLongDate(invoice.dueDate)) : due && fact(due.isDeposit ? 'Balance due' : 'Due', asLongDate(invoice.dueDate))].filter(Boolean),
-    client: addressLines(data.client(invoice.clientId)), occasion: booking ? occasion(booking) : '',
+    client: addressLines(data.client(invoice.clientId)), occasion: occasionFor(data, booking, invoice.clientId),
     rows: data.linesOf(invoice.id).map(l => ({ description: l.description, quantity: String(l.quantity), each: asMoney(l.unitCents), amount: asMoney(l.quantity * l.unitCents) })),
     totals: [
       fact('Total', asMoney(summary.totalCents), true), invoice.includesGst && fact('Includes GST of', asMoney(summary.gstCents)),
@@ -128,7 +128,7 @@ export function contractPaper(data, contract) {
   return paper(data, {
     title: CONTRACT_KINDS[contract.kind] + (contract.status === 'CANCELLED' ? ' (cancelled)' : ''), facts: [fact('Date', asLongDate(contract.date))], client: addressLines(client),
     // The first part of the agreement gives the dates when there are several.
-    occasion: under.length === 1 ? occasion(under[0]) : '', sections: clausesOf(contract.clauses).map((c, i) => section(`${i + 1}. ${c.heading}`.trim(), c.text)),
+    occasion: under.length === 1 ? occasionFor(data, under[0], contract.clientId) : '', sections: clausesOf(contract.clauses).map((c, i) => section(`${i + 1}. ${c.heading}`.trim(), c.text)),
     signatures: [
       { role: 'Client', name: contract.signerName.trim() || (signed ? client?.name ?? '' : ''), strokes: strokesOf(contract.signature), note: date },
       { role: 'Harpist', name: contract.harpistName, strokes: strokesOf(contract.harpistSignature), note: !contract.harpistSignature && !signed ? 'Date:' : date },

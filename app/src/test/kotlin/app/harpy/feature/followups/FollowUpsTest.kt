@@ -11,7 +11,7 @@ import java.time.LocalDate
 
 class FollowUpsTest {
     private val today = LocalDate.of(2026, 9, 14).toEpochDay()
-    private val clients = listOf(Client(1, "Priya", email = "priya@example.com"), Client(2, "Harbour Events"))
+    private val clients = listOf(Client(1, "Priya", email = "priya@example.com"), Client(2, "Harbour Events"), Client(3, "Mia"))
     private fun data(vararg bookings: Booking, quotes: List<Invoice> = emptyList(), done: List<FollowUp> = emptyList(), settings: Settings = Settings(businessName = "Willow Harp")) =
         HarpyData(settings = settings, clients = clients, bookings = bookings.toList(), invoices = quotes, followUps = done)
     private fun booking(id: Long, date: Long, type: BookingType = BookingType.WEDDING, status: BookingStatus = BookingStatus.CONFIRMED, added: Long? = null, client: Long? = 1, series: Long? = null, title: String = "") =
@@ -114,6 +114,19 @@ class FollowUpsTest {
         assertTrue("Could you also tell me any music you'd like?" in message(bare.copy(accessNotes = "Lift", runningOrder = "3 pm guests")))
     }
 
+    @Test fun anAgencyIsNotToldItsTheirWedding() {
+        val played = booking(1, today - 3, client = 2)
+        val next = booking(2, today + 7, client = 2)
+        val lastYear = booking(3, LocalDate.of(2025, 9, 16).toEpochDay(), client = 2)
+        val (check, thanks) = data(played, next, lastYear).toFollowUp(today).also { assertEquals("and no anniversary", listOf(FollowUpKind.DETAILS, FollowUpKind.THANKS), it.map { one -> one.kind }) }
+        assertEquals("The wedding on 21 September 2026", check.subject)
+        assertTrue(check.message, "I'm looking forward to playing at the wedding on Monday 21 September 2026." in check.message)
+        assertTrue(thanks.message, "Thank you for having me play at the wedding at Rose Hall. I hope everyone enjoyed the day." in thanks.message)
+        // A few days of one wedding are still one wedding, and one that was called off isn't another.
+        val own = data(played, booking(2, today + 7, client = 2), booking(3, today + 90, status = BookingStatus.CANCELLED, client = 2)).toFollowUp(today)
+        assertTrue(own.first().message, "playing at your wedding on" in own.first().message && own.last().message.contains("Congratulations again"))
+    }
+
     @Test fun aChangeToPassOnIsListedToo() {
         val moved = data(booking(1, today + 40)).copy(untoldChanges = listOf(UntoldChange(1, today + 33, 900, "Rose Hall")))
         assertEquals(listOf("Let Priya know"), moved.needsAttention(today, 600).map { it.title })
@@ -134,7 +147,7 @@ class FollowUpsTest {
     }
 
     @Test fun eachKindCanBeTurnedOff() {
-        val all = data(booking(1, today + 60, status = BookingStatus.ENQUIRY, added = today - 9), booking(2, today - 3, client = 2), booking(3, LocalDate.of(2025, 9, 16).toEpochDay()))
+        val all = data(booking(1, today + 60, status = BookingStatus.ENQUIRY, added = today - 9), booking(2, today - 3, client = 2), booking(3, LocalDate.of(2025, 9, 16).toEpochDay(), client = 3))
         assertEquals(listOf(FollowUpKind.ENQUIRY, FollowUpKind.THANKS, FollowUpKind.ANNIVERSARY), all.found().map { it.first })
         assertTrue(all.copy(settings = Settings(followQuiet = false, followThanks = false, followAnniversaries = false)).found().isEmpty())
     }
@@ -143,7 +156,7 @@ class FollowUpsTest {
         fun titles(data: HarpyData) = data.needsAttention(today, 600).map { it.title }
         val one = data(booking(1, today + 60, status = BookingStatus.ENQUIRY, added = today - 9))
         assertEquals(listOf("No answer yet from Priya"), titles(one))
-        val two = one.copy(bookings = one.bookings + booking(3, LocalDate.of(2025, 9, 16).toEpochDay()))
+        val two = one.copy(bookings = one.bookings + booking(3, LocalDate.of(2025, 9, 16).toEpochDay(), client = 3))
         assertEquals(listOf("2 clients to write to"), titles(two))
         assertEquals("only listed once when it's about to expire", listOf("Q-0004 for Priya is about to expire"), titles(data(quotes = listOf(quote(4, today - 20, today + 1)))))
     }

@@ -4,6 +4,7 @@ import app.harpy.data.HarpyData
 import app.harpy.data.Payment
 import app.harpy.data.TaxYearDetails
 import app.harpy.domain.FinancialYear
+import app.harpy.feature.invoices.keptFrom
 
 /*
  * How much of the money coming in to keep for the ATO. The tax is worked out on what the business
@@ -65,6 +66,9 @@ fun HarpyData.setAsideFrom(payment: Payment, today: Long): PaymentShare? {
     val year = FinancialYear.of(today)
     if (payment.amountCents <= 0 || payment.creditInvoiceId != null || payment.date !in year) return null
     val entry = incomeEntries().firstOrNull { it.payment?.id == payment.id } ?: return null
+    // Whatever an agency or a card reader kept of it is an expense already.
+    val kept = keptFrom(payment)
+    val cents = entry.netCents - kept.sumOf { it.amountCents - it.gstCents }
     val profit = maxOf(0, taxYear(year).profitCents)
-    return PaymentShare(taxOnProfit(year, profit) - taxOnProfit(year, maxOf(0, profit - entry.netCents)), entry.gstCents)
+    return PaymentShare(taxOnProfit(year, profit) - taxOnProfit(year, maxOf(0, profit - cents)), entry.gstCents - kept.sumOf { it.gstCents })
 }

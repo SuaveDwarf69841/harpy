@@ -77,6 +77,8 @@ export class Data {
   linesOf(invoiceId) { return this.#groups('invoiceLines', 'invoiceId').get(invoiceId) ?? []; }
   paymentsOf(invoiceId) { return this.#groups('payments', 'invoiceId').get(invoiceId) ?? []; }
   invoicesFor(bookingId) { return this.#groups('invoices', 'bookingId').get(bookingId) ?? []; }
+  bookingsOf(clientId) { return this.#groups('bookings', 'clientId').get(clientId) ?? []; }
+  expensesOn(day) { return this.#groups('expenses', 'date').get(day) ?? []; }
   packingFor(bookingId) { return this.#groups('packing', 'bookingId').get(bookingId) ?? []; }
   setListFor(bookingId) { return this.#groups('setListItems', 'bookingId').get(bookingId) ?? []; }
   studentsOf(clientId) { return this.#groups('students', 'clientId').get(clientId) ?? []; }

@@ -49,6 +49,8 @@ data class HarpyData(
     private val paymentsByInvoice by lazy { payments.groupBy { it.invoiceId } }
     private val songsById by lazy { songs.associateBy { it.id } }
     private val studentsById by lazy { students.associateBy { it.id } }
+    private val bookingsByClient by lazy { bookings.groupBy { it.clientId } }
+    private val expensesByDay by lazy { expenses.groupBy { it.date } }
     private val invoicesByBooking by lazy { invoices.groupBy { it.bookingId } }
     private val packingByBooking by lazy { packing.groupBy { it.bookingId } }
     private val setListByBooking by lazy { setListItems.groupBy { it.bookingId } }
@@ -70,6 +72,8 @@ data class HarpyData(
     fun song(id: Long?): Song? = songsById[id]
     fun linesOf(invoiceId: Long): List<InvoiceLine> = linesByInvoice[invoiceId].orEmpty()
     fun paymentsOf(invoiceId: Long): List<Payment> = paymentsByInvoice[invoiceId].orEmpty()
+    fun bookingsOf(clientId: Long): List<Booking> = bookingsByClient[clientId].orEmpty()
+    fun expensesOn(day: Long): List<Expense> = expensesByDay[day].orEmpty()
     fun invoicesFor(bookingId: Long): List<Invoice> = invoicesByBooking[bookingId].orEmpty()
     /** Every invoice or quote that charges for this booking, alone or among others. */
     fun invoicesCovering(bookingId: Long): List<Invoice> = coveringByBooking[bookingId].orEmpty()

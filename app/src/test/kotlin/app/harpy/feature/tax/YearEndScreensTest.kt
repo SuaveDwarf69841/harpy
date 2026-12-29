@@ -1,6 +1,7 @@
 package app.harpy.feature.tax
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -25,6 +26,7 @@ import app.harpy.feature.bank.BankFile
 import app.harpy.feature.bank.FileLine
 import app.harpy.feature.bank.FoundDialog
 import app.harpy.feature.bank.bankCheck
+import app.harpy.feature.invoices.keptText
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.HarpyTheme
 import app.harpy.ui.Routes
@@ -279,6 +281,24 @@ class YearEndScreensTest {
         val saved = app.until { it.expenses.any { e -> e.amountCents == 1_840L } }.expenses.single { it.amountCents == 1_840L }
         assertEquals(listOf(today - 6, "City Parking Perth", ExpenseCategory.PARKING), listOf(saved.date, saved.supplier, saved.category))
         assertTrue(app.load().bankCheck(year).toCheck.isEmpty())
+    }
+
+    @Test fun aLineWithTheCommissionTakenOutPaysTheInvoice() {
+        val less = live().let { it.copy(bankLines = it.bankLines.map { line -> if (line.amountCents == 48_000L) line.copy(amountCents = 40_800) else line }) }
+        val app = LiveApp(compose, Routes.bankCheck(year.endYear), less)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Harbour View Events"))
+        compose.onNodeWithText("Harbour View Events").performClick()
+        app.untilShown("Harbour View Events paid some of INV-0002")
+        compose.onNodeWithText("Harbour View Events paid some of INV-0002").performClick()
+        compose.onNodeWithText("Someone kept the other $72.00").performClick()
+        captureScreenRoboImage("build/screenshots/bank-part-paid.png")
+        compose.onNodeWithText("Save").performClick()
+        val saved = app.until { it.payments.any { p -> p.invoiceId == 2L } }
+        val payment = saved.payments.single { it.invoiceId == 2L }
+        assertEquals(listOf(48_000L, today - 2), listOf(payment.amountCents, payment.date))
+        assertEquals("$72.00 kept by Harbour View Events", saved.keptText(payment))
+        assertTrue("the line is explained", saved.bankCheck(year).toCheck.none { it.amountCents == 40_800L })
+        compose.onAllNodesWithText("Record a payment").assertCountEquals(0)
     }
 
     private fun repeated(name: String, dark: Boolean = false) {

@@ -1,30 +1,42 @@
 /* Recording money that came in for an invoice or went back, and what to do with any that is over. */
-import { Button, Chips, Confirm, DateField, FormDialog, MoneyField, OtherField, Panel, Quiet, Row, html, useFilledIn, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Confirm, DateField, Field, FormDialog, MoneyField, OtherField, Panel, Quiet, Row, Switch, html, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asMoney, asShortDate, yearLabel, yearOf } from '../formats.js';
 import { OTHER_METHOD, PAYMENT_METHODS, otherMethod, pastPaymentMethods } from '../words.js';
 import { creditOn, creditToMove, creditsToUse, isOwedCredit, placesForCredit } from '../sums/billing.js';
+import { KEPT, keptExpense, keptFrom, keptText, missingFrom } from '../sums/kept-fees.js';
 import { isLockedDay } from '../sums/tax.js';
-import { deletePayment, useCredit } from '../actions.js';
+import { deletePayment, savePayment, useCredit } from '../actions.js';
 
 /** [payment] is one being changed. A refund is kept as a payment below zero, and typed as a plain amount. */
 export function PaymentDialog({ summary, payment = null, refund = false, onSaved, onDeleted, onClose }) {
   const { data, today, act, remove } = useHarpy(), { invoice } = summary, [tried, setTried] = useState(false);
   // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
   const suggested = refund ? (invoice.status !== 'VOID' ? creditOn(data, invoice) : 0) : summary.nextDue?.cents ?? 0;
-  const [{ cents, date, method, other }, edit] = useFilledIn(() => {
+  const [{ cents, date, method, other, kept, keptBy }, edit] = useFilledIn(() => {
     const paid = payment?.method ?? PAYMENT_METHODS[0], listed = PAYMENT_METHODS.includes(paid);
-    return { cents: payment ? Math.abs(payment.amountCents) : suggested, date: payment?.date ?? today, method: listed ? paid : OTHER_METHOD, other: listed || paid === OTHER_METHOD ? '' : paid };
+    return { cents: payment ? Math.abs(payment.amountCents) : suggested, date: payment?.date ?? today, method: listed ? paid : OTHER_METHOD, other: listed || paid === OTHER_METHOD ? '' : paid, kept: '', keptBy: '' };
   }, payment);
+  // What an agency or a card reader took out before the rest arrived.
+  const missing = payment || refund ? 0 : missingFrom(summary, cents), payer = data.client(invoice.clientId)?.name.trim() ?? '', gone = payment ? keptText(data, payment) : '';
+  // Whoever pays by card isn't the one who keeps the fee.
+  const usual = kind => (kind === 'COMMISSION' ? payer : ''), pickKept = kind => edit({ kept: kind, keptBy: !kept || keptBy === usual(kept) ? usual(kind) : keptBy });
   const received = summary.paidCents - (payment?.amountCents ?? 0), owing = summary.totalCents - received, noun = refund ? 'refund' : 'payment';
   const error = cents <= 0 ? 'Enter the amount' : refund && cents > received ? `You’ve only received ${asMoney(received)}` : '', locked = isLockedDay(data, date) && `${yearLabel(yearOf(date))} is locked. Unlock it on the Tax tab first, under Year-end checklist.`;
   const save = async () => {
     setTried(true);
     if (error || locked) return;
-    const { done, result } = await act(s => s.put('payments', { ...payment, invoiceId: invoice.id, date, amountCents: refund ? -cents : cents, method: method === OTHER_METHOD ? otherMethod(other) : method, creditInvoiceId: null }));
+    const fee = missing > 0 && kept, whole = fee ? cents + missing : cents;
+    const saved = { ...payment, invoiceId: invoice.id, date, amountCents: refund ? -whole : whole, method: method === OTHER_METHOD ? otherMethod(other) : method, creditInvoiceId: null };
+    const { done, result } = await act(s => savePayment(s, saved, fee ? [keptExpense(data, saved, missing, kept, keptBy)] : payment ? keptFrom(data, payment) : []));
     if (done) { onClose(); onSaved?.(result); }
   };
   return html`<${FormDialog} title=${`${payment ? 'Edit' : 'Record a'} ${noun}`} onSave=${save} onClose=${onClose} onDelete=${payment && (async () => { onClose(); await remove(`${refund ? 'Refund' : 'Payment'} of ${asMoney(Math.abs(payment.amountCents))} for ${invoice.number}`, s => deletePayment(s, data, payment), onDeleted); })}>
     <${MoneyField} label="Amount" cents=${cents} onChange=${c => edit({ cents: c })} error=${tried && error} help=${!refund && invoice.status === 'SENT' && cents > owing && `That’s ${asMoney(cents - Math.max(0, owing))} more than they owe`} />
+    ${missing > 0 && html`<${Switch} label=${`Someone kept the other ${asMoney(missing)}`} help="Such as an agency’s commission or a card fee" on=${Boolean(kept)} onChange=${on => (on ? pickKept('COMMISSION') : edit({ kept: '', keptBy: '' }))} />
+      ${kept && html`<${Chips} label="What it was" value=${kept} choices=${KEPT} onChange=${pickKept} />
+        <${Field} label="Who kept it" value=${keptBy} onChange=${by => edit({ keptBy: by })} />
+        <${Quiet}>Harpy records ${asMoney(cents + missing)} as paid, and ${asMoney(missing)} as an expense.${data.settings.gstRegistered > 0 && ' If they charged you GST, add it to the expense from their tax invoice.'}<//>`}`}
+    ${gone && html`<${Quiet}>${gone}. It’s in your expenses, and goes from there if you delete this payment.<//>`}
     <${DateField} label=${refund ? 'Date refunded' : 'Date received'} day=${date} onChange=${d => edit({ date: d })} />
     ${locked && html`<p class="error" role="alert">${locked}</p>`}${date > today && html`<${Quiet}>This date hasn’t happened yet.<//>`}
     <${Chips} label="How" value=${method} choices=${[...PAYMENT_METHODS, OTHER_METHOD].map(m => [m, m])} onChange=${m => edit({ method: m })} />

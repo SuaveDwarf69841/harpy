@@ -59,7 +59,7 @@ class OwnWordsTest {
         assertEquals("Recording session $on at Studio 9", session.occasion())
         assertEquals(" for your recording session $on at Studio 9", session.forWhat())
         assertEquals("my booking for your recording session", data.what(session))
-        assertEquals("Recording session $on", detailsSubject(session))
+        assertEquals("Recording session $on", data.detailsSubject(session))
         assertEquals("Recording session, 2 hr", data.lineName(session))
         // Names that need a capital keep the one the harpist gave them.
         assertEquals(" for your Christmas party $on at Studio 9", session.copy(otherType = "Christmas party").forWhat())

@@ -34,12 +34,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
-import app.harpy.data.BookingStatus
 import app.harpy.data.Contract
 import app.harpy.data.ContractKind
 import app.harpy.data.ContractStatus
 import app.harpy.data.ContractWording
 import app.harpy.domain.asShortDate
+import app.harpy.feature.invoices.bookingsToChoose
+import app.harpy.feature.invoices.goesToAnother
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
@@ -95,23 +96,20 @@ fun HarpyScope.EditContractScreen(id: Long, bookingId: Long?, clientId: Long?) {
             } else {
                 ChoiceField(
                     "Client", draft.clientId, data.clients.map { it.id }, { data.client(it)?.name.orEmpty() },
-                    { chosen ->
-                        val keep = data.booking(draft.bookingId)?.let { it.clientId == null || it.clientId == chosen } ?: true
-                        choose(draft.copy(clientId = chosen, bookingId = if (keep) draft.bookingId else null))
-                    },
+                    { chosen -> choose(draft.copy(clientId = chosen)) },
                     error = if (tried && draft.clientId == 0L) "Choose a client" else "",
                 )
             }
-            val bookings = data.bookings
-                .filter { it.id == draft.bookingId || it.status != BookingStatus.CANCELLED && (it.clientId == null || draft.clientId == 0L || it.clientId == draft.clientId) }
-                .sortedByDescending { it.date }
+            val bookings = data.bookingsToChoose(draft.clientId, draft.bookingId)
             if (bookings.isNotEmpty()) {
                 ChoiceField(
                     "Booking", data.booking(draft.bookingId), listOf<Booking?>(null) + bookings,
                     { if (it == null) "Not for a booking" else "${data.titleOf(it)}, ${it.date.asShortDate(today)}" },
-                    { choose(draft.copy(bookingId = it?.id, clientId = it?.clientId ?: draft.clientId, kind = if (it == null) draft.kind else kindFor(it))) },
+                    { choose(draft.copy(bookingId = it?.id, clientId = if (draft.clientId == 0L) it?.clientId ?: 0 else draft.clientId, kind = if (it == null) draft.kind else kindFor(it))) },
                 )
             }
+            val another = data.goesToAnother(listOfNotNull(data.booking(draft.bookingId)), draft.clientId, "contract")
+            if (another.isNotEmpty()) Text(another, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             SectionTitle("Wording") {
                 if (draft.clauses != filled) TextButton(onClick = { draft = draft.copy(clauses = filled) }) { Text("Start again") }

@@ -1,6 +1,7 @@
 package app.harpy.feature.invoices
 
 import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.DocumentKind
@@ -19,6 +20,7 @@ import app.harpy.feature.paper.PaperRow
 import app.harpy.feature.paper.PaperSection
 import app.harpy.feature.paper.filled
 import app.harpy.feature.paper.paperBrand
+import kotlin.math.abs
 
 /** The name of a public sort of event, such as "Christmas in the atrium". Other bookings go by their type. */
 internal fun Booking.ownName(): String = if (type == BookingType.EVENT || type == BookingType.OTHER) title.trim() else ""
@@ -28,16 +30,36 @@ private val Booking.isUndescribed: Boolean get() = type == BookingType.OTHER && 
 
 fun Booking.kindOfEvent(): String = ownName().ifEmpty { if (isUndescribed) "Performance" else typeName }
 
-/** "your wedding", or the name of a public event, for the middle of a sentence. */
-fun Booking.yourEvent(): String = ownName().ifEmpty { "your " + if (isUndescribed) "performance" else typeInSentence }
+/** Nobody is having their own funeral, so a message to the family says "the". */
+private val Booking.yourOrThe: String get() = if (type == BookingType.FUNERAL) "the" else "your"
+
+/** "your wedding", "the funeral" or the name of a public event, for the middle of a sentence. See [whose]. */
+fun Booking.yourEvent(whose: String = yourOrThe): String = ownName().ifEmpty { "$whose " + if (isUndescribed) "performance" else typeInSentence }
 
 private fun Booking.whenAndWhere() = " on ${date.asLongDate()}" + if (venue.isBlank()) "" else " at ${venue.trim()}"
 
 /** "Wedding on 3 January 2027 at Sandalford Estate" */
 fun Booking.occasion(): String = kindOfEvent() + whenAndWhere()
 
-/** " for your wedding on 3 January 2027 at Sandalford Estate", or nothing without a booking. */
-fun Booking?.forWhat(): String = if (this == null) "" else " for ${yourEvent()}${whenAndWhere()}"
+/** " for your wedding on 3 January 2027 at Sandalford Estate" */
+fun Booking.forWhat(whose: String = yourOrThe): String = " for ${yourEvent(whose)}${whenAndWhere()}"
+
+/** Who booked it, when that isn't [payerId], such as the couple whose planner pays or the family whose plan manager does. */
+fun HarpyData.bookerOf(booking: Booking, payerId: Long): Client? = client(booking.clientId)?.takeIf { it.id != payerId && it.name.isNotBlank() }
+
+/** [occasion] for the top of a paper, with who booked it when the paper is for somebody else. */
+fun HarpyData.occasionFor(booking: Booking?, payerId: Long): String =
+    booking?.occasion().orEmpty() + booking?.let { bookerOf(it, payerId) }?.let { ", booked by ${it.name.trim()}" }.orEmpty()
+
+private const val SAME_WEDDING_DAYS = 30L
+
+/** An agency, a planner or a venue books weddings that aren't its own. Two of them well apart give it away. */
+fun HarpyData.isForOthers(booking: Booking): Boolean = booking.type == BookingType.WEDDING && booking.clientId != null && bookingsOf(booking.clientId).any {
+    it.type == BookingType.WEDDING && it.status != BookingStatus.CANCELLED && abs(it.date - booking.date) > SAME_WEDDING_DAYS
+}
+
+/** "your" to go before the event, or "the" for a reader who didn't book it, or who books for other people. */
+fun HarpyData.whose(booking: Booking, readerId: Long?): String = if (booking.clientId != null && booking.clientId != readerId || isForOthers(booking)) "the" else booking.yourOrThe
 
 fun Client?.addressLines(): List<String> = listOf(this?.name.orEmpty(), this?.address.orEmpty(), this?.email.orEmpty()).filled()
 
@@ -67,7 +89,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
             else due?.let { PaperFact(if (it.isDeposit) "Balance due" else "Due", invoice.dueDate.asLongDate()) },
         ),
         client = client(invoice.clientId).addressLines(),
-        occasion = booking(invoice.bookingId)?.occasion().orEmpty(),
+        occasion = occasionFor(booking(invoice.bookingId), invoice.clientId),
         rows = linesOf(invoice.id).map { PaperRow(it.description, it.quantity.toString(), it.unitCents.asMoney(), (it.quantity * it.unitCents).asMoney()) },
         totals = buildList {
             add(PaperFact("Total", summary.totalCents.asMoney(), strong = true))

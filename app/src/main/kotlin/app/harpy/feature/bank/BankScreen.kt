@@ -40,6 +40,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.feature.expenses.SmallNote
 import app.harpy.feature.expenses.YearField
 import app.harpy.feature.expenses.yearsWith
+import app.harpy.feature.invoices.PaymentDialog
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.EmptyState
@@ -184,6 +185,12 @@ private fun HarpyScope.MoneyInChoices(line: BankLine, onClose: () -> Unit) {
             onClose()
         }
     }
+    var part by rememberSaveable { mutableStateOf<Long?>(null) }
+    val partPaid = data.invoicesPartPaidBy(line, today)
+    partPaid.forEach { summary ->
+        LineChoice("${data.client(summary.invoice.clientId)?.name.orEmpty()} paid some of ${summary.invoice.number}") { part = summary.invoice.id }
+    }
+    partPaid.firstOrNull { it.invoice.id == part }?.let { PaymentDialog(it, null, refund = false, line = line, onClose = onClose) }
     LineChoice("Add as other income") { onClose(); go(Routes.editOtherIncome(date = line.date, cents = line.amountCents)) }
 }
 

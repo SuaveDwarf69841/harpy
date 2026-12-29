@@ -32,6 +32,10 @@ fun HarpyData.invoicesOf(clientId: Long, today: Long): List<Invoice> {
     return owing + (invoices.filter { it.clientId == clientId } - owing.toSet())
 }
 
+/** Quotes and invoices for this client's bookings that went to somebody else, such as their planner, newest first. */
+fun HarpyData.madeOutToOthers(clientId: Long): List<Invoice> =
+    bookingsOf(clientId).flatMap { invoicesCovering(it.id) }.filter { it.clientId != clientId }.distinct().sortedByDescending { it.id }
+
 /** A client on a booking, invoice or contract can't be deleted, because those records need their name. Nor can one with students. */
 fun HarpyData.canDeleteClient(clientId: Long): Boolean =
     bookings.none { it.clientId == clientId } && invoices.none { it.clientId == clientId } &&

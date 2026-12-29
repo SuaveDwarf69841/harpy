@@ -2,6 +2,9 @@ package app.harpy.feature.bank
 
 import app.harpy.data.*
 import app.harpy.domain.FinancialYear
+import app.harpy.feature.invoices.KeptFee
+import app.harpy.feature.invoices.keptExpense
+import app.harpy.feature.invoices.keptText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -202,6 +205,26 @@ class BankTest {
         val short = data.copy(invoices = data.invoices.map { if (it.id == last) it.copy(number = "14") else it })
         assertEquals("a date isn't an invoice number", first, short.invoicesPaidBy(line(1, today, 50_000, "TRANSFER 14/09"), today).first().invoice.id)
         assertEquals(last, short.invoicesPaidBy(line(1, today, 50_000, "HARP INVOICE 14"), today).first().invoice.id)
+    }
+
+    @Test fun aCommissionTheAgencyKeptNeverReachedTheBank() {
+        val invoice = Invoice(1, number = "INV-0001", clientId = 1, issueDate = today - 10, dueDate = today + 4, status = DocumentStatus.SENT)
+        val data = HarpyData(
+            clients = listOf(Client(1, "Willow Events")), invoices = listOf(invoice), invoiceLines = listOf(InvoiceLine(1, 1, unitCents = 100_000)),
+            bankLines = listOf(line(1, today - 2, 85_000, "TRANSFER WILLOW EVENTS")),
+        )
+        assertEquals(listOf(1L), data.invoicesPartPaidBy(data.bankLines.single(), today).map { it.invoice.id })
+        assertTrue("it doesn't say who", data.invoicesPartPaidBy(line(2, today, 85_000), today).isEmpty())
+        assertTrue("too little to be all but a fee", data.invoicesPartPaidBy(line(2, today, 20_000, "WILLOW EVENTS"), today).isEmpty())
+
+        val payment = Payment(5, 1, today - 2, 100_000)
+        val kept = data.keptExpense(payment, 15_000, KeptFee.COMMISSION, " Willow Events ").copy(id = 7)
+        val after = data.copy(payments = listOf(payment), expenses = listOf(kept))
+        val check = after.bankCheck(year)
+        assertEquals(1, check.matched)
+        assertTrue("${check.notOnStatement}", check.notOnStatement.isEmpty())
+        assertEquals("\$150.00 kept by Willow Events", after.keptText(payment))
+        assertEquals("one that stands on its own went through the bank", 2, after.copy(expenses = listOf(kept.copy(notes = ""))).bankCheck(year).notOnStatement.size)
     }
 
     @Test fun severalLinesBecomeExpensesLikeTheLastOne() {

@@ -5,7 +5,7 @@
 import { DAY, asDuration, asLongDate, asShortDate, asTime, by, dateOf, distinctBy, filled, groupBy, mod, shortMonth, shortWeekday, sorted, weekday } from '../formats.js';
 import { ownWords } from '../words.js';
 import { greeting, signOff } from '../data.js';
-import { yourEvent } from './wording.js';
+import { whose, yourEvent } from './wording.js';
 
 const LESSON_MINUTES = 45, EVENT_MINUTES = 120;
 
@@ -226,7 +226,7 @@ function studentIn(data, booking) {
 }
 /** "Isla's harp lesson" or "my booking for your wedding". */
 export function what(data, booking) {
-  if (booking.type !== 'LESSON') return `my booking for ${yourEvent(booking)}`;
+  if (booking.type !== 'LESSON') return `my booking for ${yourEvent(booking, whose(data, booking, booking.clientId))}`;
   const student = studentIn(data, booking);
   return `${student ? `${student}'s` : 'your'} harp lesson`;
 }

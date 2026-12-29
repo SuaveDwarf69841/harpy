@@ -12,6 +12,8 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.unpaidInvoices
 import app.harpy.feature.expenses.categoryOf
 import app.harpy.feature.expenses.suppliers
+import app.harpy.feature.invoices.keptFrom
+import app.harpy.feature.invoices.missingFrom
 import app.harpy.feature.tax.purchases
 import app.harpy.ui.Routes
 import kotlin.math.abs
@@ -29,17 +31,21 @@ private const val DAYS_APART = 7
 /** Something in Harpy that should be on a statement. [cents] is negative for money going out. */
 data class MoneyRecord(val date: Long, val cents: Long, val title: String, val route: String, val inCash: Boolean = false)
 
-fun HarpyData.moneyRecords(): List<MoneyRecord> =
-    // Credit that moved between two invoices never went through the bank.
-    payments.filter { it.creditInvoiceId == null }.map { payment ->
+fun HarpyData.moneyRecords(): List<MoneyRecord> {
+    // What an agency or a card reader kept never got to the bank, so a payment is only what was left of it.
+    val kept = payments.associate { it.id to keptFrom(it) }.filterValues { it.isNotEmpty() }
+    val neverPaid = kept.values.flatten().map { it.id }.toSet()
+    // Nor did credit that moved between two invoices.
+    return payments.filter { it.creditInvoiceId == null }.map { payment ->
         val invoice = invoice(payment.invoiceId)
         val who = client(invoice?.clientId)?.name.orEmpty()
-        MoneyRecord(payment.date, payment.amountCents, "$who, ${invoice?.number}", Routes.invoice(payment.invoiceId), payment.method == "Cash")
+        MoneyRecord(payment.date, payment.amountCents - kept[payment.id].orEmpty().sumOf { it.amountCents }, "$who, ${invoice?.number}", Routes.invoice(payment.invoiceId), payment.method == "Cash")
     } +
         otherIncome.map { MoneyRecord(it.date, it.amountCents, it.payer.ifBlank { it.kindName }, Routes.editOtherIncome(it.id)) } +
-        expenses.map { MoneyRecord(it.date, -it.amountCents, it.supplier.ifBlank { it.categoryName }, Routes.editExpense(it.id)) } +
+        expenses.filter { it.id !in neverPaid }.map { MoneyRecord(it.date, -it.amountCents, it.supplier.ifBlank { it.categoryName }, Routes.editExpense(it.id)) } +
         purchases().map { MoneyRecord(it.boughtDate!!, -it.amountCents, it.name.ifBlank { it.kindName }, Routes.editEquipment(it.id)) } +
         equipment.filter { it.soldDate != null && it.soldCents > 0 }.map { MoneyRecord(it.soldDate!!, it.soldCents, "${it.name.ifBlank { it.kindName }}, sold", Routes.editEquipment(it.id)) }
+}
 
 /** Lines from the same place and in the same direction, such as every visit to one supermarket. */
 data class LineGroup(val key: String, val name: String, val lines: List<BankLine>) {
@@ -131,18 +137,23 @@ fun HarpyData.newLines(read: List<FileLine>, loadedAt: Long): List<BankLine> {
     }
 }
 
+/** Whether a statement line has the client or the invoice in it. */
+private fun HarpyData.names(line: BankLine, summary: InvoiceSummary): Boolean {
+    val text = line.description.lowercase()
+    val names = client(summary.invoice.clientId)?.name.orEmpty().lowercase().split(' ').filter { it.length > 2 }
+    // A number from another system can be as short as "14", which is also in dates and amounts.
+    return names.any { it in text } || Regex("(?<![\\w/.-])${Regex.escape(summary.invoice.number.lowercase())}(?![\\w/.-])").containsMatchIn(text)
+}
+
+/** Unpaid invoices that the line names, when less came in than was asked for. It may be part of the money, or somebody kept a fee. */
+fun HarpyData.invoicesPartPaidBy(line: BankLine, today: Long): List<InvoiceSummary> =
+    unpaidInvoices(today).filter { it.invoice.issueDate <= line.date + DAYS_APART && it.missingFrom(line.amountCents) > 0 && names(line, it) }.take(3)
+
 /** Unpaid invoices this money could be for: the exact amount owing, or the deposit. One that names the client or the invoice comes first. */
 fun HarpyData.invoicesPaidBy(line: BankLine, today: Long): List<InvoiceSummary> {
     if (line.amountCents <= 0) return emptyList()
-    val text = line.description.lowercase()
-    // A number from another system can be as short as "14", which is also in dates and amounts.
-    fun has(number: String) = Regex("(?<![\\w/.-])${Regex.escape(number)}(?![\\w/.-])").containsMatchIn(text)
-    fun named(summary: InvoiceSummary): Boolean {
-        val names = client(summary.invoice.clientId)?.name.orEmpty().lowercase().split(' ').filter { it.length > 2 }
-        return has(summary.invoice.number.lowercase()) || names.any { it in text }
-    }
     return unpaidInvoices(today).filter { it.invoice.issueDate <= line.date + DAYS_APART && (it.owingCents == line.amountCents || it.nextDue?.cents == line.amountCents) }
-        .sortedByDescending(::named).take(3)
+        .sortedByDescending { names(line, it) }.take(3)
 }
 
 /** Who to write down for a new record: a supplier Harpy already knows, or the start of the bank's wording. */

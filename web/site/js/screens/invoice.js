@@ -1,10 +1,11 @@
 /* One quote or invoice: what it says, sending it, its payments, and the form for it. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, html, useDraft, useHarpy, useState } from '../ui.js';
-import { asMoney, asSentence, asShortDate, asTime, distinct, gstIn, sorted, sum } from '../formats.js';
+import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence } from '../words.js';
-import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, billable, creditLabel, creditsFor, editInvoice, editLine, formTotal, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
+import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, billable, bookingsToChoose, creditLabel, creditsFor, editInvoice, editLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
 import { contractFor } from '../sums/contracts.js';
 import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
+import { keptText } from '../sums/kept-fees.js';
 import { bookingCount, isActive, startOf } from '../sums/planning.js';
 import { setAsideFrom } from '../sums/tax.js';
 import { asDates } from '../sums/wording.js';
@@ -61,7 +62,7 @@ export function Invoice({ id }) {
       ${data.booking(invoice.bookingId) && html`<${Rows}><${Covered} booking=${data.booking(invoice.bookingId)} /><//>`}
       <${FirstFew} items=${covered} more=${`Show all ${covered.length}`}>${b => html`<${Covered} key=${b.id} booking=${b} />`}<//>
       ${!isQuote && (payments.length > 0 || status === 'SENT') && html`<${SectionTitle}>Payments<//>${!payments.length && html`<${Quiet}>Nothing received yet.<//>`}
-        <${Rows}>${payments.map(p => html`<${Row} key=${p.id} title=${asShortDate(p.date, today)} detail=${creditLabel(data, p) ?? (p.amountCents < 0 ? `Refund, ${methodInSentence(p.method)}` : p.method)} trailing=${asMoney(p.amountCents)} under=${p.creditInvoiceId === null && 'Receipt'}
+        <${Rows}>${payments.map(p => html`<${Row} key=${p.id} title=${asShortDate(p.date, today)} detail=${creditLabel(data, p) ?? (p.amountCents < 0 ? `Refund, ${methodInSentence(p.method)}` : filled([p.method, keptText(data, p)]).join(', '))} trailing=${asMoney(p.amountCents)} under=${p.creditInvoiceId === null && 'Receipt'}
           href=${p.creditInvoiceId === null ? `#/receipt/${p.id}` : undefined} onClick=${() => setCredit(p)} />`)}<//>
         ${share && share.totalCents >= 100 && html`<${Quiet}>Set aside about $${Math.floor((share.totalCents + 50) / 100)} of the last payment for ${share.gstCents > 0 ? 'tax and GST' : 'tax'}.<//>`}`}
     </div><div><a class="pages" href=${`#/invoice/${id}/paper`} aria-label="See every page"><${Pages} paper=${invoicePaper(data, invoice)} logo=${logo} /></a></div></div>
@@ -128,18 +129,22 @@ export function EditInvoice({ id, quote, booking, client, toBill }) {
 }
 function ForWhom({ form, edit, newClient, setNewClient, error }) {
   const { data, today } = useHarpy(), { invoice } = form, [picking, setPicking] = useState(false), chosen = data.client(invoice.clientId);
-  const bookings = sorted(data.bookings.filter(b => b.id === invoice.bookingId || (b.status !== 'CANCELLED' && (b.clientId === null || !invoice.clientId || b.clientId === invoice.clientId))), b => -b.date);
+  const bookings = bookingsToChoose(data, invoice.clientId, invoice.bookingId), noun = nounOf(invoice), covered = form.covers.map(b => data.booking(b)).filter(Boolean);
+  const about = covered.length ? covered : [data.booking(invoice.bookingId)].filter(Boolean), another = goesToAnother(data, about, newClient ? null : invoice.clientId, noun, newClient?.name);
   return html`<${SectionTitle} action=${newClient && html`<${Button} kind="plain" onClick=${() => setPicking(true)}>Choose another<//>`}>Client<//>
     ${newClient ? html`<${ClientBasics} client=${newClient} onChange=${more => setNewClient({ ...newClient, ...more })} nameError=${error && 'Add a name so you can find them again.'} />`
       : html`<${Rows}><${Row} icon="people" title=${chosen?.name ?? 'Choose a client'} detail=${chosen ? 'Change' : 'Or add a new one'} onClick=${() => setPicking(true)} /><//>${error && html`<p class="error">${error}</p>`}`}
     ${!data.booking(invoice.bookingId) && html`<${SeveralBookings} form=${form} edit=${edit} />`}
     ${!form.covers.length && bookings.length > 0 && html`<${Choice} label="Booking" value=${data.booking(invoice.bookingId)?.id ?? null} choices=${[[null, 'Not for a booking'], ...bookings.map(b => [b.id, `${data.titleOf(b)}, ${asShortDate(b.date, today)}`])]} onChange=${b => edit(withBooking(data, form, data.booking(b)))} />`}
+    ${another && html`<${Quiet}>${another}<//>`}
     ${picking && html`<${ClientPicker} none="" onClose=${() => setPicking(false)} onPick=${c => { setPicking(false); setNewClient(null); edit(withClient(data, form, c.id)); }} onNew=${name => { setPicking(false); setNewClient({ ...NEW_CLIENT, name }); edit(withClient(data, form, null)); }} />`}`;
 }
 /** Which of the client's bookings this is for, or how many could go on it. Nothing for a client with a single event. */
 function SeveralBookings({ form, edit }) {
   const { data, today } = useHarpy(), [choosing, setChoosing] = useState(false), { invoice } = form, isQuote = invoice.kind === 'QUOTE', covered = form.covers.map(b => data.booking(b)).filter(Boolean);
-  const open = isQuote ? quotable(data, invoice.clientId, today) : billable(data, invoice.clientId, today, invoice.id ?? null), now = isQuote ? [] : toBillNow(data, invoice.clientId, today);
+  // Whoever they pay for as well as their own.
+  const theirs = distinct([invoice.clientId, ...covered.map(b => b.clientId), ...paysFor(data, invoice.clientId)]);
+  const open = sorted(theirs.flatMap(c => (isQuote ? quotable(data, c, today) : billable(data, c, today, invoice.id ?? null))), startOf), now = isQuote ? [] : theirs.flatMap(c => toBillNow(data, c, today));
   if (!covered.length && (!invoice.clientId || (open.length < 2 && (isQuote || !open.some(b => b.type === 'LESSON'))))) return null;
   const enquiries = open.filter(b => b.status === 'ENQUIRY');
   return html`<${Panel}>${covered.length ? html`<b>For ${bookingCount(covered)}</b><p>${asDates(covered.map(b => b.date))}</p>` : html`<b>${isQuote ? `${bookingCount(open)} coming up` : waitingToBill(now, open.filter(b => b.date >= today), open)}</b><p>Choose which ones this is for, and Harpy fills in the dates.</p>`}

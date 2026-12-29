@@ -209,11 +209,22 @@ class SeveralBookingsTest {
         assertEquals(1, without.lines.size)
     }
 
-    @Test fun anotherClientTakesTheLessonsOff() {
-        val changed = data.withClient(start(), 2)
-        assertTrue(changed.covers.isEmpty())
-        assertTrue(changed.lines.none { it.group.isNotEmpty() })
-        assertEquals(2L, changed.invoice.clientId)
+    @Test fun somebodyElseCanPayForThemEveryMonth() {
+        val paying = data.copy(clients = data.clients + Client(9, "Plan manager"))
+        val changed = paying.withClient(start(paying), 9)
+        assertEquals(start(paying).covers, changed.covers)
+        assertEquals(start(paying).lines, changed.lines)
+        assertEquals(IncomeType.LESSONS, changed.invoice.incomeType)
+        assertTrue("nothing of their own to start with", start(paying, client = 9).covers.isEmpty())
+
+        val first = changed.covers.first()
+        val after = paying.copy(
+            invoices = paying.invoices + changed.savedInvoice().copy(id = 90, number = "INV-0090", status = DocumentStatus.SENT),
+            invoiceBookings = paying.invoiceBookings + InvoiceBooking(90, first),
+        )
+        assertEquals(listOf(1L), after.paysFor(9))
+        assertEquals("the next one starts with the rest", changed.covers - first, start(after, client = 9).covers)
+        assertEquals(9L, start(after, client = 9).invoice.clientId)
     }
 
     @Test fun travelIsAddedUpAndFollowsTheChoice() {

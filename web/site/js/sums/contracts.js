@@ -143,7 +143,7 @@ export function contractsCovering(data, bookingId) {
 export const signedText = contract => (contract.signedDate === null ? ''
   : contract.signature ? `Signed on screen, ${asLongDate(contract.signedDate)} at ${asTime(contract.signedMinute)}` : `Signed on paper, ${asLongDate(contract.signedDate)}`);
 export function contractMessage(data, contract) {
-  const under = bookingsUnder(data, contract), about = under.length > 1 ? ` for ${bookingCount(under)}` : forBooking(under[0] ?? null);
+  const under = bookingsUnder(data, contract), about = under.length > 1 ? ` for ${bookingCount(under)}` : forBooking(data, under[0], contract.clientId);
   const body = contract.status === 'SIGNED' ? `Thank you for signing. Here is your copy of our agreement${about}.`
     : `Here is our agreement${about}. Please read it and let me know if you have any questions. If you're happy with it, sign it and send me a copy, or we can sign it together when we meet.`;
   return `${greeting(data.client(contract.clientId))}\n\n${body}\n\n${signOff(data)}`;

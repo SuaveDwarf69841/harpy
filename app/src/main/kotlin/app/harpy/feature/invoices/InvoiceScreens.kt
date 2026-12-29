@@ -34,7 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import app.harpy.data.BankLine
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
@@ -60,6 +62,7 @@ import app.harpy.feature.email.addresses
 import app.harpy.feature.email.canEmail
 import app.harpy.feature.email.emailWriter
 import app.harpy.feature.email.paperEmailer
+import app.harpy.feature.expenses.SmallNote
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.feature.paper.PaperSheet
 import app.harpy.feature.paper.rememberLogo
@@ -71,6 +74,7 @@ import app.harpy.platform.shareText
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.DateField
+import app.harpy.ui.Field
 import app.harpy.ui.FirstFew
 import app.harpy.ui.FormDialog
 import app.harpy.ui.HarpyScope
@@ -84,6 +88,7 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.SwitchRow
 import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDraft
 import app.harpy.ui.strings
@@ -204,7 +209,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 if (data.paymentsOf(id).isEmpty()) Text("Nothing received yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 data.paymentsOf(id).forEach {
                     ListRow(
-                        it.date.asShortDate(today), detail = data.creditLabel(it) ?: if (it.amountCents < 0) "Refund, ${it.methodInSentence}" else it.method,
+                        it.date.asShortDate(today), detail = data.creditLabel(it) ?: if (it.amountCents < 0) "Refund, ${it.methodInSentence}" else listOf(it.method, data.keptText(it)).filter(String::isNotEmpty).joinToString(),
                         trailing = it.amountCents.asMoney(), trailingDetail = if (it.creditInvoiceId == null) "Receipt" else "",
                         onClick = { if (it.creditInvoiceId == null) go(Routes.receipt(it.id)) else payment = it.id },
                     )
@@ -345,17 +350,24 @@ private fun HarpyScope.Heading(summary: InvoiceSummary) {
 
 
 @Composable
-internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment?, refund: Boolean, onSaved: (Long) -> Unit = {}, onDeleted: () -> Unit = {}, onClose: () -> Unit) {
+internal fun HarpyScope.PaymentDialog(
+    summary: InvoiceSummary, original: Payment?, refund: Boolean, onSaved: (Long) -> Unit = {}, onDeleted: () -> Unit = {}, line: BankLine? = null, onClose: () -> Unit,
+) {
     // Money on a void invoice may be a deposit the harpist is keeping, so its refund is left for them to fill in.
     val suggested = if (refund) Credit(summary.invoice, data.creditOn(summary.invoice)).let { if (it.isOwed) it.cents else 0 } else summary.nextDue?.cents ?: 0
     // As it was when this opened. Empty for a new one.
     val opened by rememberDraft { listOfNotNull(original) }
     // A refund is stored as a negative payment, and typed as a plain amount.
-    var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: suggested) }
-    var date by rememberSaveable { mutableLongStateOf(original?.date ?: today) }
+    var cents by rememberSaveable { mutableLongStateOf(original?.let { kotlin.math.abs(it.amountCents) } ?: line?.amountCents ?: suggested) }
+    var date by rememberSaveable { mutableLongStateOf(original?.date ?: line?.date ?: today) }
     var method by rememberSaveable { mutableStateOf(original?.method?.let { if (it in PAYMENT_METHODS) it else OTHER_METHOD } ?: PAYMENT_METHODS.first()) }
     var otherMethod by rememberSaveable { mutableStateOf(original?.method?.takeIf { it !in PAYMENT_METHODS && it != OTHER_METHOD }.orEmpty()) }
     var tried by rememberSaveable { mutableStateOf(false) }
+    // What an agency or a card reader took out before the rest arrived.
+    var kept by rememberSaveable { mutableStateOf<KeptFee?>(null) }
+    var keptBy by rememberSaveable { mutableStateOf("") }
+    val payer = data.client(summary.invoice.clientId)?.name?.trim().orEmpty()
+    val missing = if (original == null && !refund) summary.missingFrom(cents) else 0
     val received = summary.paidCents - (original?.amountCents ?: 0)
     val owing = summary.totalCents - received
     val error = when {
@@ -372,16 +384,42 @@ internal fun HarpyScope.PaymentDialog(summary: InvoiceSummary, original: Payment
         onSave = {
             tried = true
             if (error.isEmpty() && locked.isEmpty()) {
-                val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -cents else cents, if (method == OTHER_METHOD) otherMethod(otherMethod) else method)
+                val fee = kept.takeIf { missing > 0 }
+                val all = if (fee == null) cents else cents + missing
+                val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -all else all, if (method == OTHER_METHOD) otherMethod(otherMethod) else method)
                 val caughtUp = catchUp(opened.firstOrNull() ?: saved, saved, original)
-                write(then = onSaved) { invoices().save(caughtUp) }
+                val expenses = if (fee != null) listOf(data.keptExpense(saved, missing, fee, keptBy)) else original?.let(data::keptFrom).orEmpty()
+                write(then = onSaved) { savePayment(caughtUp, expenses) }
                 onClose()
             }
         },
         onClose = onClose,
-        onDelete = if (original == null) null else ({ delete("${if (refund) "Refund" else "Payment"} of ${kotlin.math.abs(original.amountCents).asMoney()} for ${summary.invoice.number}", then = onDeleted) { invoices().delete(original) }; onClose() }),
+        onDelete = if (original == null) null else ({ delete("${if (refund) "Refund" else "Payment"} of ${kotlin.math.abs(original.amountCents).asMoney()} for ${summary.invoice.number}", files = data.keptFrom(original).mapNotNull { it.receiptFile }, then = onDeleted) { data.keptFrom(original).forEach { expenses().delete(it) }; invoices().delete(original) }; onClose() }),
     ) {
         MoneyField("Amount", cents, { cents = it }, help = help, error = if (tried) error else "")
+        if (missing > 0) {
+            SwitchRow(
+                "Someone kept the other ${missing.asMoney()}", kept != null,
+                { on ->
+                    kept = if (on) KeptFee.COMMISSION else null
+                    keptBy = if (on) payer else ""
+                },
+                help = "Such as an agency's commission or a card fee",
+            )
+            kept?.let { chosen ->
+                ChoiceChips(chosen, KeptFee.entries, { it.label }, { now ->
+                    // Whoever pays by card isn't the one who keeps the fee.
+                    if (now != chosen && keptBy == if (chosen == KeptFee.COMMISSION) payer else "") keptBy = if (now == KeptFee.COMMISSION) payer else ""
+                    kept = now
+                })
+                Field("Who kept it", keptBy, { keptBy = it }, capitals = KeyboardCapitalization.Words)
+                SmallNote(
+                    "Harpy records ${(cents + missing).asMoney()} as paid, and ${missing.asMoney()} as an expense." +
+                        if (data.settings.gstRegistered) " If they charged you GST, add it to the expense from their tax invoice." else "",
+                )
+            }
+        }
+        original?.let(data::keptText)?.takeIf { it.isNotEmpty() }?.let { SmallNote("$it. It's in your expenses, and goes from there if you delete this payment.") }
         DateField(if (refund) "Date refunded" else "Date received", date, { date = it })
         if (locked.isNotEmpty()) Text(locked, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (date > today) Text("This date hasn't happened yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

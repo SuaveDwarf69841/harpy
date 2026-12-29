@@ -15,6 +15,7 @@ import * as contracts from '../site/js/sums/contracts.js';
 import * as documents from '../site/js/sums/documents.js';
 import * as expenses from '../site/js/sums/expenses.js';
 import * as followups from '../site/js/sums/followups.js';
+import * as fees from '../site/js/sums/kept-fees.js';
 import * as music from '../site/js/sums/music.js';
 import * as planning from '../site/js/sums/planning.js';
 import * as settling from '../site/js/sums/settling.js';
@@ -123,6 +124,14 @@ function figures(data, today, minute) {
   made['new invoices'] = [
     ...bookings.filter(b => b.clientId !== null).flatMap(b => [true, false].map(quote => line(b.id, form(billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))))),
     ...clients.map(c => line(c.id, form(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
+  ];
+  made['paid by others'] = [
+    ...invoices.flatMap(i => clients.slice(0, 5).map(c => line(i.number, c.id, form(billing.withClient(data, billing.invoiceFormFor(data, i), c.id)), billing.goesToAnother(data, data.bookingsFor(i), c.id, 'invoice')))),
+    ...clients.map(c => line(c.id, billing.paysFor(data, c.id), ids(billing.madeOutToOthers(data, c.id)), ids(billing.bookingsToChoose(data, c.id, bookings[0].id)))),
+  ];
+  made['kept fees'] = [
+    ...data.payments.map(p => line(p.id, fees.keptText(data, p), ids(fees.keptFrom(data, p)))),
+    ...invoices.map(i => billing.summarise(data, i, today)).filter(s => s.nextDue).map(s => line(s.invoice.number, [1, 2, 3, 5, 9].map(n => fees.missingFrom(s, Math.trunc((s.owingCents * n) / 10))), fees.missingFrom(s, s.nextDue.cents - 1))),
   ];
   made['edited invoices'] = invoices.map(i => { const f = billing.invoiceFormFor(data, i); return line(i.number, form(f), form(billing.withDeposit(data, f, true)), billing.invoiceProblems(f).first); });
   made['sent before Harpy'] = [

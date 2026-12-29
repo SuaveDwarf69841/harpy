@@ -64,6 +64,15 @@ internal fun HarpyData.toQuote(booking: Booking, today: Long): List<Booking> = w
 }
 
 /**
+ * What an invoice or a contract for this client could be about, latest first. [chosen] is what it is about already.
+ * A client with no bookings may be paying for somebody else's, so they are offered every one.
+ */
+fun HarpyData.bookingsToChoose(clientId: Long, chosen: Long?): List<Booking> {
+    val any = clientId == 0L || bookings.none { it.clientId == clientId && it.status != BookingStatus.CANCELLED }
+    return bookings.filter { it.id == chosen || it.status != BookingStatus.CANCELLED && (any || it.clientId == null || it.clientId == clientId) }.sortedByDescending { it.date }
+}
+
+/**
  * What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, so
  * that its own bookings can stay on it.
  */
@@ -243,8 +252,7 @@ internal fun HarpyData.markCovered(form: InvoiceForm): InvoiceForm {
 fun HarpyData.forWhat(invoice: Invoice): String {
     val covered = bookingsOn(invoice.id)
     return when {
-        covered.isEmpty() -> booking(invoice.bookingId).forWhat()
-        covered.size == 1 -> covered.single().forWhat()
+        covered.size < 2 -> (covered.singleOrNull() ?: booking(invoice.bookingId))?.let { it.forWhat(whose(it, invoice.clientId)) }.orEmpty()
         covered.all { it.type == BookingType.LESSON } -> " for ${covered.size} harp lessons"
         else -> " for ${covered.size} bookings"
     }

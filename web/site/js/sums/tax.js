@@ -6,6 +6,7 @@ import { MONTHS, asDuration, asKm, asLongDate, asMoney, count, dateOf, dayOf, gs
 import { CATEGORIES, INCOME_TYPES, OTHER_INCOME_KINDS, categoryName, equipmentKindName, incomeName, placeIn } from '../words.js';
 import { creditLabel, lessonsToBill, lessonsWithoutClient, needsInvoice, summarise, unpaidInvoices } from './billing.js';
 import { bookingsWithoutTrip, businessCents, deductibleCents, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
+import { keptFrom } from './kept-fees.js';
 import { isActive, playingMinutes } from './planning.js';
 
 /** Cents per kilometre, by the year the financial year ends in. */
@@ -375,8 +376,10 @@ export function setAsideFrom(data, payment, today) {
   if (payment.amountCents <= 0 || payment.creditInvoiceId !== null || !inYear(payment.date, year)) return null;
   const entry = incomeEntries(data).find(e => e.payment?.id === payment.id);
   if (!entry) return null;
-  const profit = Math.max(0, taxYear(data, year).profitCents), taxCents = taxOnProfit(data, year, profit) - taxOnProfit(data, year, Math.max(0, profit - entry.netCents));
-  return { taxCents, gstCents: entry.gstCents, totalCents: taxCents + entry.gstCents };
+  // Whatever an agency or a card reader kept of it is an expense already.
+  const kept = keptFrom(data, payment), cents = entry.netCents - sum(kept, e => e.amountCents - e.gstCents), gstCents = entry.gstCents - sum(kept, e => e.gstCents);
+  const profit = Math.max(0, taxYear(data, year).profitCents), taxCents = taxOnProfit(data, year, profit) - taxOnProfit(data, year, Math.max(0, profit - cents));
+  return { taxCents, gstCents, totalCents: taxCents + gstCents };
 }
 
 // A finished year can be locked, so that its figures still match the tax return years later.

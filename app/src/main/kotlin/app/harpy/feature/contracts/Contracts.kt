@@ -25,8 +25,9 @@ import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.kindOfEvent
-import app.harpy.feature.invoices.occasion
+import app.harpy.feature.invoices.occasionFor
 import app.harpy.feature.invoices.signOff
+import app.harpy.feature.invoices.whose
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.PaperFact
 import app.harpy.feature.paper.PaperSection
@@ -231,7 +232,7 @@ fun HarpyData.paperFor(contract: Contract): Paper {
         facts = listOf(PaperFact("Date", contract.date.asLongDate())),
         client = client.addressLines(),
         // The first part of the agreement gives the dates when there are several.
-        occasion = bookingsUnder(contract).singleOrNull()?.occasion().orEmpty(),
+        occasion = occasionFor(bookingsUnder(contract).singleOrNull(), contract.clientId),
         sections = clausesOf(contract.clauses).mapIndexed { i, clause -> PaperSection("${i + 1}. ${clause.heading}".trim(), clause.text) },
         signatures = listOf(
             PaperSignature("Client", contract.signerName.ifBlank { if (signed) client?.name.orEmpty() else "" }, Signature.decode(contract.signature), date),
@@ -241,7 +242,7 @@ fun HarpyData.paperFor(contract: Contract): Paper {
 }
 
 fun HarpyData.coverMessage(contract: Contract): String {
-    val about = bookingsUnder(contract).let { if (it.size > 1) " for ${bookingCount(it)}" else it.singleOrNull().forWhat() }
+    val about = bookingsUnder(contract).let { if (it.size > 1) " for ${bookingCount(it)}" else it.singleOrNull()?.run { forWhat(whose(this, contract.clientId)) }.orEmpty() }
     val body = if (contract.status == ContractStatus.SIGNED) "Thank you for signing. Here is your copy of our agreement$about."
     else "Here is our agreement$about. Please read it and let me know if you have any questions. If you're happy with it, sign it and send me a copy, or we can sign it together when we meet."
     return greeting(client(contract.clientId)) + "\n\n" + body + "\n\n" + signOff()

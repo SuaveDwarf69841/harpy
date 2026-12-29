@@ -10,8 +10,9 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asTime
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.greeting
-import app.harpy.feature.invoices.yourEvent
 import app.harpy.feature.invoices.signOff
+import app.harpy.feature.invoices.whose
+import app.harpy.feature.invoices.yourEvent
 import app.harpy.feature.paper.filled
 
 /*
@@ -69,7 +70,7 @@ private fun HarpyData.studentIn(booking: Booking): String? = student(booking.stu
 /** "Isla's harp lesson" or "my booking for your wedding". */
 internal fun HarpyData.what(booking: Booking): String {
     if (booking.type == BookingType.LESSON) return "${studentIn(booking)?.let { "$it's" } ?: "your"} harp lesson"
-    return "my booking for ${booking.yourEvent()}"
+    return "my booking for ${booking.yourEvent(whose(booking, booking.clientId))}"
 }
 
 /** When each student whose lesson was cancelled comes next, so that nobody has to ask when lessons start again. */

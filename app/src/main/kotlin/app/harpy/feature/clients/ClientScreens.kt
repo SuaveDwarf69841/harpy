@@ -155,8 +155,10 @@ fun HarpyScope.ClientScreen(id: Long) {
             LessonsToBillRow(id)
             CreditRows(id)
             if (owed > 0) Panel { FactRow("Still owed to you", owed.asMoney(), strong = true) }
-            if (invoices.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val others = data.madeOutToOthers(id)
+            if (invoices.isEmpty() && others.isEmpty()) Text("No quotes or invoices yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             FirstFew(invoices, "Show all ${invoices.size}") { InvoiceRow(it) }
+            FirstFew(others, "Show all ${others.size} made out to others") { InvoiceRow(it, "${it.kind.label}, made out to ${data.client(it.clientId)?.name.orEmpty()}") }
             BillingButtons(id)
         }
     }

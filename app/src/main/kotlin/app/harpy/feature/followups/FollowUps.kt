@@ -18,9 +18,11 @@ import app.harpy.feature.bookings.playingTimes
 import app.harpy.feature.bookings.weekday
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
+import app.harpy.feature.invoices.isForOthers
 import app.harpy.feature.invoices.kindOfEvent
 import app.harpy.feature.invoices.ownName
 import app.harpy.feature.invoices.signOff
+import app.harpy.feature.invoices.whose
 
 /*
  * Which clients are worth writing to, and what to say. Nothing is ever sent from here: the harpist
@@ -83,7 +85,7 @@ private fun HarpyData.quietEnquiries(today: Long): List<ToFollowUp> = bookings
     .filter { booking -> quotesFor(booking.id).none { it.status == DocumentStatus.SENT && it.dueDate >= today } }
     .sortedBy { it.date }
     .map { booking ->
-        val about = if (booking.type == BookingType.LESSON) " about harp lessons" else " about harp music${booking.forWhat()}"
+        val about = if (booking.type == BookingType.LESSON) " about harp lessons" else " about harp music${booking.forWhat(whose(booking, booking.clientId))}"
         ToFollowUp(
             FollowUpKind.ENQUIRY, booking.id, booking.clientId!!, "No answer yet from ${nameOf(booking.clientId)}",
             "${titleOf(booking)}, ${booking.date.asShortDate(today)}. Enquiry added ${booking.addedOn!!.asShortDate(today)}.",
@@ -124,8 +126,8 @@ private fun HarpyData.detailsToCheck(today: Long): List<ToFollowUp> = bookings
         )
     }
 
-internal fun detailsSubject(booking: Booking): String = when (booking.type) {
-    BookingType.WEDDING -> "Your wedding"
+internal fun HarpyData.detailsSubject(booking: Booking): String = when (booking.type) {
+    BookingType.WEDDING -> "${whose(booking, booking.clientId).replaceFirstChar { it.uppercase() }} wedding"
     BookingType.FUNERAL -> "The funeral"
     else -> booking.kindOfEvent()
 } + " on ${booking.date.asLongDate()}"
@@ -156,7 +158,7 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         else -> "Could you also tell me:\n${missing.joinToString("\n") { "- $it" }}\n\nAnd please let me know if anything has changed."
     }
     val opening = when {
-        booking.type == BookingType.WEDDING -> "I'm looking forward to playing at your wedding"
+        booking.type == BookingType.WEDDING -> "I'm looking forward to playing at ${whose(booking, booking.clientId)} wedding"
         booking.type == BookingType.FUNERAL -> "I'll be playing at the funeral"
         booking.ownName().isEmpty() -> "I'm looking forward to playing for you"
         else -> "I'm looking forward to playing for ${booking.ownName()}"
@@ -174,7 +176,9 @@ private fun HarpyData.thanks(today: Long): List<ToFollowUp> = bookings
     .sortedByDescending { it.date }
     .map { booking ->
         val where = if (booking.venue.isBlank()) "" else " at ${booking.venue.trim()}"
+        val forOthers = isForOthers(booking)
         val opening = when {
+            forOthers -> "Thank you for having me play at the wedding$where."
             booking.type == BookingType.WEDDING -> "Congratulations again, and thank you for having me play at your wedding$where."
             else -> "Thank you for having me play$where."
         }
@@ -182,13 +186,13 @@ private fun HarpyData.thanks(today: Long): List<ToFollowUp> = bookings
         ToFollowUp(
             FollowUpKind.THANKS, booking.id, booking.clientId!!, "Thank ${nameOf(booking.clientId)}",
             "${titleOf(booking)}, ${booking.date.asShortDate(today)}", "Thank you",
-            letter(booking.clientId, "$opening I hope you enjoyed the day.$review"),
+            letter(booking.clientId, "$opening I hope ${if (forOthers) "everyone" else "you"} enjoyed the day.$review"),
             doneUntil = null,
         )
     }
 
 private fun HarpyData.anniversaries(today: Long): List<ToFollowUp> = bookings
-    .filter { it.type == BookingType.WEDDING && it.clientId != null && it.status != BookingStatus.CANCELLED && it.status != BookingStatus.ENQUIRY }
+    .filter { it.type == BookingType.WEDDING && it.clientId != null && it.status != BookingStatus.CANCELLED && it.status != BookingStatus.ENQUIRY && !isForOthers(it) }
     .mapNotNull { booking ->
         val wedding = booking.date.toDate()
         // The next one, which is the wedding day itself in the year of the wedding.

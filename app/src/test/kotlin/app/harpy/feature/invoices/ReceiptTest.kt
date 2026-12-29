@@ -1,6 +1,7 @@
 package app.harpy.feature.invoices
 
 import android.content.Context
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -17,14 +18,19 @@ import app.harpy.SampleData
 import app.harpy.ShadowPdf
 import app.harpy.data.Branding
 import app.harpy.data.DocumentStatus
+import app.harpy.data.ExpenseCategory
 import app.harpy.data.HarpyData
+import app.harpy.data.OtherIncome
 import app.harpy.data.PaperStyle
 import app.harpy.data.Payment
 import app.harpy.domain.AmountDue
+import app.harpy.domain.FinancialYear
 import app.harpy.domain.summarise
 import app.harpy.feature.music.LiveApp
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.writePdf
+import app.harpy.feature.tax.setAsideFrom
+import app.harpy.feature.tax.taxYear
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
 import app.harpy.ui.screenshot
@@ -185,6 +191,45 @@ class ReceiptTest {
         compose.onNodeWithText("Delete").performClick()
         app.untilShown("Record a payment")
         assertEquals(1, app.load().paymentsOf(1).size)
+    }
+
+    @Test fun aCommissionThatWasKeptIsAnExpense() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        app.write { settings().update(SampleData.create().settings) }
+        app.settle()
+        val before = app.load().expenses.size
+        compose.onNodeWithText("Record a payment").performClick()
+        compose.onAllNodesWithText("kept the other", substring = true).assertCountEquals(0)
+        compose.onNode(hasSetTextAction() and hasText("Amount")).performTextReplacement("793")
+        compose.onNodeWithText("Someone kept the other $100.00").performClick()
+        compose.onNodeWithText("Harpy records $893.00 as paid, and $100.00 as an expense.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.screenshot("payment-kept")
+        // Whoever paid by card isn't the one with the fee.
+        compose.onNode(hasSetTextAction() and hasText("Who kept it")).assert(hasText("Priya Nair"))
+        compose.onNodeWithText("Card or app fee").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Who kept it")).assert(!hasText("Priya Nair")).performTextReplacement("Square")
+        compose.onNodeWithText("Save").performClick()
+        app.untilShown("Paid in full")
+        val saved = app.load()
+        val payment = saved.paymentsOf(1).last()
+        assertEquals(89_300L, payment.amountCents)
+        assertEquals("$100.00 kept by Square", saved.keptText(payment))
+        assertEquals(listOf(ExpenseCategory.ADMIN, 0L, payment.date), saved.keptFrom(payment).single().run { listOf(category, gstCents, date) })
+
+        // The two stay together when the payment is moved or deleted.
+        compose.onNodeWithContentDescription("Edit payment").performClick()
+        compose.onNodeWithText("$100.00 kept by Square.", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Delete").performClick()
+        app.untilShown("Record a payment")
+        assertEquals(before, app.load().expenses.size)
+    }
+
+    @Test fun onlyWhatACommissionLeftIsSetAsideFrom() {
+        val (payment, year) = Payment(9, 1, today, 100_000) to FinancialYear.of(today)
+        val earned = sample.copy(payments = listOf(payment), otherIncome = listOf(OtherIncome(1, today, amountCents = 5_000_000)), expenses = emptyList(), equipment = emptyList(), trips = emptyList(), homeHours = emptyList())
+        val kept = earned.copy(expenses = listOf(earned.keptExpense(payment, 25_000, KeptFee.COMMISSION, "Agency").copy(id = 1)))
+        assertEquals(75_000L * earned.setAsideFrom(payment, today)!!.taxCents / 100_000, kept.setAsideFrom(payment, today)!!.taxCents)
+        assertEquals(earned.taxYear(year).profitCents - 25_000, kept.taxYear(year).profitCents)
     }
 
     @Test fun aPaymentOnTheInvoiceOpensItsReceipt() {

@@ -2,11 +2,11 @@
  * The thinking behind quotes, invoices and payments, with no screens in it. The same as
  * domain/Invoicing.kt and feature/invoices/{Billing,SeveralBookings,Credit}.kt on the phone.
  */
-import { asDuration, asKm, asLongDate, asMoney, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
+import { asDuration, asKm, asLongDate, asMoney, asSentence, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
 import { NUMBER_PREFIX } from '../words.js';
 import { greeting } from '../data.js';
 import { bookingCount, isActive, playingMinutes, runOf, startOf } from './planning.js';
-import { asDates, kindOfEvent } from './wording.js';
+import { asDates, bookerOf, kindOfEvent } from './wording.js';
 
 export const documentNumber = (kind, n) => NUMBER_PREFIX[kind] + String(n).padStart(4, '0');
 export const STATES = {
@@ -43,6 +43,9 @@ export function invoicesOf(data, clientId, today) {
   const owing = unpaidInvoices(data, today).map(s => s.invoice).filter(i => i.clientId === clientId), first = new Set(owing);
   return [...owing, ...data.invoices.filter(i => i.clientId === clientId && !first.has(i))];
 }
+/** Quotes and invoices for this client's bookings that went to somebody else, such as their planner, newest first. */
+export const madeOutToOthers = (data, clientId) => sorted(
+  distinct(data.bookingsOf(clientId).flatMap(b => data.invoicesCovering(b.id)).filter(i => i.clientId !== clientId)), i => i.id).reverse();
 
 /** "Due tomorrow", "6 days late". */
 export function whenDue(due, today) {
@@ -86,6 +89,14 @@ export function toQuote(data, booking, today) {
 /** What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, whose own bookings can stay on it. */
 export const billable = (data, clientId, today, invoiceId = null) => sorted(
   data.bookings.filter(b => b.clientId === clientId && between(b.date, today - LOOK_BACK_DAYS, today + LOOK_AHEAD_DAYS) && isUnbilled(data, b, invoiceId)), startOf);
+/**
+ * What an invoice or a contract for this client could be about, latest first. [chosen] is what it is about already.
+ * A client with no bookings may be paying for somebody else's, so they are offered every one.
+ */
+export function bookingsToChoose(data, clientId, chosen) {
+  const any = !clientId || !data.bookings.some(b => b.clientId === clientId && b.status !== 'CANCELLED');
+  return sorted(data.bookings.filter(b => b.id === chosen || (b.status !== 'CANCELLED' && (any || b.clientId === null || b.clientId === clientId))), b => -b.date);
+}
 /** The last time this client was invoiced for lessons without saying which ones. Lessons up to then were probably on it. */
 const lessonsPaidUpTo = (data, clientId) => Math.max(-Infinity, ...data.invoices
   .filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && i.incomeType === 'LESSONS' && i.bookingId === null && !data.bookingsOn(i.id).length)
@@ -333,13 +344,22 @@ export const withoutLine = (data, form, line) => ({
   covers: !line.group ? form.covers : form.covers.filter(id => { const b = data.booking(id); return !b || lineName(data, b) !== line.group; }),
 });
 
-/** Makes it out to someone else. A booking that isn't theirs goes, and so does the kind of income, unless the harpist chose it. */
+/**
+ * Makes it out to someone else. It stays on its booking, because a planner, a venue or a plan manager can pay
+ * for one that somebody else made. Without a booking the kind of income follows, unless the harpist chose it.
+ */
 export function withClient(data, form, clientId) {
-  const isTheirs = id => { const who = data.booking(id)?.clientId ?? null; return who === null || who === clientId; };
-  const kept = !form.covers.every(isTheirs) ? withBookings(data, form, []) : !isTheirs(form.invoice.bookingId) ? withBooking(data, form, null) : form;
-  const untouched = kept.invoice.bookingId === null && kept.invoice.incomeType === usualIncome(data, form.invoice.clientId);
-  return editInvoice(kept, { clientId, incomeType: untouched ? usualIncome(data, clientId) : kept.invoice.incomeType });
+  const { invoice, covers } = form, untouched = invoice.bookingId === null && !covers.length && invoice.incomeType === usualIncome(data, invoice.clientId);
+  return editInvoice(form, { clientId, incomeType: untouched ? usualIncome(data, clientId) : invoice.incomeType });
 }
+/** Says so when what is being written, such as an "invoice", goes to someone who didn't book it, because that can also be a slip. [name] is a client who isn't saved yet. */
+export function goesToAnother(data, bookings, clientId, what, name = data.client(clientId)?.name ?? '') {
+  const bookers = distinct(bookings.map(b => bookerOf(data, b, clientId)?.name.trim()).filter(Boolean));
+  return name.trim() && bookers.length ? `Booked by ${asSentence(bookers)}. The ${what} goes to ${name.trim()}.` : '';
+}
+/** Whose bookings this client has been invoiced for along with others, such as a plan manager who pays for a student's lessons. */
+export const paysFor = (data, clientId) => distinct(data.invoices.filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID')
+  .flatMap(i => data.bookingsOn(i.id)).map(b => b.clientId)).filter(c => c !== null && c !== clientId);
 
 /** [toBill] starts it with whatever this client has had and not been invoiced for. */
 export function newInvoiceForm(data, { quote = false, bookingId = null, clientId = null, toBill = false }, today) {
@@ -350,7 +370,7 @@ export function newInvoiceForm(data, { quote = false, bookingId = null, clientId
     depositCents: 0, depositDueDate: null, includesGst: data.settings.gstRegistered, notes: '', quoteId: null,
     // With nothing on the price list, the only way to start is to type an item.
   }, data.packages.length ? [] : [newLine('ITEM', { key: 1 })]);
-  const several = toBill && client ? toBillNow(data, client.id, today) : [];
+  const own = toBill && client ? toBillNow(data, client.id, today) : [], several = own.length || !toBill || !client ? own : paysFor(data, client.id).flatMap(c => toBillNow(data, c, today));
   if (several.length) return withBookings(data, blank, several);
   if (!booking) return blank;
   if (quote) { const run = toQuote(data, booking, today); return run.length ? withBookings(data, blank, run) : withBooking(data, blank, booking); }

@@ -9,6 +9,7 @@ import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
+import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
 import { openStore } from './browser.mjs';
 import { sample } from './sample.mjs';
 
@@ -61,6 +62,18 @@ test('credit moves between two invoices, and back', async () => {
   await act(s => actions.deleteInvoice(s, data.invoice('i4')));
   assert.equal(data.invoice('i4'), null);
   assert.equal(summarise(data, data.invoice('i2'), today).owingCents, -10_000);
+});
+
+test('a commission that was kept from a payment stays with it', async () => {
+  const payment = { invoiceId: 'i4', date: today, amountCents: 72_000, method: 'Bank transfer', creditInvoiceId: null }, before = data.expenses.length;
+  const id = await act(s => actions.savePayment(s, payment, [keptExpense(data, payment, 10_800, 'COMMISSION', ' Willow Events ')])), saved = data.payments.find(p => p.id === id);
+  assert.equal(summarise(data, data.invoice('i4'), today).owingCents, 0);
+  assert.equal(keptText(data, saved), '$108.00 kept by Willow Events');
+  await act(s => actions.savePayment(s, { ...saved, date: today - 3 }, keptFrom(data, saved)));
+  const moved = data.payments.find(p => p.id === id);
+  assert.deepEqual(keptFrom(data, moved).map(e => [e.date, e.category, e.amountCents]), [[today - 3, 'MUSICIANS', 10_800]]);
+  await act(s => actions.deletePayment(s, data, moved));
+  assert.equal(data.expenses.length, before);
 });
 
 test('a new booking brings its client, its packing list and the rest of its run', async () => {

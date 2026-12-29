@@ -6,6 +6,7 @@
 import { asShortDate, distinct } from './formats.js';
 import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceMadeFrom, isOpen, otherHalf, savedInvoice, savedLines } from './sums/billing.js';
 import { bookingsUnder } from './sums/contracts.js';
+import { keptFrom } from './sums/kept-fees.js';
 import { bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
 import { UNSAVED_CLIENT } from './sums/settling.js';
 import { newId } from './crypt.js';
@@ -103,7 +104,13 @@ export function useCredit(step, data, from, to, today) {
 export function deletePayment(step, data, payment) {
   const other = payment.creditInvoiceId !== null && otherHalf(data, payment);
   if (other) step.remove('payments', other.id);
+  for (const expense of keptFrom(data, payment)) step.remove('expenses', expense.id);
   step.remove('payments', payment.id);
+}
+/** [kept] is what someone took out of it. It is new, or already there and then keeps to the day of its payment. */
+export function savePayment(step, payment, kept) {
+  for (const expense of kept) step.put('expenses', { ...expense, date: payment.date });
+  return step.put('payments', payment);
 }
 
 // Contracts

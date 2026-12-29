@@ -51,6 +51,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.domain.gstIn
+import app.harpy.domain.timeBlock
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
@@ -198,9 +199,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
     if (data.booking(invoice.bookingId) == null) SeveralBookings(form, onChange)
     if (form.covers.isNotEmpty()) return
 
-    val bookings = data.bookings
-        .filter { it.id == invoice.bookingId || it.status != BookingStatus.CANCELLED && (it.clientId == null || invoice.clientId == 0L || it.clientId == invoice.clientId) }
-        .sortedByDescending { it.date }
+    val bookings = data.bookingsToChoose(invoice.clientId, invoice.bookingId)
     if (bookings.isNotEmpty()) {
         ChoiceField(
             "Booking", data.booking(invoice.bookingId), listOf<Booking?>(null) + bookings,
@@ -208,6 +207,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
             { onChange(data.withBooking(form, it)) },
         )
     }
+    data.goesToAnother(listOfNotNull(data.booking(invoice.bookingId)), invoice.clientId, if (form.isQuote) "quote" else "invoice").let { if (it.isNotEmpty()) Hint(it) }
 }
 
 /** Which of the client's bookings the invoice or quote is for, or how many could go on it. Nothing for a client with a single event, as the choice of one booking below is enough. */
@@ -216,12 +216,15 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
     val invoice = form.invoice
     var choosing by rememberSaveable { mutableStateOf(false) }
     val covered = form.covers.mapNotNull(data::booking)
-    val open = remember(data, invoice.clientId, invoice.id) { if (form.isQuote) data.quotable(invoice.clientId, today) else data.billable(invoice.clientId, today, invoice.id) }
-    val now = remember(data, invoice.clientId) { if (form.isQuote) emptyList() else data.toBillNow(invoice.clientId, today) }
+    // Whoever they pay for as well as their own.
+    val whose = (listOf(invoice.clientId) + covered.mapNotNull { it.clientId } + data.paysFor(invoice.clientId)).distinct()
+    val open = remember(data, whose, invoice.id) { whose.flatMap { if (form.isQuote) data.quotable(it, today) else data.billable(it, today, invoice.id) }.sortedBy { it.timeBlock().start } }
+    val now = remember(data, whose) { if (form.isQuote) emptyList() else whose.flatMap { data.toBillNow(it, today) } }
     if (covered.isEmpty() && open.size < 2 && (form.isQuote || open.none { it.type == BookingType.LESSON })) return
 
     if (covered.isNotEmpty()) Panel {
         LabelledText("For ${bookingCount(covered)}", covered.map { it.date }.asDates())
+        data.goesToAnother(covered, invoice.clientId, if (form.isQuote) "quote" else "invoice").let { if (it.isNotEmpty()) Hint(it) }
         Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { TextButton(onClick = { choosing = true }) { Text("Change") } }
     } else Panel {
         Text(if (form.isQuote) "${bookingCount(open)} coming up" else waitingToBill(now, open.filter { it.date >= today }, open), style = MaterialTheme.typography.titleSmall)

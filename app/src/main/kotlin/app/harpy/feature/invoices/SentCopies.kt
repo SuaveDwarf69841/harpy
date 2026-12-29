@@ -18,7 +18,7 @@ import app.harpy.ui.HarpyScope
 /** Everything on the client's copy that the harpist can change. Payments don't make a copy out of date, but credit does. */
 private fun HarpyData.contentsOf(invoice: Invoice): Int = listOf(
     invoice.copy(status = DocumentStatus.SENT, incomeType = IncomeType.EVENTS, bookingId = null, quoteId = null),
-    booking(invoice.bookingId)?.occasion(),
+    occasionFor(booking(invoice.bookingId), invoice.clientId),
     linesOf(invoice.id).map { listOf(it.description, it.quantity, it.unitCents) },
     paymentsOf(invoice.id).filter { it.creditInvoiceId != null }.map { it.amountCents },
 ).toString().hashCode()

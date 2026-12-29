@@ -4,6 +4,7 @@ import { asLongDate, asShortDate, filled, sorted } from '../formats.js';
 import { CONTRACT_KINDS, CONTRACT_STATUSES } from '../words.js';
 import { signContract } from '../actions.js';
 import { signaturePath } from '../paper.js';
+import { bookingsToChoose, goesToAnother } from '../sums/billing.js';
 import { BLANK, DETAILS, NOT_LEGAL_ADVICE, blanksIn, bookingsUnder, cancelledDates, clausesOf, contractMessage, draftClauses, kindFor, missesDate, newContract, signedText, storedClauses, wordingFor } from '../sums/contracts.js';
 import { contractPaper, encodeStrokes, strokesOf } from '../sums/documents.js';
 import { asDates } from '../sums/wording.js';
@@ -79,15 +80,15 @@ export function EditContract({ id, booking: bookingId, client: clientId }) {
   if (id && stored?.status !== 'DRAFT') return html`<${Missing} />`;
   const set = change => edit({ contract: { ...contract, ...change } }), clauses = clausesOf(contract.clauses), blanks = blanksIn(clauses), problem = !contract.clientId && 'Choose a client';
   const choose = change => { const changed = { ...contract, ...change }, fresh = draftClauses(data, changed); edit({ contract: contract.clauses === filledIn ? { ...changed, clauses: fresh } : changed, filledIn: fresh }); };
-  const pickClient = c => { const theirs = data.booking(contract.bookingId)?.clientId; choose({ clientId: c, bookingId: !theirs || theirs === c ? contract.bookingId : null }); };
-  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: booking?.clientId ?? contract.clientId, kind: booking ? kindFor(booking) : contract.kind }); };
-  const bookings = sorted(data.bookings.filter(b => b.id === contract.bookingId || (b.status !== 'CANCELLED' && (!b.clientId || !contract.clientId || b.clientId === contract.clientId))), b => -b.date);
+  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: contract.clientId ?? booking?.clientId ?? null, kind: booking ? kindFor(booking) : contract.kind }); };
+  const bookings = bookingsToChoose(data, contract.clientId, contract.bookingId), another = goesToAnother(data, [data.booking(contract.bookingId)].filter(Boolean), contract.clientId, 'contract');
   const save = () => { setTried(true); if (!problem) finish(s => s.put('contracts', { ...contract, clauses: storedClauses(clauses) }), id ? null : c => `contract/${c}`, id ? `contract/${id}` : 'contracts'); };
   return html`<${Screen} title=${id ? 'Edit contract' : 'New contract'} back=${id ? `contract/${id}` : 'contracts'} save=${{ label: 'Save contract', run: save, problem: tried && problem }}>
     <${Chips} label="Kind of agreement" value=${contract.kind} choices=${CONTRACT_KINDS} onChange=${kind => choose({ kind })} />
     ${!data.clients.length ? html`<${Rows}><${Row} title="Add a client first" detail="A contract needs someone to sign it." string="warning" href="#/client/new" /><//>`
-      : html`<${Choice} label="Client" value=${contract.clientId} choices=${[...(contract.clientId ? [] : [[null, 'Choose a client']]), ...data.clients.map(c => [c.id, c.name])]} onChange=${pickClient} error=${tried && problem} />`}
+      : html`<${Choice} label="Client" value=${contract.clientId} choices=${[...(contract.clientId ? [] : [[null, 'Choose a client']]), ...data.clients.map(c => [c.id, c.name])]} onChange=${c => choose({ clientId: c })} error=${tried && problem} />`}
     ${bookings.length > 0 && html`<${Choice} label="Booking" value=${contract.bookingId} choices=${[[null, 'Not for a booking'], ...bookings.map(b => [b.id, `${data.titleOf(b)}, ${asShortDate(b.date, today)}`])]} onChange=${pickBooking} />`}
+    ${another && html`<${Quiet}>${another}<//>`}
     <${SectionTitle} action=${contract.clauses !== filledIn && html`<${Button} kind="plain" onClick=${() => set({ clauses: filledIn })}>Start again<//>`}>Wording<//>
     <${Quiet}>Choose a part to change it.${blanks > 0 && ` Fill in the blanks shown as ${BLANK} before anyone signs.`}<//>
     <${ClauseEditor} clauses=${clauses} onChange=${list => set({ clauses: JSON.stringify(list) })} />

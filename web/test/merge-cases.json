@@ -117,6 +117,34 @@
       "target": { "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-0007B", "status": "SENT" }], "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }] }
     },
     {
+      "name": "what was kept from its payments follows an invoice to its new number",
+      "base": { "c": ["clients", {}] },
+      "local": {
+        "c": ["clients", {}],
+        "i": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }],
+        "p": ["payments", { "invoiceId": "i", "date": 20600, "amountCents": 100000 }],
+        "e": ["expenses", { "date": 20600, "amountCents": 15000, "notes": "Kept from the payment of $1,000.00 for INV-0007\nTheir invoice 88" }],
+        "o": ["expenses", { "date": 20600, "amountCents": 200, "notes": "Kept from the payment for INV-0007" }],
+        "x": ["expenses", { "date": 20601, "amountCents": 300, "notes": "Kept from the payment of $1,000.00 for INV-0007" }]
+      },
+      "incoming": {
+        "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }],
+        "q": ["payments", { "invoiceId": "j", "date": 20600, "amountCents": 100000 }],
+        "f": ["expenses", { "date": 20600, "amountCents": 9000, "notes": "Kept from the payment of $1,000.00 for INV-0007" }]
+      },
+      "target": {
+        "c": ["clients", {}],
+        "i": ["invoices", { "clientId": "c", "number": "INV-0007B", "status": "SENT" }],
+        "p": ["payments", { "invoiceId": "i", "date": 20600, "amountCents": 100000 }],
+        "e": ["expenses", { "date": 20600, "amountCents": 15000, "notes": "Kept from the payment of $1,000.00 for INV-0007B\nTheir invoice 88" }],
+        "o": ["expenses", { "date": 20600, "amountCents": 200, "notes": "Kept from the payment of $1,000.00 for INV-0007B" }],
+        "x": ["expenses", { "date": 20601, "amountCents": 300, "notes": "Kept from the payment of $1,000.00 for INV-0007" }],
+        "j": ["invoices", { "clientId": "c", "number": "INV-0007", "status": "SENT" }],
+        "q": ["payments", { "invoiceId": "j", "date": 20600, "amountCents": 100000 }],
+        "f": ["expenses", { "date": 20600, "amountCents": 9000, "notes": "Kept from the payment of $1,000.00 for INV-0007" }]
+      }
+    },
+    {
       "name": "a number from another system stays, with a letter, and Harpy's own carry on as they were",
       "base": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}] },
       "local": { "s": ["settings", { "id": 1, "nextInvoiceNumber": 7 }], "c": ["clients", {}], "i": ["invoices", { "clientId": "c", "number": "INV-2026-14", "status": "DRAFT" }], "k": ["invoices", { "clientId": "c", "number": "231", "status": "SENT" }] },

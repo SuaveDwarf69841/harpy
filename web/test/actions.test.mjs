@@ -2,9 +2,9 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as actions from '../site/js/actions.js';
 import { Data } from '../site/js/data.js';
-import { dayOf } from '../site/js/formats.js';
+import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
-import { summarise } from '../site/js/sums/billing.js';
+import { editInvoice, invoiceFormFor, summarise } from '../site/js/sums/billing.js';
 import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
@@ -74,6 +74,28 @@ test('a commission that was kept from a payment stays with it', async () => {
   assert.deepEqual(keptFrom(data, moved).map(e => [e.date, e.category, e.amountCents]), [[today - 3, 'MUSICIANS', 10_800]]);
   await act(s => actions.deletePayment(s, data, moved));
   assert.equal(data.expenses.length, before);
+});
+
+test('a commission stays with its own payment, whatever else comes in that day or the invoice is called', async () => {
+  const pay = (amountCents, kept) => act(s => { const payment = { invoiceId: 'i4', date: today, amountCents, method: 'Bank transfer', creditInvoiceId: null }; return actions.savePayment(s, payment, kept ? [keptExpense(data, payment, kept, 'COMMISSION', 'Willow Events')] : []); });
+  const stored = id => data.payments.find(p => p.id === id), kept = id => sum(keptFrom(data, stored(id)), e => e.amountCents);
+  const first = await pay(20_000, 3_000), second = await pay(52_000);
+  assert.deepEqual([first, second].map(kept), [3_000, 0]);
+  await act(s => actions.savePayment(s, { ...stored(first), amountCents: 21_000 }, keptFrom(data, stored(first))));
+  assert.deepEqual([first, second].map(kept), [3_000, 0]);
+
+  const expense = keptFrom(data, stored(first))[0];
+  await act(s => s.put('expenses', { id: expense.id, notes: `${expense.notes}\nTheir invoice 88` }));
+  const form = invoiceFormFor(data, data.invoice('i4'));
+  await act(s => actions.saveInvoice(s, data, editInvoice(form, { number: ' W-14 ' })));
+  assert.equal(data.invoice('i4').number, 'W-14');
+  assert.deepEqual([first, second].map(kept), [3_000, 0]);
+  assert.equal(keptFrom(data, stored(first))[0].notes, 'Kept from the payment of $210.00 for W-14\nTheir invoice 88');
+
+  // The way Harpy 1.19 wrote it down.
+  await act(s => s.put('expenses', { id: expense.id, notes: 'Kept from the payment for W-14' }));
+  assert.equal(kept(first) + kept(second), 3_000);
+  for (const id of [first, second]) await act(s => actions.deletePayment(s, data, stored(id)));
 });
 
 test('a new booking brings its client, its packing list and the rest of its run', async () => {

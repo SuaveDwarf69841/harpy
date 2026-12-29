@@ -224,6 +224,35 @@ class ReceiptTest {
         assertEquals(before, app.load().expenses.size)
     }
 
+    @Test fun whatWasKeptStaysWithItsOwnPayment() {
+        val app = LiveApp(compose, Routes.invoice(1))
+        val invoice = app.load().invoice(1)!!
+        fun pay(cents: Long, kept: Long = 0) = Payment(0, 1, today, cents).let { payment ->
+            app.write { savePayment(payment, invoice.number, if (kept > 0) listOf(app.load().keptExpense(payment, kept, KeptFee.COMMISSION, "Willow Events")) else emptyList()) }
+            app.settle()
+            app.load().payments.maxOf { it.id }
+        }
+        fun kept(id: Long) = app.load().run { keptFrom(payments.single { it.id == id }) }
+        val (first, second) = pay(20_000, 3_000) to pay(69_300)
+        assertEquals("another one that day doesn't take it", listOf(3_000L) to 0, kept(first).map { it.amountCents } to kept(second).size)
+
+        val (payment, expenses) = app.load().payments.single { it.id == first } to kept(first)
+        app.write { savePayment(payment.copy(amountCents = 21_000), invoice.number, expenses.map { it.copy(notes = it.notes + "\nTheir invoice 88") }) }
+        app.settle()
+        assertEquals("a corrected amount", 1 to 0, kept(first).size to kept(second).size)
+
+        val renamed = invoice.copy(number = "W-14")
+        val moved = app.load().keptUnderNewNumber(renamed)
+        app.write { saveInvoice(renamed, app.load().linesOf(1), emptyList(), moved) }
+        app.settle()
+        assertEquals("a corrected number", 1 to 0, kept(first).size to kept(second).size)
+        assertEquals("Kept from the payment of $210.00 for W-14\nTheir invoice 88", kept(first).single().notes)
+
+        app.write { expenses().save(kept(first).single().copy(notes = "Kept from the payment for W-14")) }
+        app.settle()
+        assertEquals("as Harpy 1.19 wrote it", 1, kept(first).size + kept(second).size)
+    }
+
     @Test fun onlyWhatACommissionLeftIsSetAsideFrom() {
         val (payment, year) = Payment(9, 1, today, 100_000) to FinancialYear.of(today)
         val earned = sample.copy(payments = listOf(payment), otherIncome = listOf(OtherIncome(1, today, amountCents = 5_000_000)), expenses = emptyList(), equipment = emptyList(), trips = emptyList(), homeHours = emptyList())

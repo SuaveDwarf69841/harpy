@@ -1,4 +1,5 @@
 import { TABLES } from './schema.js';
+import { isKeptFrom, keptAs } from './sums/kept-fees.js';
 
 /*
  * Puts together what changed here and what changed on another device. It is worked out from three
@@ -149,6 +150,12 @@ function numberApart(target, known) {
     } else for (let letter = 66; !fresh || taken.has(fresh); letter++) fresh = number + String.fromCharCode(letter);
     taken.set(fresh, id);
     target.set(id, { t: 'invoices', r: { ...record.r, number: fresh } });
+    // What was kept from its payments names it, and the other invoice can have some of its own.
+    for (const { r: paid } of [...target.values()].filter(p => p.t === 'payments' && p.r.invoiceId === id)) {
+      for (const [key, { t, r }] of target) if (t === 'expenses' && !known.has(key) && r.date === paid.date && isKeptFrom(r.notes ?? '', paid.amountCents, number)) {
+        target.set(key, { t, r: { ...r, notes: keptAs(r.notes, paid.amountCents, fresh) } });
+      }
+    }
   }
 }
 

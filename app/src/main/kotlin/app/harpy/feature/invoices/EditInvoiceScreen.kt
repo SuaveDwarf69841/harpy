@@ -100,7 +100,8 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
         val invoice = finished.savedInvoice()
         val lines = finished.savedLines()
         val covers = finished.covers
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { invoices().save(invoice, lines, covers) }
+        val kept = data.keptUnderNewNumber(invoice)
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.invoice(saved)) else back() }, refused = { saving = false }) { saveInvoice(invoice, lines, covers, kept) }
     }
 
     val saveLabel = if (form.invoice.status == DocumentStatus.DRAFT) "Save draft" else "Save"

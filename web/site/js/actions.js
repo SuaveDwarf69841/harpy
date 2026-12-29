@@ -6,7 +6,7 @@
 import { asShortDate, distinct } from './formats.js';
 import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceMadeFrom, isOpen, otherHalf, savedInvoice, savedLines } from './sums/billing.js';
 import { bookingsUnder } from './sums/contracts.js';
-import { keptFrom } from './sums/kept-fees.js';
+import { keptAs, keptFrom } from './sums/kept-fees.js';
 import { bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
 import { UNSAVED_CLIENT } from './sums/settling.js';
 import { newId } from './crypt.js';
@@ -77,7 +77,14 @@ export function saveDocument(step, data, { invoice, lines }, bookingIds) {
   return id;
 }
 /** The same for one that was filled in on a form. */
-export const saveInvoice = (step, data, form) => saveDocument(step, data, { invoice: savedInvoice(form), lines: savedLines(form) }, form.covers);
+export function saveInvoice(step, data, form) {
+  const invoice = savedInvoice(form);
+  // What was kept from its payments names it.
+  if (invoice.id && invoice.number !== data.invoice(invoice.id)?.number) for (const payment of data.paymentsOf(invoice.id)) {
+    for (const expense of keptFrom(data, payment)) step.put('expenses', { id: expense.id, notes: keptAs(expense.notes, payment.amountCents, invoice.number) });
+  }
+  return saveDocument(step, data, { invoice, lines: savedLines(form) }, form.covers);
+}
 /** For drafts and quotes. An invoice that was sent is a tax record, so it is made void instead. */
 export function deleteInvoice(step, invoice) {
   // A draft can have credit put towards it, which goes back to the invoice it came from.
@@ -107,9 +114,9 @@ export function deletePayment(step, data, payment) {
   for (const expense of keptFrom(data, payment)) step.remove('expenses', expense.id);
   step.remove('payments', payment.id);
 }
-/** [kept] is what someone took out of it. It is new, or already there and then keeps to the day of its payment. */
+/** [kept] is what someone took out of it. It is new, or already there and then keeps to the day and the amount of its payment. */
 export function savePayment(step, payment, kept) {
-  for (const expense of kept) step.put('expenses', { ...expense, date: payment.date });
+  for (const expense of kept) step.put('expenses', { ...expense, date: payment.date, notes: keptAs(expense.notes, payment.amountCents, step.get('invoices', payment.invoiceId).number) });
   return step.put('payments', payment);
 }
 

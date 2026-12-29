@@ -1,5 +1,8 @@
 package app.harpy.feature.sync
 
+import app.harpy.feature.invoices.firstLine
+import app.harpy.feature.invoices.keptAs
+import app.harpy.feature.invoices.keptNotes
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -163,6 +166,14 @@ internal class Merge(private val shape: Shape, private val untouched: Map<String
             }
             taken += fresh
             target[id] = record.copy(r = record.r + ("number" to JsonPrimitive(fresh)))
+            // What was kept from its payments names it, and the other invoice can have some of its own.
+            for (payment in target.values.filter { it.t == "payments" && it["invoiceId"] == id }) {
+                val cents = payment.r["amountCents"]?.longOrNull ?: continue
+                val notes = keptNotes(cents, number)
+                for ((key, kept) in target.toList()) if (kept.t == "expenses" && key !in known && kept["date"] == payment["date"] && kept["notes"].orEmpty().firstLine() in notes) {
+                    target[key] = kept.copy(r = kept.r + ("notes" to JsonPrimitive(kept["notes"].orEmpty().keptAs(cents, fresh))))
+                }
+            }
         }
     }
 }

@@ -389,7 +389,7 @@ internal fun HarpyScope.PaymentDialog(
                 val saved = Payment(original?.id ?: 0, summary.invoice.id, date, if (refund) -all else all, if (method == OTHER_METHOD) otherMethod(otherMethod) else method)
                 val caughtUp = catchUp(opened.firstOrNull() ?: saved, saved, original)
                 val expenses = if (fee != null) listOf(data.keptExpense(saved, missing, fee, keptBy)) else original?.let(data::keptFrom).orEmpty()
-                write(then = onSaved) { savePayment(caughtUp, expenses) }
+                write(then = onSaved) { savePayment(caughtUp, summary.invoice.number, expenses) }
                 onClose()
             }
         },

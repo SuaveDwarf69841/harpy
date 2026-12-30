@@ -54,7 +54,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - A choice of "Other" always asks what it is, with `OtherField` under the menu, and the words go in a column of their own. Never show a stored choice by its `label`: take its name from `data/OwnWords.kt`, such as `booking.typeName` or `expense.categoryName`, which gives the harpist's words when there are any. A new menu with "Other" in it needs both.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 to 6 are on people's phones and never change. Version 7 is new in Harpy 1.21 and is frozen once that is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 to 6 are on people's phones and never change. Version 7 is new in Harpy 1.21, version 8 is for the release after it, and each is frozen once it is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 
@@ -94,6 +94,20 @@ The harpist asked for it to look like Google Calendar, with a confirmed booking 
 - `feature/phonecalendar` copies bookings to a calendar on the phone in the same colours, with as many of the details as the harpist allows. It never touches an event that Harpy didn't make.
 - `Booking.runningOrder` is called "Details" on the screen.
 - `Booking.feeCents` is what the harpist quoted or the client proposed (`feeProposed`) while it is an enquiry, and the fee after that. A new quote, invoice or contract starts with it, and from then on goes by its own lines. It never counts as income by itself.
+
+## Originals Gigs
+
+Gigs that the harpist puts on, such as Folk in the Yard, are planned under Projects on Home. `feature/gigs` has all of it, and the website's copy is `web/site/js/sums/gigs.js` with `screens/{gigs,musicians,demos,tickets}.js`. `FiguresTest` and `web/test/figures.test.mjs` check that both work out the same.
+
+- A `Gig` always has a `Booking`, which holds its date, times, venue, set list and packing list, so it is in the calendar like anything else. Deleting the booking deletes the gig. The booking is `noCharge`, because no client pays for it.
+- A `GigTask` is due a number of days before the gig, so the list moves when the gig does. The ones with 0 are the jobs on the day, and `dayPlan` works their times back from when the doors open. The starting lists are in `ToDoList.kt`, and a new gig copies the list of the last one of its kind.
+- Demos are files in `filesDir/demos`, links, or both. The website can't attach a file to an email, so it saves them to the computer instead.
+- `GigCount` is one website's numbers on one day. Ticket money is only a figure to watch, and never counts as income.
+- The phone reads ticket sales from [Humanitix](https://developer.humanitix.com/v1/documentation) and a post's numbers from [Instagram](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login) twice a day. The harpist makes a key on each website and pastes it in. `GigLinks` keeps the keys in `noBackupFilesDir/gigs`, encrypted by the Android Keystore, and they never reach a backup, the sync or the website.
+- Humanitix's key can read the names of the people coming. Harpy counts the tickets and keeps none of that.
+- An Instagram key lasts 60 days, so Harpy renews it after a week. It only comes with a Business or Creator account.
+- Facebook lets no app like this read who is going to an event, so those numbers are typed in.
+- Tests use the stand-ins in `FakeWebsites.kt`. Nothing here has been tried with a real key.
 
 ## Backups
 

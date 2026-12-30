@@ -59,9 +59,10 @@ export function OtherIncome({ year: first }) {
         <${Rows}>${shown.map(i => html`<${Row} key=${i.id} title=${i.payer.trim() || incomeName(i)} detail=${[asShortDate(i.date, today), i.payer.trim() && incomeName(i)].filter(Boolean).join(', ')} trailing=${asMoney(i.amountCents)} href=${`#/other-income/${i.id}/edit`} />`)}<//>`
       : html`<${Empty} title=${`None in ${yearLabel(year)}`}>Add tips, royalties, prizes and anything else you earn from the harp without an invoice. It all counts at tax time.<//>`}<//>`;
 }
-export function EditOtherIncome({ id }) {
+/** [cents] is an amount to start with, such as a gig's ticket sales. */
+export function EditOtherIncome({ id, cents }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.otherIncome.find(i => i.id === id), [tried, setTried] = useState(false), latest = sorted(data.otherIncome, i => i.id).at(-1);
-  const [draft, edit] = useDraft(() => ({ ...(stored ?? { date: today, amountCents: 0, gstCents: 0, kind: latest?.kind ?? 'TIPS', otherKind: latest?.otherKind ?? '', payer: '', notes: '' }), withGst: stored?.gstCents > 0 }), stored);
+  const [draft, edit] = useDraft(() => ({ ...(stored ?? { date: today, amountCents: Number(cents) || 0, gstCents: 0, kind: latest?.kind ?? 'TIPS', otherKind: latest?.otherKind ?? '', payer: '', notes: '' }), withGst: stored?.gstCents > 0 }), stored);
   if (id && !stored) return html`<${Missing} />`;
   const { withGst, ...income } = draft, payers = distinctBy(data.otherIncome.filter(i => i.kind === draft.kind && i.payer.trim()).map(i => i.payer), p => p.toLowerCase()).slice(0, 3), problem = !draft.amountCents && 'Enter what you received';
   const save = () => { setTried(true); if (!problem) finish(s => s.put('other_income', { ...income, payer: draft.payer.trim(), notes: draft.notes.trim(), gstCents: withGst ? gstIn(draft.amountCents) : 0, otherKind: ownWords(draft.kind === 'OTHER', draft.otherKind) }), null, 'other-income'); };

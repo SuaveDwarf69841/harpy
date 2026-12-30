@@ -20,7 +20,7 @@ store.check = (before, after) => keepLockedYears(dataOf(before), dataOf(after));
 const dataOf = tables => Data.from(tables, t => store.one(t, tables));
 
 const TABS = [['home', 'Home', 'home'], ['calendar', 'Calendar', 'calendar'], ['money', 'Money', 'money'], ['music', 'Music', 'music'], ['tax', 'Tax', 'tax']];
-const PLACES = [['clients', 'Clients', 'people'], ['harps', 'Harps', 'care'], ['contracts', 'Contracts', 'contract'], ['expenses', 'Expenses', 'newExpense'], ['trips', 'Trip log', 'car'], ['search', 'Search', 'search'], ['settings', 'Settings', 'settings']];
+const PLACES = [['clients', 'Clients', 'people'], ['gigs', 'Originals Gigs', 'gig'], ['harps', 'Harps', 'care'], ['contracts', 'Contracts', 'contract'], ['expenses', 'Expenses', 'newExpense'], ['trips', 'Trip log', 'car'], ['search', 'Search', 'search'], ['settings', 'Settings', 'settings']];
 
 /** "booking/abc/edit?x=1" as {screen, id, x, ...}. */
 function find(address) {

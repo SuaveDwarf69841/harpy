@@ -10,6 +10,8 @@ import { STARTS } from './store.js';
  */
 
 const PART = 2_000_000;
+/** What a kept file is, by its ending. Anything else is a photo. */
+const KINDS = { pdf: 'application/pdf', png: 'image/png', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg' };
 
 /** What went wrong, in words to show. [stop] is for something that trying again won't fix. */
 export class SyncProblem extends Error {
@@ -183,7 +185,7 @@ export class Sync extends EventTarget {
       if (e instanceof SyncProblem) return null;
       throw e;
     }
-    const blob = new Blob(parts, { type: path.endsWith('.pdf') ? 'application/pdf' : path.endsWith('.png') ? 'image/png' : 'image/jpeg' });
+    const blob = new Blob(parts, { type: KINDS[path.split('.').pop()] ?? 'image/jpeg' });
     await this.store.keepFile(path, blob, true);
     return blob;
   }

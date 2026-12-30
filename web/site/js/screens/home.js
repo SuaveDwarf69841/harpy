@@ -7,6 +7,7 @@ import { harpsSummary } from '../sums/care.js';
 import { onMyWay } from '../sums/followups.js';
 import { blockTime, isActive, notOver, sameDrive, startOf, timeBlock, upcoming } from '../sums/planning.js';
 import { Harp } from '../harp.js';
+import { GigsRow } from './gigs.js';
 import { BookingRow, MessageDialog, mapOf } from './parts.js';
 
 export function Home() {
@@ -23,6 +24,7 @@ export function Home() {
       </div>
       <div>
         <${QuickActions} actions=${[{ label: 'New booking', icon: 'newBooking', href: '#/booking/new' }, { label: 'New invoice', icon: 'newInvoice', href: '#/invoice/new' }, { label: 'New expense', icon: 'newExpense', href: '#/expense/new' }]} />
+        <${SectionTitle}>Projects<//><${Rows}><${GigsRow} /><//>
         <${SectionTitle}>Money<//>
         <${Panel} href="#/money"><div class="figures">
           <${Figure} label="Still owed to you" value=${asMoney(sum(unpaidInvoices(data, today), s => s.owingCents))} />

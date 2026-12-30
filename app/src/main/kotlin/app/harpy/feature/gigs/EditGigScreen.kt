@@ -64,7 +64,7 @@ fun HarpyData.newGig(kind: GigKind, otherKind: String, today: Long): GigForm {
         venue = before?.venue.orEmpty(), address = before?.address.orEmpty(), travelMinutes = before?.travelMinutes ?: 0, setupMinutes = before?.setupMinutes ?: 0,
         returnKmTenths = before?.returnKmTenths ?: 0, accessNotes = before?.accessNotes.orEmpty(),
     )
-    return GigForm(Gig(bookingId = 0, kind = kind, otherKind = otherKind, doorsMinute = if (last != null) last.doorsMinute else booking.startMinute - DOORS_BEFORE, tickets = last?.tickets ?: 0), booking, needsDate = true)
+    return GigForm(Gig(bookingId = 0, kind = kind, otherKind = otherKind, doorsMinute = if (last != null) last.doorsMinute else maxOf(0, booking.startMinute - DOORS_BEFORE), tickets = last?.tickets ?: 0), booking, needsDate = true)
 }
 
 /** Saves a new gig with its booking and its to-do list, and returns its id. A booking that is already in the calendar is left as it is. */
@@ -142,7 +142,7 @@ private fun HarpyScope.NewGigScreen(bookingId: Long?) {
             KindFields(form.gig) { changed ->
                 val kindChanged = changed.kind != form.gig.kind
                 // Nothing typed about the gig is lost by changing what it is called.
-                form = if (kindChanged && !known && form.booking == original.booking) data.newGig(changed.kind, changed.otherKind, today) else form.copy(gig = changed)
+                form = if (kindChanged && !known && booking == data.newGig(form.gig.kind, form.gig.otherKind, today).booking) data.newGig(changed.kind, changed.otherKind, today) else form.copy(gig = changed)
             }
             if (known) ListRow(data.titleOf(booking), detail = "Already in your calendar", trailing = booking.date.asRelativeDate(today))
             else {
@@ -153,7 +153,7 @@ private fun HarpyScope.NewGigScreen(bookingId: Long?) {
                 SectionTitle("When")
                 DateField("Date", booking.date, { form = form.copy(booking = booking.copy(date = it), needsDate = false) }, chosen = !form.needsDate)
                 FieldPair(
-                    { TimeField("Music starts", booking.startMinute, { form = form.copy(booking = booking.copy(startMinute = it), gig = form.gig.copy(doorsMinute = form.gig.doorsMinute?.let { doors -> doors + it - booking.startMinute })) }, it) },
+                    { TimeField("Music starts", booking.startMinute, { form = form.copy(booking = booking.copy(startMinute = it), gig = form.gig.copy(doorsMinute = form.gig.doorsMinute?.let { doors -> maxOf(0, doors + it - booking.startMinute) })) }, it) },
                     { TimeField("Finishes", booking.endMinute, { form = form.copy(booking = booking.copy(endMinute = it)) }, it) },
                 )
             }
@@ -187,7 +187,7 @@ private fun HarpyScope.KindFields(gig: Gig, onChange: (Gig) -> Unit) {
 @Composable
 private fun DoorsFields(gig: Gig, start: Int, onChange: (Gig) -> Unit) {
     SwitchRow(
-        "Doors open before the music", gig.doorsMinute != null, { onChange(gig.copy(doorsMinute = if (it) start - DOORS_BEFORE else null)) },
+        "Doors open before the music", gig.doorsMinute != null, { onChange(gig.copy(doorsMinute = if (it) maxOf(0, start - DOORS_BEFORE) else null)) },
         help = "Jobs on the day are timed to be finished by then",
     )
     if (gig.doorsMinute != null) TimeField("Doors open", gig.doorsMinute, { onChange(gig.copy(doorsMinute = it)) })

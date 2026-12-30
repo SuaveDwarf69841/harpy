@@ -117,13 +117,13 @@ function grow(area) {
   area.style.height = 'auto';
   area.style.height = `${Math.min(area.scrollHeight + 2, 420)}px`;
 }
-export function Field({ label, value, onChange, lines = 1, type = 'text', help, error, list, placeholder, capitals = 'sentences', autofocus }) {
+export function Field({ label, value, onChange, lines = 1, type = 'text', help, error, list, placeholder, capitals = 'sentences', inputmode, autofocus }) {
   const area = useRef();
   useLayoutEffect(() => grow(area.current), [value]);
   const options = useMemo(() => list && `list${++made}`, []);
   return html`<${Slip} ...${{ label, help, error }}>${(id, helpId) => (lines > 1
     ? html`<textarea ref=${area} id=${id} rows=${lines} value=${value} aria-describedby=${helpId} autocapitalize=${capitals} onInput=${e => onChange(e.target.value)}></textarea>`
-    : html`<input id=${id} type=${type} value=${value} aria-describedby=${helpId} placeholder=${placeholder} autocapitalize=${type === 'text' ? capitals : 'none'} autocomplete="off" list=${options} autofocus=${autofocus} onInput=${e => onChange(e.target.value)} />
+    : html`<input id=${id} type=${type} inputmode=${inputmode} value=${value} aria-describedby=${helpId} placeholder=${placeholder} autocapitalize=${type === 'text' ? capitals : 'none'} autocomplete="off" list=${options} autofocus=${autofocus} onInput=${e => onChange(e.target.value)} />
       ${list && html`<datalist id=${options}>${list.map(w => html`<option value=${w} />`)}</datalist>`}`)}<//>`;
 }
 /** Keeps exactly what was typed, while reporting what it means. Something new from outside replaces it. */
@@ -226,8 +226,8 @@ export function useDraft(make, stored) {
 }
 /** For "3:30 pm" on the hour marks of a day. */
 export const asHour = hour => asTime(hour * 60).replace(':00', '');
-/** Copies words, and says so. */
+/** Copies words, and says so. Returns whether it could. */
 export function useCopy() {
   const { say } = useHarpy();
-  return async (text, done = 'Copied') => { try { await navigator.clipboard.writeText(text); say(done); } catch { say('This browser wouldn’t copy it.'); } };
+  return async (text, done = 'Copied') => { try { await navigator.clipboard.writeText(text); say(done); return true; } catch { say('This browser wouldn’t copy it.'); return false; } };
 }

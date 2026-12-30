@@ -166,7 +166,7 @@ export const DOORS_BEFORE = 30;
 export function newGig(data, kind, otherKind, today) {
   const last = gigToFollow(data, kind, otherKind), before = last && data.booking(last.bookingId), startMinute = before?.startMinute ?? 18 * 60;
   return {
-    gig: { kind, otherKind, doorsMinute: last ? last.doorsMinute : startMinute - DOORS_BEFORE, tickets: last?.tickets ?? 0, humanitixLink: '', facebookLink: '', instagramLink: '', humanitixEvent: '' },
+    gig: { kind, otherKind, doorsMinute: last ? last.doorsMinute : Math.max(0, startMinute - DOORS_BEFORE), tickets: last?.tickets ?? 0, humanitixLink: '', facebookLink: '', instagramLink: '', humanitixEvent: '' },
     booking: {
       title: before?.title ?? '', type: 'EVENT', status: 'CONFIRMED', clientId: null, date: today, startMinute, endMinute: before?.endMinute ?? 21 * 60, travelMinutes: before?.travelMinutes ?? 0, setupMinutes: before?.setupMinutes ?? 0,
       venue: before?.venue ?? '', address: before?.address ?? '', returnKmTenths: before?.returnKmTenths ?? 0, accessNotes: before?.accessNotes ?? '', noCharge: 1,

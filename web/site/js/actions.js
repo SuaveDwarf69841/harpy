@@ -9,6 +9,7 @@ import { bookingsUnder } from './sums/contracts.js';
 import { keptAs, keptFrom } from './sums/kept-fees.js';
 import { bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
 import { UNSAVED_CLIENT } from './sums/settling.js';
+import { gigKindName, ownWords } from './words.js';
 import { newId } from './crypt.js';
 
 const saveSettings = (step, changes) => step.put('settings', { id: 1, ...changes });
@@ -152,6 +153,21 @@ export function deleteStudent(step, data, student) {
   // Their lessons stay, without the name.
   data.bookings.filter(b => b.studentId === student.id).forEach(b => step.put('bookings', { id: b.id, studentId: null }));
   step.remove('students', student.id);
+}
+/** Saves a new gig with its to-do list, and returns its id. A booking that is already in the calendar is left as it is. */
+export function addGig(step, { gig, booking }, tasks) {
+  const bookingId = booking.id ?? step.put('bookings', { ...booking, title: booking.title.trim() || gigKindName(gig), venue: booking.venue.trim(), address: booking.address.trim() });
+  const gigId = step.put('gigs', { ...gig, otherKind: ownWords(gig.kind === 'OTHER', gig.otherKind), bookingId });
+  tasks.forEach(task => step.put('gig_tasks', { ...task, gigId }));
+  return gigId;
+}
+/** Saves the musician with their [gear], which is all of it: anything else they had goes. A new one can go straight on a gig. */
+export function saveMusician(step, musician, gear, gigId) {
+  const id = step.put('musicians', trimmed(musician, 'name', 'instruments', 'phone', 'email', 'notes')), kept = new Set(gear.map(g => g.id));
+  step.all('musician_gear').filter(g => g.musicianId === id && !kept.has(g.id)).forEach(g => step.remove('musician_gear', g.id));
+  gear.forEach((g, position) => step.put('musician_gear', { ...g, musicianId: id, position }));
+  if (gigId && !musician.id) step.put('gig_musicians', { gigId, musicianId: id, booked: 0, demosSentOn: null });
+  return id;
 }
 /** For the notice after deleting a booking. */
 export const bookingLabel = (data, booking, today) => `${data.titleOf(booking)}, ${asShortDate(booking.date, today)}`;

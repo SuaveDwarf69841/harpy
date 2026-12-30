@@ -230,6 +230,15 @@
 "3 | Say you're on your way | Says you should be there at about 5:20 pm | On my way | Hi Harbour View Events,\n\nI'm on my way, and should be there at about 5:20 pm.",
 "3 | Say you're on your way | Says sorry, you're running late and should be there at about 6:40 pm | On my way | Hi Harbour View Events,\n\nI'm sorry, I'm running late. I'm on my way now, and should be there at about 6:40 pm."
 ],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER |  | Other",
+"Event; Wedding; Lesson; Funeral; Event",
+""
+],
 "time off":[
 
 ],
@@ -593,6 +602,12 @@
 ["other_income","other_income #0020",{"date":20762,"kind":"HIRE","payer":"APRA","amountCents":10150,"otherKind":"Arranging music"}],
 ["other_income","other_income #0021",{"date":20110,"kind":"HIRE","amountCents":19750,"otherKind":"arranging music"}],
 ["other_income","other_income #0022",{"date":20084,"kind":"HIRE","amountCents":39150}],
+["own_booking_types","own_booking_types #0001",{"name":"photo shoot"}],
+["own_booking_types","own_booking_types #0002",{"name":"Open mic"}],
+["own_booking_types","own_booking_types #0003",{"name":"garden party","position":1}],
+["own_booking_types","own_booking_types #0004",{"name":" Photo shoot","position":1}],
+["own_booking_types","own_booking_types #0005",{"name":"wedding","position":2}],
+["own_booking_types","own_booking_types #0006",{"name":"open mic","position":2}],
 ["settings","settings|1",{"id":1,"businessName":"Willow Harp","email":"hello@example.com","paymentDetails":"BSB 000-000","paymentTermDays":14,"travelFeeCentsPerKm":95,"defaultTravelMinutes":30,"defaultSetupMinutes":45,"defaultCar":"Outback","packingTemplate":"Harp and cover\nTuning key\n\nStool ","remindersOn":1,"reminderMinute":1020,"nextQuoteNumber":18,"nextInvoiceNumber":38,"reviewLink":"https://example.com/review"}],
 ["songs","songs #0001",{"title":"Piece 1","composer":"Debussy","tags":"Calm, Classical"}],
 ["songs","songs #0002",{"title":"Piece 2","tags":"Calm, Classical","minutes":2}],
@@ -1965,6 +1980,18 @@
 "79 | Say you're on your way | Says you should be there at about 1:45 pm | On my way | Hi Mia Chen,\n\nI'm on my way, and should be there at about 1:45 pm.",
 "79 | Say you're on your way | Says sorry, you're running late and should be there at about 3:05 pm | On my way | Hi Mia Chen,\n\nI'm sorry, I'm running late. I'm on my way now, and should be there at about 3:05 pm.",
 "78 | Check the details | Sends what you have written down, and asks for what's missing | Recording session on 24 March 2027 | Hi Tom Whitlam,\n\nI'm looking forward to playing for you on Wednesday 24 March 2027. Here is what I have written down.\n\nWhere: 3210 West Swan Road, Caversham WA\n\nWhen I'll play: 8:30 pm to 12:30 am\n\nCould you also tell me:\n- the best way to bring the harp in, and where I can park\n- any music you'd like\n\nAnd please let me know if anything has changed."
+],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER | Open mic | Open mic",
+"OTHER | photo shoot | Photo shoot",
+"OTHER | garden party | Garden party",
+"OTHER |  | Other",
+"Wedding; Event; Event; Event; Wedding; Photo shoot; Wedding; Wedding; Other; Wedding; Other; Other; Wedding; Event; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Other; Lesson; Lesson; Lesson; Funeral; Wedding; Lesson; Lesson; Lesson; Lesson; Wedding; Event; Event; Lesson; Lesson; Lesson; Lesson; Other; Photo shoot; Other; Lesson; Lesson; Lesson; Lesson; Other; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Other; Lesson; Lesson; Lesson; Funeral; Event; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Funeral; Wedding; Lesson; Lesson; Lesson; Lesson; Wedding; Funeral; Wedding; Wedding; Funeral; Wedding; Wedding; Event; Wedding; Photo shoot; Other; Wedding; Wedding",
+"Recording session"
 ],
 "time off":[
 "1 | 52; 11; 25; 39; 73; 53 |  | 38 [INV-0009, INV-0017]",
@@ -3709,6 +3736,12 @@
 ["other_income","other_income #0020",{"date":20267,"kind":"HIRE","amountCents":19200,"gstCents":1745,"otherKind":"Arranging music"}],
 ["other_income","other_income #0021",{"date":20753,"kind":"TIPS","amountCents":3500,"gstCents":318,"otherKind":"arranging music"}],
 ["other_income","other_income #0022",{"date":20807,"kind":"RECORDINGS","payer":"APRA","amountCents":25750,"gstCents":2341,"otherKind":"arranging music"}],
+["own_booking_types","own_booking_types #0001",{"name":"photo shoot"}],
+["own_booking_types","own_booking_types #0002",{"name":"Open mic"}],
+["own_booking_types","own_booking_types #0003",{"name":"garden party","position":1}],
+["own_booking_types","own_booking_types #0004",{"name":" Photo shoot","position":1}],
+["own_booking_types","own_booking_types #0005",{"name":"wedding","position":2}],
+["own_booking_types","own_booking_types #0006",{"name":"open mic","position":2}],
 ["packages","packages #0001",{"name":"Ceremony","description":"Up to 1 hour","priceCents":65000}],
 ["settings","settings|1",{"id":1,"businessName":"Willow Harp","abn":"51824753556","email":"hello@example.com","gstRegistered":1,"paymentTermDays":7,"defaultTravelMinutes":30,"defaultSetupMinutes":45,"packingTemplate":"Harp and cover\nTuning key\n\nStool ","remindersOn":1,"reminderMinute":1020,"nextQuoteNumber":18,"nextInvoiceNumber":38,"depreciation":"PRIME_COST"}],
 ["songs","songs #0001",{"title":"Piece 1","composer":"Debussy","tags":"Calm, Classical"}],
@@ -5141,6 +5174,18 @@
 "73 | Check the details | Sends what you have written down, and asks for what's missing | Event on 19 May 2027 | Hi Aoife O'Brien,\n\nI'm looking forward to playing for you on Wednesday 19 May 2027. Here is what I have written down.\n\nWhere: 3210 West Swan Road, Caversham WA\n\nWhen I'll play: 8:30 pm to 9:15 pm\n\nGetting the harp in: Ask for Jo\n\nCould you also tell me any music you'd like? And please let me know if anything has changed.",
 "73 | Say you're on your way | Says you should be there at about 8:00 pm | On my way | Hi Aoife O'Brien,\n\nI'm on my way, and should be there at about 8:00 pm.",
 "73 | Say you're on your way | Says sorry, you're running late and should be there at about 9:20 pm | On my way | Hi Aoife O'Brien,\n\nI'm sorry, I'm running late. I'm on my way now, and should be there at about 9:20 pm."
+],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER | Open mic | Open mic",
+"OTHER | photo shoot | Photo shoot",
+"OTHER | garden party | Garden party",
+"OTHER |  | Other",
+"Event; Wedding; Funeral; Wedding; Event; Funeral; Wedding; Wedding; Wedding; Funeral; Funeral; Wedding; Wedding; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Funeral; Lesson; Lesson; Lesson; Photo shoot; Event; Lesson; Event; Wedding; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Funeral; Other; Lesson; Lesson; Lesson; Other; Lesson; Funeral; Lesson; Wedding; Lesson; Lesson; Lesson; Funeral; Funeral; Lesson; Lesson; Lesson; Lesson; Other; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Wedding; Other; Lesson; Lesson; Funeral; Lesson; Wedding; Lesson; Event; Other; Lesson; Lesson; Lesson; Lesson; Wedding; Wedding; Lesson; Lesson; Lesson; Lesson; Wedding; Wedding; Wedding; Wedding; Wedding; Wedding; Event",
+"Recording session"
 ],
 "time off":[
 "1 | 52; 11; 25; 82; 39; 53; 88; 87 |  | ",
@@ -6919,6 +6964,12 @@
 ["other_income","other_income #0020",{"date":20240,"kind":"RECORDINGS","payer":"APRA","amountCents":32350,"otherKind":"Arranging music"}],
 ["other_income","other_income #0021",{"date":20492,"kind":"ROYALTIES","amountCents":17450,"otherKind":"arranging music"}],
 ["other_income","other_income #0022",{"date":20258,"kind":"OTHER","amountCents":30800}],
+["own_booking_types","own_booking_types #0001",{"name":"photo shoot"}],
+["own_booking_types","own_booking_types #0002",{"name":"Open mic"}],
+["own_booking_types","own_booking_types #0003",{"name":"garden party","position":1}],
+["own_booking_types","own_booking_types #0004",{"name":" Photo shoot","position":1}],
+["own_booking_types","own_booking_types #0005",{"name":"wedding","position":2}],
+["own_booking_types","own_booking_types #0006",{"name":"open mic","position":2}],
 ["packages","packages #0001",{"name":"Ceremony","description":"Up to 1 hour","priceCents":65000}],
 ["settings","settings|1",{"id":1,"businessName":"Willow Harp","email":"hello@example.com","travelFeeCentsPerKm":150,"defaultTravelMinutes":30,"defaultSetupMinutes":45,"packingTemplate":"Harp and cover\nTuning key\n\nStool ","remindersOn":1,"reminderMinute":1020,"nextQuoteNumber":18,"nextInvoiceNumber":38,"depreciation":"DIMINISHING"}],
 ["songs","songs #0001",{"title":"Piece 1","composer":"Debussy","tags":"Calm, Classical"}],
@@ -8295,6 +8346,18 @@
 "75 | Say you're on your way | Says you should be there at about 5:00 pm | On my way | Hi Tom Whitlam,\n\nI'm on my way, and should be there at about 5:00 pm.",
 "75 | Say you're on your way | Says sorry, you're running late and should be there at about 6:20 pm | On my way | Hi Tom Whitlam,\n\nI'm sorry, I'm running late. I'm on my way now, and should be there at about 6:20 pm.",
 "71 | Check the details | Sends what you have written down, and asks for what's missing | Your wedding on 22 October 2026 | Hi Priya Nair,\n\nI'm looking forward to playing at your wedding on Thursday 22 October 2026. Here is what I have written down.\n\nWhen I'll arrive: 8:30 am, to set up\n\nWhen I'll play: 9:00 am to 11:30 am\n\nCould you also tell me:\n- where it is\n- the best way to bring the harp in, and where I can park\n- the order of the day\n- any music you'd like\n\nAnd please let me know if anything has changed."
+],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER | Open mic | Open mic",
+"OTHER | photo shoot | Photo shoot",
+"OTHER | garden party | Garden party",
+"OTHER |  | Other",
+"Wedding; Funeral; Event; Other; Wedding; Funeral; Wedding; Funeral; Funeral; Event; Wedding; Event; Other; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Photo shoot; Lesson; Event; Lesson; Lesson; Lesson; Lesson; Wedding; Wedding; Lesson; Lesson; Lesson; Lesson; Wedding; Wedding; Lesson; Lesson; Lesson; Wedding; Wedding; Lesson; Wedding; Wedding; Wedding; Lesson; Lesson; Lesson; Lesson; Other; Wedding; Lesson; Funeral; Lesson; Lesson; Lesson; Lesson; Other; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Other; Lesson; Lesson; Lesson; Wedding; Lesson; Event; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Wedding; Wedding; Wedding; Wedding; Wedding; Event; Wedding; Wedding; Wedding; Wedding; Funeral; Wedding",
+"Recording session"
 ],
 "time off":[
 "1 | 38; 79; 52; 73; 11; 25; 53 |  | ",
@@ -10111,6 +10174,15 @@
 "24 | Send a reminder | Says when the lesson is | Harp lesson on 26 April 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 26 April 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.",
 "24 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm."
 ],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER |  | Other",
+"Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Wedding; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson; Lesson",
+""
+],
 "time off":[
 
 ],
@@ -10812,6 +10884,15 @@
 "3 | Say you're on your way | Says you should be there at about 5:20 pm | On my way | Hi Harbour View Events,\n\nI'm on my way, and should be there at about 5:20 pm.",
 "3 | Say you're on your way | Says sorry, you're running late and should be there at about 6:40 pm | On my way | Hi Harbour View Events,\n\nI'm sorry, I'm running late. I'm on my way now, and should be there at about 6:40 pm."
 ],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER |  | Other",
+"Event; Event; Wedding; Lesson; Funeral; Event; Event; Event",
+""
+],
 "time off":[
 
 ],
@@ -11400,6 +11481,15 @@
 ],
 "messages":[
 
+],
+"types of booking":[
+"WEDDING |  | Wedding",
+"EVENT |  | Event",
+"FUNERAL |  | Funeral",
+"LESSON |  | Lesson",
+"OTHER |  | Other",
+"Event; Event; Wedding; Lesson; Funeral; Event; Event; Event",
+""
 ],
 "time off":[
 

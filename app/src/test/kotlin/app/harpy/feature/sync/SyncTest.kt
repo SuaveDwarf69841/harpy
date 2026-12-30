@@ -8,6 +8,9 @@ import app.harpy.TestHarpyApp
 import app.harpy.data.*
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.RestoreStep
+import app.harpy.feature.bookings.adding
+import app.harpy.feature.bookings.changeOwnTypes
+import app.harpy.feature.bookings.renaming
 import app.harpy.feature.email.FakeProvider
 import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.feature.tax.detailsFor
@@ -166,6 +169,45 @@ class SyncTest {
         assertEquals("0400 999 999", now.phone)
         assertEquals("Likes Satie", now.notes)
         assertNull(state.trouble)
+        assertAllAgree()
+    }
+
+    /** Added on the phone and on the website before either knew, it is there twice. */
+    @Test fun aGigTypeAddedInBothPlacesShowsOnce() {
+        fun here() = load().ownBookingTypes
+        fun there() = browser.find("own_booking_types").map { it.second["name"] }
+        fill()
+        connect()
+        browser.sync()
+        phone { changeOwnTypes { adding("vow renewal") } }
+        browser.put(Record("own_booking_types", mapOf("name" to JsonPrimitive("Vow renewal"), "position" to JsonPrimitive(2))))
+        browser.sync()
+        both()
+        assertEquals(4, here().size)
+        assertEquals(listOf("Corporate event", "Aged care concert", "Vow renewal"), here().typeChoices().filter { it.isOwn }.map { it.name })
+        assertAllAgree()
+        // Its new name is for both of them.
+        phone { changeOwnTypes { renaming("vow renewal", "renewal of vows") } }
+        both()
+        assertEquals(2, there().count { it == "renewal of vows" })
+        assertTrue(browser.remove(browser.find("own_booking_types").first { it.second["name"] == "aged care concert" }.first))
+        browser.sync()
+        round()
+        assertEquals(listOf("Corporate event", "Renewal of vows"), here().typeChoices().filter { it.isOwn }.map { it.name })
+        assertEquals("a booking of it is still one", "aged care concert", load().booking(31)!!.otherType)
+        assertEquals("Gig type, Aged care concert, on the website", load().deleted.first { "on the website" in it.title }.title)
+        assertAllAgree()
+    }
+
+    /** It says nothing about where the rest of the records came from. */
+    @Test fun aGigTypeInBothPlacesAsksNothingOnConnecting() {
+        fill()
+        browser.put(Record("own_booking_types", mapOf("name" to JsonPrimitive("corporate event"))))
+        browser.sync()
+        assertNull(connect())
+        assertNull(state.question)
+        browser.sync()
+        assertEquals(listOf("Corporate event", "Aged care concert"), load().ownBookingTypes.typeChoices().filter { it.isOwn }.map { it.name })
         assertAllAgree()
     }
 

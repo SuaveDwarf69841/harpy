@@ -53,6 +53,27 @@ class OwnWordsTest {
         assertEquals("", ownWords(false, "harp transport"))
     }
 
+    private fun types(vararg names: String) = names.mapIndexed { i, name -> OwnBookingType(i + 1L, name, i) }
+
+    @Test fun whatABookingCanBe() {
+        val harpys = listOf("Wedding", "Event", "Funeral", "Lesson", "Other")
+        assertEquals(harpys, emptyList<OwnBookingType>().typeChoices().map { it.name })
+        assertEquals(harpys.dropLast(1) + listOf("Corporate event", "Party") + "Other", types("corporate event", "Party").typeChoices().map { it.name })
+        assertEquals("each name shows once", listOf("Corporate event"), types("corporate event", "Corporate Event ", "wedding", "OTHER", "").typeChoices().filter { it.isOwn }.map { it.name })
+        val choices = types("recording session").typeChoices()
+        assertEquals(TypeChoice(BookingType.OTHER, "recording session"), choices.choiceOf(session.copy(otherType = "Recording session")))
+        assertEquals(TypeChoice(BookingType.OTHER), choices.choiceOf(session.copy(otherType = "rehearsal")))
+        assertEquals(TypeChoice(BookingType.OTHER), choices.choiceOf(session.copy(otherType = "")))
+        assertEquals("left behind by another choice", TypeChoice(BookingType.WEDDING), choices.choiceOf(session.copy(type = BookingType.WEDDING)))
+        assertEquals("typed, not chosen", TypeChoice(BookingType.OTHER), choices.choiceOf(session.copy(otherType = "wedding")))
+    }
+
+    @Test fun onesInTheListAreNotOfferedAgain() {
+        val typed = listOf("rehearsal", "Recording Session", "rehearsal", "event").mapIndexed { i, words -> session.copy(id = i + 2L, otherType = words) }
+        assertEquals(listOf("rehearsal", "Recording Session"), data.copy(bookings = typed).pastBookingTypes())
+        assertEquals(listOf("rehearsal"), data.copy(bookings = typed, ownBookingTypes = types("recording session")).pastBookingTypes())
+    }
+
     @Test fun aBookingGoesByThemEverywhere() {
         val on = "on ${day.asLongDate()}"
         assertEquals("Recording session, Mei Lin", data.titleOf(session))

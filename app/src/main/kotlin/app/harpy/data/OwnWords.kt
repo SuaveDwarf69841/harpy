@@ -23,6 +23,30 @@ val Equipment.kindName: String get() = named(kind.label, kind == EquipmentKind.O
 val Gig.kindName: String get() = named(kind.label, kind == GigKind.OTHER, otherKind)
 val HarpProfile.typeName: String get() = named(type.label, type == HarpType.OTHER, otherType)
 
+/*
+ * What a booking can be, for the chips at the top of its form: the types that Harpy has, then the
+ * ones that the harpist added, then "Other" for something that only comes up once.
+ */
+
+/** [words] are the name of one that the harpist added. A booking of it is an "Other" with those words. */
+data class TypeChoice(val type: BookingType, val words: String = "") {
+    val name: String get() = named(type.label, type == BookingType.OTHER, words)
+    val isOwn: Boolean get() = words.isNotEmpty()
+}
+
+/** Shows each name once, because the same one may have been added on the phone and on the website. */
+fun List<OwnBookingType>.typeChoices(): List<TypeChoice> {
+    val harpys = BookingType.entries.map { TypeChoice(it) }
+    val own = map { TypeChoice(BookingType.OTHER, it.name.trim()) }.filter { it.isOwn && harpys.called(it.words) == null }.distinctBy { it.words.lowercase() }
+    return harpys.dropLast(1) + own + harpys.last()
+}
+
+fun List<TypeChoice>.called(name: String): TypeChoice? = firstOrNull { it.name.lowercase() == name.trim().lowercase() }
+
+/** Which of these [booking] is. Words that aren't in the list are under "Other". */
+fun List<TypeChoice>.choiceOf(booking: Booking): TypeChoice =
+    called(booking.otherType)?.takeIf { it.isOwn && booking.type == BookingType.OTHER } ?: TypeChoice(booking.type)
+
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
 val PAYMENT_METHODS = listOf("Bank transfer", "Cash", "Card")
 const val OTHER_METHOD = "Other"
@@ -40,7 +64,9 @@ val Payment.methodInSentence: String get() = if (method in PAYMENT_METHODS || me
 private fun <T> List<T>.words(id: (T) -> Long, typed: (T) -> String): List<String> =
     sortedByDescending(id).map { typed(it).trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
-fun HarpyData.pastBookingTypes(): List<String> = bookings.words({ it.id }) { ownWords(it.type == BookingType.OTHER, it.otherType) }
+/** Without the ones that have a chip of their own. */
+fun HarpyData.pastBookingTypes(): List<String> =
+    ownBookingTypes.typeChoices().let { choices -> bookings.words({ it.id }) { ownWords(it.type == BookingType.OTHER, it.otherType) }.filter { choices.called(it) == null } }
 fun HarpyData.pastIncomeKinds(): List<String> = otherIncome.words({ it.id }) { ownWords(it.kind == OtherIncomeKind.OTHER, it.otherKind) }
 fun HarpyData.pastExpenseCategories(): List<String> = expenses.words({ it.id }) { ownWords(it.category == ExpenseCategory.OTHER, it.otherCategory) }
 fun HarpyData.pastHomeWork(): List<String> = homeHours.words({ it.id }) { ownWords(it.work == HomeWork.OTHER, it.otherWork) }

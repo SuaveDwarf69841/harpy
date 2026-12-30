@@ -266,14 +266,15 @@ fun <T> ChoiceField(label: String, value: T, options: List<T>, text: (T) -> Stri
     }
 }
 
-/** Short lists where every option should be visible at once. */
+/** Short lists where every option should be visible at once. [add] goes after them, for a list that can be added to. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> ChoiceChips(value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> ChoiceChips(value: T, options: List<T>, text: (T) -> String, onChange: (T) -> Unit, modifier: Modifier = Modifier, add: @Composable () -> Unit = {}) {
     FlowRow(modifier.then(stop()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             FilterChip(selected = option == value, onClick = { onChange(option) }, label = { Text(text(option)) })
         }
+        add()
     }
 }
 

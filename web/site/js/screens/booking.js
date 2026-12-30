@@ -1,7 +1,7 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
-import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, FormDialog, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, filled, yearOf } from '../formats.js';
-import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, pastBookingTypes, typeName } from '../words.js';
+import { BOOKING_STATUSES, KINDS, called, choiceOf, pastBookingTypes, typeChoices, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
 import { GIGS_TITLE } from '../sums/gigs.js';
@@ -10,7 +10,7 @@ import { setListSummary } from '../sums/music.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
 import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
-import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoice } from '../actions.js';
+import { addBookingType, bookingLabel, deleteBookingType, deleteInvoice, nextPlace, renameBookingType, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
 import { TimeOffDialog } from './calendar.js';
 import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
@@ -163,8 +163,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   const later = id ? laterInRun(data.bookings, stored) : [], kept = `${data.gigOf(id) ? `Its gig in ${GIGS_TITLE} goes with it, with the to-do list and sound gear. ` : ''}Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
   return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: places.waiting ? WAITING_LABEL : id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && (problem || places.saveProblem) }}>
     <${SaveWhenFound} places=${places} save=${() => save()} />
-    <${Chips} label="Kind of booking" value=${booking.type} choices=${BOOKING_TYPES} onChange=${type => put(id ? { ...booking, type } : places.keepTravel(withType(booking, type, data.settings)))} />
-    ${booking.type === 'OTHER' && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${otherType => set({ otherType })} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}
+    <${TypeOfBooking} booking=${booking} onChange=${(type, otherType) => edit(({ booking: now }) => ({ booking: { ...(id ? { ...now, type } : places.keepTravel(withType(now, type, data.settings))), otherType } }))} />
     <${ClientPart} form=${form} edit=${edit} tried=${tried} />
     ${lesson && (booking.clientId || newClient) && html`<${Choice} label="Student" value=${newStudent !== null ? NEW_STUDENT : booking.studentId} choices=${[[null, 'No student chosen'], ...data.studentsOf(booking.clientId).map(s => [s.id, s.name]), [NEW_STUDENT, 'Add a student']]}
         onChange=${s => edit({ booking: { ...booking, studentId: s === NEW_STUDENT ? null : s }, newStudent: s === NEW_STUDENT ? '' : null })} />
@@ -197,6 +196,33 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
     ${deleting && (later.length ? html`<${RunDialog} title=${`Delete which ${things(stored)}?`} later=${later.length} onOne=${() => deleteThese([stored])} onLater=${() => deleteThese([...later, stored])} onClose=${() => setDeleting(false)}><p>${kept}</p><//>`
       : html`<${Confirm} title="Delete this booking?" yes="Delete" danger onClose=${() => setDeleting(false)} onYes=${() => deleteThese([stored])}>${kept}<//>`)}
   <//>`;
+}
+/** What kind of booking it is, from a list that the harpist can add to. [onChange] is given the type, and the words for an "Other". */
+function TypeOfBooking({ booking, onChange }) {
+  // What is being typed under "Other" may be the name of one in the list for a moment, and has to stay under it.
+  const { data, act, remove } = useHarpy(), [typing, setTyping] = useState(false), [editing, setEditing] = useState(null), choices = typeChoices(data.ownBookingTypes);
+  const other = choices.at(-1), chosen = choiceOf(choices, typing ? { ...booking, otherType: '' } : booking);
+  // Words that were typed are still there after trying another type. A name from the list isn't left behind.
+  const choose = choice => { setTyping(choice === other); onChange(choice.type, choice.words || (chosen.words ? '' : booking.otherType)); };
+  const save = async name => {
+    const known = !editing && called(choices, name);
+    setEditing(null);
+    if (known) choose(known);
+    else if ((await act(s => (editing ? renameBookingType(s, editing, name) : addBookingType(s, name)))).done) { setTyping(false); onChange('OTHER', name); }
+  };
+  const drop = () => { setEditing(null); remove(`Gig type, ${called(choices, editing).name}`, s => deleteBookingType(s, editing)); };
+  return html`<div class="lines"><${Chips} label="Kind of booking" value=${chosen} choices=${choices.map(c => [c, c.name])} onChange=${choose} add=${{ label: 'Add gig', run: () => setEditing('') }} />
+      ${chosen.words && html`<div><${Button} kind="plain" onClick=${() => setEditing(chosen.words)}>Rename or delete this gig type<//></div>`}</div>
+    ${chosen === other && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${words => { setTyping(true); onChange('OTHER', words); }} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}
+    ${editing !== null && html`<${TypeDialog} old=${editing} start=${editing || (chosen === other ? booking.otherType : '')} choices=${choices} onSave=${save} onDelete=${drop} onClose=${() => setEditing(null)} />`}`;
+}
+/** Adds a type to the list, or changes the name of [old]. Adding one that is there already only chooses it. */
+function TypeDialog({ old, start, choices, onSave, onDelete, onClose }) {
+  const { data } = useHarpy(), [name, setName] = useState(start), [tried, setTried] = useState(false), now = name.trim().toLowerCase(), same = called(choices, name);
+  const problem = !now ? 'Give it a name' : old && same && same !== called(choices, old) ? `“${same.name}” is in the list already` : '', save = () => { setTried(true); if (!problem) onSave(name.trim()); };
+  return html`<${FormDialog} title=${old ? 'Edit gig type' : 'Add a gig type'} save=${old ? 'Save' : 'Add'} onSave=${save} onDelete=${old && onDelete} onClose=${onClose}>
+    <form onSubmit=${e => { e.preventDefault(); save(); }}><${Field} label="What kind of gig" value=${name} onChange=${setName} capitals="none" help=${old ? '' : 'Such as corporate event. It stays in the list for next time.'} error=${tried && problem} /></form>
+    ${old ? html`<${Quiet}>Bookings you’ve already made won’t change.<//>` : html`<${Suggestions} words=${pastBookingTypes(data).filter(w => w.toLowerCase().includes(now) && w.toLowerCase() !== now).slice(0, 3)} onPick=${setName} />`}<//>`;
 }
 /** While it is only an enquiry, the fee is either what the harpist quoted or what the client proposed. After that it is just the fee. */
 function Fee({ form: { booking, everyWeeks }, set }) {

@@ -90,11 +90,12 @@ export const Octave = () => html`<svg class="octave" viewBox="0 0 76 56" aria-hi
 })}</svg>`;
 export const Empty = ({ title, children, action }) => html`<div class="empty"><${Octave} /><h2>${title}</h2><p>${children}</p>${action && html`<${Button} kind="main" href=${action.href} onClick=${action.run}>${action.label}<//>`}</div>`;
 
-/** One of a few, side by side. [choices] is {key: label} or [[key, label]]. */
-export function Chips({ value, choices, onChange, label }) {
+/** One of a few, side by side. [choices] is {key: label} or [[key, label]]. [add] is {label, run} for a list that can be added to. */
+export function Chips({ value, choices, onChange, label, add }) {
   const list = Array.isArray(choices) ? choices : Object.entries(choices);
-  return html`<div class="chips" role="radiogroup" aria-label=${label}>${list.map(([key, text]) => html`
-    <button type="button" role="radio" aria-checked=${key === value} class=${cx('chip', key === value && 'on')} onClick=${() => onChange(key)}>${key === value && html`<${Icon} name="check" />`}${text}</button>`)}</div>`;
+  return html`<div class="chips"><div role="radiogroup" aria-label=${label}>${list.map(([key, text]) => html`
+    <button type="button" role="radio" aria-checked=${key === value} class=${cx('chip', key === value && 'on')} onClick=${() => onChange(key)}>${key === value && html`<${Icon} name="check" />`}${text}</button>`)}</div>
+    ${add && html`<button type="button" class="chip" onClick=${add.run}><${Icon} name="add" />${add.label}</button>`}</div>`;
 }
 /** Words to tap to fill something in. */
 export const Suggestions = ({ words, onPick }) => words.length > 0 && html`<div class="chips">${words.map(w => html`<button type="button" class="chip" onClick=${() => onPick(w)}>${w}</button>`)}</div>`;

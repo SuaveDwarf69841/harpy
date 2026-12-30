@@ -422,6 +422,18 @@ data class TimeOff(
 )
 
 /**
+ * A kind of booking that the harpist added to the list on New booking. A booking of one is an "Other"
+ * with the name as its own words, so nothing points here, and removing one leaves its bookings alone.
+ */
+@Serializable
+@Entity(tableName = "own_booking_types")
+data class OwnBookingType(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val position: Int = 0,
+)
+
+/**
  * What the client was last told about a booking that has since moved or been called off. It goes once
  * the harpist says that they know. See Changes.kt.
  */

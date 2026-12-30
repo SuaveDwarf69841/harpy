@@ -3,10 +3,12 @@ package app.harpy.feature.sync
 import android.util.Log
 import androidx.room.withTransaction
 import app.harpy.HarpyApp
+import app.harpy.data.BookingType
 import app.harpy.data.DeletedRecord
 import app.harpy.data.HarpyData
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
+import app.harpy.data.TypeChoice
 import app.harpy.data.categoryName
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.EASILY_REPLACED
@@ -461,7 +463,8 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
     private fun looksTheSame(shape: Shape, here: Collection<Record>, there: Collection<Record>): Boolean {
         fun Record.words(): Any? {
             val its = shape.tables[t] ?: return null
-            if (its.key != null || t in EASILY_REPLACED) return null
+            // The same type of booking may well be added in both places, and it still shows once.
+            if (its.key != null || t in EASILY_REPLACED || t == "own_booking_types") return null
             return t to its.columns.filterKeys { it !in its.links && "$t.$it" != GROUPS }.map { (column, start) -> r[column] ?: start }
         }
         val theirs = there.mapNotNull { it.words() }
@@ -587,6 +590,7 @@ private fun HarpyData.nameOf(gone: List<Pair<Record, Long>>): String {
         "other_income" -> "Other income"
         "home_hours" -> "Hours at home"
         "time_off" -> "Time off"
+        "own_booking_types" -> "Gig type, ${TypeChoice(BookingType.OTHER, record["name"].orEmpty()).name}"
         "packages" -> "Package, ${record["name"]}"
         "lesson_notes" -> "Lesson notes"
         "care_jobs" -> "Harp reminder, ${record["title"]}"

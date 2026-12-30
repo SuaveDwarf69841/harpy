@@ -11,6 +11,7 @@ import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/plannin
 import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
+import { choiceOf, pastBookingTypes, typeChoices } from '../site/js/words.js';
 import { openStore } from './browser.mjs';
 import { sample } from './sample.mjs';
 
@@ -109,6 +110,23 @@ test('a new booking brings its client, its packing list and the rest of its run'
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => [b.date - today, b.startMinute, b.venue]), [[40, 600, 'The Quarry'], [47, 600, 'The Quarry'], [54, 600, 'The Quarry']]);
   await act(s => actions.cancelBookings(s, run.slice(1), today));
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => b.status), ['CONFIRMED', 'CANCELLED', 'CANCELLED']);
+});
+
+test('a type of booking is added to the list, renamed and deleted, and bookings of it stay as they are', async () => {
+  const names = () => typeChoices(data.ownBookingTypes).map(c => c.name), harpys = ['Wedding', 'Event', 'Funeral', 'Lesson'];
+  assert.deepEqual([names(), pastBookingTypes(data)], [[...harpys, 'Other'], ['Recording session']]);
+  for (const name of ['recording session', 'corporate event']) await act(s => actions.addBookingType(s, name));
+  assert.deepEqual([names(), pastBookingTypes(data)], [[...harpys, 'Recording session', 'Corporate event', 'Other'], []]);
+  assert.equal(choiceOf(typeChoices(data.ownBookingTypes), data.booking('b10')).words, 'recording session');
+  // Added on the phone as well, before it knew.
+  await act(s => s.put('own_booking_types', { name: 'Recording session', position: 0 }));
+  await act(s => actions.renameBookingType(s, 'recording session', 'studio session'));
+  assert.deepEqual([names(), data.ownBookingTypes.length, data.booking('b10').otherType], [[...harpys, 'Studio session', 'Corporate event', 'Other'], 3, 'Recording session']);
+  await act(s => actions.deleteBookingType(s, 'Studio session'));
+  assert.deepEqual([names(), data.ownBookingTypes.length], [[...harpys, 'Corporate event', 'Other'], 1]);
+  // A new one goes to the end, whatever has gone since.
+  await act(s => actions.addBookingType(s, 'party'));
+  assert.deepEqual(names(), [...harpys, 'Corporate event', 'Party', 'Other']);
 });
 
 test('a fee goes from an enquiry to its invoice, and to the same booking another day', async () => {

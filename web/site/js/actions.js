@@ -61,6 +61,13 @@ export function cancelBookings(step, bookings, today) {
   }
 }
 
+// Types of booking. One that was added on the phone and here is there twice, and both are changed.
+
+const typesCalled = (step, name) => step.all('own_booking_types').filter(t => t.name.trim().toLowerCase() === name.trim().toLowerCase());
+export const addBookingType = (step, name) => step.put('own_booking_types', { name, position: nextPlace(step.all('own_booking_types')) });
+export const renameBookingType = (step, old, name) => typesCalled(step, old).forEach(t => step.put('own_booking_types', { id: t.id, name }));
+export const deleteBookingType = (step, name) => typesCalled(step, name).forEach(t => step.remove('own_booking_types', t.id));
+
 // Quotes and invoices
 
 /** Saves a quote or invoice with all its [lines] and the bookings it is for. A new one without a number is given the next. */

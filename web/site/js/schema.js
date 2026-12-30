@@ -1,5 +1,5 @@
-// Written by scripts/web-schema.mjs from version 9 of the phone's database. Don't edit it here.
-export const VERSION = 9;
+// Written by scripts/web-schema.mjs from version 10 of the phone's database. Don't edit it here.
+export const VERSION = 10;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
   clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":"","businessName":"","abn":"","invoiceEmail":"","invoiceAddress":""}},
@@ -16,6 +16,7 @@ export const TABLES = {
   bank_lines: {"key":null,"links":{},"columns":{"date":0,"description":"","amountCents":0,"answer":"","loadedAt":0}},
   follow_ups: {"key":["kind","recordId"],"links":{},"columns":{"kind":"","recordId":0,"nextOn":null}},
   time_off: {"key":null,"links":{},"columns":{"firstDay":0,"lastDay":0,"title":""}},
+  own_booking_types: {"key":null,"links":{},"columns":{"name":"","position":0}},
   musicians: {"key":null,"links":{},"columns":{"name":"","instruments":"","phone":"","email":"","notes":""}},
   students: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"}},"columns":{"clientId":0,"name":"","level":"","goals":"","lessonCents":0}},
   sheets: {"key":null,"links":{"songId":{"to":"songs","gone":"CASCADE"}},"columns":{"songId":0,"file":"","pages":0,"position":0}},

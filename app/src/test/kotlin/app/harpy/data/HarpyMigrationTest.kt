@@ -4,6 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.domain.byCar
+import app.harpy.feature.bookings.adding
+import app.harpy.feature.bookings.changeOwnTypes
 import app.harpy.feature.clients.addressLines
 import app.harpy.feature.invoices.workFacts
 import kotlinx.coroutines.runBlocking
@@ -93,6 +95,7 @@ class HarpyMigrationTest {
     @Test fun version6KeepsEveryColumn() = keepsEveryColumn(version = 6, tables = 32)
     @Test fun version7KeepsEveryColumn() = keepsEveryColumn(version = 7, tables = 32)
     @Test fun version8KeepsEveryColumn() = keepsEveryColumn(version = 8, tables = 40)
+    @Test fun version9KeepsEveryColumn() = keepsEveryColumn(version = 9, tables = 40)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -234,6 +237,19 @@ class HarpyMigrationTest {
         db.close()
         assertEquals(listOf("Book the sound guy"), after.tasksFor(after.gigOf(1)!!.id).map { it.title })
         assertEquals("a gig goes with its booking", 0 to 0, gone.gigs.size to gone.gigTasks.size)
+    }
+
+    /** Harpy 1.23 and earlier had no list of gig types. What was typed under "Other" can be put in it. */
+    @Test fun version9HasNoGigTypesOfItsOwn() = runBlocking {
+        oldDatabase(9) { execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes, otherType) VALUES (1, '', 'OTHER', 'CONFIRMED', 20500, 1080, 1260, 0, 0, '', '', 0, '', '', '', '', 'vow renewal')") }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load()
+        db.changeOwnTypes { adding("vow renewal") }
+        val after = db.load()
+        db.close()
+        assertEquals(emptyList<OwnBookingType>() to listOf("vow renewal"), before.ownBookingTypes to before.pastBookingTypes())
+        assertEquals(listOf(OwnBookingType(1, "vow renewal")) to emptyList<String>(), after.ownBookingTypes to after.pastBookingTypes())
+        assertEquals("Vow renewal", after.ownBookingTypes.typeChoices().choiceOf(after.booking(1)!!).name)
     }
 
     /** Harpy 1.20 and earlier had no fee on a booking. */

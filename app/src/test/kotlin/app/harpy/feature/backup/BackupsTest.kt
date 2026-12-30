@@ -79,6 +79,7 @@ class BackupsTest {
         app.db.invoices().cover(4, listOf(3))
         app.db.bookings().save(TimeOff(firstDay = 20_810, lastDay = 20_820, title = "Summer holidays"))
         app.db.bookings().remember(UntoldChange(1, 20_800, 900, "Estate"))
+        app.db.bookings().saveOwnTypes(listOf(OwnBookingType(name = "corporate event")))
         app.db.music().addSheets(2, listOf(Sheet(songId = 2, file = "clair.pdf", pages = 4)))
         app.db.contracts().save(Contract(clientId = 1, bookingId = 1, date = 20_800, clauses = "Payment"))
         app.db.contracts().save(ContractWording(ContractKind.PERFORMANCE, "Payment"))

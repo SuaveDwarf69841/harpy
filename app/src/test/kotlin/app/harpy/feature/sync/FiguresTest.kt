@@ -145,6 +145,7 @@ class FiguresTest {
         }
         made["days"] = bookings.map { b -> line(b.id, b.daySteps().map { "${it.at} ${it.label} ${it.length}" }, bookings.runOf(b).map { it.id }, packingProgress(b.id).run { "$packed $total" }, usualItemsMissing(b.id), contractFor(b.id)?.id) }
         made["messages"] = bookings.filter { it.date >= today }.flatMap { b -> listOf(now, b.timeBlock().leave - 30, b.timeBlock().leave + 50).flatMap { at -> readyMessages(b, at) }.distinct().map { line(b.id, it.label, it.detail, it.subject, it.text) } }
+        made["types of booking"] = ownBookingTypes.typeChoices().let { choices -> choices.map { line(it.type, it.words, it.name) } + line(bookings.map { choices.choiceOf(it).name }) + line(pastBookingTypes()) }
         made["time off"] = timeOff.map { off -> line(off.id, bookingsIn(off, today, minute).map { it.id }, canPutBack(off, today, minute).map { it.id }, stillInvoiced(off, today).map { (b, i) -> "${b.id} ${i.map { it.number }}" }) }
         made["settling"] = bookings.map { line(it.id, toSettle(it, today).map { s -> "${s.what} ${s.document?.invoice?.number ?: s.contractId}" }) }
         made["moving"] = bookings.filter { it.date >= today && it.status != BookingStatus.CANCELLED }.map { b ->
@@ -399,6 +400,8 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         homeHours = List(50) { HomeHours(it + 1L, day(), nextInt(1, 300), HomeWork.entries.random(this), bookingId = if (maybe(6)) nextLong(1, 40) else null) },
         taxYearDetails = listOf(TaxYearDetails(FinancialYear.of(today).endYear, 4_200_000, 150_000, homeRateCents = if (seed == 3) 72 else null), TaxYearDetails(FinancialYear.of(today).endYear - 1, 9_000_000, locked = true, claimHomeHours = seed != 2)),
         timeOff = listOf(TimeOff(1, today + 10, today + 20, "Holiday"), TimeOff(2, today + 60, today + 60)),
+        // Two were added in both places, and one has a name that Harpy uses.
+        ownBookingTypes = listOf("photo shoot", "Open mic", "garden party", " Photo shoot", "wedding", "open mic").mapIndexed { i, name -> OwnBookingType(i + 1L, name, i / 2) },
         followUps = FollowUpKind.entries.flatMap { kind -> List(4) { nextLong(1, 50) }.distinct().map { FollowUp(kind, it, some(null, today - 2, today + 5)) } },
         untoldChanges = bookings.filter { it.clientId != null && it.date > today - 20 && maybe(6) }.map { UntoldChange(it.id, it.date - some(0, 7), it.startMinute - some(0, 30), it.venue.ifEmpty { some("", "Old hall") }) },
         contractWordings = wordings,

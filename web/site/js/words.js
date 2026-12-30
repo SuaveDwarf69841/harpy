@@ -48,6 +48,26 @@ export const equipmentKindName = item => named(EQUIPMENT_KINDS, item.kind, item.
 export const harpTypeName = profile => named(HARP_TYPES, profile.type, profile.otherType);
 export const gigKindName = gig => named(GIG_KINDS, gig.kind, gig.otherKind);
 
+/*
+ * What a booking can be, for the chips at the top of its form: the types that Harpy has, then the
+ * ones that the harpist added, then "Other" for something that only comes up once.
+ */
+
+/** [words] are the name of one that the harpist added. A booking of it is an "Other" with those words. */
+const typeChoice = (type, words = '') => ({ type, words, name: named(BOOKING_TYPES, type, words) });
+/** Shows each name once, because the same one may have been added on the phone and on the website. */
+export function typeChoices(types) {
+  const harpys = Object.keys(BOOKING_TYPES).map(type => typeChoice(type));
+  const own = types.map(t => typeChoice('OTHER', t.name.trim())).filter(c => c.words && !called(harpys, c.words));
+  return [...harpys.slice(0, -1), ...distinctBy(own, c => c.words.toLowerCase()), harpys.at(-1)];
+}
+export const called = (choices, name) => choices.find(c => c.name.toLowerCase() === name.trim().toLowerCase());
+/** Which of these [booking] is. Words that aren't in the list are under "Other". */
+export function choiceOf(choices, booking) {
+  const own = booking.type === 'OTHER' && called(choices, booking.otherType);
+  return own?.words ? own : choices.find(c => c.type === booking.type && !c.words);
+}
+
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
 export const PAYMENT_METHODS = ['Bank transfer', 'Cash', 'Card'];
 export const OTHER_METHOD = 'Other';
@@ -60,7 +80,11 @@ export const methodInSentence = method => (PAYMENT_METHODS.includes(method) || m
 
 /** Words typed before for "Other", the latest first, to be offered again so that the same thing keeps one name. */
 export const pastWords = (list, words) => distinctBy(sorted(list, x => x.id).reverse().map(words).map(w => w.trim()).filter(Boolean), w => w.toLowerCase());
-export const pastBookingTypes = data => pastWords(data.bookings, b => ownWords(b.type === 'OTHER', b.otherType));
+/** Without the ones that have a chip of their own. */
+export function pastBookingTypes(data) {
+  const choices = typeChoices(data.ownBookingTypes);
+  return pastWords(data.bookings, b => ownWords(b.type === 'OTHER', b.otherType)).filter(w => !called(choices, w));
+}
 export const pastIncomeKinds = data => pastWords(data.otherIncome, i => ownWords(i.kind === 'OTHER', i.otherKind));
 export const pastCategories = data => pastWords(data.expenses, e => ownWords(e.category === 'OTHER', e.otherCategory));
 export const pastHomeWork = data => pastWords(data.homeHours, h => ownWords(h.work === 'OTHER', h.otherWork));

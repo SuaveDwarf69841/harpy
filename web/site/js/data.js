@@ -38,6 +38,8 @@ const LISTS = {
   invoiceBookings: ['invoice_bookings', by(l => l.invoiceId, l => l.bookingId)],
   timeOff: ['time_off', by(t => t.firstDay, t => t.id)],
   untoldChanges: ['untold_changes', by(c => c.bookingId)],
+  // Read them with typeChoices() in words.js, which shows each once.
+  ownBookingTypes: ['own_booking_types', by(t => t.position, name, t => t.id)],
   gigs: ['gigs', by(g => g.id)],
   gigTasks: ['gig_tasks', by(t => t.position, t => t.id)],
   musicians: ['musicians', by(name)],

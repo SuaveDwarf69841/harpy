@@ -25,7 +25,6 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
-import app.harpy.data.pastBookingTypes
 import app.harpy.data.typeName
 import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
@@ -54,7 +53,6 @@ import app.harpy.ui.IntField
 import app.harpy.ui.KmField
 import app.harpy.ui.ListRow
 import app.harpy.ui.MoneyField
-import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -143,15 +141,10 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
         val booking = form.booking
         val focus = LocalFocusManager.current
         ScrollBody(padding) {
-            ChoiceChips(booking.type, BookingType.entries, { it.label }, { type ->
-                edit { if (id == 0L) places.keepTravel(withType(type, data.settings)) else copy(type = type) }
-                refill++
-            })
-            if (booking.type == BookingType.OTHER) OtherField(
-                // Typed without a capital, because it can end up in the middle of a sentence to the client.
-                "What kind of booking", booking.otherType, { edit { copy(otherType = it) } }, data.pastBookingTypes(),
-                example = "a recording session", capitals = KeyboardCapitalization.None,
-            )
+            TypeOfBooking(booking) { type, words ->
+                edit { (if (id == 0L) places.keepTravel(withType(type, data.settings)) else copy(type = type)).copy(otherType = words) }
+                if (type != booking.type) refill++
+            }
             ClientSection(form, tried) { form = it }
             if (booking.type == BookingType.LESSON) StudentChoice(form, tried) { form = it }
             Field(

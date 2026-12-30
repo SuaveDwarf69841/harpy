@@ -144,7 +144,7 @@ a.row:hover::before, button.row:hover::before { background: color-mix(in srgb, v
 .octave { width: 76px; height: 56px; margin-bottom: 8px; stroke: color-mix(in srgb, var(--outline) 60%, transparent); }
 .octave .c { stroke: var(--error); } .octave .f { stroke: var(--lesson); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips > [role="radiogroup"] { display: contents; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--outline); font-weight: 500; font-size: 17px; line-height: 21px; }
 .chip:hover { background: color-mix(in srgb, var(--primary) 7%, transparent); }
 .chip.on { background: var(--container); color: var(--on-container); border-color: transparent; padding-left: 10px; }

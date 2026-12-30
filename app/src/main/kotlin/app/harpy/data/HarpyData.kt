@@ -41,6 +41,8 @@ data class HarpyData(
     val invoiceBookings: List<InvoiceBooking> = emptyList(),
     val timeOff: List<TimeOff> = emptyList(),
     val untoldChanges: List<UntoldChange> = emptyList(),
+    /** As they are stored. Read them with typeChoices() in OwnWords.kt, which shows each once. */
+    val ownBookingTypes: List<OwnBookingType> = emptyList(),
     val gigs: List<Gig> = emptyList(),
     val gigTasks: List<GigTask> = emptyList(),
     val musicians: List<Musician> = emptyList(),

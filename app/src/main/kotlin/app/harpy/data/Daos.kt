@@ -57,6 +57,11 @@ abstract class BookingDao {
     @Upsert abstract suspend fun save(timeOff: TimeOff)
     @Delete abstract suspend fun delete(timeOff: TimeOff)
 
+    /** The name comes before the id, because two devices can both add one at the same place and their ids differ. */
+    @Query("SELECT * FROM own_booking_types ORDER BY position, name COLLATE NOCASE, id") abstract suspend fun ownTypes(): List<OwnBookingType>
+    @Upsert abstract suspend fun saveOwnTypes(types: List<OwnBookingType>)
+    @Delete abstract suspend fun deleteOwnTypes(types: List<OwnBookingType>)
+
     @Query("SELECT * FROM untold_changes") abstract suspend fun untoldChanges(): List<UntoldChange>
     /** Keeps the first one, because that is still what the client knows after a second change. */
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun remember(change: UntoldChange)

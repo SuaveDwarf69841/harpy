@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Build
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import app.harpy.HarpyApp
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
@@ -184,6 +185,7 @@ class Backups(private val app: HarpyApp) {
             packing.deleteRecursively()
             packing.mkdirs()
             app.db.copyTo(database)
+            forgetKeys(database)
             val paths = attachments(app.filesDir)
             print = fingerprint(database, paths)
             if (onlyIfChanged && print == before.fingerprint) return change { it.copy(matchedAt = now, problem = null) }
@@ -218,6 +220,26 @@ class Backups(private val app: HarpyApp) {
             throw SaveFailed(SaveProblem.CANT_OPEN, e)
         }
         change { it.copy(savedAt = now, matchedAt = now, bytes = finished.length(), records = total, ownRecords = own, fingerprint = print, problem = null) }
+    }
+
+    /**
+     * A backup can be passed around, and whoever has the harpist's key to Google Maps can run up a bill with it.
+     * Changing a row can leave the old one in the file, so the file is written again without it.
+     */
+    private fun forgetKeys(file: File) = opening(file) {
+        it.execSQL("UPDATE settings SET mapsKey = ''")
+        it.execSQL("VACUUM")
+    }
+
+    /** So a backup has no keys in it, and a phone that is restored from one goes on with its own. */
+    private suspend fun keepKeys(file: File) {
+        val key = app.db.settings().get()?.mapsKey.orEmpty()
+        if (key.isNotEmpty()) opening(file) { it.execSQL("UPDATE settings SET mapsKey = ? WHERE mapsKey = ''", arrayOf(key)) }
+    }
+
+    private inline fun opening(file: File, work: (SupportSQLiteDatabase) -> Unit) {
+        val database = HarpyDb.open(app, file.path)
+        try { work(database.openHelper.writableDatabase) } finally { database.close() }
     }
 
     /** Asks for the old content to be cleared first. An app that can't do that gets a plain write, which is safe: whatever is left after the end of a backup is ignored. */
@@ -356,6 +378,7 @@ class Backups(private val app: HarpyApp) {
         }
         download().delete()
         upgrade(unpacked.database)
+        keepKeys(unpacked.database)
         val there = attachments(unpacked.files)
         unpacked.list(there)
         val here = attachments(app.filesDir)
@@ -365,17 +388,12 @@ class Backups(private val app: HarpyApp) {
     }
 
     /** Opening a database with Room runs its migrations, so a backup from any older version ends up like today's. */
-    private fun upgrade(file: File) {
-        val database = HarpyDb.open(app, file.path)
-        try {
-            if (!database.openHelper.writableDatabase.isSound()) throw UnreadableBackup(ReadProblem.DAMAGED)
-        } catch (_: SQLiteException) {
-            throw UnreadableBackup(ReadProblem.DAMAGED)
-        } catch (_: IllegalStateException) {
-            throw UnreadableBackup(ReadProblem.DAMAGED)
-        } finally {
-            database.close()
-        }
+    private fun upgrade(file: File) = try {
+        opening(file) { if (!it.isSound()) throw UnreadableBackup(ReadProblem.DAMAGED) }
+    } catch (_: SQLiteException) {
+        throw UnreadableBackup(ReadProblem.DAMAGED)
+    } catch (_: IllegalStateException) {
+        throw UnreadableBackup(ReadProblem.DAMAGED)
     }
 
     /**
@@ -397,6 +415,7 @@ class Backups(private val app: HarpyApp) {
                 added += path
                 File(new.files, path).moveTo(live(path))
             }
+            keepKeys(new.database)
             app.sync.restoring { app.db.replaceWith(new.database, keep = old.database) }
         } catch (e: Exception) {
             added.forEach { path ->

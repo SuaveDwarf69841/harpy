@@ -32,7 +32,7 @@ val Trip.wayLabel: String get() = when (returnTrip) { true -> "Return"; false ->
 fun Trip.trimmed() = copy(purpose = purpose.trim(), fromPlace = fromPlace.onOneLine(), toPlace = toPlace.onOneLine(), car = car.trim())
 
 /** Addresses are often typed over a few lines. */
-private fun String.onOneLine() = lines().map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }.joinToString(", ")
+internal fun String.onOneLine() = lines().map { it.trim().trimEnd(',') }.filter { it.isNotEmpty() }.joinToString(", ")
 
 private fun String.isSame(other: String) = onOneLine().equals(other.onOneLine(), ignoreCase = true)
 

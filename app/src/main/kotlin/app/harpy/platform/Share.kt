@@ -56,6 +56,11 @@ fun Context.textMessage(phone: String, text: String = "") =
 
 fun Context.directionsTo(place: String) = open(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(place)}")))
 
+/** Shows a place that was picked from Google Maps, as Google's own list calls it by [id]. */
+fun Context.placeOnMap(name: String, id: String) = open(
+    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/").buildUpon().appendQueryParameter("api", "1").appendQueryParameter("query", name).appendQueryParameter("query_place_id", id).build()),
+)
+
 /** Shows how far it is to drive. Google Maps opens, or its website, and works out "Home" from where the phone is. */
 fun Context.routeBetween(from: String, to: String) = open(Intent(Intent.ACTION_VIEW, routeLink(from, to)))
 

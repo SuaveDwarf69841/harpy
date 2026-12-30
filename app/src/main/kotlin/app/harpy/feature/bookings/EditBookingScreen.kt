@@ -35,6 +35,11 @@ import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
 import app.harpy.feature.gigs.GIGS_TITLE
 import app.harpy.feature.invoices.asDates
+import app.harpy.feature.maps.PlaceFields
+import app.harpy.feature.maps.SaveWhenFound
+import app.harpy.feature.maps.TravelNote
+import app.harpy.feature.maps.WAITING_LABEL
+import app.harpy.feature.maps.rememberPlaceLookup
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.feature.undo.DELETED_NOTE
@@ -88,8 +93,13 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     var asking by rememberSaveable { mutableStateOf(false) }
     // Set while asking whether invoices and contracts should follow: true when the rest of the run is changing too.
     var matching by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    val problem = if (tried) form.problem() else ""
     fun edit(change: Booking.() -> Booking) { form = form.copy(booking = form.booking.change()) }
+
+    // Number fields keep their own text, so filling them from elsewhere means starting them again.
+    var refill by rememberSaveable { mutableIntStateOf(0) }
+    var travelRefill by rememberSaveable { mutableIntStateOf(0) }
+    val places = rememberPlaceLookup({ form.booking }, { form.needsDate }, onFill = { travelRefill++ }) { form = form.copy(booking = it) }
+    val problem = if (tried) form.problem().ifEmpty { places.saveProblem } else ""
 
     val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.booking) }
 
@@ -105,7 +115,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 
     fun save(wholeRun: Boolean? = null, match: Boolean? = null) {
         tried = true
-        if (form.problem().isNotEmpty() || saving) return
+        if (form.problem().isNotEmpty() || saving || !places.readyToSave()) return
         if (wholeRun == null && !newDay && runChange().count > 0) {
             asking = true
             return
@@ -122,19 +132,19 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
         }
     }
 
+    SaveWhenFound(places) { save() }
+
     Screen(
         if (id == 0L) "New booking" else if (newDay) "Choose another day" else "Edit booking", rememberDiscardGuard(form != original, ::back),
         bottomBar = {
-            SaveBar(if (id != 0L) "Save" else if (form.everyWeeks > 0) "Add ${form.times} bookings" else "Add booking", problem = problem) { save() }
+            SaveBar(if (places.waiting) WAITING_LABEL else if (id != 0L) "Save" else if (form.everyWeeks > 0) "Add ${form.times} bookings" else "Add booking", problem = problem) { save() }
         },
     ) { padding ->
         val booking = form.booking
-        // Number fields keep their own text, so filling them from elsewhere means starting them again.
-        var refill by rememberSaveable { mutableIntStateOf(0) }
         val focus = LocalFocusManager.current
         ScrollBody(padding) {
             ChoiceChips(booking.type, BookingType.entries, { it.label }, { type ->
-                edit { if (id == 0L) withType(type, data.settings) else copy(type = type) }
+                edit { if (id == 0L) places.keepTravel(withType(type, data.settings)) else copy(type = type) }
                 refill++
             })
             if (booking.type == BookingType.OTHER) OtherField(
@@ -163,19 +173,16 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             if (id == 0L) Repeat(form) { form = it }
 
             SectionTitle("Where")
-            Field("Venue", booking.venue, { edit { copy(venue = it) } }, capitals = KeyboardCapitalization.Words)
-            PastVenues(booking) { past -> edit { atVenueOf(past) }; refill++; focus.clearFocus() }
-            Field("Address", booking.address, { edit { copy(address = it) } }, lines = 2, capitals = KeyboardCapitalization.Words)
+            PlaceFields(places) { PastVenues(booking) { past -> places.usePast(past); focus.clearFocus() } }
             Field("Getting the harp in", booking.accessNotes, { edit { copy(accessNotes = it) } }, lines = 2, help = "Stairs, lifts, parking, and shade if you play outside")
 
             SectionTitle("Travel and setup")
-            key(refill) {
-                FieldPair(
-                    { IntField("Travel, one way", booking.travelMinutes, { edit { copy(travelMinutes = it) } }, it, 0..1440, "min") },
-                    { IntField("Setup", booking.setupMinutes, { edit { copy(setupMinutes = it) } }, it, 0..1440, "min") },
-                )
-                KmField("Return trip", booking.returnKmTenths, { edit { copy(returnKmTenths = it) } }, help = "Used for travel fees and your trip log")
-            }
+            TravelNote(places)
+            FieldPair(
+                { key(refill, travelRefill) { IntField("Travel, one way", booking.travelMinutes, places::typeMinutes, it, 0..1440, "min") } },
+                { key(refill) { IntField("Setup", booking.setupMinutes, { edit { copy(setupMinutes = it) } }, it, 0..1440, "min") } },
+            )
+            key(travelRefill) { KmField("Return trip", booking.returnKmTenths, places::typeKm, help = "Used for travel fees and your trip log") }
             Panel {
                 DayPlan(booking)
                 if (form.needsDate) return@Panel

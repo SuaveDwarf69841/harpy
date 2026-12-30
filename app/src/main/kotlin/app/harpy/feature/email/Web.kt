@@ -13,8 +13,9 @@ import javax.net.ssl.SSLSocketFactory
 /**
  * Asks a web service for things, over encrypted connections only. Android checks the certificate and
  * the name, as it does for a browser. [sockets] is for tests, which have certificates of their own.
+ * [patience] is how many milliseconds to wait for an answer.
  */
-open class Web(private val sockets: SSLSocketFactory? = null) {
+open class Web(private val sockets: SSLSocketFactory? = null, private val patience: Int = 60_000) {
     /** [wait] is how many seconds the service asked to be left alone, if it did. */
     class Reply(val code: Int, val text: String, val wait: Int = 0) {
         val good: Boolean get() = code in 200..299
@@ -32,8 +33,8 @@ open class Web(private val sockets: SSLSocketFactory? = null) {
         val link = URL(address).openConnection() as? HttpsURLConnection ?: throw SSLException("Not an encrypted address")
         sockets?.let { link.sslSocketFactory = it }
         link.requestMethod = method
-        link.connectTimeout = 20_000
-        link.readTimeout = 60_000
+        link.connectTimeout = minOf(patience, 20_000)
+        link.readTimeout = patience
         // Keys go only to the address they are for.
         link.instanceFollowRedirects = false
         link.useCaches = false

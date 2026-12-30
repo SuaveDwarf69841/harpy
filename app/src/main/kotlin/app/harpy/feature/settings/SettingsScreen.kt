@@ -16,6 +16,7 @@ import app.harpy.data.Settings
 import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.email.emailSummary
 import app.harpy.feature.gigs.gigLinksSummary
+import app.harpy.feature.maps.mapsSummary
 import app.harpy.feature.phonecalendar.calendarLinkSummary
 import app.harpy.feature.reminders.LEAVE_ALERT_CHOICES
 import app.harpy.feature.reminders.ReminderPermissionCard
@@ -39,6 +40,7 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
 import app.harpy.ui.TimeField
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
@@ -59,7 +61,8 @@ fun HarpyScope.SettingsScreen() {
         if (problem.isNotEmpty()) return
         val edited = draft
         write(then = { saved: Settings -> Reminders.sync(context, saved); back() }) {
-            edited.withNumbers(before = original, now = settings().get() ?: Settings()).also { settings().update(it) }
+            // The rows on this screen lead to more settings, which may have changed since it was opened.
+            catchUp(original, edited, settings().get()).also { settings().update(it) }
         }
     }
 
@@ -94,6 +97,7 @@ fun HarpyScope.SettingsScreen() {
                 { IntField("Travel", draft.defaultTravelMinutes, { draft = draft.copy(defaultTravelMinutes = it) }, it, 0..1440, "min") },
                 { IntField("Setup", draft.defaultSetupMinutes, { draft = draft.copy(defaultSetupMinutes = it) }, it, 0..1440, "min") },
             )
+            ListRow("Google Maps", detail = data.mapsSummary(), onClick = { go(Routes.MAPS) })
             Field("Car", draft.defaultCar, { draft = draft.copy(defaultCar = it) }, help = "Used in the trip log, such as the make or number plate")
             Field("Packing checklist", draft.packingTemplate, { draft = draft.copy(packingTemplate = it) }, lines = 6, help = "One item per line")
 

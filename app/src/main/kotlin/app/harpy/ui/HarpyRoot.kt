@@ -98,6 +98,7 @@ import app.harpy.feature.invoices.LessonsToBillScreen
 import app.harpy.feature.invoices.MoneyScreen
 import app.harpy.feature.invoices.PackagesScreen
 import app.harpy.feature.lock.AppLockScreen
+import app.harpy.feature.maps.MapsScreen
 import app.harpy.feature.music.EditSongScreen
 import app.harpy.feature.music.MusicScreen
 import app.harpy.feature.music.PlaySetListScreen
@@ -216,6 +217,8 @@ fun HarpyRoot(
             screen("setList/{id}") { latest.SetListScreen(it.id) }
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }
+
+            screen(Routes.MAPS) { latest.MapsScreen() }
 
             screen(Routes.GIG_LINKS) { latest.GigLinksScreen() }
             screen(Routes.GIGS) { latest.GigsScreen() }

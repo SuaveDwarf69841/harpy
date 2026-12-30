@@ -460,4 +460,7 @@ abstract class SettingsDao {
 
     /** Does nothing once there is a key. */
     @Query("UPDATE settings SET calendarKey = :key WHERE id = 1 AND calendarKey = ''") abstract suspend fun setCalendarKey(key: String)
+
+    @Query("UPDATE settings SET mapsKey = :key WHERE id = 1") abstract suspend fun setMapsKey(key: String)
+    @Query("UPDATE settings SET startAddress = :address WHERE id = 1") abstract suspend fun setStartAddress(address: String)
 }

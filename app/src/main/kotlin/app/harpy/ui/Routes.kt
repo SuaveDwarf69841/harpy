@@ -48,6 +48,7 @@ object Routes {
     const val GIGS = "gigs"
     const val MUSICIANS = "musicians"
     const val GIG_LINKS = "gigLinks"
+    const val MAPS = "maps"
     const val SYNC = "sync"
     /** From the button on the website that connects this phone to it. */
     fun joinSync(host: String, code: String) = "$SYNC?join=${Uri.encode("$host/$code")}"

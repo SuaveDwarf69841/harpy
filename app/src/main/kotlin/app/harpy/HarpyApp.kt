@@ -8,6 +8,7 @@ import app.harpy.feature.email.KeystoreLock
 import app.harpy.feature.email.Mailbox
 import app.harpy.feature.gigs.GigLinks
 import app.harpy.feature.lock.AppLock
+import app.harpy.feature.maps.GoogleMaps
 import app.harpy.feature.phonecalendar.CalendarCopy
 import app.harpy.feature.phonecalendar.newCalendarKey
 import app.harpy.feature.reminders.Reminders
@@ -27,11 +28,13 @@ open class HarpyApp : Application() {
     val lock: AppLock by lazy { AppLock(this) }
     val sync: Sync by lazy { makeSync() }
     val gigLinks: GigLinks by lazy { makeGigLinks() }
+    val maps: GoogleMaps by lazy { makeMaps() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     protected open fun makeMailbox() = Mailbox(this, KeystoreLock(), { db })
     protected open fun makeSync() = Sync(this, KeystoreLock())
     protected open fun makeGigLinks() = GigLinks(this, KeystoreLock(), { db })
+    protected open fun makeMaps() = GoogleMaps()
 
     override fun onCreate() {
         super.onCreate()

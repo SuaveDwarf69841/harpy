@@ -18,6 +18,7 @@ import app.harpy.data.HarpyData
 import app.harpy.data.Settings
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
+import app.harpy.ui.catchUp
 import app.harpy.ui.screenshot
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -51,7 +52,7 @@ class NumberingTest {
     @Test fun onlyAChangedNumberIsKept() {
         val opened = Settings(nextQuoteNumber = 2, nextInvoiceNumber = 5)
         val now = Settings(nextQuoteNumber = 3, nextInvoiceNumber = 6)
-        assertEquals(3 to 120, opened.copy(nextInvoiceNumber = 120).withNumbers(opened, now).let { it.nextQuoteNumber to it.nextInvoiceNumber })
+        assertEquals(3 to 120, catchUp(opened, opened.copy(nextInvoiceNumber = 120), now).let { it.nextQuoteNumber to it.nextInvoiceNumber })
     }
 
     @Test fun choosingTheNextInvoiceNumber() {

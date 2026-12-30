@@ -9,6 +9,8 @@ import app.harpy.feature.gigs.FakeWebsites
 import app.harpy.feature.gigs.GigLinks
 import app.harpy.feature.gigs.Humanitix
 import app.harpy.feature.gigs.Instagram
+import app.harpy.feature.maps.FakeGoogle
+import app.harpy.feature.maps.GoogleMaps
 import app.harpy.feature.sync.FakeWebsite
 import app.harpy.feature.sync.Sync
 
@@ -28,6 +30,10 @@ open class TestHarpyApp : HarpyApp() {
     /** Stands in for Humanitix and Instagram. */
     val ticketsAndPosts = FakeWebsites()
     override fun makeGigLinks() = GigLinks(this, FakeProvider.Backwards, { db }, Humanitix(ticketsAndPosts), Instagram(ticketsAndPosts))
+
+    /** Stands in for Google Maps. */
+    val google = FakeGoogle()
+    override fun makeMaps() = GoogleMaps(google)
 
     override fun makeSync() = Sync(this, FakeProvider.Backwards, website)
 

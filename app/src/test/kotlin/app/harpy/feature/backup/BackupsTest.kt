@@ -205,6 +205,54 @@ class BackupsTest {
         assertEquals(oldFiles, files())
     }
 
+    /** Whoever has the key can run up a bill with it, and a backup may be passed around. */
+    @Test fun theKeyToGoogleMapsStaysOnThePhone() = runBlocking {
+        val key = "Key-that-works_123"
+        fun bytes() = File(folder.root, "unpacked").let { to ->
+            to.deleteRecursively()
+            to.mkdirs()
+            file.inputStream().use { readArchive(it, Unpacked(to)) }
+            Unpacked(to).database.readText(Charsets.ISO_8859_1)
+        }
+        fill()
+        app.db.settings().setMapsKey(key)
+        app.db.settings().setStartAddress("The Studio, 9 Example Lane")
+        val before = load()
+        backups.keepIn(uri, "").finish()
+        assertFalse(key in bytes())
+        assertTrue("the rest of the row is there", "The Studio, 9 Example Lane" in bytes())
+        assertEquals("the phone keeps it", before, load())
+        assertEquals("nothing has changed since", 1, drive.writes.also { backups.save(onlyIfChanged = true) })
+        assertEquals(1, drive.writes)
+
+        backups.openBackup(uri)
+        assertTrue("the key is no difference", settled(RestoreStep.Compare::class.java).losesNothing)
+        backups.restoreOpened()
+        settled(RestoreStep.Done::class.java)
+        assertEquals(key, load().settings.mapsKey)
+
+        // Taken off, the old one isn't left in the file either.
+        app.db.settings().setMapsKey("")
+        backups.saveNow().finish()
+        assertFalse(key in bytes())
+
+        // A key that was added since is kept when the restore is undone.
+        app.db.settings().setMapsKey("Another-key_456")
+        backups.undoRestore()
+        settled(RestoreStep.Done::class.java)
+        assertEquals(key, load().settings.mapsKey)
+        backups.undoRestore()
+        settled(RestoreStep.Done::class.java)
+        assertEquals("Another-key_456", load().settings.mapsKey)
+
+        newPhone()
+        backups.openBackup(uri)
+        settled(RestoreStep.Compare::class.java)
+        backups.restoreOpened()
+        settled(RestoreStep.Done::class.java)
+        assertEquals("a new phone starts without", "" to "The Studio, 9 Example Lane", load().settings.let { it.mapsKey to it.startAddress })
+    }
+
     @Test fun idsAreNeverUsedTwiceAfterARestore() = runBlocking {
         fill()
         val gone = app.db.clients().save(Client(name = "Deleted before the backup"))

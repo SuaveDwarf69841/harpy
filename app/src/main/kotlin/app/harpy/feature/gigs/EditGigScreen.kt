@@ -25,6 +25,11 @@ import app.harpy.data.pastGigKinds
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
 import app.harpy.feature.bookings.deleteBookings
+import app.harpy.feature.maps.PlaceFields
+import app.harpy.feature.maps.SaveWhenFound
+import app.harpy.feature.maps.TravelNote
+import app.harpy.feature.maps.WAITING_LABEL
+import app.harpy.feature.maps.rememberPlaceLookup
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ConfirmDialog
@@ -126,18 +131,21 @@ private fun HarpyScope.NewGigScreen(bookingId: Long?) {
     var saving by remember { mutableStateOf(false) }
     val booking = form.booking
     val known = booking.id != 0L
-    val problem = if (tried && form.needsDate) "Choose a date. You can change it later, and the to-do list moves with it." else ""
+    val places = rememberPlaceLookup({ form.booking }, { form.needsDate }) { form = form.copy(booking = it) }
+    val problem = if (!tried) "" else if (form.needsDate) "Choose a date. You can change it later, and the to-do list moves with it." else places.saveProblem
 
     fun save() {
         tried = true
-        if (form.needsDate || saving) return
+        if (form.needsDate || saving || !places.readyToSave()) return
         saving = true
         val tasks = fitted(data.startingTasks(form.gig.kind, form.gig.otherKind), (booking.date - today).toInt())
         val made = form
         write(then = { saved: Long -> replaceWith(Routes.gig(saved)) }) { addGig(made, tasks) }
     }
 
-    Screen("Plan a gig", rememberDiscardGuard(form != original, ::back), bottomBar = { SaveBar("Make the plan", problem) { save() } }) { padding ->
+    SaveWhenFound(places) { save() }
+
+    Screen("Plan a gig", rememberDiscardGuard(form != original, ::back), bottomBar = { SaveBar(if (places.waiting) WAITING_LABEL else "Make the plan", problem) { save() } }) { padding ->
         ScrollBody(padding) {
             KindFields(form.gig) { changed ->
                 val kindChanged = changed.kind != form.gig.kind
@@ -160,8 +168,8 @@ private fun HarpyScope.NewGigScreen(bookingId: Long?) {
             DoorsFields(form.gig, booking.startMinute) { form = form.copy(gig = it) }
             if (!known) {
                 SectionTitle("Where")
-                Field("Venue", booking.venue, { form = form.copy(booking = booking.copy(venue = it)) }, capitals = KeyboardCapitalization.Words, help = "Leave it empty if you haven't chosen one yet")
-                Field("Address", booking.address, { form = form.copy(booking = booking.copy(address = it)) }, lines = 2, capitals = KeyboardCapitalization.Words)
+                PlaceFields(places, venueHelp = "Leave it empty if you haven't chosen one yet")
+                TravelNote(places, offers = false)
             }
             SectionTitle("To-do list")
             val last = data.gigToFollow(form.gig.kind, form.gig.otherKind)

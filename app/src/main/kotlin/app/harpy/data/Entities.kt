@@ -638,6 +638,175 @@ data class CareEntry(
     val notes: String = "",
 )
 
+enum class GigKind(val label: String) { FOLK_IN_THE_YARD("Folk in the Yard"), OTHER("Other") }
+
+/**
+ * A gig that the harpist puts on, listed under Originals Gigs. Its date, times, venue, set list and
+ * packing list belong to its booking, so that it is in the calendar like anything else they play.
+ */
+@Serializable
+@Entity(
+    tableName = "gigs",
+    foreignKeys = [ForeignKey(Booking::class, ["id"], ["bookingId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("bookingId")],
+)
+data class Gig(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookingId: Long,
+    val kind: GigKind = GigKind.FOLK_IN_THE_YARD,
+    /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
+    val otherKind: String = "",
+    /** When people can come in, which the jobs on the day are worked back from. Null is when the music starts. */
+    val doorsMinute: Int? = null,
+    /** How many tickets there are. 0 when nobody has said. */
+    val tickets: Int = 0,
+    /** Web addresses of its event or post. */
+    val humanitixLink: String = "",
+    val facebookLink: String = "",
+    val instagramLink: String = "",
+    /** Humanitix's own id for the event, once it has been chosen. */
+    val humanitixEvent: String = "",
+)
+
+enum class GigTaskState { TO_DO, DONE, NOT_NEEDED }
+
+/** The part of a gig that a task is about, so that it can lead there. */
+enum class GigPart { NONE, BOOKING, MUSICIANS, SET_LIST, DEMOS, SOUND, PROMOTION }
+
+/** One thing to do for a gig. */
+@Serializable
+@Entity(
+    tableName = "gig_tasks",
+    foreignKeys = [ForeignKey(Gig::class, ["id"], ["gigId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("gigId")],
+)
+data class GigTask(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val gigId: Long = 0,
+    val title: String = "",
+    /** It should be done this many days before the gig, so it moves when the gig does. The ones with 0 make up the plan for the day. */
+    val daysBefore: Int = 0,
+    val state: GigTaskState = GigTaskState.TO_DO,
+    /** Who is doing it, or who was booked. */
+    val who: String = "",
+    val notes: String = "",
+    /** How long it should take on the day. */
+    val minutes: Int = 0,
+    /** When it has to start on the day, such as a time of prayer. Null is wherever it fits. */
+    val atMinute: Int? = null,
+    /** On the day, someone else can do it while the next job is being done. */
+    val alongside: Boolean = false,
+    val part: GigPart = GigPart.NONE,
+    val position: Int = 0,
+)
+
+/** Someone who plays at the harpist's own gigs. */
+@Serializable
+@Entity(tableName = "musicians")
+data class Musician(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String = "",
+    val instruments: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val notes: String = "",
+)
+
+/** Sound gear that a musician brings, or needs the harpist to have there. */
+@Serializable
+@Entity(
+    tableName = "musician_gear",
+    foreignKeys = [ForeignKey(Musician::class, ["id"], ["musicianId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("musicianId")],
+)
+data class MusicianGear(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val musicianId: Long = 0,
+    val item: String = "",
+    val quantity: Int = 1,
+    val brings: Boolean = false,
+    val position: Int = 0,
+)
+
+/** A musician at a gig. */
+@Serializable
+@Entity(
+    tableName = "gig_musicians",
+    primaryKeys = ["gigId", "musicianId"],
+    foreignKeys = [
+        ForeignKey(Gig::class, ["id"], ["gigId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(Musician::class, ["id"], ["musicianId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("musicianId")],
+)
+data class GigMusician(
+    val gigId: Long,
+    val musicianId: Long,
+    /** False while they have only been asked. */
+    val booked: Boolean = false,
+    val demosSentOn: Long? = null,
+)
+
+/** Sound gear that the harpist needs at a gig. */
+@Serializable
+@Entity(
+    tableName = "gig_gear",
+    foreignKeys = [ForeignKey(Gig::class, ["id"], ["gigId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("gigId")],
+)
+data class GigGear(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val gigId: Long = 0,
+    val item: String = "",
+    val quantity: Int = 1,
+    /** Where it is coming from, such as "Hire" or a person's name. */
+    val source: String = "",
+    val ready: Boolean = false,
+    val position: Int = 0,
+)
+
+/** A recording of a song to send to musicians: a file kept in Harpy, a link to one, or both. */
+@Serializable
+@Entity(
+    tableName = "demos",
+    foreignKeys = [ForeignKey(Song::class, ["id"], ["songId"], onDelete = ForeignKey.SET_NULL)],
+    indices = [Index("songId")],
+)
+data class Demo(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val songId: Long? = null,
+    val title: String = "",
+    /** File name inside filesDir/demos. */
+    val file: String? = null,
+    val link: String = "",
+    val notes: String = "",
+)
+
+enum class CountSource(val label: String) { HUMANITIX("Humanitix"), FACEBOOK("Facebook"), INSTAGRAM("Instagram") }
+
+/** How a gig was going on one day, by one website's numbers. Null is a number that nobody has given. */
+@Serializable
+@Entity(
+    tableName = "gig_counts",
+    primaryKeys = ["gigId", "source", "day"],
+    foreignKeys = [ForeignKey(Gig::class, ["id"], ["gigId"], onDelete = ForeignKey.CASCADE)],
+)
+data class GigCount(
+    val gigId: Long,
+    val source: CountSource,
+    val day: Long,
+    val sold: Int? = null,
+    /** What the tickets sold for. It is only a figure to watch, and never counts as income. */
+    val takenCents: Long? = null,
+    val checkedIn: Int? = null,
+    val going: Int? = null,
+    val interested: Int? = null,
+    val reach: Int? = null,
+    val likes: Int? = null,
+    val comments: Int? = null,
+    val shares: Int? = null,
+)
+
 enum class DepreciationRules(val label: String) {
     SMALL_BUSINESS("Small business rules"), DIMINISHING("Effective life, diminishing value"), PRIME_COST("Effective life, prime cost")
 }

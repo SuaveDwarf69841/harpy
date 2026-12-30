@@ -5,6 +5,10 @@ import androidx.lifecycle.ViewModelProvider
 import app.harpy.feature.email.FakeMicrosoft
 import app.harpy.feature.email.FakeProvider
 import app.harpy.feature.email.Microsoft
+import app.harpy.feature.gigs.FakeWebsites
+import app.harpy.feature.gigs.GigLinks
+import app.harpy.feature.gigs.Humanitix
+import app.harpy.feature.gigs.Instagram
 import app.harpy.feature.sync.FakeWebsite
 import app.harpy.feature.sync.Sync
 
@@ -21,6 +25,10 @@ open class TestHarpyApp : HarpyApp() {
 
     /** Harpy's own website, for syncing. */
     val website = FakeWebsite()
+    /** Stands in for Humanitix and Instagram. */
+    val ticketsAndPosts = FakeWebsites()
+    override fun makeGigLinks() = GigLinks(this, FakeProvider.Backwards, { db }, Humanitix(ticketsAndPosts), Instagram(ticketsAndPosts))
+
     override fun makeSync() = Sync(this, FakeProvider.Backwards, website)
 
     override fun onCreate() {

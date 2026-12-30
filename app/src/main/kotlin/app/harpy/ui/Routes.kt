@@ -45,6 +45,9 @@ object Routes {
     const val OTHER_INCOME = "otherIncome"
     const val HOME_HOURS = "homeHours"
     const val TIME_OFF = "timeOff"
+    const val GIGS = "gigs"
+    const val MUSICIANS = "musicians"
+    const val GIG_LINKS = "gigLinks"
     const val SYNC = "sync"
     /** From the button on the website that connects this phone to it. */
     fun joinSync(host: String, code: String) = "$SYNC?join=${Uri.encode("$host/$code")}"
@@ -109,6 +112,19 @@ object Routes {
     fun editTrip(id: Long = 0, bookingId: Long? = null) = "editTrip/$id" + query("booking" to bookingId)
 
     fun editEquipment(id: Long = 0, kind: EquipmentKind? = null, fix: String? = null) = "editEquipment/$id" + query("kind" to kind?.ordinal?.toLong(), "fix" to fix)
+
+    /** A gig the harpist hosts. Its date, venue and set list are its booking's. */
+    fun gig(id: Long) = "gig/$id"
+    /** [bookingId] is something already in the calendar to plan as a gig. */
+    fun editGig(id: Long = 0, bookingId: Long? = null) = "editGig/$id" + query("booking" to bookingId)
+    fun gigMusicians(gigId: Long) = "gigMusicians/$gigId"
+    fun gigSound(gigId: Long) = "gigSound/$gigId"
+    fun gigCounts(gigId: Long) = "gigCounts/$gigId"
+    fun musician(id: Long) = "musician/$id"
+    /** Someone new goes straight onto the gig [gigId], when there is one. */
+    fun editMusician(id: Long = 0, gigId: Long? = null) = "editMusician/$id" + query("gig" to gigId)
+    /** All the demos, or the ones for one gig. */
+    fun demos(gigId: Long? = null) = "demos" + query("gig" to gigId)
 
     fun harp(id: Long) = "harp/$id"
     fun harpSetup(harpId: Long) = "harpSetup/$harpId"

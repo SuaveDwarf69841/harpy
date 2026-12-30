@@ -383,6 +383,76 @@ abstract class FollowUpDao {
 }
 
 @Dao
+abstract class GigDao {
+    @Query("SELECT * FROM gigs ORDER BY id") abstract suspend fun all(): List<Gig>
+    @Upsert protected abstract suspend fun upsert(gig: Gig): Long
+    suspend fun save(gig: Gig): Long = upsert(gig).let { if (gig.id == 0L) it else gig.id }
+
+    @Query("SELECT * FROM gig_tasks ORDER BY position, id") abstract suspend fun tasks(): List<GigTask>
+    @Upsert abstract suspend fun saveTasks(tasks: List<GigTask>)
+    @Delete abstract suspend fun delete(task: GigTask)
+    @Query("UPDATE gig_tasks SET state = :state WHERE id = :id") abstract suspend fun setState(id: Long, state: GigTaskState)
+    @Query("UPDATE gig_tasks SET daysBefore = :daysBefore WHERE id = :id") protected abstract suspend fun setDaysBefore(id: Long, daysBefore: Int)
+    @Query("UPDATE gig_tasks SET position = :position WHERE id = :id") protected abstract suspend fun setPosition(id: Long, position: Int)
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM gig_tasks WHERE gigId = :gigId") protected abstract suspend fun nextPosition(gigId: Long): Int
+
+    /** Saves the task. A new one goes after the others. */
+    @Transaction
+    open suspend fun save(task: GigTask) = saveTasks(listOf(if (task.id == 0L) task.copy(position = nextPosition(task.gigId)) else task))
+
+    /** Changes when tasks are due and nothing else, by id. */
+    @Transaction
+    open suspend fun moveTasks(daysBefore: Map<Long, Int>) = daysBefore.forEach { (id, days) -> setDaysBefore(id, days) }
+
+    @Transaction
+    open suspend fun reorder(taskIds: List<Long>) = taskIds.forEachIndexed { i, id -> setPosition(id, i) }
+
+    @Query("SELECT * FROM musicians ORDER BY name COLLATE NOCASE") abstract suspend fun musicians(): List<Musician>
+    @Upsert protected abstract suspend fun upsert(musician: Musician): Long
+    @Query("SELECT * FROM musician_gear ORDER BY position, id") abstract suspend fun musicianGear(): List<MusicianGear>
+    @Upsert protected abstract suspend fun upsertMusicianGear(gear: List<MusicianGear>)
+    @Query("DELETE FROM musician_gear WHERE musicianId = :musicianId AND id NOT IN (:kept)") protected abstract suspend fun removeOtherGear(musicianId: Long, kept: List<Long>)
+
+    /** Saves the musician with their [gear], which is all of it: anything else they had goes. */
+    @Transaction
+    open suspend fun save(musician: Musician, gear: List<MusicianGear>): Long {
+        val id = upsert(musician).let { if (musician.id == 0L) it else musician.id }
+        removeOtherGear(id, gear.map { it.id })
+        upsertMusicianGear(gear.mapIndexed { i, item -> item.copy(musicianId = id, position = i) })
+        return id
+    }
+
+    /** Takes them off every gig too. */
+    @Delete abstract suspend fun delete(musician: Musician)
+
+    @Query("SELECT * FROM gig_musicians ORDER BY gigId, musicianId") abstract suspend fun players(): List<GigMusician>
+    @Upsert abstract suspend fun savePlayers(players: List<GigMusician>)
+    @Delete abstract suspend fun delete(player: GigMusician)
+
+    @Query("SELECT * FROM gig_gear ORDER BY position, id") abstract suspend fun gear(): List<GigGear>
+    @Upsert protected abstract suspend fun upsertGear(gear: List<GigGear>)
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM gig_gear WHERE gigId = :gigId") protected abstract suspend fun nextGearPosition(gigId: Long): Int
+    @Query("UPDATE gig_gear SET ready = :ready WHERE id = :id") abstract suspend fun setReady(id: Long, ready: Boolean)
+    @Delete abstract suspend fun delete(gear: GigGear)
+
+    /** Saves [gear] for one gig. What is new goes after the rest. */
+    @Transaction
+    open suspend fun saveGear(gigId: Long, gear: List<GigGear>) {
+        val next = nextGearPosition(gigId)
+        upsertGear(gear.mapIndexed { i, item -> if (item.id == 0L) item.copy(gigId = gigId, position = next + i) else item })
+    }
+
+    @Query("SELECT * FROM demos ORDER BY title COLLATE NOCASE, id") abstract suspend fun demos(): List<Demo>
+    @Upsert protected abstract suspend fun upsert(demo: Demo): Long
+    suspend fun save(demo: Demo): Long = upsert(demo).let { if (demo.id == 0L) it else demo.id }
+    @Delete abstract suspend fun delete(demo: Demo)
+
+    @Query("SELECT * FROM gig_counts ORDER BY day") abstract suspend fun counts(): List<GigCount>
+    @Upsert abstract suspend fun save(count: GigCount)
+    @Delete abstract suspend fun delete(count: GigCount)
+}
+
+@Dao
 abstract class SettingsDao {
     @Query("SELECT * FROM settings WHERE id = 1") abstract suspend fun get(): Settings?
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun insertIfMissing(settings: Settings)

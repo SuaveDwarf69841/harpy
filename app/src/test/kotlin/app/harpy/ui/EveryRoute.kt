@@ -4,13 +4,14 @@ import app.harpy.SampleData
 import app.harpy.data.*
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.contracts.withContracts
+import app.harpy.feature.gigs.withGigs
 import java.time.LocalDate
 
 private val today = LocalDate.now().toEpochDay()
 private val year = FinancialYear.of(today).endYear
 
 /** Sample records, with something on every screen in [everyRoute]. */
-internal fun dataForEveryScreen() = SampleData.create().withContracts(today).let { base ->
+internal fun dataForEveryScreen() = SampleData.create().withContracts(today).withGigs(today).let { base ->
     base.copy(
         // One booking that was called off, and lessons that nobody has been invoiced for.
         bookings = base.bookings.map { if (it.id == 3L) it.copy(status = BookingStatus.CANCELLED) else it } +
@@ -37,5 +38,7 @@ internal val everyRoute = listOf(
     Routes.yearChecklist(year), Routes.bankCheck(year), Routes.addBankLines(2), Routes.booking(1), Routes.booking(2), Routes.booking(3), Routes.booking(5), Routes.editBooking(1), Routes.editBooking(30), Routes.editBooking(), Routes.client(2), Routes.client(3), Routes.editClient(3), Routes.student(1),
     Routes.editStudent(1), Routes.editLessonNote(1), Routes.invoice(1), Routes.invoice(3), Routes.invoice(5), Routes.invoice(6), Routes.editInvoice(4), Routes.LESSONS_TO_BILL, Routes.editInvoice(clientId = 2, toBill = true), Routes.editInvoice(clientId = 2), Routes.invoicePaper(1), Routes.receipt(1), Routes.contract(1), Routes.editContract(1), Routes.signContract(1),
     Routes.contractPaper(1), Routes.wording(ContractKind.PERFORMANCE), Routes.editSong(1), Routes.editSong(bookingId = 1), Routes.song(1), Routes.setList(1), Routes.packing(1), Routes.editExpense(3), Routes.editExpense(4), Routes.editOtherIncome(1), Routes.editOtherIncome(2), Routes.editTrip(1),
+    Routes.GIGS, Routes.GIG_LINKS, Routes.gig(1), Routes.gig(2), Routes.gig(3), Routes.editGig(1), Routes.editGig(3), Routes.editGig(), Routes.editGig(bookingId = 3), Routes.booking(40), Routes.gigMusicians(1), Routes.gigMusicians(3), Routes.gigSound(1), Routes.gigSound(3), Routes.gigCounts(1), Routes.gigCounts(2), Routes.gigCounts(3),
+    Routes.demos(), Routes.demos(1), Routes.demos(3), Routes.MUSICIANS, Routes.musician(1), Routes.musician(4), Routes.editMusician(1), Routes.editMusician(gigId = 1),
     Routes.editEquipment(1), Routes.editEquipment(4), Routes.harp(1), Routes.harpSetup(1), Routes.editCare(6, harpId = 1), Routes.editCareJob(1, 1),
 )

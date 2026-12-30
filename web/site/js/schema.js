@@ -1,5 +1,5 @@
-// Written by scripts/web-schema.mjs from version 7 of the phone's database. Don't edit it here.
-export const VERSION = 7;
+// Written by scripts/web-schema.mjs from version 8 of the phone's database. Don't edit it here.
+export const VERSION = 8;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
   clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":"","businessName":"","abn":"","invoiceEmail":"","invoiceAddress":""}},
@@ -16,10 +16,13 @@ export const TABLES = {
   bank_lines: {"key":null,"links":{},"columns":{"date":0,"description":"","amountCents":0,"answer":"","loadedAt":0}},
   follow_ups: {"key":["kind","recordId"],"links":{},"columns":{"kind":"","recordId":0,"nextOn":null}},
   time_off: {"key":null,"links":{},"columns":{"firstDay":0,"lastDay":0,"title":""}},
+  musicians: {"key":null,"links":{},"columns":{"name":"","instruments":"","phone":"","email":"","notes":""}},
   students: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"}},"columns":{"clientId":0,"name":"","level":"","goals":"","lessonCents":0}},
   sheets: {"key":null,"links":{"songId":{"to":"songs","gone":"CASCADE"}},"columns":{"songId":0,"file":"","pages":0,"position":0}},
   harp_profiles: {"key":["equipmentId"],"links":{"equipmentId":{"to":"equipment","gone":"CASCADE"}},"columns":{"equipmentId":0,"type":"","topString":0,"bottomString":0,"toBuy":"","otherType":""}},
   care_jobs: {"key":null,"links":{"equipmentId":{"to":"equipment","gone":"CASCADE"}},"columns":{"equipmentId":0,"title":"","kind":"","everyMonths":0,"countFrom":0,"bookedFor":null,"strings":""}},
+  musician_gear: {"key":null,"links":{"musicianId":{"to":"musicians","gone":"CASCADE"}},"columns":{"musicianId":0,"item":"","quantity":0,"brings":0,"position":0}},
+  demos: {"key":null,"links":{"songId":{"to":"songs","gone":"SET NULL"}},"columns":{"songId":null,"title":"","file":null,"link":"","notes":""}},
   bookings: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"studentId":{"to":"students","gone":"SET NULL"}},"columns":{"title":"","type":"","status":"","clientId":null,"date":0,"startMinute":0,"endMinute":0,"travelMinutes":0,"setupMinutes":0,"venue":"","address":"","returnKmTenths":0,"runningOrder":"","dressCode":"","accessNotes":"","notes":"","seriesId":null,"studentId":null,"tripSkipped":0,"noCharge":0,"addedOn":null,"otherType":"","feeCents":null,"feeProposed":0}},
   care_entries: {"key":null,"links":{"equipmentId":{"to":"equipment","gone":"CASCADE"},"jobId":{"to":"care_jobs","gone":"SET NULL"}},"columns":{"equipmentId":0,"jobId":null,"date":0,"kind":"","title":"","strings":"","doneBy":"","notes":""}},
   packing_items: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"bookingId":0,"label":"","packed":0,"position":0}},
@@ -30,7 +33,12 @@ export const TABLES = {
   contracts: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"clientId":0,"bookingId":null,"kind":"","status":"","date":0,"clauses":"","signerName":"","signature":"","signedDate":null,"signedMinute":0,"harpistName":"","harpistSignature":""}},
   home_hours: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"SET NULL"}},"columns":{"date":0,"minutes":0,"work":"","notes":"","bookingId":null,"otherWork":""}},
   untold_changes: {"key":["bookingId"],"links":{"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"bookingId":0,"date":0,"startMinute":0,"venue":""}},
+  gigs: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"bookingId":0,"kind":"","otherKind":"","doorsMinute":null,"tickets":0,"humanitixLink":"","facebookLink":"","instagramLink":"","humanitixEvent":""}},
   invoice_lines: {"key":null,"links":{"invoiceId":{"to":"invoices","gone":"CASCADE"}},"columns":{"invoiceId":0,"description":"","quantity":0,"unitCents":0,"position":0}},
   payments: {"key":null,"links":{"invoiceId":{"to":"invoices","gone":"RESTRICT"},"creditInvoiceId":{"to":"invoices","gone":"SET NULL"}},"columns":{"invoiceId":0,"date":0,"amountCents":0,"method":"","creditInvoiceId":null}},
   invoice_bookings: {"key":["invoiceId","bookingId"],"links":{"invoiceId":{"to":"invoices","gone":"CASCADE"},"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"invoiceId":0,"bookingId":0}},
+  gig_tasks: {"key":null,"links":{"gigId":{"to":"gigs","gone":"CASCADE"}},"columns":{"gigId":0,"title":"","daysBefore":0,"state":"","who":"","notes":"","minutes":0,"atMinute":null,"alongside":0,"part":"","position":0}},
+  gig_musicians: {"key":["gigId","musicianId"],"links":{"gigId":{"to":"gigs","gone":"CASCADE"},"musicianId":{"to":"musicians","gone":"CASCADE"}},"columns":{"gigId":0,"musicianId":0,"booked":0,"demosSentOn":null}},
+  gig_gear: {"key":null,"links":{"gigId":{"to":"gigs","gone":"CASCADE"}},"columns":{"gigId":0,"item":"","quantity":0,"source":"","ready":0,"position":0}},
+  gig_counts: {"key":["gigId","source","day"],"links":{"gigId":{"to":"gigs","gone":"CASCADE"}},"columns":{"gigId":0,"source":"","day":0,"sold":null,"takenCents":null,"checkedIn":null,"going":null,"interested":null,"reach":null,"likes":null,"comments":null,"shares":null}},
 };

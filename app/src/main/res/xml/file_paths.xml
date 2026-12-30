@@ -2,5 +2,6 @@
 <paths>
     <files-path name="receipts" path="receipts/" />
     <files-path name="sheets" path="sheets/" />
+    <files-path name="demos" path="demos/" />
     <cache-path name="shared" path="shared/" />
 </paths>

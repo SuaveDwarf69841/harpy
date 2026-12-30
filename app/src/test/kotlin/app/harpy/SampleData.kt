@@ -106,6 +106,13 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.packing.forEach { packing().save(it) }
     data.songs.forEach { music().save(it) }
     music().saveItems(data.setListItems)
+    data.gigs.forEach { gigs().save(it) }
+    gigs().saveTasks(data.gigTasks)
+    data.musicians.forEach { gigs().save(it, data.gearOf(it.id)) }
+    gigs().savePlayers(data.gigMusicians)
+    data.gigGear.groupBy { it.gigId }.forEach { (gig, gear) -> gigs().saveGear(gig, gear) }
+    data.demos.forEach { gigs().save(it) }
+    data.gigCounts.forEach { gigs().save(it) }
     data.packages.forEach { invoices().save(it) }
     // An invoice with an id is taken as already saved, so these go in as new ones, which get the same ids in order.
     data.invoices.sortedBy { it.id }.forEach { invoices().save(it.copy(id = 0, number = ""), data.linesOf(it.id)) }

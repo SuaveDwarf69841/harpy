@@ -41,6 +41,14 @@ data class HarpyData(
     val invoiceBookings: List<InvoiceBooking> = emptyList(),
     val timeOff: List<TimeOff> = emptyList(),
     val untoldChanges: List<UntoldChange> = emptyList(),
+    val gigs: List<Gig> = emptyList(),
+    val gigTasks: List<GigTask> = emptyList(),
+    val musicians: List<Musician> = emptyList(),
+    val musicianGear: List<MusicianGear> = emptyList(),
+    val gigMusicians: List<GigMusician> = emptyList(),
+    val gigGear: List<GigGear> = emptyList(),
+    val demos: List<Demo> = emptyList(),
+    val gigCounts: List<GigCount> = emptyList(),
 ) {
     private val clientsById by lazy { clients.associateBy { it.id } }
     private val bookingsById by lazy { bookings.associateBy { it.id } }
@@ -65,6 +73,9 @@ data class HarpyData(
         val covered = invoiceBookings.groupBy({ it.invoiceId }) { it.bookingId }
         invoices.flatMap { invoice -> (covered[invoice.id].orEmpty() + listOfNotNull(invoice.bookingId)).distinct().map { it to invoice } }.groupBy({ it.first }) { it.second }
     }
+
+    private val tasksByGig by lazy { gigTasks.groupBy { it.gigId } }
+    private val gearByMusician by lazy { musicianGear.groupBy { it.musicianId } }
 
     fun client(id: Long?): Client? = clientsById[id]
     fun booking(id: Long?): Booking? = bookingsById[id]
@@ -97,6 +108,16 @@ data class HarpyData(
 
     /** The harps still owned, by name. */
     fun harps(): List<Equipment> = equipment.filter { it.kind == EquipmentKind.HARP && it.soldDate == null }
+
+    fun gig(id: Long?): Gig? = gigs.firstOrNull { it.id == id }
+    fun gigOf(bookingId: Long): Gig? = gigs.firstOrNull { it.bookingId == bookingId }
+    fun tasksFor(gigId: Long): List<GigTask> = tasksByGig[gigId].orEmpty()
+    fun musician(id: Long?): Musician? = musicians.firstOrNull { it.id == id }
+    fun gearOf(musicianId: Long): List<MusicianGear> = gearByMusician[musicianId].orEmpty()
+    fun playersAt(gigId: Long): List<GigMusician> = gigMusicians.filter { it.gigId == gigId }
+    fun gearFor(gigId: Long): List<GigGear> = gigGear.filter { it.gigId == gigId }
+    fun demosOf(songId: Long): List<Demo> = demos.filter { it.songId == songId }
+    fun countsFor(gigId: Long): List<GigCount> = gigCounts.filter { it.gigId == gigId }
 
     /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */
     fun titleOf(booking: Booking): String =

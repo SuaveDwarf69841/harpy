@@ -91,6 +91,7 @@ class HarpyMigrationTest {
     @Test fun version4KeepsEveryColumn() = keepsEveryColumn(version = 4, tables = 32)
     @Test fun version5KeepsEveryColumn() = keepsEveryColumn(version = 5, tables = 32)
     @Test fun version6KeepsEveryColumn() = keepsEveryColumn(version = 6, tables = 32)
+    @Test fun version7KeepsEveryColumn() = keepsEveryColumn(version = 7, tables = 32)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -216,6 +217,22 @@ class HarpyMigrationTest {
         db.close()
         assertEquals(Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.EVENTS, 1, null, 20440, 20454, notes = "Thank you"), data.invoices.single())
         assertEquals(emptyList<Any>(), data.invoices.single().workFacts())
+    }
+
+    /** Harpy 1.21 and earlier had no gigs. A booking from then can be planned as one. */
+    @Test fun version7BookingsCanBecomeGigs() = runBlocking {
+        oldDatabase(7) { execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) VALUES (1, 'Folk in the Yard', 'EVENT', 'CONFIRMED', 20500, 1080, 1260, 0, 0, 'The Yard', '', 0, '', '', '', '')") }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load()
+        assertEquals(listOf(0, 0, 0, 0), listOf(before.gigs, before.gigTasks, before.musicians, before.demos).map { it.size })
+        val id = db.gigs().save(Gig(bookingId = 1))
+        db.gigs().save(GigTask(gigId = id, title = "Book the sound guy", daysBefore = 56))
+        val after = db.load()
+        db.bookings().delete(after.booking(1)!!)
+        val gone = db.load()
+        db.close()
+        assertEquals(listOf("Book the sound guy"), after.tasksFor(after.gigOf(1)!!.id).map { it.title })
+        assertEquals("a gig goes with its booking", 0 to 0, gone.gigs.size to gone.gigTasks.size)
     }
 
     /** Harpy 1.20 and earlier had no fee on a booking. */

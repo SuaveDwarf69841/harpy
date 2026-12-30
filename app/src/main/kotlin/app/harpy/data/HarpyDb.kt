@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 /**
  * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6, version 4 in 1.7,
- * version 5 in 1.11 and version 6 in 1.12. Version 7 is for 1.21. Raising the version needs a migration, because
+ * version 5 in 1.11, version 6 in 1.12 and version 7 in 1.21. Version 8 is for the release after that. Raising the version needs a migration, because
  * people's tax records live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */
@@ -28,12 +28,13 @@ import java.time.LocalDate
         Equipment::class, HarpProfile::class, CareJob::class, CareEntry::class, TaxYearDetails::class,
         OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
         InvoiceBooking::class, TimeOff::class, UntoldChange::class,
+        Gig::class, GigTask::class, Musician::class, MusicianGear::class, GigMusician::class, GigGear::class, Demo::class, GigCount::class,
     ],
-    version = 7,
+    version = 8,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class),
         AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class HarpyDb : RoomDatabase() {
@@ -51,6 +52,7 @@ abstract class HarpyDb : RoomDatabase() {
     abstract fun bank(): BankDao
     abstract fun undo(): UndoDao
     abstract fun followUps(): FollowUpDao
+    abstract fun gigs(): GigDao
 
     /** Everything, read in one transaction so the tables always agree with each other. */
     suspend fun load(): HarpyData = withTransaction {
@@ -87,6 +89,14 @@ abstract class HarpyDb : RoomDatabase() {
             invoiceBookings = invoices().bookings(),
             timeOff = bookings().timeOff(),
             untoldChanges = bookings().untoldChanges(),
+            gigs = gigs().all(),
+            gigTasks = gigs().tasks(),
+            musicians = gigs().musicians(),
+            musicianGear = gigs().musicianGear(),
+            gigMusicians = gigs().players(),
+            gigGear = gigs().gear(),
+            demos = gigs().demos(),
+            gigCounts = gigs().counts(),
         )
     }
 
@@ -102,6 +112,7 @@ abstract class HarpyDb : RoomDatabase() {
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",
             "other_income", "home_hours", "bank_lines", "deleted_records", "follow_ups",
             "invoice_bookings", "time_off", "untold_changes",
+            "gigs", "gig_tasks", "musicians", "musician_gear", "gig_musicians", "gig_gear", "demos", "gig_counts",
         )
 
         fun open(context: Context, file: String = FILE): HarpyDb =

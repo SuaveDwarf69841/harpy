@@ -18,7 +18,8 @@ export function matching(clients, text, students = []) {
   const digits = /\p{L}/u.test(wanted) ? '' : wanted.replace(/\D/g, '');
   return clients.filter(c => has(c.name) || has(c.greetingName) || has(c.businessName) || has(c.email) || has(c.invoiceEmail) || students.some(s => s.clientId === c.id && has(s.name)) || (digits && [c.phone, c.abn].some(n => n.replace(/\D/g, '').includes(digits))));
 }
-const mailto = (address, subject = '', body = '') => `mailto:${encodeURIComponent(address).replaceAll('%40', '@')}${subject || body ? `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : ''}`;
+/** [address] may be a list of them. */
+export const mailto = (address, subject = '', body = '') => `mailto:${[address].flat().map(a => encodeURIComponent(a).replaceAll('%40', '@')).join(',')}${subject || body ? `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : ''}`;
 export const mapOf = place => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
 /** Call, text and email, for whichever of those details the client has. */
 export function ContactButtons({ client }) {

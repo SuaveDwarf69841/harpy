@@ -70,6 +70,17 @@ import app.harpy.feature.expenses.ExpensesScreen
 import app.harpy.feature.expenses.PurchaseGap
 import app.harpy.feature.expenses.TripsScreen
 import app.harpy.feature.followups.FollowUpsScreen
+import app.harpy.feature.gigs.DemosScreen
+import app.harpy.feature.gigs.EditGigScreen
+import app.harpy.feature.gigs.EditMusicianScreen
+import app.harpy.feature.gigs.GigCountsScreen
+import app.harpy.feature.gigs.GigLinksScreen
+import app.harpy.feature.gigs.GigMusiciansScreen
+import app.harpy.feature.gigs.GigScreen
+import app.harpy.feature.gigs.GigsScreen
+import app.harpy.feature.gigs.MusicianScreen
+import app.harpy.feature.gigs.MusiciansScreen
+import app.harpy.feature.gigs.SoundScreen
 import app.harpy.feature.harps.EditCareJobScreen
 import app.harpy.feature.harps.EditCareScreen
 import app.harpy.feature.harps.HarpScreen
@@ -205,6 +216,18 @@ fun HarpyRoot(
             screen("setList/{id}") { latest.SetListScreen(it.id) }
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }
+
+            screen(Routes.GIG_LINKS) { latest.GigLinksScreen() }
+            screen(Routes.GIGS) { latest.GigsScreen() }
+            screen("gig/{id}") { latest.GigScreen(it.id) }
+            screen("editGig/{id}?booking={booking}") { latest.EditGigScreen(it.id, it["booking"]) }
+            screen("gigMusicians/{id}") { latest.GigMusiciansScreen(it.id) }
+            screen("gigSound/{id}") { latest.SoundScreen(it.id) }
+            screen("gigCounts/{id}") { latest.GigCountsScreen(it.id) }
+            screen("demos?gig={gig}") { latest.DemosScreen(it["gig"]) }
+            screen(Routes.MUSICIANS) { latest.MusiciansScreen() }
+            screen("musician/{id}") { latest.MusicianScreen(it.id) }
+            screen("editMusician/{id}?gig={gig}") { latest.EditMusicianScreen(it.id, it["gig"]) }
 
             screen(Routes.HARPS) { latest.HarpsScreen() }
             screen("harp/{id}") { latest.HarpScreen(it.id) }

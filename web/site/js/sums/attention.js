@@ -7,6 +7,7 @@ import { BOOKING_STATUSES, categoryName, searchable, typeName } from '../words.j
 import { invoiceSearchText, lessonsWaiting, needsInvoice, summarise, unpaidInvoices } from './billing.js';
 import { jobsFor, statusText } from './care.js';
 import { toFollowUp } from './followups.js';
+import { gigAttention } from './gigs.js';
 import { departure, isActive, lessonCount, startOf, tellSummary, tellTitle, timeBlock, toTellAbout } from './planning.js';
 import { GST_THRESHOLD_CENTS, basToLodge, gstTurnover } from './tax.js';
 import { asDates } from './wording.js';
@@ -51,8 +52,9 @@ export function needsAttention(data, today, minute) {
     ? { title: `Did the visit for ${harp.name} go ahead?`, detail: `${status.job.title} ${lower(statusText(status, today))}`, route: `harp/${harp.id}` }
     : { title: `${status.job.title} for ${harp.name}`, detail: statusText(status, today), route: `harp/${harp.id}` })));
 
+  const gigs = gigAttention(data, today), urgent = list => list.filter(a => a.urgent), soon = list => list.filter(a => !a.urgent);
   return [
-    ...leaving.filter(a => a.urgent), ...due.filter(a => a.urgent), ...leaving.filter(a => !a.urgent), ...due.filter(a => !a.urgent), ...more, ...notInvoiced,
+    ...urgent(leaving), ...urgent(gigs), ...urgent(due), ...soon(leaving), ...soon(gigs), ...soon(due), ...more, ...notInvoiced,
     lessonAttention(data, today), ...quotes, ...care, basAttention(data, today), gstAttention(data, today), followUpAttention(data, today, endingIds),
   ].filter(Boolean);
 }

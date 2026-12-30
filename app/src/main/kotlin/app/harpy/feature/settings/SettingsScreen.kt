@@ -15,6 +15,7 @@ import app.harpy.data.DocumentKind
 import app.harpy.data.Settings
 import app.harpy.feature.backup.backupSummary
 import app.harpy.feature.email.emailSummary
+import app.harpy.feature.gigs.gigLinksSummary
 import app.harpy.feature.phonecalendar.calendarLinkSummary
 import app.harpy.feature.reminders.LEAVE_ALERT_CHOICES
 import app.harpy.feature.reminders.ReminderPermissionCard
@@ -101,6 +102,9 @@ fun HarpyScope.SettingsScreen() {
 
             SectionTitle("Email")
             ListRow("Email in Harpy", detail = emailSummary(), onClick = { go(Routes.EMAIL_SETUP) })
+
+            SectionTitle("Your gigs")
+            ListRow("Humanitix and Instagram", detail = gigLinksSummary(), onClick = { go(Routes.GIG_LINKS) })
 
             SectionTitle("Phone calendar")
             ListRow("Google or Samsung calendar", detail = calendarLinkSummary(), onClick = { go(Routes.PHONE_CALENDAR) })

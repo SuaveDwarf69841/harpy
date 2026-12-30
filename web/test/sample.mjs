@@ -86,9 +86,9 @@ export function gigs(today) {
     { bookingId: 'gb1', kind: 'FOLK_IN_THE_YARD', doorsMinute: 1080, tickets: 80, humanitixLink: 'https://events.humanitix.com/example', facebookLink: 'https://www.facebook.com/events/1', instagramLink: 'https://www.instagram.com/p/example/' },
     { bookingId: 'gb2', kind: 'FOLK_IN_THE_YARD', doorsMinute: 1080, tickets: 60 }, { bookingId: 'gb3', kind: 'OTHER', otherKind: 'Album launch' },
   ]);
-  const done = { 'Book the musicians': '', 'Book the sound guy': 'Kit Marlow', 'Make the demos': '', 'Design the graphics': '' };
+  const done = { 'Book the musicians': '', 'Design the graphics': '', 'Send out the promo': '', 'Book the sound guy': 'Kit Marlow', 'Make the demos': '' };
   add('gig_tasks', 'gt', [
-    ...usualTasks('FOLK_IN_THE_YARD').map(t => ({ ...t, gigId: 'g1', state: t.title in done || t.daysBefore >= 84 ? 'DONE' : t.title === 'Format graphics for posters' ? 'NOT_NEEDED' : 'TO_DO', who: done[t.title] ?? '', atMinute: t.title === 'Time of prayer' ? 1040 : null })),
+    ...usualTasks('FOLK_IN_THE_YARD').map(t => ({ ...t, gigId: 'g1', state: t.title === 'Format graphics for posters' ? 'NOT_NEEDED' : t.title in done || t.daysBefore >= 84 || t.title.startsWith('Format') ? 'DONE' : 'TO_DO', who: done[t.title] ?? '', atMinute: t.title === 'Time of prayer' ? 1040 : null })),
     ...usualTasks('FOLK_IN_THE_YARD').map(t => ({ ...t, gigId: 'g2', state: 'DONE' })), ...fitted(usualTasks('OTHER'), 50).map(t => ({ ...t, gigId: 'g3' })),
   ]);
   add('musicians', 'm', [

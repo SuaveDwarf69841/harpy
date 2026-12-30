@@ -16,10 +16,11 @@ const weeks = (n, title, part = 'NONE') => task(title, n * 7, { part });
 const onTheDay = (title, minutes, alongside = 0) => task(title, 0, { minutes, alongside });
 /** What any gig needs: somewhere to play, someone to play, and an audience. */
 const ANY_GIG = [
-  weeks(12, 'Book the date', 'BOOKING'), weeks(12, 'Book the venue', 'BOOKING'), weeks(10, 'Book the musicians', 'MUSICIANS'), weeks(8, 'Book the sound guy', 'SOUND'), weeks(7, 'Write the set list', 'SET_LIST'),
-  weeks(6, 'Make the demos', 'DEMOS'), weeks(6, 'Design the graphics', 'PROMOTION'), weeks(5, 'Send out the demos', 'DEMOS'),
-  ...['Facebook', 'Instagram', 'Humanitix', 'posters', 'flyers'].map(place => weeks(5, `Format graphics for ${place}`, 'PROMOTION')),
-  weeks(4, 'Send out the promo', 'PROMOTION'), weeks(4, 'Book the door person'), weeks(3, 'Do the tech specs', 'SOUND'),
+  weeks(12, 'Book the date', 'BOOKING'), weeks(12, 'Book the venue', 'BOOKING'), weeks(10, 'Book the musicians', 'MUSICIANS'),
+  // The harpist wants the promo out 8 weeks before, and it needs the graphics.
+  weeks(10, 'Design the graphics', 'PROMOTION'), ...['Facebook', 'Instagram', 'Humanitix', 'posters', 'flyers'].map(place => weeks(9, `Format graphics for ${place}`, 'PROMOTION')),
+  weeks(8, 'Send out the promo', 'PROMOTION'), weeks(8, 'Book the sound guy', 'SOUND'), weeks(7, 'Write the set list', 'SET_LIST'), weeks(6, 'Make the demos', 'DEMOS'), weeks(5, 'Send out the demos', 'DEMOS'),
+  weeks(4, 'Book the door person'), weeks(3, 'Do the tech specs', 'SOUND'),
 ];
 /** Folk in the Yard is also a meal on rugs, so there is a kitchen to run and a yard to set out. */
 const FOLK_IN_THE_YARD = [

@@ -28,12 +28,19 @@ data class CalendarLink(
     val phone: Boolean = false,
     val notes: Boolean = false,
     val timeOff: Boolean = false,
+    val email: Boolean = false,
+    val music: Boolean = false,
+    val fee: Boolean = false,
     /** Show events from the phone's other calendars in Harpy. */
     val reading: Boolean = false,
     val hidden: Set<Long> = emptySet(),
     /** Calendars used before, whose copies are still to be taken out. */
     val leaving: Set<CalendarRef> = emptySet(),
 )
+
+/** Every detail of a booking goes into its copy. */
+val CalendarLink.copiesAll: Boolean get() = this == copyingAll()
+fun CalendarLink.copyingAll(): CalendarLink = copy(wholeBlock = true, names = true, venue = true, phone = true, email = true, notes = true, music = true, fee = true)
 
 /** The link after saving [new]. Copies are taken out of a calendar that is no longer used, unless [keepCopies]. */
 fun CalendarLink.changedTo(new: CalendarLink, keepCopies: Boolean = false): CalendarLink {

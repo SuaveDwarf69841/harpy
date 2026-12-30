@@ -33,8 +33,6 @@ private const val DAY = 24 * 60L
 /** Events that would get in the way of this block. All-day ones, such as birthdays, never do. */
 fun List<PhoneEvent>.clashingWith(block: TimeBlock): List<PhoneEvent> = filter { it.busy && it.start < block.home && it.end > block.leave }
 
-fun List<PhoneEvent>.onDay(day: Long): List<PhoneEvent> = filter { it.start < (day + 1) * DAY && it.end > day * DAY }
-
 /** "All day", or the times, saying so when it runs over from another day. */
 fun PhoneEvent.timesOn(day: Long): String {
     if (allDay) return "All day"
@@ -84,7 +82,7 @@ fun PhoneEventRow(event: PhoneEvent, day: Long, clash: Boolean = false) {
     )
 }
 
-private fun Context.openInCalendar(event: PhoneEvent) {
+fun Context.openInCalendar(event: PhoneEvent) {
     val view = Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
         .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMillis).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMillis)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

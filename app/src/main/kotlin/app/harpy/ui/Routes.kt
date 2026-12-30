@@ -59,9 +59,9 @@ object Routes {
 
     fun booking(id: Long) = "booking/$id"
 
-    /** [again] is a booking to copy: the same thing on another day, or more of the same run. */
-    fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null, studentId: Long? = null, again: Long? = null) =
-        "editBooking/$id" + query("date" to date, "client" to clientId, "student" to studentId, "again" to again)
+    /** [start] is a minute of [date]. [again] is a booking to copy: the same thing on another day, or more of the same run. */
+    fun editBooking(id: Long = 0, date: Long? = null, clientId: Long? = null, studentId: Long? = null, again: Long? = null, start: Int? = null) =
+        "editBooking/$id" + query("date" to date, "client" to clientId, "student" to studentId, "again" to again, "start" to start)
     /** To give a booking that was called off another day, so that what was written and paid for it stays with it. */
     fun newDayFor(id: Long) = editBooking(id, again = id)
     fun client(id: Long) = "client/$id"

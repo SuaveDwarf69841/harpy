@@ -146,10 +146,10 @@ fun HarpyData.lessonsToBill(today: Long): List<LessonsToBill> = clients
     .filter { it.lessons.isNotEmpty() }
     .sortedBy { it.lessons.first().date }
 
-/** For changing a student's price, which goes on every lesson that isn't on an invoice yet, even ones taught before it changed. Empty when there are none. */
+/** For changing a student's price, which goes on every lesson that isn't on an invoice yet and has no fee of its own, even ones taught before it changed. Empty when there are none. */
 fun HarpyData.taughtAtOldPrice(changed: Student, today: Long): String {
     val lessons = if (changed.lessonCents == 0L) emptyList() else toBillNow(changed.clientId, today)
-        .filter { it.type == BookingType.LESSON && it.studentId == changed.id && usualPrice(changed.clientId, lineName(it), it) !in setOf(0L, changed.lessonCents) }
+        .filter { it.type == BookingType.LESSON && it.studentId == changed.id && it.feeCents == null && usualPrice(changed.clientId, lineName(it), it) !in setOf(0L, changed.lessonCents) }
     return when (lessons.size) {
         0 -> ""
         1 -> "The lesson on ${lessons.single().date.asShortDate(today)} isn't on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one."
@@ -203,6 +203,10 @@ private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): L
     return each?.unitCents ?: packages.filter { "lesson" in it.name.lowercase() }.singleOrNull()?.priceCents ?: 0
 }
 
+/** What to charge for each of [bookings], which share a line. Fees typed on them come first, and when those differ the price is left for the harpist. */
+private fun HarpyData.priceFor(bookings: List<Booking>, clientId: Long, name: String): Long =
+    bookings.map { it.feeCents ?: usualPrice(clientId, name, it) }.distinct().singleOrNull() ?: 0
+
 internal fun String.firstLine(): String = lineSequence().first().trim()
 
 /**
@@ -237,7 +241,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
         }
         // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
         val theirs = group.filter { it.id !in form.covers }
-        if (theirs.isNotEmpty()) changed = changed.add(LineForm(0, description = name, cents = usualPrice(changed.invoice.clientId, name, theirs.first()), group = name).now(theirs))
+        if (theirs.isNotEmpty()) changed = changed.add(LineForm(0, description = name, cents = priceFor(theirs, changed.invoice.clientId, name), group = name).now(theirs))
     }
     // If it had a distance and no travel, the harpist took that off.
     if (way != null || before.none { it.returnKmTenths > 0 }) travelLineFor((way ?: WAYS_TO_COUNT_KM.first())(chosen))?.takeIf { changed.lines.none { it.kind == LineKind.TRAVEL } }?.let { changed = changed.add(it) }

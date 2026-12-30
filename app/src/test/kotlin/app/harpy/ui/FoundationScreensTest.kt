@@ -47,7 +47,7 @@ class FoundationScreensTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.onNodeWithContentDescription("Isla's lesson, 4:00 pm", substring = true).assertIsDisplayed()
         compose.onNode(hasContentDescription("Today", substring = true) and hasContentDescription("Nothing booked", substring = true)).performClick()
-        compose.onNodeWithContentDescription("Next week").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Change view from Week").assertIsDisplayed()
     }
 
     @Test fun aHarpKeepsItsProportions() {

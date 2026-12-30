@@ -40,6 +40,33 @@ class BillingTest {
         assertEquals("an unknown client is not kept", 0L, data.newInvoiceForm(false, null, 99, today).invoice.clientId)
     }
 
+    @Test fun theFeeOnTheBookingIsTheFirstLine() {
+        val agreed = data.copy(bookings = listOf(wedding.copy(feeCents = 80_000, feeProposed = true), lesson.copy(feeCents = 7_500)))
+        for (quote in listOf(true, false)) {
+            val form = agreed.newInvoiceForm(quote, 7, null, today)
+            assertEquals(listOf(LineForm(0, description = "Wedding, 2 hr", cents = 80_000), travel), form.lines.map { it.copy(key = 0) })
+            assertEquals(form.lines.size, form.lines.map { it.key }.distinct().size)
+        }
+        assertEquals("instead of the line to fill in", listOf(80_000L, 9_360L), agreed.copy(packages = emptyList()).newInvoiceForm(false, 7, null, today).lines.map { it.cents })
+        assertEquals("a lesson has a fee of its own", listOf(7_500L), agreed.newInvoiceForm(false, 8, null, today).lines.map { it.cents })
+
+        // Choosing another booking takes the fee along, unless something has been written in its place.
+        val other = agreed.copy(bookings = agreed.bookings + wedding.copy(id = 9, returnKmTenths = 0, endMinute = 960, feeCents = 50_000))
+        val form = other.newInvoiceForm(false, 7, null, today)
+        assertEquals(listOf("Wedding, 1 hr" to 50_000L), other.withBooking(form, other.booking(9)).lines.map { it.description to it.cents })
+        assertEquals(emptyList<LineForm>(), other.withBooking(form, null).lines)
+        val typed = form.editLine(form.lines.first().key) { copy(description = "Ceremony and drinks") }
+        assertEquals(listOf("Ceremony and drinks" to 80_000L), other.withBooking(typed, other.booking(9)).lines.map { it.description to it.cents })
+    }
+
+    @Test fun bookingsWithDifferentFeesAskForThePrice() {
+        fun evening(id: Long, fee: Long?) = Booking(id, "Harp in the lounge", BookingType.EVENT, clientId = 1, date = today + id, feeCents = fee)
+        fun price(vararg fees: Long?) = fees.mapIndexed { i, fee -> evening(i + 1L, fee) }.let { all -> data.copy(bookings = all).run { withBookings(newInvoiceForm(false, null, 1, today), all) }.lines.single().cents }
+        assertEquals(30_000L, price(30_000, 30_000))
+        assertEquals(0L, price(30_000, 35_000))
+        assertEquals("one that nobody has put a fee on yet", 0L, price(30_000, null))
+    }
+
     @Test fun lessonsWithoutABookingStillCountAsLessons() {
         fun kind(data: HarpyData, client: Long) = data.newInvoiceForm(false, null, client, today).invoice.incomeType
         assertEquals("only has lessons", IncomeType.LESSONS, kind(data, 2))

@@ -9,6 +9,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Calendars
+import android.provider.CalendarContract.Colors
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import androidx.core.content.ContextCompat
@@ -30,6 +31,9 @@ data class PhoneCalendar(val ref: CalendarRef, val name: String, val writable: B
 data class PhoneEvent(
     val eventId: Long, val title: String, val start: Long, val end: Long, val allDay: Boolean, val busy: Boolean,
     val calendar: String, val beginMillis: Long, val endMillis: Long,
+    /** As the phone's calendar app shows it, or 0 when that isn't known. */
+    val colour: Int = 0,
+    val location: String = "",
 )
 
 /** One of Harpy's own events, found by its mark. */
@@ -74,6 +78,7 @@ class PhoneCalendars(private val context: Context) {
             arrayOf(
                 Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.AVAILABILITY, Instances.CALENDAR_ID,
                 Instances.CALENDAR_DISPLAY_NAME, Instances.STATUS, Instances.SELF_ATTENDEE_STATUS, Instances.DESCRIPTION, Instances.CUSTOM_APP_PACKAGE, Instances.VISIBLE,
+                Instances.DISPLAY_COLOR, Instances.EVENT_LOCATION,
             ),
         ) {
             val own = text(11) == context.packageName || sourceIn(getString(10), key) != null
@@ -86,6 +91,7 @@ class PhoneCalendars(private val context: Context) {
             PhoneEvent(
                 getLong(0), text(1).ifBlank { "Untitled event" }, localMinutes(getLong(2), from), localMinutes(getLong(3), from), allDay,
                 busy = !allDay && getInt(5) != Events.AVAILABILITY_FREE, calendar = text(7), beginMillis = getLong(2), endMillis = getLong(3),
+                colour = if (isNull(13)) 0 else getInt(13), location = text(14),
             )
         }
         return rows.filterNotNull().filter { it.end > firstDay * DAY && it.start < (lastDay + 1) * DAY }.sortedWith(compareBy({ !it.allDay }, { it.start }))
@@ -100,16 +106,35 @@ class PhoneCalendars(private val context: Context) {
         ) { sourceIn(getString(1), key)?.let { OwnEvent(getLong(0), it, getLong(2), getLong(3)) } }.filterNotNull().distinctBy { it.source }
     }
 
-    /** Returns what was written, or null if the calendar refused it. */
-    fun add(calendarId: Long, event: EventText, allDay: Boolean): Copied? {
+    /** The colours an account allows for its events, by the names it gives them. Empty for a calendar that takes any colour, such as one kept on the phone. */
+    fun colours(account: CalendarRef): Map<String, Int> = query(
+        Colors.CONTENT_URI, arrayOf(Colors.COLOR_KEY, Colors.COLOR),
+        where = "${Colors.ACCOUNT_NAME} = ? AND ${Colors.ACCOUNT_TYPE} = ? AND ${Colors.COLOR_TYPE} = ${Colors.TYPE_EVENT}", args = arrayOf(account.account, account.accountType),
+    ) { text(0) to getInt(1) }.toMap()
+
+    /** Returns what was written, or null if the calendar refused it. [colours] are the ones to choose from, if there is a choice. */
+    fun add(calendarId: Long, event: EventText, allDay: Boolean, colours: Map<String, Int> = emptyMap()): Copied? {
         val values = values(event, allDay).apply { put(Events.CALENDAR_ID, calendarId) }
-        return resolver.insert(Events.CONTENT_URI, values)?.let { event.asCopied(values) }
+        return withColour(event, colours, values) { resolver.insert(Events.CONTENT_URI, it) }?.let { event.asCopied(values) }
     }
 
-    fun change(own: OwnEvent, event: EventText): Copied? {
+    fun change(own: OwnEvent, event: EventText, colours: Map<String, Int> = emptyMap()): Copied? {
         val values = values(event, own.source.isTimeOff)
-        return event.asCopied(values).takeIf { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, own.eventId), values, null, null) > 0 }
+        val changed = withColour(event, colours, values) { resolver.update(ContentUris.withAppendedId(Events.CONTENT_URI, own.eventId), it, null, null) }
+        return event.asCopied(values).takeIf { changed > 0 }
     }
+
+    /** The colour is a nicety, so a calendar that won't have it still gets the event. */
+    private fun <T> withColour(event: EventText, colours: Map<String, Int>, values: ContentValues, write: (ContentValues) -> T): T {
+        if (event.colour == 0) return write(values)
+        val coloured = ContentValues(values).apply {
+            if (colours.isEmpty()) put(Events.EVENT_COLOR, event.colour)
+            else put(Events.EVENT_COLOR_KEY, if (event.googleColour in colours) event.googleColour else colours.minBy { apart(it.value, event.colour) }.key)
+        }
+        return try { write(coloured) } catch (_: IllegalArgumentException) { write(values) }
+    }
+
+    private fun apart(a: Int, b: Int): Int = listOf(16, 8, 0).sumOf { shift -> ((a shr shift and 0xFF) - (b shr shift and 0xFF)).let { it * it } }
 
     fun remove(own: OwnEvent) {
         resolver.delete(ContentUris.withAppendedId(Events.CONTENT_URI, own.eventId), null, null)

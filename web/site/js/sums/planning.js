@@ -2,7 +2,7 @@
  * When things happen: how long a booking takes, what clashes, runs of bookings, time off, and what
  * a client hasn't been told. The same as domain/Schedule.kt and feature/bookings on the phone.
  */
-import { DAY, asDuration, asLongDate, asShortDate, asTime, by, dateOf, distinctBy, filled, groupBy, mod, shortMonth, shortWeekday, sorted, weekday } from '../formats.js';
+import { DAY, asDuration, asLongDate, asShortDate, asTime, by, distinctBy, filled, groupBy, mod, shortWeekday, sorted, weekday } from '../formats.js';
 import { ownWords } from '../words.js';
 import { greeting, signOff } from '../data.js';
 import { whose, yourEvent } from './wording.js';
@@ -21,6 +21,8 @@ export const dayOfBlock = minutes => Math.floor(minutes / DAY);
 export const startOf = booking => timeBlock(booking).start;
 export const isActive = booking => booking.status !== 'CANCELLED';
 export const playingMinutes = booking => { const { start, end } = timeBlock(booking); return end - start; };
+/** Who named the fee, while it can still change. */
+export const feeFrom = b => (b.status !== 'ENQUIRY' || b.feeCents === null ? '' : b.feeProposed ? 'Proposed by the client' : 'Quoted by you');
 /** "3:00 pm to 5:30 pm". */
 export const playingTimes = booking => { const { start, end } = timeBlock(booking); return `${blockTime(start)} to ${blockTime(end)}`; };
 /** Clock time of a block value, with the weekday added when it is not the booking's own day. */
@@ -71,14 +73,6 @@ export const sameDrive = (data, booking) => visits(data.bookings.filter(b => b.d
 export const upcoming = (bookings, today) => sorted(bookings.filter(b => isActive(b) && b.status !== 'COMPLETED' && b.date >= today), startOf);
 /** Leaves out bookings whose playing has finished by [minute] of [today]. */
 export const notOver = (bookings, today, minute) => bookings.filter(b => timeBlock(b).end > today * DAY + minute);
-/** Bookings that start on a day, and any whose travel, setup or late finish runs into it. Cancelled ones come last. */
-export const onDay = (bookings, day) => sorted(bookings.filter(b => {
-  if (b.date === day) return true;
-  if (!isActive(b) || Math.abs(b.date - day) > 3) return false;
-  const block = timeBlock(b);
-  return block.leave < (day + 1) * DAY && block.home > day * DAY;
-}), b => !isActive(b), startOf);
-
 /** Each moment in the day of a booking. [length] is what follows it. */
 export function daySteps(booking) {
   const block = timeBlock(booking), lesson = booking.type === 'LESSON', { travelMinutes, setupMinutes } = booking;
@@ -102,7 +96,7 @@ export function newBooking(settings, date, clientId = null) {
   return {
     title: '', type: 'WEDDING', status: 'CONFIRMED', clientId, date, startMinute: 15 * 60, endMinute: 17 * 60, travelMinutes: travel, setupMinutes: setup,
     venue: '', address: '', returnKmTenths: 0, runningOrder: '', dressCode: '', accessNotes: '', notes: '', seriesId: null, studentId: null,
-    tripSkipped: 0, noCharge: 0, addedOn: null, otherType: '',
+    tripSkipped: 0, noCharge: 0, addedOn: null, otherType: '', feeCents: null, feeProposed: 0,
   };
 }
 /** Changes the type of a new booking. Times that were typed in are kept; untouched ones get the new type's usual values. */
@@ -158,6 +152,7 @@ export function withSameChange(booking, before, after) {
   const together = columns => { if (columns.every(c => booking[c] === before[c])) for (const c of columns) changed[c] = after[c]; };
   together(['startMinute', 'endMinute']);
   together(['type', 'otherType']);
+  together(['feeCents', 'feeProposed']);
   if (after.status !== 'COMPLETED') together(['status']);
   for (const column of ['title', 'clientId', 'studentId', 'travelMinutes', 'setupMinutes', 'venue', 'address', 'returnKmTenths', 'runningOrder', 'dressCode', 'accessNotes', 'notes']) together([column]);
   if (mod(booking.date - before.date, 7) === 0) changed.date = booking.date + after.date - before.date;
@@ -208,7 +203,7 @@ export function withBookingClient(form, id, students) {
 }
 /** A form for the same thing again: more of the run, starting where it leaves off, or one more booking on another day. */
 export function again(bookings, booking, today) {
-  const run = runOf(bookings, booking), { id, ...rest } = booking, fresh = { ...rest, status: 'CONFIRMED', tripSkipped: 0, noCharge: 0 };
+  const run = runOf(bookings, booking), { id, ...rest } = booking, fresh = { ...rest, status: 'CONFIRMED', tripSkipped: 0, noCharge: 0, feeProposed: 0 };
   if (run.length < 2) return bookingForm({ ...fresh, date: Math.max(today, booking.date + 7), seriesId: null }, { needsDate: true });
   const gap = Math.trunc((run.at(-1).date - run.at(-2).date) / 7), weeks = [1, 2, 4].includes(gap) ? gap : 1;
   // The day of the week this one is on, in case the last one was moved.
@@ -321,33 +316,3 @@ export function departure(booking, today) {
   const block = timeBlock(booking), day = dayOfBlock(block.leave), near = { 0: 'today', 1: 'tomorrow', '-1': 'yesterday' };
   return `${block.leave === block.start ? 'Starts' : 'Leave'} ${near[day - today] ?? asShortDate(day, today)} at ${blockTime(block.leave)}`;
 }
-
-/** "21 to 27 Dec" or "28 Dec to 3 Jan", with the year when none of the week is in the current one. */
-export function weekName(first, today) {
-  const from = dateOf(first), to = dateOf(first + 6), year = dateOf(today).year;
-  return `${from.month === to.month ? from.day : `${from.day} ${shortMonth(from.month)}`} to ${to.day} ${shortMonth(to.month)}${from.year === year || to.year === year ? '' : ` ${to.year}`}`;
-}
-/**
- * Everything on one day of the week view, in minutes from that day's midnight. Something that
- * finishes after midnight stays on the day it began. Things on at the same time each get a lane.
- */
-export function stripsOn(bookings, day) {
-  const strips = bookings.filter(b => isActive(b) && b.date === day).map(booking => {
-    const { leave, home, start, end } = timeBlock(booking), midnight = day * DAY;
-    return { from: leave - midnight, to: home - midnight, start: start - midnight, end: end - midnight, booking, lane: 0, lanes: 1 };
-  }).sort(by(s => s.from, s => -s.to));
-  let group = [], ends = [];
-  const finish = () => { for (const strip of group) strip.lanes = ends.length; group = []; ends = []; };
-  for (const strip of strips) {
-    if (ends.length && ends.every(end => end <= strip.from)) finish();
-    const free = ends.findIndex(end => end <= strip.from);
-    strip.lane = free >= 0 ? free : ends.length;
-    ends[strip.lane] = strip.to;
-    group.push(strip);
-  }
-  finish();
-  return strips;
-}
-/** The hours a week has to show: 8 am to 8 pm, stretched for anything earlier or later. */
-export const hoursShown = strips => [Math.min(8, ...strips.map(s => Math.floor(s.from / 60))), Math.max(20, ...strips.map(s => Math.ceil(s.to / 60)))];
-

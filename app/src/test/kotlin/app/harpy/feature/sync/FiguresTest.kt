@@ -265,6 +265,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
     for (student in students) for (week in -8..5) bookings += Booking(
         bookings.size + 1L, type = BookingType.LESSON, status = if (maybe(9)) BookingStatus.CANCELLED else if (week < 0 && maybe(2)) BookingStatus.COMPLETED else BookingStatus.CONFIRMED, clientId = if (student.id == 4L && week == -3) null else student.clientId,
         studentId = student.id.takeUnless { maybe(12) }, date = today + 7 * week + student.id, startMinute = 900 + 45 * student.id.toInt(), endMinute = 945 + 45 * student.id.toInt(), seriesId = student.id, noCharge = maybe(15), venue = if (student.id == 3L) "Finn's place" else "",
+        feeCents = 7_000L.takeIf { student.id == 2L && week % 2 == 0 },
         travelMinutes = if (student.id == 3L) 20 else 0, address = if (student.id == 3L) "7 Example Road\nFremantle" else "", returnKmTenths = if (student.id == 3L) 124 else 0,
     )
     repeat(46) {
@@ -277,6 +278,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
             if (maybe(9)) null else nextLong(1, 9), date, start, (start + some(45, 60, 150, 240)) % 1440, some(0, 25, 45, 100), some(0, 30, 45), some("Sandalford Estate", "Harbour View Hotel", ""), if (maybe(3)) "" else "3210 West Swan Road, Caversham WA",
             some(0L, 620L, 384L, 55L), runningOrder = if (maybe(2)) "" else "3:00 pm prelude", dressCode = if (maybe(2)) "" else "Black formal", accessNotes = if (maybe(2)) "" else "Ask for Jo", tripSkipped = maybe(9), noCharge = maybe(15), addedOn = if (maybe(3)) null else date - nextInt(60),
             otherType = if (type == BookingType.OTHER && !maybe(3)) some("Recording session", "photo shoot") else "", seriesId = if (it in 14..17) 50 else null,
+            feeCents = if (it % 3 == 0) null else 40_000L + it / 2 * 2_550, feeProposed = it % 4 == 0,
         )
     }
 

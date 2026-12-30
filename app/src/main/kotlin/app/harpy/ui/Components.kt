@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -86,7 +87,7 @@ import java.util.WeakHashMap
 
 /**
  * Every screen uses this frame. Pass [onBack] on all screens except the five tabs. [cover] puts the
- * top bar on the harp-case green, for a screen that opens with it.
+ * top bar on the harp-case green, for a screen that opens with it. With [onTitle], the title can be tapped.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,6 +98,7 @@ fun Screen(
     floatingAction: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     cover: Boolean = false,
+    onTitle: TitleAction? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val hero = MaterialTheme.strings.hero
@@ -107,7 +109,16 @@ fun Screen(
         Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { BarTitle(title, big = onBack == null, Modifier.padding(start = if (onBack == null) titleInset(cover) else 0.dp)) },
+                title = {
+                    val inset = Modifier.padding(start = if (onBack == null) titleInset(cover) else 0.dp)
+                    if (onTitle == null) BarTitle(title, big = onBack == null, inset) else Row(
+                        inset.clip(MaterialTheme.shapes.small).clickable(onClickLabel = onTitle.label, role = Role.Button, onClick = onTitle.onClick).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BarTitle(title, big = onBack == null, Modifier.weight(1f, fill = false))
+                        Icon(Icons.Filled.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
                 navigationIcon = {
                     if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
@@ -126,6 +137,9 @@ fun Screen(
         content = content,
     )
 }
+
+/** What tapping a screen's title does, and what a screen reader calls that. */
+class TitleAction(val label: String, val onClick: () -> Unit)
 
 /** The clock and battery sit on dark green while this is shown, so they have to be pale even in the light theme. */
 @Composable
@@ -422,7 +436,7 @@ fun FactRow(label: String, value: String, strong: Boolean = false, valueColor: C
     }
 }
 
-/** A small label over longer text, such as a running order. Shows nothing when blank. */
+/** A small label over longer text, such as a dress code. Shows nothing when blank. */
 @Composable
 fun LabelledText(label: String, text: String) {
     if (text.isBlank()) return

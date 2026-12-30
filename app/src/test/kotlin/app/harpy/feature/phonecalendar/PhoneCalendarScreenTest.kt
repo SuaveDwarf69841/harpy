@@ -2,7 +2,9 @@ package app.harpy.feature.phonecalendar
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -11,6 +13,7 @@ import app.harpy.HarpyApp
 import app.harpy.SampleData
 import app.harpy.data.Booking
 import app.harpy.data.BookingType
+import app.harpy.feature.bookings.asFullDate
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -65,8 +68,9 @@ class PhoneCalendarScreenTest {
         phone()
         app.calendarCopy.store.update { CalendarLink(reading = true) }
         compose.openHarpy(Routes.CALENDAR, busy())
-        waitFor("Christmas Eve")
-        compose.onNodeWithText("Overlaps with Dentist (Personal)").performScrollTo()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Christmas Eve, All day, Holidays in Australia").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Wedding, Priya Nair, 2:00 pm to 4:00 pm, Rose Garden, leave 12:35 pm, overlaps with Dentist").assertExists()
+        compose.onNodeWithContentDescription("Bookings overlap on ${today.toEpochDay().asFullDate(today.toEpochDay())}").assertExists()
         compose.screenshot("calendar-phone-events")
     }
 

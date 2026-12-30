@@ -321,11 +321,19 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
     return markCovered(form.copy(depositPercent = share ?: 0))
 }
 
-/** Links the form to [booking], swapping the travel fee unless the harpist has changed it. */
+/** The fee that was typed on the booking, for playing. */
+private fun HarpyData.feeLineFor(booking: Booking?): LineForm? = booking?.feeCents?.let { LineForm(0, description = lineName(booking), cents = it) }
+
+/** Links the form to [booking], swapping its fee and the travel unless the harpist has changed them. */
 fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
-    val oldTravel = travelLineFor(booking(form.invoice.bookingId))
-    val kept = form.lines.filterNot { oldTravel != null && it.copy(key = 0) == oldTravel }
-    val linked = form.copy(lines = kept).edit {
+    val before = booking(form.invoice.bookingId)
+    val ours = listOfNotNull(travelLineFor(before), feeLineFor(before))
+    val fee = feeLineFor(booking)
+    val kept = form.lines.filterNot { it.copy(key = 0) in ours }.let { lines ->
+        // An untouched first line is only a starting point.
+        if (fee == null) lines else lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }
+    }
+    val linked = form.copy(lines = kept).let { if (fee == null || kept.any { line -> line.kind == LineKind.ITEM }) it else it.add(fee) }.edit {
         copy(
             bookingId = booking?.id,
             clientId = if (clientId == 0L) booking?.clientId ?: 0 else clientId,

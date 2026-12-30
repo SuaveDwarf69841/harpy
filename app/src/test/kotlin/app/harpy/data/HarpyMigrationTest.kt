@@ -218,6 +218,17 @@ class HarpyMigrationTest {
         assertEquals(emptyList<Any>(), data.invoices.single().workFacts())
     }
 
+    /** Harpy 1.20 and earlier had no fee on a booking. */
+    @Test fun version6BookingsHaveNoFee() = runBlocking {
+        oldDatabase(6) {
+            execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) VALUES (1, '', 'WEDDING', 'ENQUIRY', 20812, 900, 1020, 45, 45, '', '', 0, '3 pm guests', '', '', '')")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val booking = db.load().bookings.single()
+        db.close()
+        assertEquals(listOf(null, false, "3 pm guests"), listOf(booking.feeCents, booking.feeProposed, booking.runningOrder))
+    }
+
     /** Harpy 1.20 and earlier had nowhere to put a client's business. */
     @Test fun version6ClientsHaveNoBusiness() = runBlocking {
         oldDatabase(6) { execSQL("INSERT INTO clients VALUES (1, 'Priya', '04', 'p@example.com', '1 Example Street', 'likes Debussy', 'Pri')") }

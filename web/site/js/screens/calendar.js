@@ -1,106 +1,156 @@
-/* One week drawn hour by hour with everything in it listed below, or every booking as a list. */
-import { Button, Chips, Confirm, DateField, Empty, Field, FirstFew, FormDialog, IconButton, Panel, Row, Rows, Screen, SectionTitle, asHour, cx, html, useFilledIn, useHarpy, useState } from '../ui.js';
-import { asFullDate, asSentence, asShortDate, asTime, count, dateOf, groupBy, monday, monthLabel, shortWeekday, sorted } from '../formats.js';
-import { BOOKING_STATUSES, typeName } from '../words.js';
+/* The calendar, laid out like Google Calendar: a day, three days, a week or a month of coloured blocks, or everything one after another. And time off. */
+import { Button, Confirm, DateField, Dialog, Empty, Field, FirstFew, FormDialog, Icon, IconButton, Panel, Row, Rows, Screen, SectionTitle, asHour, cx, html, useFilledIn, useHarpy, useLayoutEffect, useMemo, useRef, useState } from '../ui.js';
+import { DAY, asFullDate, asLongDate, asSentence, asShortDate, asTime, count, dateOf, groupBy, monday, monthLabel, shortWeekday, sorted } from '../formats.js';
+import { BOOKING_STATUSES } from '../words.js';
 import { stillInvoiced } from '../sums/settling.js';
-import { aheadOff, bookingCount, bookingsIn, canPutBack, clashesWith, clock, daysOf, hoursShown, isActive, lessonCount, offOn, onDay, playingTimes, startOf, stripsOn, timeBlock, timeOffName, upcoming, weekName } from '../sums/planning.js';
+import { barsIn, briefTime, briefTimes, briefTitle, clashTimes, clashingPairs, firstHour, monthDay, monthEnd, monthStart, scheduleOf, spanName, stripsOn } from '../sums/calendar.js';
+import { aheadOff, bookingCount, bookingsIn, canPutBack, clashesWith, clock, daysOf, isActive, lessonCount, offOn, playingTimes, timeBlock, timeOffName } from '../sums/planning.js';
 import { cancelBookings } from '../actions.js';
-import { BookingRow, bookingString } from './parts.js';
+import { bookingString } from './parts.js';
+import { EventFacts, EventHead, paintOf } from './event.js';
 
-const VIEWS = { WEEK: 'Week', AHEAD: 'Coming up', PAST: 'Past' };
+const VIEWS = { SCHEDULE: 'Schedule', DAY: 'Day', THREE_DAYS: '3 days', WEEK: 'Week', MONTH: 'Month' }, DAYS = { DAY: 1, THREE_DAYS: 3, WEEK: 7 };
 /** What was open, for coming back to. */
 let kept = { view: 'WEEK', day: null };
+/** The tabs are along the bottom, and there is no room for a card over the calendar. */
+const isPhone = () => matchMedia('(max-width: 820px)').matches;
 
+/** [day] is one to open on. */
 export function Calendar({ day }) {
-  const { today } = useHarpy(), [state, setState] = useState(() => ({ ...kept, ...(day ? { view: 'WEEK', day: Number(day) } : {}) })), selected = state.day ?? today;
-  const change = more => setState(old => (kept = { ...old, ...more }));
-  return html`<${Screen} title="Calendar" wide add=${{ label: 'Add booking', run: () => { location.hash = `#/booking/new${state.view === 'WEEK' ? `?date=${selected}` : ''}`; } }}
-    actions=${html`${state.view === 'WEEK' && monday(selected) !== monday(today) && html`<${Button} kind="plain" onClick=${() => change({ day: today })}>Today<//>`}<${Button} kind="plain" icon="off" href="#/time-off">Time off<//>`}>
-    <${Chips} label="View" value=${state.view} choices=${VIEWS} onChange=${view => change({ view })} />
-    ${state.view === 'WEEK' ? html`<${Week} selected=${selected} onPick=${d => change({ day: d })} />` : html`<${BookingList} past=${state.view === 'PAST'} />`}<//>`;
-}
-
-function Week({ selected, onPick }) {
-  const { data, today } = useHarpy(), [all, setAll] = useState(null), [picking, setPicking] = useState(false), from = monday(selected), week = [...Array(7).keys()].map(i => from + i);
-  // This week starts from today, unless an earlier day is asked for.
-  const first = monday(today) === from && selected >= today && all !== from ? today : from, listed = d => onDay(data.bookings, d).filter(b => b.date === d || d === first), earlier = week.some(d => d < first && listed(d).length);
-  const turn = weeks => onPick(monday(today) === from + 7 * weeks ? today : from + 7 * weeks), rest = week.filter(d => d >= first), off = rest.map(d => offOn(data.timeOff, d));
-  const pick = d => { onPick(d); setTimeout(() => document.getElementById(`day${d}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30); };
-  return html`<div>
-      <div class="weekbar"><h2>${weekName(from, today)}</h2>
-        <${Button} kind="plain" icon="calendar" onClick=${() => setPicking(true)}>Go to a date<//><${IconButton} icon="left" label="Previous week" onClick=${() => turn(-1)} /><${IconButton} icon="right" label="Next week" onClick=${() => turn(1)} /></div>
-      <${WeekGrid} week=${week} selected=${selected} onPick=${pick} />
-    </div>
-    ${earlier && html`<${Button} kind="plain" onClick=${() => setAll(from)}>Show earlier this week<//>`}
-    ${rest.every(d => !listed(d).length) ? (off.every(Boolean)
-      ? html`<${Empty} title=${earlier ? 'Off for the rest of the week' : 'You’re off this week'}>${timeOffName(off[0])}, ${daysOf(off[0])}.<//>`
-      : html`<${Empty} title=${earlier ? 'Nothing more this week' : 'Nothing on this week'}>Choose a day above, then add a booking.<//>`)
-      : rest.map(d => (listed(d).length ? html`<${Day} key=${d} day=${d} bookings=${listed(d)} />` : html`<${FreeDay} key=${d} day=${d} />`))}
-    ${picking && html`<${GoTo} day=${selected} onClose=${() => setPicking(false)} onPick=${d => { setPicking(false); onPick(d); }} />`}`;
+  const { data, today } = useHarpy(), [{ view, day: chosen, slot }, setState] = useState(() => ({ ...kept, ...(day ? { view: 'DAY', day: Number(day) } : {}) })), [picking, setPicking] = useState(false), [open, setOpen] = useState(null);
+  const at = chosen ?? today, change = more => setState(old => { const next = { ...old, slot: null, ...more }; kept = { view: next.view, day: next.day }; return next; });
+  const days = DAYS[view], from = view === 'WEEK' ? monday(at) : view === 'MONTH' ? monthStart(at) : at, to = days ? from + days - 1 : view === 'MONTH' ? monthEnd(at) : at;
+  // Turning back to the page with today on it chooses today again.
+  const turn = by => {
+    const first = days ? from + by * days : by < 0 && at > monthStart(at) && view === 'SCHEDULE' ? monthStart(at) : monthStart(at, by), last = days ? first + days - 1 : monthEnd(first);
+    change({ day: today >= first && today <= last && (today - at) * by > 0 ? today : first });
+  };
+  const show = d => change({ view: 'DAY', day: d }), what = days === 1 ? 'day' : view === 'THREE_DAYS' ? '3 days' : view === 'WEEK' ? 'week' : 'month', name = spanName(from, to, today);
+  const look = (e, booking) => { if (isPhone() || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); setOpen(booking.id); };
+  const about = slot ? `?date=${slot.day}&start=${slot.minute}` : view === 'DAY' ? `?date=${at}` : '';
+  return html`<${Screen} title="Calendar" class=${cx('calendar', view !== 'SCHEDULE' && 'paged')} add=${{ label: 'Add booking', run: () => { location.hash = `#/booking/new${about}`; } }}
+    tools=${html`<${Button} kind="outlined" onClick=${() => change({ day: today })}>Today<//>
+      <${IconButton} icon="left" label=${`Previous ${what}`} onClick=${() => turn(-1)} /><${IconButton} icon="right" label=${`Next ${what}`} onClick=${() => turn(1)} />
+      <button type="button" class="span" onClick=${() => setPicking(true)} title="Go to a date" aria-label=${`${name}, go to a date`}><span>${name}</span><${Icon} name="down" /></button>`}
+    actions=${html`<span class="views"><select aria-label="View" value=${view} onChange=${e => change({ view: e.target.value })}>${Object.entries(VIEWS).map(([key, label]) => html`<option value=${key} selected=${key === view}>${label}</option>`)}</select><${Icon} name="down" /></span>
+      <a class="btn plain timeoff" href="#/time-off"><${Icon} name="off" /><span>Time off</span></a>`}>
+    ${days ? html`<${Hours} key=${view} first=${from} count=${days} slot=${slot} onSlot=${s => change({ slot: s, day: chosen })} onDay=${show} onOpen=${look} />`
+      : view === 'MONTH' ? html`<${Month} first=${from} onDay=${show} onOpen=${look} />`
+        : html`<${Schedule} from=${at} onEarlier=${d => change({ day: d })} onOpen=${look} />`}
+    ${picking && html`<${GoTo} day=${at} onClose=${() => setPicking(false)} onPick=${d => { setPicking(false); change({ day: d }); }} />`}
+    ${open && data.booking(open) && html`<${EventCard} booking=${data.booking(open)} onClose=${() => setOpen(null)} />`}<//>`;
 }
 function GoTo({ day, onPick, onClose }) {
   const [draft, setDraft] = useState(day);
   return html`<${FormDialog} title="Go to a date" save="Go" onClose=${onClose} onSave=${() => onPick(draft)}><${DateField} label="Date" day=${draft} onChange=${setDraft} /><//>`;
 }
-function FreeDay({ day }) {
-  const { data, today } = useHarpy(), off = offOn(data.timeOff, day);
-  return html`<a class="freeday" id=${`day${day}`} href=${`#/booking/new?date=${day}`} title="Add a booking"><span>${asFullDate(day, today)}</span><small>${off ? timeOffName(off) : 'Nothing on'}</small></a>`;
-}
-function Day({ day, bookings }) {
-  const { data, today } = useHarpy(), off = offOn(data.timeOff, day), blocks = bookings.filter(isActive).map(timeBlock), span = [Math.min(...blocks.map(b => b.leave)), Math.max(...blocks.map(b => b.home))];
-  return html`<div id=${`day${day}`} style="scroll-margin: 80px"><${SectionTitle}>${asFullDate(day, today)}<//>${off && html`<p class="quiet">${timeOffName(off)}</p>`}</div>
-    ${bookings.map(b => html`<${BookingCard} key=${b.id} booking=${b} day=${day} span=${span} />`)}`;
+/** Everything about a booking without leaving the calendar. */
+function EventCard({ booking, onClose }) {
+  const { data } = useHarpy(), clashes = isActive(booking) ? clashesWith(data.bookings, booking) : [];
+  return html`<${Dialog} title=${data.titleOf(booking)} heading=${html`<${EventHead} booking=${booking} status />`} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Close<//><${Button} icon="edit" href=${`#/booking/${booking.id}/edit`}>Edit<//><${Button} kind="main" href=${`#/booking/${booking.id}`}>Open booking<//>`}>
+    ${clashes.length > 0 && html`<p class="overlap">Overlaps with ${asSentence(clashes.map(b => data.titleOf(b)))}</p>`}
+    <${EventFacts} booking=${booking} /><//>`;
 }
 
-/** Names what a booking runs into once travel and setup are counted. */
-export function ClashText({ clashes }) {
-  const { data } = useHarpy();
-  return clashes.length > 0 && html`<p class="error">Overlaps with ${data.titleOf(clashes[0])}${clashes.length === 1 ? '' : clashes.length === 2 ? ' and 1 other' : ` and ${clashes.length - 1} others`}</p>`;
-}
-export const Status = ({ status }) => html`<span class=${cx('status', status === 'ENQUIRY' ? 'warning' : status !== 'CANCELLED' && 'good')}>${BOOKING_STATUSES[status]}</span>`;
-/** A booking in the day list, with its whole block drawn against the hours the day covers. */
-function BookingCard({ booking: b, day, span: [from, to] }) {
-  const { data } = useHarpy(), block = timeBlock(b), at = m => `${((m - from) / Math.max(1, to - from)) * 100}%`, part = (kind, a, z) => z > a && html`<i class=${kind} style=${{ left: at(a), width: `${((z - a) / Math.max(1, to - from)) * 100}%` }}></i>`;
-  return html`<a class="booking" href=${`#/booking/${b.id}`} style=${{ '--string': `var(--${bookingString(b)})` }}><i class=${cx('string', b.status === 'ENQUIRY' && 'open')}></i><div>
-    <span class="top"><b>${data.titleOf(b)}</b>${b.status !== 'CONFIRMED' && html`<${Status} status=${b.status} />`}</span>
-    <span>${playingTimes(b)}${b.date < day && ', from the day before'}</span>${b.venue.trim() && html`<span class="quiet">${b.venue}</span>`}
-    ${isActive(b) && html`${b.travelMinutes + b.setupMinutes > 0 && html`<span class="plucked">${part('thin', block.leave, block.home)}${part('mid', block.arrive, block.start)}${part('full', block.start, block.end)}</span>
-      <small class="quiet">${b.travelMinutes > 0 ? 'Leave' : 'Set up from'} ${clock(b, block.leave)}${b.travelMinutes > 0 && `, home ${clock(b, block.home)}`}</small>`}<${ClashText} clashes=${clashesWith(data.bookings, b)} />`}
-  </div></a>`;
+/** What a day says to a screen reader: "Saturday 2 January, 2 bookings, overlap, Summer holidays". */
+const spokenDay = (day, today, bookings, clash, off) => [asFullDate(day, today), bookings && count(bookings, 'booking', 'bookings'), clash && 'overlap', off && timeOffName(off)].filter(Boolean).join(', ');
+/** What a block says, which can't be seen from its colour or where it is. */
+function spoken(data, b) {
+  const block = timeBlock(b), clashes = isActive(b) ? clashesWith(data.bookings, b).map(o => data.titleOf(o)) : [];
+  return [data.titleOf(b), b.status !== 'CONFIRMED' && BOOKING_STATUSES[b.status], playingTimes(b), b.venue.trim(), isActive(b) && b.travelMinutes > 0 && `leave ${clock(b, block.leave)}`, clashes.length > 0 && `overlaps with ${asSentence(clashes)}`].filter(Boolean).join(', ');
 }
 
-/**
- * A harp string for each day, with its bookings on it as on a booking's own plan: thin while travelling,
- * thicker for setup, full while playing. A red edge marks an overlap, and slanted lines are time off.
- */
-function WeekGrid({ week, selected, onPick }) {
-  const { data, today, minute } = useHarpy(), days = week.map(d => stripsOn(data.bookings, d)), [first, last] = hoursShown(days.flat()), step = 40, tall = (last - first) * step + 12;
-  const y = m => (m / 60 - first) * step + 6, hours = [...Array(last - first + 1).keys()].map(i => first + i).filter(h => h % 2 === 0);
-  return html`<div class="weekgrid" style=${{ '--tall': `${tall}px` }}>
-    <span></span>${week.map((d, i) => html`<button type="button" class=${cx('dayhead', d === today && 'today')} aria-pressed=${d === selected} onClick=${() => onPick(d)}
-      aria-label=${`${asFullDate(d, today)}${days[i].length ? `, ${count(days[i].length, 'booking', 'bookings')}` : ''}`}><small>${shortWeekday(d)}</small><b>${dateOf(d).day}</b></button>`)}
-    <div class="hours" aria-hidden="true">${hours.map(h => html`<span style=${{ top: `${y(h * 60)}px` }}>${asHour(h)}</span>`)}</div>
-    ${week.map((d, i) => html`<div class=${cx('day', d === today && 'today', offOn(data.timeOff, d) && 'off')} onClick=${e => { if (!e.target.closest('a')) onPick(d); }}>
-      ${hours.map(h => html`<i class="line" style=${{ top: `${y(h * 60)}px` }}></i>`)}
-      ${d === today && minute >= first * 60 && minute <= last * 60 && html`<i class="now" style=${{ top: `${y(minute)}px` }}></i>`}
-      ${days[i].map(s => html`<${Block} key=${s.booking.id} strip=${s} y=${y} />`)}</div>`)}
-  </div>`;
+// Hour by hour
+
+/** How tall an hour is, and a line of words on a block. */
+const HOUR = 48, LINE = 15;
+/** How many overlaps a day names. More would leave no room for the hours. */
+const MOST_SAID = 3;
+const y = minutes => (minutes / 60) * HOUR;
+
+function Hours({ first, count: n, slot, onSlot, onDay, onOpen }) {
+  const { data, today, minute } = useHarpy(), box = useRef();
+  const days = useMemo(() => [...Array(n).keys()].map(i => first + i).map(day => ({ day, strips: stripsOn(data.bookings, day), clashes: clashTimes(data.bookings, day), off: offOn(data.timeOff, day) })), [data, first, n]);
+  const bars = barsIn(first, n, data.timeOff), under = 2 + Math.max(0, ...bars.map(b => b.lane + 1)), pairs = n === 1 ? clashingPairs(data.bookings, first) : [];
+  // The same hours stay on show while turning from one week to the next.
+  useLayoutEffect(() => { const it = box.current, head = it.firstElementChild.offsetHeight; it.scrollTop = (firstHour(days.flatMap(d => d.strips), (it.clientHeight - head) / HOUR) - 0.2) * HOUR; }, []);
+  const pick = (e, day) => { if (e.target.closest('a')) return; const half = Math.floor(((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 2) * 30; onSlot({ day, minute: Math.min(DAY - 30, Math.max(0, half)) }); };
+  return html`<div class=${cx('hours', n === 1 && 'one')} style=${{ '--days': n, '--hour': `${HOUR}px` }} ref=${box} tabindex="0" role="region" aria-label="Hours">
+    <div class="heads">
+      ${days.map((d, i) => html`<button type="button" class=${cx('dayhead', d.day === today && 'today')} style=${{ gridColumn: i + 2 }} disabled=${n === 1} onClick=${() => onDay(d.day)}
+        aria-label=${spokenDay(d.day, today, d.strips.length, d.clashes.length > 0, d.off)}><small>${shortWeekday(d.day)}</small><b>${dateOf(d.day).day}</b></button>`)}
+      ${bars.map(b => html`<${OffBar} key=${b.off.id} bar=${b} row=${b.lane + 2} column=${2} />`)}
+      ${n > 1 && days.map((d, i) => d.clashes.length > 0 && html`<button type="button" class="chip-line overlap" style=${{ gridColumn: i + 2, gridRow: under }} onClick=${() => onDay(d.day)} aria-label=${`Bookings overlap on ${asFullDate(d.day, today)}`}><${Icon} name="warning" /><span>Overlap</span></button>`)}
+      ${pairs.slice(0, MOST_SAID).map(([a, b], i) => html`<a class="overlap said" style=${{ gridRow: under + i }} href=${`#/booking/${a.id}`} onClick=${e => onOpen(e, a)}>${data.titleOf(a)} overlaps with ${data.titleOf(b)}</a>`)}
+      ${pairs.length > MOST_SAID && html`<p class="overlap said" style=${{ gridRow: under + MOST_SAID }}>And ${count(pairs.length - MOST_SAID, 'more overlap', 'more overlaps')}</p>`}
+    </div>
+    <div class="grid">
+      <div class="labels" aria-hidden="true">${[...Array(23).keys()].map(h => html`<span style=${{ top: `${y((h + 1) * 60)}px` }}>${asHour(h + 1)}</span>`)}</div>
+      ${days.map(d => html`<div key=${d.day} class=${cx('column', d.day === today && 'today', d.off && 'off')} onClick=${e => pick(e, d.day)}>
+        ${d.strips.map(s => html`<${Block} key=${s.booking.id} strip=${s} day=${d.day} onOpen=${onOpen} />`)}
+        ${d.clashes.map(c => html`<i class="clash" style=${{ top: `${y(c.from)}px`, height: `${y(c.to - c.from)}px` }}></i>`)}
+        ${slot?.day === d.day && html`<a class="slot" style=${{ top: `${y(slot.minute)}px` }} href=${`#/booking/new?date=${d.day}&start=${slot.minute}`} aria-label=${`Add a booking at ${asTime(slot.minute)}, ${asFullDate(d.day, today)}`}><${Icon} name="add" /><span>${briefTime(slot.minute)}</span></a>`}
+        ${d.day === today && html`<i class="now" style=${{ top: `${y(minute)}px` }}></i>`}</div>`)}
+    </div></div>`;
 }
-function Block({ strip: { booking: b, from, to, start, end, lane, lanes }, y }) {
-  const { data } = useHarpy(), top = y(from), wide = 84 / lanes, setup = start - b.setupMinutes, label = `${data.titleOf(b)}, ${playingTimes(b)}`, height = y(end) - y(start) - 1.5, tall = height >= 34;
-  return html`<a class=${cx('block', b.status === 'ENQUIRY' && 'open', clashesWith(data.bookings, b).length > 0 && 'clash')} href=${`#/booking/${b.id}`} title=${label} aria-label=${label}
-    style=${{ '--string': `var(--${bookingString(b)})`, top: `${top}px`, height: `${Math.max(5, y(to) - top)}px`, left: `${8 + lane * wide}%`, width: `${wide - (lane < lanes - 1 ? 4 : 0)}%` }}>
-    ${b.travelMinutes > 0 && html`<i class="travel"></i>`}${b.setupMinutes > 0 && html`<i class="setup" style=${{ top: `${y(setup) - top}px`, height: `${y(start) - y(setup)}px` }}></i>`}
-    <span class=${cx('play', !tall && 'low')} style=${{ top: `${y(start) - top}px`, height: `${Math.max(5, height)}px` }}>${height >= 16 && html`<b>${asTime(b.startMinute).split(' ')[0]}</b>`}${height >= 16 && html`<span>${tall ? data.titleOf(b) : ` ${b.title.trim() || data.whoFor(b) || typeName(b)}`}</span>`}</span></a>`;
+/** Time off, as a line across the days that it lasts. */
+const OffBar = ({ bar, row, column }) => html`<a class=${cx('chip-line', 'timeoff', bar.startsBefore && 'before', bar.endsAfter && 'after')} style=${{ gridRow: row, gridColumn: `${column + bar.from} / ${column + bar.to + 1}` }} href="#/time-off" title=${`${timeOffName(bar.off)}, ${daysOf(bar.off)}`}><span>${timeOffName(bar.off)}</span></a>`;
+/** A booking on the hours of a day: solid while playing, on a grey block from leaving home until getting back. */
+function Block({ strip, day, onOpen }) {
+  const { data } = useHarpy(), b = strip.booking, block = timeBlock(b), midnight = day * DAY, from = midnight + strip.from, to = midnight + strip.to;
+  const within = at => Math.min(to, Math.max(from, at)), start = within(block.start), end = within(block.end), label = spoken(data, b), tall = Math.max(16, y(end - start) - 1), lines = Math.max(1, Math.floor((tall - 2) / LINE));
+  return html`<a class=${cx('event', paintOf(b))} href=${`#/booking/${b.id}`} onClick=${e => onOpen(e, b)} title=${label} aria-label=${label}
+    style=${{ top: `${y(strip.from)}px`, height: `${Math.max(16, y(strip.to - strip.from))}px`, left: `calc(${(strip.lane / strip.lanes) * 100}% + 1px)`, width: `calc(${100 / strip.lanes}% - 3px)` }}>
+    ${b.travelMinutes > 0 && block.leave >= from && y(start - from) >= LINE + 2 && html`<small class="around">Leave ${clock(b, block.leave)}</small>`}
+    ${end > start && html`<span class=${cx('play', lines < 2 && 'low')} style=${{ top: `${y(start - from)}px`, height: `${tall}px` }}><span class=${cx('says', lines < 3 && 'short')} style=${{ maxHeight: `${lines * LINE}px` }}>
+      <b class="full">${data.titleOf(b)}</b><b class="brief">${briefTitle(data, b)}</b>${lines < 2 ? html`<span>, ${briefTime(block.start)}</span>` : html`<span>${briefTimes(block.start, block.end)}</span>
+        ${b.status !== 'CONFIRMED' && html`<span class="roomy">${BOOKING_STATUSES[b.status]}</span>`}${b.venue.trim() && html`<span>${b.venue}</span>`}`}</span></span>`}
+    ${b.travelMinutes > 0 && block.home <= to && y(to - end) >= LINE + 2 && html`<small class="around home">Home ${clock(b, block.home)}</small>`}</a>`;
 }
 
-function BookingList({ past }) {
-  const { data, today } = useHarpy(), ahead = upcoming(data.bookings, today), gone = new Set(ahead), shown = past ? sorted(data.bookings.filter(b => !gone.has(b)), b => -startOf(b)) : ahead;
-  if (!shown.length) {
-    return past ? html`<${Empty} title="No past bookings">Bookings move here once their day has gone, or when you cancel them.<//>`
-      : html`<${Empty} title="No bookings coming up" action=${{ label: 'Add booking', href: '#/booking/new' }}>Weddings, events and lessons you add will be listed here.<//>`;
-  }
-  return [...groupBy(shown, b => monthLabel(b.date))].map(([month, bookings]) => html`<${SectionTitle}>${month}<//><${Rows}>${bookings.map(b => html`<${BookingRow} key=${b.id} booking=${b} />`)}<//>`);
+// A month
+
+const CHIP = 21, NUMBER = 32;
+function Month({ first, onDay, onOpen }) {
+  const { data, today } = useHarpy(), box = useRef(), [height, setHeight] = useState(0), last = monthEnd(first), weeks = [];
+  for (let day = monday(first); day <= last; day += 7) weeks.push(day);
+  useLayoutEffect(() => { const it = box.current, look = () => setHeight(it.clientHeight), watch = new ResizeObserver(look); look(); watch.observe(it); return () => watch.disconnect(); }, []);
+  const tall = Math.max(NUMBER + 2 * CHIP + 6, height / weeks.length), room = Math.floor((tall - NUMBER - 4) / CHIP);
+  return html`<div class="month"><div class="monthheads" aria-hidden="true">${[...Array(7).keys()].map(i => html`<small>${shortWeekday(weeks[0] + i)}</small>`)}</div>
+    <div class="weeks" ref=${box}>${weeks.map(week => {
+      const bars = barsIn(week, 7, data.timeOff), days = [...Array(7).keys()].map(i => ({ day: week + i, clash: clashTimes(data.bookings, week + i).length > 0, ...monthDay(week + i, i, bars, data.bookings, room) }));
+      const fits = bar => { const cells = days.slice(bar.from, bar.to + 1).findIndex(d => !d.lines.some(l => l?.bar === bar)); return cells < 0 ? bar : { ...bar, to: bar.from + cells - 1, endsAfter: true }; };
+      return html`<div class="monthweek" key=${week} style=${{ height: `${tall}px`, gridTemplateRows: `${NUMBER}px repeat(${room}, ${CHIP - 2}px)` }}>
+        ${days.map((d, i) => html`<button type="button" class=${cx('cell', d.day === today && 'today', (d.day < first || d.day > last) && 'other', d.clash && 'clash')} style=${{ gridColumn: i + 1 }} onClick=${() => onDay(d.day)}
+          aria-label=${spokenDay(d.day, today, data.bookings.filter(b => b.date === d.day && isActive(b)).length, d.clash, offOn(data.timeOff, d.day))}><b>${dateOf(d.day).day}</b></button>`)}
+        ${bars.map(fits).filter(b => b.to >= b.from).map(b => html`<${OffBar} key=${b.off.id} bar=${b} row=${b.lane + 2} column=${1} />`)}
+        ${days.map((d, i) => html`${d.lines.map((l, row) => l?.booking && html`<${MonthChip} key=${l.booking.id} booking=${l.booking} dim=${d.day < first || d.day > last} at=${{ gridColumn: i + 1, gridRow: row + 2 }} onOpen=${onOpen} />`)}
+          ${d.more > 0 && html`<button type="button" class="more" style=${{ gridColumn: i + 1, gridRow: d.lines.length + 2 }} onClick=${() => onDay(d.day)} aria-label=${`${d.more} more on ${asFullDate(d.day, today)}`}>+${d.more}<span> more</span></button>`}`)}</div>`;
+    })}</div></div>`;
+}
+function MonthChip({ booking: b, at, dim, onOpen }) {
+  const { data } = useHarpy(), label = spoken(data, b);
+  return html`<a class=${cx('chip-line', paintOf(b), dim && 'other')} style=${at} href=${`#/booking/${b.id}`} onClick=${e => onOpen(e, b)} title=${label} aria-label=${label}><span><span class="roomy">${briefTime(b.startMinute)} </span>${briefTitle(data, b)}</span></a>`;
+}
+
+// One after another
+
+/** Every booking and time off from a day on. Earlier ones come a month at a time. */
+function Schedule({ from, onEarlier, onOpen }) {
+  const { data, today } = useHarpy(), days = useMemo(() => scheduleOf(data.bookings, data.timeOff, today), [data, today]), shown = days.filter(d => d.day >= from), before = days.findLast(d => d.day < from);
+  return html`${before && html`<${Button} kind="plain" onClick=${() => onEarlier(monthStart(before.day))}>Show earlier<//>`}
+    ${[...groupBy(shown, d => monthLabel(d.day))].map(([month, theirs]) => html`<div class="monthband" key=${month}><h2>${month}</h2></div>
+      ${theirs.map(d => html`<div class="planned" key=${d.day}><h3 class=${cx('dayhead', d.day === today && 'today')} aria-label=${asFullDate(d.day, today)}><small>${shortWeekday(d.day)}</small><b>${dateOf(d.day).day}</b></h3><div>
+        ${d.off.map(o => html`<a class="slab timeoff" key=${o.id} href="#/time-off"><b>${timeOffName(o)}</b><span>${daysOf(o)}</span></a>`)}
+        ${d.bookings.map(b => html`<${Slab} key=${b.id} booking=${b} onOpen=${onOpen} />`)}
+        ${!d.off.length && !d.bookings.length && html`<a class="nothing" href=${`#/booking/new?date=${d.day}`}>Nothing on. Add a booking.</a>`}</div></div>`)}`)}
+    ${!data.bookings.some(b => b.date >= Math.max(from, today) && isActive(b)) && html`<${Empty} title=${from > today ? `Nothing booked from ${asLongDate(from)}` : 'No bookings coming up'} action=${{ label: 'Add booking', href: '#/booking/new' }}>Weddings, events and lessons you add will be listed here.<//>`}`;
+}
+function Slab({ booking: b, onOpen }) {
+  const { data } = useHarpy(), block = timeBlock(b), clashes = isActive(b) ? clashesWith(data.bookings, b) : [];
+  const around = !isActive(b) ? '' : b.travelMinutes > 0 ? `Leave ${clock(b, block.leave)}, home ${clock(b, block.home)}` : b.setupMinutes > 0 ? `Set up from ${clock(b, block.arrive)}` : '';
+  return html`<a class=${cx('slab', paintOf(b))} href=${`#/booking/${b.id}`} onClick=${e => onOpen(e, b)}><b>${data.titleOf(b)}</b>${[b.status !== 'CONFIRMED' && BOOKING_STATUSES[b.status], playingTimes(b), b.venue.trim(), around].filter(Boolean).map(t => html`<span>${t}</span>`)}</a>
+    ${clashes.length > 0 && html`<p class="overlap">Overlaps with ${asSentence(clashes.map(o => data.titleOf(o)))}</p>`}`;
 }
 
 // Time off

@@ -47,6 +47,7 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.KmField
 import app.harpy.ui.ListRow
+import app.harpy.ui.MoneyField
 import app.harpy.ui.OtherField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
@@ -62,9 +63,9 @@ import app.harpy.ui.rememberDraft
 import app.harpy.ui.stop
 import app.harpy.ui.strings
 
-/** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. With both the same, it was called off and gets a new day. */
+/** [id] 0 is a new booking, optionally with the day, [start], client or student already chosen, or [again] for more like an earlier one. With both the same, it was called off and gets a new day. */
 @Composable
-fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, studentId: Long? = null, again: Long? = null) {
+fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, studentId: Long? = null, again: Long? = null, start: Int? = null) {
     if (id != 0L && data.booking(id) == null) return
     val original by rememberDraft {
         val copied = data.booking(again)
@@ -72,7 +73,8 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             id != 0L -> BookingForm(data.booking(id)!!)
             copied != null -> data.bookings.again(copied, today)
             else -> BookingForm(
-                newBooking(data.settings, date ?: today, clientId).let { if (studentId == null) it else it.withType(BookingType.LESSON, data.settings).copy(studentId = studentId) },
+                newBooking(data.settings, date ?: today, clientId).let { if (studentId == null) it else it.withType(BookingType.LESSON, data.settings).copy(studentId = studentId) }
+                    .let { if (start == null) it else it.withStart(start) },
                 needsDate = date == null,
             )
         }
@@ -147,6 +149,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             )
             if (id == 0L) Definite(booking.status) { edit { copy(status = it) } }
             else ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { edit { copy(status = it) } })
+            Fee(form) { edit(it) }
 
             SectionTitle("When") {
                 if (!form.needsDate) Text(booking.date.weekday(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -188,7 +191,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             // Lessons rarely need these, but anything already written stays visible.
             val lesson = booking.type == BookingType.LESSON
             if (!lesson || booking.runningOrder.isNotBlank()) {
-                Field("Running order", booking.runningOrder, { edit { copy(runningOrder = it) } }, lines = 4, help = "Such as 3:30 pm processional")
+                Field("Details", booking.runningOrder, { edit { copy(runningOrder = it) } }, lines = 4, help = "What happens when, such as 3:30 pm processional")
             }
             if (!lesson || booking.dressCode.isNotBlank()) Field("Dress code", booking.dressCode, { edit { copy(dressCode = it) } })
             Field("Notes", booking.notes, { edit { copy(notes = it) } }, lines = 3)
@@ -268,6 +271,23 @@ private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange
             onDismiss = { picking = false }, students = data.students,
         )
     }
+}
+
+/** For an enquiry, whose fee it is as well as what it is. Once it's confirmed, there is only the one that was agreed. */
+@Composable
+private fun HarpyScope.Fee(form: BookingForm, edit: (Booking.() -> Booking) -> Unit) {
+    val booking = form.booking
+    val enquiry = booking.status == BookingStatus.ENQUIRY
+    SectionTitle("Fee")
+    if (enquiry) ChoiceChips(booking.feeProposed, listOf(false, true), { if (it) "Proposed by the client" else "Quoted by me" }, { edit { copy(feeProposed = it) } })
+    MoneyField(
+        when { !enquiry -> "Fee"; booking.feeProposed -> "Fee the client proposed"; else -> "Fee I quoted" }, booking.feeCents ?: 0, { edit { copy(feeCents = it.takeIf { cents -> cents > 0 }) } },
+        help = listOfNotNull(
+            "For each one.".takeIf { booking.id == 0L && form.everyWeeks > 0 },
+            if (enquiry && booking.feeCents == null) "Leave it empty if nobody has named a fee yet." else null,
+            "Travel is extra.".takeIf { data.settings.travelFeeCentsPerKm > 0 && booking.returnKmTenths > 0 },
+        ).joinToString(" "),
+    )
 }
 
 /** Asked outright for a new booking, because Harpy treats the two very differently. */

@@ -115,7 +115,7 @@ fun HarpyScope.PhoneCalendarScreen() {
             if (saved.copying && allowed && state in PROBLEMS) Text(PROBLEMS.getValue(state), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
 
             SwitchRow(
-                "Copy bookings to my calendar", draft.copying, { on -> if (on) needingAccess(draft.copy(copying = true)) else draft = draft.copy(copying = false) },
+                "Copy bookings to my calendar", draft.copying, { on -> if (on) needingAccess(draft.startCopying(first = saved.target == null && !saved.ownCalendar)) else draft = draft.copy(copying = false) },
                 help = "Changes and cancellations are copied too. Harpy never touches your other events.",
             )
             if (draft.copying && allowed) CopyChoices(draft, calendars, tried && unchosen) { draft = it }
@@ -164,12 +164,17 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
         else "Google calendars show in Samsung Calendar too. If yours isn't listed, open Google Calendar, then Settings, then General, and turn on “Share Google Calendar data with other apps”.",
     )
 
-    SectionTitle("What to copy")
+    SectionTitle("What to copy") {
+        if (!draft.copiesAll) TextButton(onClick = { onChange(draft.copyingAll()) }) { Text("Copy every detail") }
+    }
     SwitchRow("Travel and setup time", draft.wholeBlock, { onChange(draft.copy(wholeBlock = it)) }, help = "The event runs from leaving until you're home")
     SwitchRow("Names", draft.names, { onChange(draft.copy(names = it)) }, help = "The client, student or booking name. Without it, the event only says “Wedding”.")
     SwitchRow("Venue and address", draft.venue, { onChange(draft.copy(venue = it)) })
     SwitchRow("Client's phone number", draft.phone, { onChange(draft.copy(phone = it)) })
-    SwitchRow("Notes", draft.notes, { onChange(draft.copy(notes = it)) }, help = "Running order, dress code, getting the harp in and your notes")
+    SwitchRow("Client's email", draft.email, { onChange(draft.copy(email = it)) })
+    SwitchRow("Details and notes", draft.notes, { onChange(draft.copy(notes = it)) }, help = "With the dress code, and getting the harp in")
+    SwitchRow("Set list", draft.music, { onChange(draft.copy(music = it)) })
+    SwitchRow("Fee", draft.fee, { onChange(draft.copy(fee = it)) }, help = "Anyone who can see this calendar sees it too")
     SwitchRow("Time off", draft.timeOff, { onChange(draft.copy(timeOff = it)) }, help = "Such as school holidays, as whole days. Other calendars won't show you as busy.")
     if (!draft.ownCalendar) Quiet("If this calendar belongs to an online account, these details go there too, and anyone you share it with can see them.")
 
@@ -185,6 +190,9 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
 }
 
 private const val OWN_CHOICE = -1L
+
+/** The harpist's own notes and music are ticked for them the [first] time. Contact details and the fee are left for them to choose. */
+private fun CalendarLink.startCopying(first: Boolean) = copy(copying = true, notes = notes || first, music = music || first)
 
 @Composable
 private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

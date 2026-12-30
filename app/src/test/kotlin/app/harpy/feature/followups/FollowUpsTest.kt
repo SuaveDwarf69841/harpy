@@ -106,7 +106,7 @@ class FollowUpsTest {
             message(bare),
         )
         val full = message(bare.copy(accessNotes = "Lift at the back", runningOrder = "3:00 pm guests\n3:30 pm processional"), listOf("Canon in D", "Clair de Lune"))
-        assertTrue(full, "Getting the harp in: Lift at the back\n\nOrder of the day:\n3:00 pm guests\n3:30 pm processional\n\nMusic:\nCanon in D\nClair de Lune\n\nPlease let me know if anything has changed." in full)
+        assertTrue(full, "Getting the harp in: Lift at the back\n\nDetails:\n3:00 pm guests\n3:30 pm processional\n\nMusic:\nCanon in D\nClair de Lune\n\nPlease let me know if anything has changed." in full)
         val event = message(bare.copy(type = BookingType.EVENT, title = "Christmas in the atrium"))
         assertTrue(event, "I'm looking forward to playing for Christmas in the atrium on Monday 21 September 2026." in event)
         assertTrue(event, "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- any music you'd like\n\n" in event)

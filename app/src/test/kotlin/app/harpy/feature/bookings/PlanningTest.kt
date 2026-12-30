@@ -16,14 +16,9 @@ class PlanningTest {
     private val friday = LocalDate.of(2027, 1, 1).toEpochDay()
     private val settings = Settings(defaultTravelMinutes = 30, defaultSetupMinutes = 45)
 
-    @Test fun aLateFinishAlsoBlocksTheNextDay() {
+    @Test fun aLateFinishSaysTheNextDay() {
         val late = Booking(1, date = friday, startMinute = 20 * 60, endMinute = 23 * 60 + 30, travelMinutes = 45)
-        assertEquals(listOf(late), listOf(late).onDay(friday))
-        assertEquals("home at 12:15 am on Saturday", listOf(late), listOf(late).onDay(friday + 1))
         assertEquals("12:15 am Sat", late.clock(late.daySteps().last().at))
-        // Home on the stroke of midnight leaves the next day clear.
-        assertTrue(listOf(late.copy(travelMinutes = 30)).onDay(friday + 1).isEmpty())
-        assertTrue(listOf(late.copy(status = BookingStatus.CANCELLED)).onDay(friday + 1).isEmpty())
     }
 
     @Test fun fullDates() {
@@ -32,17 +27,9 @@ class PlanningTest {
         assertEquals("Friday 1 January 2027", friday.asFullDate(friday - 30))
     }
 
-    @Test fun anEarlyStartBlocksTheNightBefore() {
+    @Test fun anEarlyStartSaysTheNightBefore() {
         val early = Booking(1, date = friday, startMinute = 60, endMinute = 120, travelMinutes = 90)
-        assertEquals(listOf(early), listOf(early).onDay(friday - 1))
         assertEquals("11:30 pm Thu", early.clock(early.daySteps().first().at))
-    }
-
-    @Test fun dayListIsInOrderWithCancelledLast() {
-        val cancelled = Booking(1, date = friday, startMinute = 60, endMinute = 120, status = BookingStatus.CANCELLED)
-        val evening = Booking(2, date = friday, startMinute = 1200, endMinute = 1260)
-        val morning = Booking(3, date = friday, startMinute = 600, endMinute = 660)
-        assertEquals(listOf(3L, 2L, 1L), listOf(cancelled, evening, morning).onDay(friday).map { it.id })
     }
 
     @Test fun dayStepsLeaveOutWhatDoesNotHappen() {
@@ -50,6 +37,24 @@ class PlanningTest {
         assertEquals(listOf("Leave", "Arrive and set up", "Start playing", "Finish", "Home"), wedding.daySteps().map { it.label })
         val lesson = Booking(date = friday, type = BookingType.LESSON)
         assertEquals(listOf("Lesson starts", "Lesson ends"), lesson.daySteps().map { it.label })
+    }
+
+    @Test fun whoseFeeItIsOnlyMattersForAnEnquiry() {
+        val enquiry = Booking(1, date = friday, status = BookingStatus.ENQUIRY, feeCents = 50_000)
+        assertEquals("Quoted by you", enquiry.feeFrom())
+        assertEquals("Proposed by the client", enquiry.copy(feeProposed = true).feeFrom())
+        assertEquals("", enquiry.copy(feeCents = null).feeFrom())
+        val confirmed = enquiry.copy(status = BookingStatus.CONFIRMED, feeProposed = true)
+        assertEquals("" to 50_000L, confirmed.feeFrom() to confirmed.feeCents)
+        val again = listOf(confirmed).again(confirmed, friday).booking
+        assertEquals("the same again costs the same", 50_000L to false, again.feeCents to again.feeProposed)
+    }
+
+    @Test fun aNewFeeGoesOnTheLaterOnesInTheRun() {
+        val run = List(4) { Booking(it + 1L, date = friday + 7 * it, status = BookingStatus.ENQUIRY, seriesId = 1, feeCents = 30_000) }.let { it.dropLast(1) + it.last().copy(feeCents = 45_000) }
+        val after = run.first().copy(feeCents = 35_000, feeProposed = true)
+        assertEquals(listOf(35_000L to true, 35_000L to true, 45_000L to false), run.laterInRun(run.first()).map { it.withSameChange(run.first(), after) }.map { it.feeCents to it.feeProposed })
+        assertEquals(2, run.runChange(run.first(), after).count)
     }
 
     @Test fun movingTheStartKeepsTheLength() {

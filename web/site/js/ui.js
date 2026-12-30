@@ -20,14 +20,15 @@ export const Icon = ({ name, label, class: extra }) => html`<svg class=${cx('ico
 
 // The frame
 
-/** [save] is {label, run, problem, beside} for the button that stays in reach at the bottom of a form. */
-export function Screen({ title, back, actions, add, save, wide, cover, children }) {
+/** [save] is {label, run, problem, beside} for the button that stays in reach at the bottom of a form. [tools] go beside the title, or under it on a phone. */
+export function Screen({ title, back, tools, actions, add, save, wide, cover, class: extra, children }) {
   const { goBack } = useHarpy();
   useEffect(() => { document.title = title === 'Harpy' ? title : `${title} · Harpy`; }, [title]);
-  return html`<div class=${cx('screen', cover && 'covered', save && 'form')}>
+  return html`<div class=${cx('screen', cover && 'covered', save && 'form', extra)}>
     <header class="bar">
       ${back !== undefined && html`<button class="round" onClick=${() => goBack(back)} aria-label="Back"><${Icon} name="back" /></button>`}
       <h1 class=${back === undefined ? 'big' : ''}>${title}</h1>
+      ${tools && html`<div class="tools">${tools}</div>`}
       <div class="actions">${actions}</div>
     </header>
     ${cover}
@@ -172,12 +173,12 @@ export const SearchBox = ({ value, onChange, hint, autofocus }) => html`<div cla
 
 // Over the screen
 
-/** [buttons] sit at the end. Closing it any other way is onClose. */
-export function Dialog({ title, onClose, buttons, children, wide }) {
+/** [buttons] sit at the end. Closing it any other way is onClose. [heading] is shown in place of the title. */
+export function Dialog({ title, heading, onClose, buttons, children, wide }) {
   const box = useRef();
   useLayoutEffect(() => { const it = box.current, from = document.activeElement; it.showModal(); return () => { it.close(); from?.focus?.(); }; }, []);
   return html`<dialog ref=${box} class=${wide && 'wide'} aria-label=${title} onCancel=${e => { e.preventDefault(); onClose(); }} onMouseDown=${e => { if (e.target === box.current) onClose(); }}>
-    <div class="dialog"><h2>${title}</h2><div class="inside">${children}</div><div class="buttons">${buttons}</div></div>
+    <div class="dialog">${heading ?? html`<h2>${title}</h2>`}<div class="inside">${children}</div><div class="buttons">${buttons}</div></div>
   </dialog>`;
 }
 export const Confirm = ({ title, children, yes, onYes, onClose, no = 'Cancel', danger }) => html`<${Dialog} title=${title} onClose=${onClose} buttons=${html`

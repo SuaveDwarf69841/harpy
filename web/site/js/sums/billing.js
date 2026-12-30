@@ -134,10 +134,10 @@ export function waitingToBill(now, ahead, open) {
 export const lessonsToBill = (data, today) => sorted(data.clients
   .map(client => ({ client, lessons: toBillNow(data, client.id, today).filter(b => b.type === 'LESSON') }))
   .filter(w => w.lessons.length), w => w.lessons[0].date);
-/** For changing a student's price, which goes on every lesson that isn't on an invoice yet, even ones taught before it changed. Empty when there are none. */
+/** For changing a student's price, which goes on every lesson that isn't on an invoice yet and has no fee of its own, even ones taught before it changed. Empty when there are none. */
 export function taughtAtOldPrice(data, changed, today) {
   const lessons = !changed.lessonCents ? [] : toBillNow(data, changed.clientId, today)
-    .filter(b => b.type === 'LESSON' && b.studentId === changed.id && ![0, changed.lessonCents].includes(usualPrice(data, changed.clientId, lineName(data, b), b)));
+    .filter(b => b.type === 'LESSON' && b.studentId === changed.id && b.feeCents === null && ![0, changed.lessonCents].includes(usualPrice(data, changed.clientId, lineName(data, b), b)));
   if (!lessons.length) return '';
   const day = asShortDate(lessons[0].date, today);
   return lessons.length === 1 ? `The lesson on ${day} isn’t on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one.`
@@ -290,11 +290,22 @@ function usualPrice(data, clientId, name, like) {
   return listed.length === 1 ? listed[0].priceCents : 0;
 }
 
-/** Links the form to one booking, swapping the travel fee unless the harpist has changed it. */
+/** What to charge for each of [bookings], which share a line. Fees typed on them come first, and when those differ the price is left for the harpist. */
+function priceEach(data, bookings, clientId, name) {
+  const prices = distinct(bookings.map(b => b.feeCents ?? usualPrice(data, clientId, name, b)));
+  return prices.length === 1 ? prices[0] : 0;
+}
+/** The fee that was typed on the booking, for playing. */
+const feeLineFor = (data, booking) => (booking && booking.feeCents !== null ? newLine('ITEM', { description: lineName(data, booking), cents: booking.feeCents }) : null);
+
+/** Links the form to one booking, swapping its fee and the travel unless the harpist has changed them. */
 export function withBooking(data, form, booking) {
-  const oldTravel = travelLineFor(data, data.booking(form.invoice.bookingId)?.returnKmTenths ?? 0);
-  const kept = form.lines.filter(l => !(oldTravel && sameLine(l, oldTravel)));
-  let next = editInvoice({ ...form, lines: kept }, {
+  const before = data.booking(form.invoice.bookingId), ours = [travelLineFor(data, before?.returnKmTenths ?? 0), feeLineFor(data, before)].filter(Boolean), fee = feeLineFor(data, booking);
+  // An untouched first line is only a starting point.
+  const kept = form.lines.filter(l => !ours.some(o => sameLine(l, o)) && !(fee && l.kind === 'ITEM' && isBlankLine(l)));
+  let next = { ...form, lines: kept };
+  if (fee && !kept.some(l => l.kind === 'ITEM')) next = addLine(next, fee);
+  next = editInvoice(next, {
     bookingId: booking?.id ?? null, clientId: form.invoice.clientId || (booking?.clientId ?? null),
     incomeType: booking ? (booking.type === 'LESSON' ? 'LESSONS' : 'EVENTS') : form.invoice.incomeType,
   });
@@ -352,7 +363,7 @@ export function withBookings(data, form, chosen) {
     if (line) { next = rewriteLine(next, line.key, now(line, group)); continue; }
     // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
     const theirs = group.filter(b => !form.covers.includes(b.id));
-    if (theirs.length) next = addLine(next, newLine('ITEM', { ...now({ description: name }, theirs), cents: usualPrice(data, next.invoice.clientId, name, theirs[0]), group: name }));
+    if (theirs.length) next = addLine(next, newLine('ITEM', { ...now({ description: name }, theirs), cents: priceEach(data, theirs, next.invoice.clientId, name), group: name }));
   }
   // If it had a distance and no travel, the harpist took that off.
   const travel = (way || !before.some(b => b.returnKmTenths > 0)) && travelLineFor(data, (way ?? drivenKmTenths)(chosen));

@@ -4,10 +4,10 @@ import * as actions from '../site/js/actions.js';
 import { Data } from '../site/js/data.js';
 import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
-import { editInvoice, invoiceFormFor, summarise } from '../site/js/sums/billing.js';
+import { editInvoice, invoiceFormFor, newInvoiceForm, summarise } from '../site/js/sums/billing.js';
 import { emailFor, nameAndBusiness, worksFor } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
-import { bookingForm, newBooking } from '../site/js/sums/planning.js';
+import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
@@ -109,6 +109,16 @@ test('a new booking brings its client, its packing list and the rest of its run'
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => [b.date - today, b.startMinute, b.venue]), [[40, 600, 'The Quarry'], [47, 600, 'The Quarry'], [54, 600, 'The Quarry']]);
   await act(s => actions.cancelBookings(s, run.slice(1), today));
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => b.status), ['CONFIRMED', 'CANCELLED', 'CANCELLED']);
+});
+
+test('a fee goes from an enquiry to its invoice, and to the same booking another day', async () => {
+  const fresh = { ...newBooking(data.settings, today + 40, 'c1'), status: 'ENQUIRY', feeCents: 48_000, feeProposed: 1 }, id = await act(s => actions.saveBooking(s, data, bookingForm(fresh), today)), asked = data.booking(id);
+  assert.equal(feeFrom(asked), 'Proposed by the client');
+  await act(s => actions.saveBooking(s, data, bookingForm({ ...asked, status: 'CONFIRMED', feeCents: 52_000 }), today));
+  const booking = data.booking(id), form = newInvoiceForm(data, { bookingId: id }, today), next = again(data.bookings, booking, today).booking;
+  assert.deepEqual([booking.feeCents, feeFrom(booking)], [52_000, '']);
+  assert.deepEqual(form.lines.map(l => [l.description, l.cents]), [['Wedding, 2 hr', 52_000]]);
+  assert.deepEqual([next.feeCents, next.feeProposed], [52_000, 0]);
 });
 
 test('a business client is kept without stray spaces, and their invoices go to whoever pays them', async () => {

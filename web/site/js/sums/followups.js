@@ -67,7 +67,7 @@ export function detailsText(data, b) {
     ['When I\'ll arrive', b.setupMinutes > 0 ? `${clock(b, timeBlock(b).arrive)}, to set up` : ''],
     ['When I\'ll play', playingTimes(b)],
     ['Getting the harp in', b.accessNotes.trim()],
-    ['Order of the day', b.runningOrder.trim()],
+    ['Details', b.runningOrder.trim()],
     ['Music', music.join('\n')],
   ].filter(([, text]) => text).map(([label, text]) => (text.includes('\n') ? `${label}:\n${text}` : `${label}: ${text}`)).join('\n\n');
   const missing = [

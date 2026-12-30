@@ -142,7 +142,7 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         "When I'll arrive" to if (booking.setupMinutes > 0) "${booking.clock(block.arrive)}, to set up" else "",
         "When I'll play" to booking.playingTimes(),
         "Getting the harp in" to booking.accessNotes.trim(),
-        "Order of the day" to booking.runningOrder.trim(),
+        "Details" to booking.runningOrder.trim(),
         "Music" to music.joinToString("\n"),
     ).filter { it.second.isNotEmpty() }.joinToString("\n\n") { (label, text) -> if ('\n' in text) "$label:\n$text" else "$label: $text" }
     val missing = listOfNotNull(

@@ -9,8 +9,10 @@ import { spacedAbn } from '../words.js';
 const text = (client, column) => (client?.[column] ?? '').trim();
 /** Who a quote, an invoice or a contract is made out to. */
 export const madeOutTo = client => text(client, 'businessName') || text(client, 'name');
-/** The business they work for. Empty when their own name says it already, such as Harbour View for Harbour View Pty Ltd. */
-export const worksFor = client => { const business = text(client, 'businessName'); return business.toLowerCase().includes(text(client, 'name').toLowerCase()) ? '' : business; };
+/** The words of a name with a space around each, so that Sam isn't found in Samson. */
+const asWords = name => `${name.split(/[^\p{L}\p{N}'’]+/u).filter(Boolean).map(word => ` ${word.toLowerCase()}`).join('')} `;
+/** The business they work for. Empty when its name has theirs in it, such as Harbour View for Harbour View Pty Ltd. */
+export const worksFor = client => { const business = text(client, 'businessName'); return asWords(business).includes(asWords(text(client, 'name'))) ? '' : business; };
 /** "Mia Hart, Perth Events", to tell clients apart when choosing one. */
 export const nameAndBusiness = client => filled([client?.name, worksFor(client)]).join(', ');
 export const hasBusinessDetails = client => ['businessName', 'abn', 'invoiceEmail', 'invoiceAddress'].some(column => text(client, column));

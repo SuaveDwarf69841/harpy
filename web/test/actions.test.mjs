@@ -5,7 +5,7 @@ import { Data } from '../site/js/data.js';
 import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
 import { editInvoice, invoiceFormFor, summarise } from '../site/js/sums/billing.js';
-import { emailFor, nameAndBusiness } from '../site/js/sums/clients.js';
+import { emailFor, nameAndBusiness, worksFor } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
@@ -117,6 +117,12 @@ test('a business client is kept without stray spaces, and their invoices go to w
   assert.deepEqual([emailFor(mia, { kind: 'INVOICE' }), emailFor(mia, { kind: 'QUOTE' }), nameAndBusiness(mia)], ['accounts@example.com', 'mia@example.com', 'Mia Hart, Perth Events']);
   await act(s => s.put('clients', { ...mia, invoiceEmail: '' }));
   assert.equal(emailFor(data.client(id), { kind: 'INVOICE' }), 'mia@example.com');
+});
+
+test('only whole words of a business count as its client', () => {
+  const business = (name, businessName) => worksFor({ name, businessName });
+  assert.deepEqual([business('Sam', 'Samson Events'), business('Sam', 'Sam’s Cafe')], ['Samson Events', 'Sam’s Cafe']);
+  assert.deepEqual([business('Sam', 'Events by SAM'), business("O'Brien", "O'Brien & Co"), business('Harbour  View', 'The Harbour-View Hotel'), business(' ', 'Samson Events')], ['', '', '', '']);
 });
 
 test('open paperwork goes to the new client of its booking', async () => {

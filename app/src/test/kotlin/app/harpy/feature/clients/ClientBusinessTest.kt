@@ -74,6 +74,13 @@ class ClientBusinessTest {
         assertEquals(listOf("Priya Nair, Perth Events Pty Ltd", "Priya Nair"), listOf(PRIYA, plain).map { it.nameAndBusiness })
     }
 
+    @Test fun onlyWholeWordsOfTheBusinessAreTheirName() {
+        fun worksFor(name: String, business: String) = Client(1, name, businessName = business).worksFor
+        assertEquals(listOf("Attention: Sam"), Client(1, "Sam", businessName = "Samson Events").addressLines().drop(1))
+        assertEquals(listOf("Samson Events", "Sam’s Cafe"), listOf(worksFor("Sam", "Samson Events"), worksFor("Sam", "Sam’s Cafe")))
+        assertEquals(listOf("", "", "", ""), listOf(worksFor("Sam", "Events by SAM"), worksFor("O'Brien", "O'Brien & Co"), worksFor("Harbour  View", "The Harbour-View Hotel"), worksFor(" ", "Samson Events")))
+    }
+
     @Test fun searchFindsTheBusiness() {
         fun find(text: String) = data.clients.matching(text).map { it.id }
         assertEquals(listOf(1L), find("perth events"))

@@ -15,8 +15,13 @@ import app.harpy.feature.paper.filled
 /** Who a quote, an invoice or a contract is made out to. */
 val Client.madeOutTo: String get() = businessName.trim().ifEmpty { name.trim() }
 
-/** The business they work for. Empty when their own name says it already, such as Harbour View for Harbour View Pty Ltd. */
-val Client.worksFor: String get() = businessName.trim().takeUnless { it.contains(name.trim(), ignoreCase = true) }.orEmpty()
+private val BETWEEN_WORDS = Regex("[^\\p{L}\\p{N}'’]+")
+
+/** The words of a name with a space around each, so that Sam isn't found in Samson. */
+private fun String.asWords(): String = split(BETWEEN_WORDS).filter { it.isNotEmpty() }.joinToString("") { " ${it.lowercase()}" } + " "
+
+/** The business they work for. Empty when its name has theirs in it, such as Harbour View for Harbour View Pty Ltd. */
+val Client.worksFor: String get() = businessName.trim().takeUnless { name.asWords() in it.asWords() }.orEmpty()
 
 /** "Mia Hart, Perth Events", to tell clients apart when choosing one. */
 val Client.nameAndBusiness: String get() = listOf(name, worksFor).filled().joinToString(", ")

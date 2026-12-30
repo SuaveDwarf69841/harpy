@@ -382,6 +382,44 @@ class EmailScreensTest {
         assertTrue(provider.sent.single().files.single().name.endsWith(".pdf"))
     }
 
+    @Test fun theSignatureIsAddedOnceAndThenGoesOnEveryEmail() {
+        connect(stored = false)
+        val live = LiveApp(compose, Routes.invoice(4))
+        compose.onNodeWithText("Send as PDF").performClick()
+        shown("Subject")
+        compose.onNodeWithText("Add a signature").performScrollTo().performClick()
+        field("Signature").performTextInput("Willow Harp\nHarpist\n0400 000 009 ")
+        compose.screenshot("email-signature")
+        compose.onNodeWithText("Save").performClick()
+        live.until { it.settings.emailSignature == "Willow Harp\nHarpist\n0400 000 009" }
+        compose.onNodeWithText("Add a signature").assertDoesNotExist()
+        compose.screenshot("email-invoice-signed")
+        compose.onNodeWithText("Send").performClick()
+        live.until { it.invoice(4)!!.status == DocumentStatus.SENT }
+        val sent = provider.sent.single().text
+        assertTrue(sent, sent.startsWith("Hi ") && sent.endsWith(".\n\nWillow Harp\nHarpist\n0400 000 009"))
+        assertEquals("only once", 2, sent.split("0400 000 009").size)
+        assertTrue(sent, "regards" !in sent)
+    }
+
+    @Test fun theUsualWordingCanBeChangedFromAnInvoiceThatIsBeingSent() {
+        connect(stored = false)
+        val live = LiveApp(compose, Routes.invoice(4))
+        compose.onNodeWithText("Send as PDF").performClick()
+        shown("Subject")
+        compose.onNodeWithText("Change the wording for every invoice").performScrollTo().performClick()
+        shown("What each one says")
+        field("Message").performTextReplacement("Hello [name], [invoice] is attached. [what to pay]")
+        compose.onNodeWithText("Save").performClick()
+        live.until { it.settings.invoiceEmail.startsWith("Hello") }
+        shown("Subject")
+        compose.onNode(hasSetTextAction() and hasText("Hello ", substring = true)).assertExists()
+        compose.onNodeWithText("Send").performClick()
+        live.until { it.invoice(4)!!.status == DocumentStatus.SENT }
+        val sent = provider.sent.single().text
+        assertTrue(sent, sent.startsWith("Hello Harbour View Events, invoice INV-0004 for Christmas in the atrium"))
+    }
+
     @Test fun clientsAndBookingsShowTheirEmails() {
         connect()
         compose.openHarpy(Routes.booking(1))

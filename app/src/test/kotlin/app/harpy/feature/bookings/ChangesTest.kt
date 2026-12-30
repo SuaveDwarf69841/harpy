@@ -47,7 +47,7 @@ class ChangesTest {
         assertEquals("Change to your harp lesson on 2 February 2027", item.subject)
         assertEquals(
             "Hi Tom,\n\nThis is to confirm the change to Isla's harp lesson.\n\nBefore: Tuesday 2 February 2027, 4:00 pm\nNow: Wednesday 3 February 2027, 4:30 pm\n\n" +
-                "Please let me know if that doesn't suit you.\n\nKind regards,\nWillow Harp",
+                "Please let me know if that doesn't suit you.",
             item.message,
         )
         assertEquals("It was Tuesday 2 February 2027, 4:00 pm.", item.summary())

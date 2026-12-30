@@ -158,7 +158,7 @@ class ReceiptTest {
         val message = sample.message(1)
         assertTrue(message, message.startsWith("Hi Priya"))
         assertTrue(message, "Thank you for your payment of $300.00 for your wedding on 2 December 2026 at Sandalford Estate. Your receipt is attached. The $893.00 left to pay is due by 2 December 2026." in message)
-        assertTrue(message, message.endsWith("Kind regards,\nWillow Harp"))
+        assertTrue(message, "Willow Harp" !in message)
     }
 
     @Test fun everyLayoutPrintsAReceiptOnOnePage() = PaperStyle.entries.forEach { style ->

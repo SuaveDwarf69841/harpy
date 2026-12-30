@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import app.harpy.feature.invoices.signOff
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.EmptyState
 import app.harpy.ui.Field
@@ -65,7 +64,7 @@ fun HarpyScope.EmailScreen() {
             }
         },
         floatingAction = {
-            if (write != null) ExtendedFloatingActionButton(onClick = { write(MailDraft(text = "\n\n" + data.signOff()), emptyList()) }, icon = { Icon(Icons.Filled.Edit, "Write email") }, text = { Text("Write email") })
+            if (write != null) ExtendedFloatingActionButton(onClick = { write(MailDraft(), emptyList()) }, icon = { Icon(Icons.Filled.Edit, "Write email") }, text = { Text("Write email") })
         },
     ) { padding ->
         val shown = remember(state, data, show, search) {

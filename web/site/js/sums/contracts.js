@@ -3,7 +3,7 @@
  * feature/contracts/Contracts.kt on the phone. The clauses are stored as JSON: [{heading, text}].
  */
 import { MONTHS, asLongDate, asMoney, asTime, dayOf, distinct, distinctBy, filled, sorted } from '../formats.js';
-import { signOff, greeting } from '../data.js';
+import { greeting } from '../data.js';
 import { summarise } from './billing.js';
 import { madeOutTo } from './clients.js';
 import { blockTime, bookingCount, isActive, startOf, timeBlock } from './planning.js';
@@ -148,6 +148,6 @@ export function contractMessage(data, contract) {
   const under = bookingsUnder(data, contract), about = under.length > 1 ? ` for ${bookingCount(under)}` : forBooking(data, under[0], contract.clientId);
   const body = contract.status === 'SIGNED' ? `Thank you for signing. Here is your copy of our agreement${about}.`
     : `Here is our agreement${about}. Please read it and let me know if you have any questions. If you're happy with it, sign it and send me a copy, or we can sign it together when we meet.`;
-  return `${greeting(data.client(contract.clientId))}\n\n${body}\n\n${signOff(data)}`;
+  return `${greeting(data.client(contract.clientId))}\n\n${body}`;
 }
 export const NOT_LEGAL_ADVICE = 'This wording is a starting point, not legal advice. Change it to suit how you work, and have a lawyer check it before you rely on it.';

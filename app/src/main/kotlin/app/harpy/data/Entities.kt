@@ -866,6 +866,10 @@ data class Settings(
     @ColumnInfo(defaultValue = "1") val followDetails: Boolean = true,
     /** Where clients can leave a review, for the thank-you message. */
     @ColumnInfo(defaultValue = "") val reviewLink: String = "",
+    /** The harpist's own wording for the email with an invoice. Empty is Harpy's. See InvoiceEmail.kt. */
+    @ColumnInfo(defaultValue = "") val invoiceEmail: String = "",
+    /** For the end of emails that Harpy sends by itself, because the one in the harpist's email app isn't added to them. */
+    @ColumnInfo(defaultValue = "") val emailSignature: String = "",
 )
 
 const val DEFAULT_PACKING = """Harp and cover

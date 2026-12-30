@@ -52,6 +52,7 @@ class TellClientTest {
         compose.screenshot("tell-cancelled")
         compose.onNodeWithText("They know").performScrollTo().performClick()
         app.until { it.untoldChanges.isEmpty() }
+        app.settle()
         compose.onAllNodesWithText("Let Tom Whitlam know").assertCountEquals(0)
     }
 

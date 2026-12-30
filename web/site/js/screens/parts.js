@@ -1,6 +1,7 @@
 /* Pieces that several screens share: clients to choose, messages to send, and rows for a booking or an invoice. */
 import { Button, Dialog, Field, Panel, QuickActions, Row, SearchBox, html, useCopy, useHarpy, useState } from '../ui.js';
 import { asMoney, asRelativeDate, asTime, filled } from '../formats.js';
+import { signOff } from '../data.js';
 import { BOOKING_STATUSES, KINDS } from '../words.js';
 import { STATES, summarise } from '../sums/billing.js';
 import { NO_DETAILS } from '../actions.js';
@@ -53,12 +54,12 @@ export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No
 
 // Messages
 
-/** Opens a message that is already written, for the harpist to change and send. [to] is for one that goes to another address than the client's own. */
+/** Opens a message that is already written, for the harpist to change and send. Only a text says who it is from, because an email has a signature. [to] is for one that goes to another address than the client's own. */
 export function MessageButtons({ client, to = client?.email, subject, message }) {
-  const copy = useCopy(), email = to?.trim(), phone = client?.phone.replace(/[^\d+]/g, '');
+  const { data } = useHarpy(), copy = useCopy(), email = to?.trim(), phone = client?.phone.replace(/[^\d+]/g, '');
   return html`<div class="buttons-row">
     ${email && html`<${Button} icon="mail" href=${mailto(email, subject, message)}>Email<//>`}
-    ${phone && html`<${Button} icon="sms" href=${`sms:${phone}?&body=${encodeURIComponent(message)}`}>Text<//>`}
+    ${phone && html`<${Button} icon="sms" href=${`sms:${phone}?&body=${encodeURIComponent(`${message}\n\n${signOff(data)}`)}`}>Text<//>`}
     <${Button} icon="copy" onClick=${() => copy(message, 'Message copied')}>Copy<//>
   </div>`;
 }

@@ -10,7 +10,6 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asTime
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.greeting
-import app.harpy.feature.invoices.signOff
 import app.harpy.feature.invoices.whose
 import app.harpy.feature.invoices.yourEvent
 import app.harpy.feature.paper.filled
@@ -59,7 +58,7 @@ fun HarpyData.toTell(today: Long): List<ToTell> = untoldChanges
     .groupBy { it.booking.clientId }.map { (clientId, changes) ->
         val client = client(clientId)!!
         val sorted = changes.sortedWith(compareBy({ it.told.date }, { it.told.startMinute }))
-        ToTell(client, sorted, subjectFor(sorted), greeting(client) + "\n\n" + wordsFor(sorted) + "\n\n" + signOff())
+        ToTell(client, sorted, subjectFor(sorted), greeting(client) + "\n\n" + wordsFor(sorted))
     }
     .sortedBy { it.changes.first().told.date }
 

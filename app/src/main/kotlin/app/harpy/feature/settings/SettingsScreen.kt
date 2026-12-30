@@ -39,6 +39,7 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.SwitchRow
 import app.harpy.ui.TimeField
+import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 
@@ -59,7 +60,8 @@ fun HarpyScope.SettingsScreen() {
         if (problem.isNotEmpty()) return
         val edited = draft
         write(then = { saved: Settings -> Reminders.sync(context, saved); back() }) {
-            edited.withNumbers(before = original, now = settings().get() ?: Settings()).also { settings().update(it) }
+            // The next numbers move on by themselves, and the invoice email has a screen of its own that opens from this one.
+            catchUp(original, edited, settings().get()).also { settings().update(it) }
         }
     }
 
@@ -87,6 +89,7 @@ fun HarpyScope.SettingsScreen() {
                 { NextNumber("Next invoice", DocumentKind.INVOICE, draft.nextInvoiceNumber, invoiceProblem, it) { next -> draft = draft.copy(nextInvoiceNumber = next) } },
                 { NextNumber("Next quote", DocumentKind.QUOTE, draft.nextQuoteNumber, quoteProblem, it) { next -> draft = draft.copy(nextQuoteNumber = next) } },
             )
+            ListRow("Invoice email", detail = "The message that goes with an invoice", onClick = { go(Routes.INVOICE_EMAIL) })
             ListRow("Packages and prices", detail = "What you offer, ready to add to a quote", onClick = { go(Routes.PACKAGES) })
 
             SectionTitle("New bookings start with")

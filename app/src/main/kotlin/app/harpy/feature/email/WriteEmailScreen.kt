@@ -43,20 +43,24 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.harpy.data.Client
 import app.harpy.data.ContractStatus
+import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.feature.contracts.paperFor
 import app.harpy.feature.invoices.MoreMenu
+import app.harpy.feature.invoices.coverMessage
 import app.harpy.feature.invoices.paperFor
 import app.harpy.feature.invoices.receiptPaper
 import app.harpy.feature.invoices.receiptsFor
+import app.harpy.feature.invoices.withSignature
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.printPaper
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.Panel
+import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
@@ -100,6 +104,16 @@ private fun HarpyScope.Writing(draft: MailDraft, state: MailState, left: Boolean
     var choosingPaper by rememberSaveable { mutableStateOf(false) }
     var quotedShown by rememberSaveable { mutableStateOf(false) }
     val sending = draft.state == DraftState.SENDING
+
+    // While nobody has changed what Harpy wrote, it follows the harpist's own wording for every invoice.
+    val usual = remember(data, draft.invoiceId) { data.invoice(draft.invoiceId)?.takeIf { it.kind == DocumentKind.INVOICE }?.let { data.withSignature(data.coverMessage(it, today)) } }
+    var written by rememberSaveable { mutableStateOf(usual) }
+    LaunchedEffect(usual) {
+        if (usual != null && usual != written) {
+            if (letter.text == written) letter = letter.copy(text = usual)
+            written = usual
+        }
+    }
 
     val addresses = letter.sendTo.addresses()
     val toError = when {
@@ -180,6 +194,10 @@ private fun HarpyScope.Writing(draft: MailDraft, state: MailState, left: Boolean
             files.forEach { file -> FileRow(file, enabled = !sending) { fileProblem = ""; mail.detach(file) } }
             if (fileProblem.isNotEmpty()) Text(fileProblem, color = MaterialTheme.colorScheme.error)
             Field("Message", letter.text, { letter = letter.copy(text = it) }, lines = 9, capitals = KeyboardCapitalization.Sentences)
+            if (data.settings.emailSignature.isBlank() && !sending) {
+                SignatureOffer { if (!letter.text.trimEnd().endsWith(it)) letter = letter.copy(text = letter.text.trimEnd() + "\n\n" + it) }
+            }
+            if (usual != null) TextButton(onClick = { go(Routes.INVOICE_EMAIL) }, enabled = !sending) { Text("Change the wording for every invoice") }
             if (draft.quoted.isNotEmpty()) {
                 TextButton(onClick = { quotedShown = !quotedShown }) { Text(if (quotedShown) "Hide the email you're answering" else "Show the email you're answering") }
                 if (quotedShown) Text(draft.quoted, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -52,7 +52,7 @@ class ReadyMessagesTest {
     private fun way(booking: Booking, hour: Int, minute: Int) = said(booking, hour, minute).firstOrNull { it.subject == "On my way" }?.text
 
     @Test fun arrivalIsWorkedOutFromNow() {
-        assertEquals("Hi Mia Hart,\n\nI'm on my way, and should be there at about 3:15 pm.\n\nKind regards,\nExample Harp", way(wedding, 14, 12))
+        assertEquals("Hi Mia Hart,\n\nI'm on my way, and should be there at about 3:15 pm.", way(wedding, 14, 12))
         assertEquals("ten minutes behind is nothing to say sorry for", "I'm on my way, and should be there at about 3:25 pm.", way(wedding, 14, 25)!!.lines()[2])
         assertEquals("I'm sorry, I'm running late. I'm on my way now, and should be there at about 3:30 pm.", way(wedding, 14, 26)!!.lines()[2])
     }

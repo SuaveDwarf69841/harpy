@@ -91,6 +91,7 @@ import app.harpy.feature.homehours.HomeHoursScreen
 import app.harpy.feature.income.EditOtherIncomeScreen
 import app.harpy.feature.income.OtherIncomeScreen
 import app.harpy.feature.invoices.EditInvoiceScreen
+import app.harpy.feature.invoices.InvoiceEmailScreen
 import app.harpy.feature.invoices.InvoicePaperScreen
 import app.harpy.feature.invoices.ReceiptScreen
 import app.harpy.feature.invoices.InvoiceScreen
@@ -200,6 +201,7 @@ fun HarpyRoot(
 
             screen("invoicePaper/{id}") { latest.InvoicePaperScreen(it.id) }
             screen("receipt/{id}") { latest.ReceiptScreen(it.id) }
+            screen(Routes.INVOICE_EMAIL) { latest.InvoiceEmailScreen() }
             screen(Routes.BRANDING) { latest.BrandingScreen() }
             screen(Routes.CONTRACTS) { latest.ContractsScreen() }
             screen("contract/{id}") { latest.ContractScreen(it.id) }

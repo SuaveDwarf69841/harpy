@@ -131,6 +131,9 @@ export class Data {
   whoFor(booking) { return this.student(booking.studentId)?.name.trim() ? this.student(booking.studentId).name : this.client(booking.clientId)?.name; }
 }
 
-/** "Hi Mia,", with the name the harpist calls them by, or their whole name if that was never filled in. */
-export const greeting = client => `${filled(['Hi', client?.greetingName.trim() ? client.greetingName : client?.name]).join(' ')},`;
+/** The name the harpist calls them by, or their whole name if that was never filled in. */
+export const nameFor = client => (client?.greetingName.trim() || client?.name.trim() || '');
+/** "Hi Mia," */
+export const greeting = client => `${filled(['Hi', nameFor(client)]).join(' ')},`;
+/** For the end of a text message, where nothing else says who it is from. Emails have the harpist's own signature. */
 export const signOff = data => `Kind regards,\n${data.settings.businessName}`.trim();

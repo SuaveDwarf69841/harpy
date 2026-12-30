@@ -27,7 +27,6 @@ import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.kindOfEvent
 import app.harpy.feature.invoices.occasionFor
-import app.harpy.feature.invoices.signOff
 import app.harpy.feature.invoices.whose
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.PaperFact
@@ -248,5 +247,5 @@ fun HarpyData.coverMessage(contract: Contract): String {
     val about = bookingsUnder(contract).let { if (it.size > 1) " for ${bookingCount(it)}" else it.singleOrNull()?.run { forWhat(whose(this, contract.clientId)) }.orEmpty() }
     val body = if (contract.status == ContractStatus.SIGNED) "Thank you for signing. Here is your copy of our agreement$about."
     else "Here is our agreement$about. Please read it and let me know if you have any questions. If you're happy with it, sign it and send me a copy, or we can sign it together when we meet."
-    return greeting(client(contract.clientId)) + "\n\n" + body + "\n\n" + signOff()
+    return greeting(client(contract.clientId)) + "\n\n" + body
 }

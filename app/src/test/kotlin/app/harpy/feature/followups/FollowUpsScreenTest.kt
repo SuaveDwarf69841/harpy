@@ -74,10 +74,12 @@ class FollowUpsScreenTest {
         compose.onAllNodesWithText("Email").onFirst().performScrollTo().performClick()
         val email = sent().data.toString()
         assertTrue(email, email.startsWith("mailto:priya@example.com?subject=Harp%20music%20for%20") && email.contains("&body=Hi%20Priya%20Nair%2C%0A%0A"))
+        assertTrue("the harpist's own signature ends an email", "regards" !in email)
         compose.onAllNodesWithText("Text").onFirst().performScrollTo().performClick()
         val text = sent()
         assertEquals("smsto:0400%20000%20001", text.data.toString())
         assertTrue(text.getStringExtra("sms_body")!!.contains("Would you still like to go ahead?"))
+        assertTrue("a text says who it is from", text.getStringExtra("sms_body")!!.endsWith("\n\nKind regards,\nWillow Harp"))
     }
 
     @Test fun answersAndChoicesAreSaved() {

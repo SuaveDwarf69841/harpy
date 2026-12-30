@@ -92,17 +92,17 @@ class PaperTest {
     @Test fun coverMessageSaysWhatHappensNext() {
         val partPaid = data.coverMessage(data.invoice(1)!!, today)
         assertEquals(
-            "Hi Priya Nair,\n\nHere is invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026.\n\nKind regards,\nWillow Harp",
+            "Hi Priya Nair,\n\nHere is invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026.",
             partPaid,
         )
         val draft = data.invoice(4)!!.copy(depositCents = 20_000, depositDueDate = today + 7)
         assertTrue(data.coverMessage(draft, today).contains("Here is invoice INV-0004 for Christmas in the atrium on 10 December 2026 at Harbour View Hotel. A deposit of $200.00 is due by 8 December 2026, and the balance by 15 December 2026."))
-        assertTrue(data.coverMessage(data.invoice(3)!!, today).contains("Thank you for your payment."))
+        assertTrue(data.coverMessage(data.invoice(3)!!, today).contains("It shows what you've paid, and there's nothing left to pay. Thank you."))
         assertTrue(data.coverMessage(data.invoice(5)!!, today).contains("Here is my quote, for $1,600.00."))
         assertTrue("deposit" !in data.coverMessage(data.invoice(5)!!, today))
         assertTrue(data.coverMessage(data.invoice(5)!!.copy(depositCents = 40_000), today).contains("It's valid until 29 December 2026, and a deposit of $400.00 holds the date."))
         assertEquals(
-            "Hi Priya Nair,\n\nHere is an updated copy of invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026. Please use it in place of the one I sent before.\n\nKind regards,\nWillow Harp",
+            "Hi Priya Nair,\n\nHere is an updated copy of invoice INV-0001 for your wedding on 2 December 2026 at Sandalford Estate. $893.00 is due by 2 December 2026. Please use it in place of the one I sent before.",
             data.coverMessage(data.invoice(1)!!, today, again = true),
         )
         assertTrue(data.coverMessage(data.invoice(5)!!, today, again = true).contains("Here is an updated copy of my quote, for $1,600.00. It's valid until"))

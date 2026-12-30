@@ -111,6 +111,15 @@ class GigScreensTest {
         assertEquals("all of the usual time", 84, after.gigTasks.maxOf { it.daysBefore })
     }
 
+    @Test fun itsBookingLeadsBackToThePlan() {
+        val gig = sample.gigs.first { it.kind == GigKind.FOLK_IN_THE_YARD }
+        compose.openHarpy(Routes.booking(gig.bookingId), sample)
+        text("Your gig plan").performScrollTo().assertIsDisplayed()
+        compose.screenshot("gigs-booking")
+        tap("Your gig plan")
+        text("To do").assertIsDisplayed()
+    }
+
     @Test fun theToDoList() {
         val app = LiveApp(compose, Routes.gig(1), sample)
         app.untilShown("To do")

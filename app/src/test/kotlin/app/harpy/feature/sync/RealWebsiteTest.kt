@@ -80,6 +80,10 @@ class RealWebsiteTest {
         val sheet = javaClass.getResource("/stand-ins-2025.pdf")!!.readBytes()
         File(app.filesDir, "sheets").mkdirs()
         File(app.filesDir, "sheets/canon.pdf").writeBytes(sheet)
+        // The one that a sample gig has.
+        val demo = Random(2).nextBytes(1_200_000)
+        File(app.filesDir, "demos").mkdirs()
+        File(app.filesDir, "demos/demo-1.mp3").writeBytes(demo)
         app.db.expenses().save(Expense(0, 20_800, "Strings Direct", amountCents = 4_550, receiptFile = "big.jpg"))
         app.db.music().addSheets(1, listOf(Sheet(songId = 1, file = "canon.pdf")))
 
@@ -113,12 +117,12 @@ class RealWebsiteTest {
         assertEquals(there.keys, here.keys)
         for ((id, record) in there) assertTrue("$record\n${here[id]}", merge.same(record, here.getValue(id)))
         assertEquals(0, live.query("PRAGMA foreign_key_check").use { it.count })
-        for ((path, bytes) in listOf("receipts/big.jpg" to photo, "sheets/canon.pdf" to sheet)) {
+        for ((path, bytes) in listOf("receipts/big.jpg" to photo, "sheets/canon.pdf" to sheet, "demos/demo-1.mp3" to demo)) {
             val id = keys.idFor("file|$path")
             val parts = SyncServer.partsOf(bytes.size.toLong())
             assertArrayEquals(path, bytes, (0..<parts).map { server.getPart(id, it, parts) }.reduce(ByteArray::plus))
         }
-        // Every photo and PDF from the website is on the phone by now.
+        // Every photo, PDF and recording from the website is on the phone by now.
         here.values.files().forEach { assertTrue(it, File(app.filesDir, it).exists()) }
         println("Synced ${there.size} records, ${there.values.count { it.t == "clients" }} of them clients")
     }

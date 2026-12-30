@@ -1,8 +1,6 @@
 package app.harpy.feature.bookings
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -12,18 +10,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
-import app.harpy.data.ownWords
-import app.harpy.data.typeName
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.asDuration
 import app.harpy.domain.asKm
@@ -33,9 +24,7 @@ import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.expenses.sameDrive
-import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.BillingButtons
-import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.InvoiceRow
 import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
@@ -50,7 +39,6 @@ import app.harpy.feature.phonecalendar.phoneEvents
 import app.harpy.feature.students.NoteCard
 import app.harpy.feature.students.noteOf
 import app.harpy.feature.students.practiceBefore
-import app.harpy.platform.directionsTo
 import app.harpy.ui.ChoiceField
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
@@ -60,10 +48,8 @@ import app.harpy.ui.Routes
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
-import app.harpy.ui.strings
-import app.harpy.ui.tempo
 
-/** One booking: times, venue, client, notes, and links to its set list, packing list and invoices. */
+/** One booking: everything about it as an event, then its lesson notes, set list, packing list, invoices and drive. */
 @Composable
 fun HarpyScope.BookingScreen(id: Long) {
     val booking = data.booking(id) ?: return
@@ -73,18 +59,7 @@ fun HarpyScope.BookingScreen(id: Long) {
         actions = { IconButton(onClick = { go(Routes.editBooking(id)) }) { Icon(Icons.Outlined.Edit, "Edit booking") } },
     ) { padding ->
         ScrollBody(padding) {
-            Column {
-                Text(data.titleOf(booking), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-                Text(booking.date.asFullDate(today), style = MaterialTheme.typography.tempo, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // A booking with a name of its own would otherwise never say what the harpist typed here.
-                val words = ownWords(booking.type == BookingType.OTHER, booking.otherType)
-                if (words.isNotEmpty() && booking.title.isNotBlank()) Text(booking.typeName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val run = remember(data.bookings, booking) { data.bookings.runOf(booking) }
-                if (run.size > 1) Text(
-                    "${booking.typeName} ${run.indexOfFirst { it.id == id } + 1} of ${run.size}, until ${run.last().date.asShortDate(today)}",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            EventHead(booking)
             Status(booking)
             data.toTell(today).firstOrNull { item -> item.changes.any { it.booking.id == id } }?.let { TellPanel(it) }
             Settling(booking)
@@ -99,27 +74,17 @@ fun HarpyScope.BookingScreen(id: Long) {
                 val block = booking.timeBlock()
                 phoneEvents(Math.floorDiv(block.leave, DAY.toLong()), Math.floorDiv(block.home, DAY.toLong())).clashingWith(block).forEach { PhoneEventRow(it, booking.date, clash = true) }
             }
+            EventFacts(booking)
             GigPlanRow(booking)
-            Panel { DayPlan(booking) }
+            ReadyMessages(booking)
             Lesson(booking)
-            Venue(booking)
-            ClientPanel(booking)
-
-            if (listOf(booking.runningOrder, booking.dressCode, booking.notes).any { it.isNotBlank() }) {
-                SectionTitle("On the day")
-                Panel {
-                    LabelledText("Running order", booking.runningOrder)
-                    LabelledText("Dress code", booking.dressCode)
-                    LabelledText("Notes", booking.notes)
-                }
-            }
 
             data.client(booking.clientId)?.let { EmailSection(it, booking) }
 
             SectionTitle("Get ready")
             ListRow(
                 if (booking.type == BookingType.LESSON) "Music" else "Set list", onClick = { go(Routes.setList(id)) },
-                detail = data.setListSummary(id),
+                detail = listOf(data.setListSummary(id), names(data.setListFor(id).map { it.title.trim() }.filter { it.isNotEmpty() })).filter { it.isNotEmpty() }.joinToString("\n"),
             )
             val packing = data.packingFor(id)
             ListRow(
@@ -190,34 +155,11 @@ private fun HarpyScope.Lesson(booking: Booking) {
     }
 }
 
-private fun count(n: Int, thing: String) = if (n == 1) "1 $thing" else "$n ${thing}s"
+private const val PIECES = 6
 
-@Composable
-private fun Venue(booking: Booking) {
-    if (booking.venue.isBlank() && booking.address.isBlank() && booking.accessNotes.isBlank()) return
-    val context = LocalContext.current
-    SectionTitle("Where")
-    Panel {
-        if (booking.venue.isNotBlank()) Text(booking.venue, style = MaterialTheme.typography.titleMedium)
-        if (booking.address.isNotBlank()) Text(booking.address, style = MaterialTheme.typography.bodyLarge)
-        LabelledText("Getting the harp in", booking.accessNotes)
-        val place = listOf(booking.venue, booking.address).filter { it.isNotBlank() }.joinToString(", ")
-        if (place.isNotBlank()) ActionButton("Directions", Icons.Outlined.Directions) { context.directionsTo(place) }
-    }
-}
-
-@Composable
-private fun HarpyScope.ClientPanel(booking: Booking) {
-    SectionTitle("Client")
-    val client = data.client(booking.clientId)
-    if (client == null) {
-        ListRow("No client yet", detail = "Add one to send a quote or invoice", onClick = { go(Routes.editBooking(booking.id)) })
-    } else {
-        ListRow(client.name, detail = listOf(client.phone, client.email).filter { it.isNotBlank() }.joinToString("\n"), onClick = { go(Routes.client(client.id)) })
-        ContactButtons(client)
-        ReadyMessages(booking)
-    }
-}
+/** "Canon in D, Clair de Lune and 4 more". */
+private fun names(pieces: List<String>): String =
+    if (pieces.size <= PIECES + 1) pieces.joinToString(", ") else "${pieces.take(PIECES).joinToString(", ")} and ${pieces.size - PIECES} more"
 
 /** The drive counts towards the tax claim only once it is in the trip log. What is logged stays when a booking is called off, as they may have set out. */
 @Composable

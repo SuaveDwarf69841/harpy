@@ -14,10 +14,10 @@ export function sample(today) {
   add('students', 'st', [{ clientId: 'c2', name: 'Isla', level: 'Grade 2', goals: 'Play at the school concert in June', lessonCents: 5500 }]);
   const lesson = (day, more) => ({ title: '', type: 'LESSON', status: 'CONFIRMED', clientId: 'c2', studentId: 'st1', date: today + day, startMinute: 960, endMinute: 1005, seriesId: 'run1', ...more });
   add('bookings', 'b', [
-    { type: 'WEDDING', status: 'CONFIRMED', clientId: 'c1', date: today + 1, startMinute: 900, endMinute: 1050, travelMinutes: 45, setupMinutes: 45, venue: 'Sandalford Estate', address: '3210 West Swan Road, Caversham WA', returnKmTenths: 620,
+    { type: 'WEDDING', status: 'CONFIRMED', clientId: 'c1', date: today + 1, startMinute: 900, endMinute: 1050, travelMinutes: 45, setupMinutes: 45, venue: 'Sandalford Estate', address: '3210 West Swan Road, Caversham WA', returnKmTenths: 620, feeCents: 110000,
       runningOrder: '3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks', dressCode: 'Black formal', accessNotes: 'Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.', notes: 'Ask for Jo at the gate.' },
     lesson(3), { title: 'Christmas in the atrium', type: 'EVENT', status: 'CONFIRMED', clientId: 'c3', date: today + 9, startMinute: 1110, endMinute: 1260, travelMinutes: 25, setupMinutes: 40, venue: 'Harbour View Hotel', returnKmTenths: 384 },
-    { type: 'FUNERAL', status: 'ENQUIRY', clientId: null, date: today + 9, startMinute: 660, endMinute: 720, travelMinutes: 30, setupMinutes: 30, venue: 'Karrakatta Chapel' },
+    { type: 'FUNERAL', status: 'ENQUIRY', clientId: null, date: today + 9, startMinute: 660, endMinute: 720, travelMinutes: 30, setupMinutes: 30, venue: 'Karrakatta Chapel', feeCents: 35000, feeProposed: 1 },
     { type: 'EVENT', status: 'COMPLETED', clientId: 'c3', date: today - 12, startMinute: 1080, endMinute: 1260, travelMinutes: 25, setupMinutes: 40, venue: 'Harbour View Hotel', returnKmTenths: 384 },
     lesson(-4), lesson(-11), lesson(10), lesson(17), { title: '', type: 'OTHER', otherType: 'Recording session', status: 'CONFIRMED', clientId: 'c3', date: today + 9, startMinute: 780, endMinute: 900, travelMinutes: 20, setupMinutes: 20, venue: 'Studio on High' },
   ]);

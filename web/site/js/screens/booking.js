@@ -1,7 +1,7 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
-import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, IconButton, KmField, Labelled, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
-import { DAY, asDuration, asFullDate, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, yearOf } from '../formats.js';
-import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, ownWords, pastBookingTypes, typeName } from '../words.js';
+import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
+import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, filled, yearOf } from '../formats.js';
+import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, pastBookingTypes, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
@@ -11,42 +11,35 @@ import { again, atVenueOf, bookingForm, bookingProblem, bookingsFrom, clashesWit
 import { asDates } from '../sums/wording.js';
 import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
-import { ClashText, TimeOffDialog } from './calendar.js';
+import { TimeOffDialog } from './calendar.js';
+import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
 import { PaymentDialog } from './payment.js';
-import { BillingButtons, ClientBasics, ClientPicker, ContactButtons, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel, mapOf } from './parts.js';
+import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel } from './parts.js';
 import { NoteCard } from './people.js';
 
+/** The first few pieces by name, and how many more there are. */
+const names = (pieces, few = 6) => (pieces.length <= few + 1 ? pieces.join(', ') : `${pieces.slice(0, few).join(', ')} and ${pieces.length - few} more`);
 const things = b => (b.type === 'LESSON' ? 'lessons' : 'bookings');
 
 export function Booking({ id }) {
   const { data, today, act } = useHarpy(), booking = data.booking(id);
   if (!booking) return html`<${Missing} />`;
-  const run = runOf(data.bookings, booking), clashes = isActive(booking) ? clashesWith(data.bookings, booking) : [], words = ownWords(booking.type === 'OTHER', booking.otherType), told = toTell(data, today).find(t => t.changes.some(c => c.booking.id === id));
-  const invoices = data.invoicesCovering(id), packing = packingProgress(data, id), charge = noCharge => act(s => s.put('bookings', { id, noCharge })), place = [booking.venue, booking.address].map(t => t.trim()).filter(Boolean).join(', ');
-  const client = data.client(booking.clientId);
+  const run = runOf(data.bookings, booking), clashes = isActive(booking) ? clashesWith(data.bookings, booking) : [], told = toTell(data, today).find(t => t.changes.some(c => c.booking.id === id));
+  const invoices = data.invoicesCovering(id), packing = packingProgress(data, id), charge = noCharge => act(s => s.put('bookings', { id, noCharge }));
   return html`<${Screen} title="Booking" back="calendar" wide actions=${html`<${Button} icon="edit" href=${`#/booking/${id}/edit`}>Edit<//>`}>
-    <div><h2 style="font: 500 34px/38px var(--serif)">${data.titleOf(booking)}</h2><p class="tempo">${asFullDate(booking.date, today)}</p>
-      ${words && booking.title.trim() && html`<${Quiet}>${typeName(booking)}<//>`}
-      ${run.length > 1 && html`<${Quiet}>${typeName(booking)} ${run.findIndex(b => b.id === id) + 1} of ${run.length}, until ${asShortDate(run.at(-1).date, today)}<//>`}</div>
+    <${EventHead} booking=${booking} />
     <div class="columns"><div>
       <${StatusField} booking=${booking} />
       ${told && html`<${TellPanel} item=${told} />`}
       <${Settling} booking=${booking} />
       <${Rows}>${clashes.map(o => { const steps = daySteps(o); return html`<${Row} key=${o.id} title=${`Overlaps with ${data.titleOf(o)}`} detail=${`Counting travel and setup, ${clock(o, steps[0].at)} to ${clock(o, steps.at(-1).at)}`} string="error" href=${`#/booking/${o.id}`} />`; })}<//>
-      <${Panel}><${DayPlan} booking=${booking} /><//>
-      ${(place || booking.accessNotes.trim()) && html`<${SectionTitle}>Where<//><${Panel}>
-        ${booking.venue.trim() && html`<h3>${booking.venue}</h3>`}${booking.address.trim() && html`<p class="words-only">${booking.address}</p>`}<${Labelled} label="Getting the harp in">${booking.accessNotes}<//>
-        ${place && html`<div class="buttons-row"><${Button} icon="place" href=${mapOf(place)}>Directions<//></div>`}<//>`}
-      ${[booking.runningOrder, booking.dressCode, booking.notes].some(t => t.trim()) && html`<${SectionTitle}>On the day<//><${Panel}>
-        <${Labelled} label="Running order">${booking.runningOrder}<//><${Labelled} label="Dress code">${booking.dressCode}<//><${Labelled} label="Notes">${booking.notes}<//><//>`}
-      <${SectionTitle}>Get ready<//><${Rows}>
-        <${Row} title=${booking.type === 'LESSON' ? 'Music' : 'Set list'} detail=${setListSummary(data, id)} href=${`#/set-list/${id}`} />
-        <${Row} title="Packing list" detail=${packing.total ? packing.text : 'Nothing to pack yet'} href=${`#/packing/${id}`} /><//>
+      <${Panel}><${EventFacts} booking=${booking} /><//>
     </div><div>
+      <${Rows}><${ReadyMessages} booking=${booking} /><//>
       <${Lesson} booking=${booking} />
-      <${SectionTitle}>Client<//>
-      ${client ? html`<${Rows}><${Row} title=${client.name} detail=${[client.phone, client.email].filter(t => t.trim()).join('\n')} href=${`#/client/${client.id}`} /><${ReadyMessages} booking=${booking} /><//><${ContactButtons} client=${client} />`
-        : html`<${Rows}><${Row} title="No client yet" detail="Add one to send a quote or invoice" href=${`#/booking/${id}/edit`} /><//>`}
+      <${SectionTitle}>Get ready<//><${Rows}>
+        <${Row} title=${booking.type === 'LESSON' ? 'Music' : 'Set list'} detail=${filled([setListSummary(data, id), names(filled(data.setListFor(id).map(i => i.title)))]).join('\n')} href=${`#/set-list/${id}`} />
+        <${Row} title="Packing list" detail=${packing.total ? packing.text : 'Nothing to pack yet'} href=${`#/packing/${id}`} /><//>
       <${SectionTitle}>Money<//>
       ${invoices.length > 0 ? html`<${Rows}>${invoices.map(i => html`<${InvoiceRow} key=${i.id} invoice=${i} detail=${i.clientId !== booking.clientId && data.client(i.clientId) ? `${KINDS[i.kind]}, made out to ${data.client(i.clientId).name}` : undefined} />`)}<//>` : html`<${Quiet}>${booking.noCharge ? 'This one doesn’t need an invoice.' : 'No quote or invoice yet.'}<//>`}
       ${!booking.noCharge && html`<${BillingButtons} clientId=${booking.clientId} bookingId=${id} />`}
@@ -54,12 +47,6 @@ export function Booking({ id }) {
       <${Rows}><${ContractRow} booking=${booking} /><${TripRow} booking=${booking} />
         <${Row} icon="again" title=${run.length > 1 ? `Add more ${things(booking)}` : 'Book again'} detail=${run.length > 1 ? 'Carries on from the last one in this run' : 'The same details on another day'} href=${`#/booking/new?again=${id}`} /><//>
     </div></div><//>`;
-}
-/** The day from leaving to getting home, hung on one string. */
-export function DayPlan({ booking }) {
-  const steps = daySteps(booking);
-  return html`<div class="plan" style=${{ '--string': `var(--${booking.type.toLowerCase()})` }}>${steps.map((s, i) => { const last = i === steps.length - 1 && 'last'; return html`
-    <time>${clock(booking, s.at)}</time><span class=${cx('knot', s.playing && 'playing', last)}></span><div class=${cx(last, !s.length && 'gap')}>${s.label}${s.length && html`<small>${s.length}</small>`}</div>`; })}</div>`;
 }
 /** Cancelling or confirming a booking in a run can take the later ones with it. */
 function StatusField({ booking }) {
@@ -141,13 +128,13 @@ function Settling({ booking }) {
 // The form
 
 const NEW_STUDENT = 'new';
-/** A new booking may start with a day, client or student, or be more like an earlier one. One that is more like itself was called off and gets a new day. */
-export function EditBooking({ id, date, client, student, again: like }) {
+/** A new booking may start with a day, a time, a client or a student, or be more like an earlier one. One that is more like itself was called off and gets a new day. */
+export function EditBooking({ id, date, start, client, student, again: like }) {
   const { data, today, finish, remove } = useHarpy(), stored = data.booking(id), [tried, setTried] = useState(false), [asking, setAsking] = useState(false), [matching, setMatching] = useState(null), [deleting, setDeleting] = useState(false), newDay = Boolean(id) && like === id;
   const [form, edit] = useDraft(() => {
     if (id) return stored && (newDay ? bookingForm({ ...stored, status: 'CONFIRMED' }, { needsDate: true }) : bookingForm(stored));
     if (data.booking(like)) return again(data.bookings, data.booking(like), today);
-    const of = data.student(student), fresh = newBooking(data.settings, date ? Number(date) : today, of?.clientId ?? client ?? null);
+    const of = data.student(student), usual = newBooking(data.settings, date ? Number(date) : today, of?.clientId ?? client ?? null), fresh = start ? withStart(usual, Number(start)) : usual;
     return bookingForm(of ? { ...withType(fresh, 'LESSON', data.settings), studentId: of.id } : fresh, { needsDate: !date });
   }, stored);
   if (id && !stored) return html`<${Missing} />`;
@@ -181,6 +168,7 @@ export function EditBooking({ id, date, client, student, again: like }) {
     ${id ? html`<${Choice} label="Status" value=${booking.status} choices=${BOOKING_STATUSES} onChange=${status => set({ status })} />` : html`<div class="lines"><b>Is it definite?</b>
       <${Chips} label="Is it definite?" value=${booking.status} choices=${{ ENQUIRY: 'Only an enquiry', CONFIRMED: 'Confirmed' }} onChange=${status => set({ status })} />
       <${Quiet}>${booking.status === 'ENQUIRY' ? 'Harpy keeps the time in your calendar, and reminds you if it goes quiet.' : 'Harpy helps you pack, get away on time and send the invoice.'}<//></div>`}
+    <${Fee} form=${form} set=${set} />
     <${SectionTitle}>When<//>
     <${DateField} label="Date" day=${form.needsDate ? null : booking.date} help=${form.needsDate ? 'Not chosen yet' : undefined} onChange=${d => edit({ booking: { ...booking, date: d }, needsDate: false })} />
     <${Pair}><${TimeField} label="Start" minute=${booking.startMinute} onChange=${m => put(withStart(booking, m))} /><${TimeField} label="Finish" minute=${booking.endMinute} onChange=${endMinute => set({ endMinute })} /><//>
@@ -196,7 +184,7 @@ export function EditBooking({ id, date, client, student, again: like }) {
     <${Panel}><${DayPlan} booking=${booking} /><${ClashText} clashes=${clashes} />
       ${off.length > 0 && html`<p class="warning">${form.everyWeeks === 0 || id ? 'This is in your time off' : `${off.length} of these are in your time off`}${timeOffName(off[0]) === 'Time off' ? '.' : `, ${timeOffName(off[0])}.`}</p>`}<//>
     <${SectionTitle}>On the day<//>
-    ${(!lesson || booking.runningOrder.trim()) && html`<${Field} label="Running order" lines=${4} value=${booking.runningOrder} onChange=${runningOrder => set({ runningOrder })} help="Such as 3:30 pm processional" />`}
+    ${(!lesson || booking.runningOrder.trim()) && html`<${Field} label="Details" lines=${4} value=${booking.runningOrder} onChange=${runningOrder => set({ runningOrder })} help="What happens when, such as 3:30 pm processional" />`}
     ${(!lesson || booking.dressCode.trim()) && html`<${Field} label="Dress code" value=${booking.dressCode} onChange=${dressCode => set({ dressCode })} />`}
     <${Field} label="Notes" lines=${3} value=${booking.notes} onChange=${notes => set({ notes })} />
     ${id && html`<${Button} kind="danger plain" icon="delete" onClick=${() => setDeleting(true)}>Delete booking<//>`}
@@ -205,6 +193,14 @@ export function EditBooking({ id, date, client, student, again: like }) {
     ${deleting && (later.length ? html`<${RunDialog} title=${`Delete which ${things(stored)}?`} later=${later.length} onOne=${() => deleteThese([stored])} onLater=${() => deleteThese([...later, stored])} onClose=${() => setDeleting(false)}><p>${kept}</p><//>`
       : html`<${Confirm} title="Delete this booking?" yes="Delete" danger onClose=${() => setDeleting(false)} onYes=${() => deleteThese([stored])}>${kept}<//>`)}
   <//>`;
+}
+/** While it is only an enquiry, the fee is either what the harpist quoted or what the client proposed. After that it is just the fee. */
+function Fee({ form: { booking, everyWeeks }, set }) {
+  const { data } = useHarpy(), enquiry = booking.status === 'ENQUIRY';
+  const help = [!booking.id && everyWeeks > 0 && 'For each one.', enquiry && booking.feeCents === null && 'Leave it empty if nobody has named a fee yet.', data.settings.travelFeeCentsPerKm > 0 && booking.returnKmTenths > 0 && 'Travel is extra.'].filter(Boolean).join(' ');
+  return html`<${SectionTitle}>Fee<//>
+    ${enquiry && html`<${Chips} label="Who named the fee" value=${booking.feeProposed} choices=${[[0, 'Quoted by me'], [1, 'Proposed by the client']]} onChange=${feeProposed => set({ feeProposed })} />`}
+    <${MoneyField} label=${!enquiry ? 'Fee' : booking.feeProposed ? 'Fee the client proposed' : 'Fee I quoted'} cents=${booking.feeCents ?? 0} onChange=${cents => set({ feeCents: cents > 0 ? cents : null })} help=${help} />`;
 }
 /** For invoices and contracts that were written for the old day or details. */
 function FollowOnDialog({ change, onAnswer, onClose }) {

@@ -1,19 +1,29 @@
 package app.harpy.feature.phonecalendar
 
+import androidx.compose.ui.graphics.toArgb
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.TimeOff
 import app.harpy.data.typeName
+import app.harpy.domain.asMoney
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.bookings.clock
+import app.harpy.feature.bookings.colourOf
 import app.harpy.feature.bookings.daySteps
+import app.harpy.feature.bookings.feeFrom
 import app.harpy.feature.bookings.name
 
 /** A booking or time off as it will look in the phone's calendar. Times are minutes since the epoch, local time. */
-data class EventText(val title: String, val location: String, val description: String, val start: Long, val end: Long, val tentative: Boolean)
+data class EventText(
+    val title: String, val location: String, val description: String, val start: Long, val end: Long, val tentative: Boolean,
+    /** The colour it has in Harpy, or 0 for the calendar's own. Kept as plain values, because what was copied is remembered by its hash. */
+    val colour: Int = 0,
+    /** Google's name for the nearest colour that its calendars allow. */
+    val googleColour: String = "",
+)
 
 /**
  * What a copy was made from: the id of a booking, or minus the id of some time off, so that the two
@@ -44,11 +54,14 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
     val startsLater = link.wholeBlock && block.leave != block.start
     val details = listOfNotNull(
         steps.takeIf { it.size > 2 }?.joinToString("\n") { "${booking.clock(it.at)}  ${it.label}" },
-        client?.phone?.takeIf { link.phone && it.isNotBlank() }?.let { "${if (link.names) client.name else "Client"}: $it" },
-        booking.accessNotes.labelled("Getting the harp in", link),
-        booking.runningOrder.labelled("Running order", link),
-        booking.dressCode.labelled("Dress code", link),
-        booking.notes.labelled("Notes", link),
+        listOfNotNull(client?.phone?.takeIf { link.phone }, client?.email?.takeIf { link.email }).filter { it.isNotBlank() }.ifEmpty { null }
+            ?.joinToString("\n", prefix = "${if (link.names) client!!.name else "Client"}: ") { it.trim() },
+        booking.runningOrder.labelled("Details", link.notes),
+        booking.dressCode.labelled("Dress code", link.notes),
+        booking.accessNotes.labelled("Getting the harp in", link.notes),
+        booking.notes.labelled("Notes", link.notes),
+        setListFor(booking.id).filter { it.title.isNotBlank() }.joinToString("\n") { "- " + listOf(it.moment.trim(), it.title.trim()).filter { part -> part.isNotEmpty() }.joinToString(": ") }.takeIf { link.music && it.isNotEmpty() }?.let { "Set list:\n$it" },
+        booking.feeCents?.takeIf { link.fee }?.let { fee -> listOf("Fee: ${fee.asMoney()}", booking.feeFrom()).filter { it.isNotEmpty() }.joinToString(", ") },
         "Added by Harpy. Make changes in Harpy, not here.\n${eventMark(settings.calendarKey, booking.id)}",
     )
     return EventText(
@@ -58,6 +71,8 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
         start = if (link.wholeBlock) block.leave else block.start,
         end = if (link.wholeBlock) block.home else block.end,
         tentative = booking.status == BookingStatus.ENQUIRY,
+        colour = colourOf(booking.status).toArgb(),
+        googleColour = when (booking.status) { BookingStatus.ENQUIRY -> FLAMINGO; BookingStatus.CONFIRMED -> TOMATO; else -> GRAPHITE },
     )
 }
 
@@ -69,7 +84,12 @@ fun HarpyData.eventFor(off: TimeOff, link: CalendarLink): EventText = EventText(
 
 private const val DAY = 24 * 60L
 
-private fun String.labelled(label: String, link: CalendarLink): String? = if (link.notes && isNotBlank()) "$label: ${trim()}" else null
+/** The colours of a Google calendar's events are numbered. These are its pink, its red and its grey. */
+private const val FLAMINGO = "4"
+private const val TOMATO = "11"
+private const val GRAPHITE = "8"
+
+private fun String.labelled(label: String, wanted: Boolean): String? = trim().takeIf { wanted && it.isNotEmpty() }?.let { if ('\n' in it) "$label:\n$it" else "$label: $it" }
 
 /**
  * Bookings from today on, plus older ones whose copy is still in the calendar. History isn't poured

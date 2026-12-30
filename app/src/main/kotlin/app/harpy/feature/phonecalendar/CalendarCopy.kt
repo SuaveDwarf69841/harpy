@@ -99,6 +99,7 @@ internal fun copyBookings(data: HarpyData, store: LinkStore, calendars: PhoneCal
         data.timeOffToCopy(there.keys, today, link).associate { it.sourceId to data.eventFor(it, link) }
     there.values.filter { it.source !in wanted }.forEach(calendars::remove)
 
+    val colours = calendars.colours(target)
     val before = store.copied
     val after = mutableMapOf<SourceId, Copied>()
     var failed = false
@@ -106,8 +107,8 @@ internal fun copyBookings(data: HarpyData, store: LinkStore, calendars: PhoneCal
         val own = there[source]
         val last = before[source]
         val written = when {
-            own == null -> calendars.add(target.id, event, source.isTimeOff)
-            last == null || last.content != event.hashCode() || last.start != own.start || last.end != own.end -> calendars.change(own, event)
+            own == null -> calendars.add(target.id, event, source.isTimeOff, colours)
+            last == null || last.content != event.hashCode() || last.start != own.start || last.end != own.end -> calendars.change(own, event, colours)
             else -> last
         }
         if (written == null) failed = true else after[source] = written

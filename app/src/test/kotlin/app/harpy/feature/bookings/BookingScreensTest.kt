@@ -5,7 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,52 +60,64 @@ class BookingScreensTest {
         )
     }
 
-    @Test fun calendar() {
+    @Test fun aBusyDay() {
         compose.openHarpy(Routes.CALENDAR, busy())
-        compose.screenshot("calendar")
-        compose.onNodeWithText("Leave 12:35 pm, home 4:40 pm").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Overlaps with Cocktail hour").assertExists()
-        compose.onNodeWithText("Morning tea").performScrollTo()
-        compose.screenshot("calendar-lower")
-    }
-
-    @Test fun calendarDark() {
-        compose.openHarpy(Routes.CALENDAR, busy(), dark = true)
-        compose.onNodeWithText("Leave 12:35 pm, home 4:40 pm").performScrollTo()
-        compose.screenshot("calendar-dark")
+        compose.onNodeWithContentDescription("${today.asFullDate(today)}, 3 bookings, overlap").performClick()
+        compose.onNodeWithText("Wedding, Priya Nair overlaps with Cocktail hour").assertIsDisplayed()
+        compose.screenshot("calendar-busy-day")
+        compose.onNodeWithContentDescription("Isla's lesson", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Booking").assertIsDisplayed()
     }
 
     @Test fun smallPhoneWithLargeText() {
         RuntimeEnvironment.setQualifiers("w320dp-h640dp-xhdpi")
         RuntimeEnvironment.setFontScale(1.5f)
-        val late = Booking(20, "", BookingType.WEDDING, BookingStatus.CONFIRMED, 1, today, 21 * 60, 24 * 60 - 1, 60, 45, "Rose Garden")
-        compose.openHarpy(Routes.CALENDAR, busy().let { it.copy(bookings = it.bookings + late) })
-        compose.screenshot("calendar-large-text")
-        compose.onNodeWithText("9:00 pm to 11:59 pm").performScrollTo().performClick()
+        compose.openHarpy(Routes.booking(10), busy())
         compose.screenshot("booking-large-text")
     }
 
-    @Test fun calendarLists() {
-        compose.openHarpy(Routes.CALENDAR, busy())
-        compose.onNodeWithText("Coming up").performClick()
-        compose.onNodeWithText("Tomorrow").assertIsDisplayed()
-        compose.screenshot("calendar-coming-up")
-        compose.onNodeWithText("Past").performClick()
-        compose.onNodeWithText("Morning tea").assertIsDisplayed()
-        compose.screenshot("calendar-past")
+    private fun full() = SampleData.create().let { data ->
+        data.copy(bookings = data.bookings.map {
+            if (it.id != 1L) it else it.copy(
+                runningOrder = "3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks on the lawn", dressCode = "Black formal",
+                accessNotes = "Gravel path from the car park, no stairs", notes = "Ask for Jo at the gate", feeCents = 65_000,
+            )
+        })
     }
 
-    @Test fun turningTheWeek() {
-        compose.openHarpy(Routes.CALENDAR, HarpyData())
-        compose.onNodeWithText("Nothing on this week").assertIsDisplayed()
-        compose.screenshot("calendar-empty")
-        compose.onNodeWithContentDescription("Next week").performClick()
-        compose.onNodeWithText(weekName(today.monday + 7, today)).assertIsDisplayed()
-        compose.onNodeWithContentDescription((today.monday + 7).asFullDate(today)).assertIsSelected()
-        compose.onNodeWithText("Today").performClick()
-        compose.onNodeWithText(weekName(today.monday, today)).assertIsDisplayed()
-        compose.onNodeWithContentDescription(today.asFullDate(today)).assertIsSelected()
-        compose.onNodeWithText("Today").assertDoesNotExist()
+    @Test fun everyDetailOfABooking() {
+        compose.openHarpy(Routes.booking(1), full())
+        compose.screenshot("event")
+        compose.onNodeWithText("$650.00").performScrollTo().assertIsDisplayed()
+        listOf("Details", "Dress code", "Getting the harp in", "Notes").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithText("Ask for Jo at the gate").performScrollTo().assertIsDisplayed()
+        compose.screenshot("event-lower")
+        compose.onNodeWithText("Running order").assertDoesNotExist()
+    }
+
+    @Test fun anEnquirySaysWhoseFeeItIs() {
+        val enquiry = full().let { data -> data.copy(bookings = data.bookings.map { if (it.id != 1L) it else it.copy(status = BookingStatus.ENQUIRY, feeProposed = true) }) }
+        compose.openHarpy(Routes.booking(1), enquiry)
+        compose.screenshot("event-enquiry")
+        compose.onNodeWithText("Proposed by the client").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit booking").performClick()
+        compose.onNodeWithText("Quoted by me").performScrollTo().performClick()
+        compose.onNodeWithText("Fee I quoted").assertTextContains("650.00")
+        compose.screenshot("booking-fee-enquiry")
+        compose.onNodeWithText("Enquiry").performClick()
+        compose.onNodeWithText("Confirmed").performClick()
+        compose.onNodeWithText("Quoted by me").assertDoesNotExist()
+        compose.onNode(hasText("Fee") and hasText("650.00")).performScrollTo().performTextReplacement("700")
+        compose.screenshot("booking-fee-confirmed")
+    }
+
+    @Test fun everyDetailInTheLargestText() {
+        RuntimeEnvironment.setQualifiers("w320dp-h640dp-xhdpi")
+        RuntimeEnvironment.setFontScale(2f)
+        compose.openHarpy(Routes.booking(1), full())
+        compose.screenshot("event-largest")
+        compose.onNodeWithText("Ask for Jo at the gate").performScrollTo()
+        compose.screenshot("event-largest-lower")
     }
 
     @Test fun booking() {

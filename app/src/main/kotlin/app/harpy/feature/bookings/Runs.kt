@@ -21,6 +21,7 @@ fun Booking.withSameChange(before: Booking, after: Booking): Booking {
     fun <T> same(field: (Booking) -> T): T = if (field(this) == field(before)) field(after) else field(this)
     val times = same { it.startMinute to it.endMinute }
     val (type, words) = same { it.type to it.otherType }
+    val (fee, proposed) = same { it.feeCents to it.feeProposed }
     val sameWeekday = Math.floorMod(date - before.date, 7L) == 0L
     return copy(
         title = same { it.title }, type = type, otherType = words,
@@ -29,7 +30,7 @@ fun Booking.withSameChange(before: Booking, after: Booking): Booking {
         date = if (sameWeekday) date + after.date - before.date else date, startMinute = times.first, endMinute = times.second,
         travelMinutes = same { it.travelMinutes }, setupMinutes = same { it.setupMinutes },
         venue = same { it.venue }, address = same { it.address }, returnKmTenths = same { it.returnKmTenths },
-        runningOrder = same { it.runningOrder }, dressCode = same { it.dressCode }, accessNotes = same { it.accessNotes }, notes = same { it.notes },
+        runningOrder = same { it.runningOrder }, dressCode = same { it.dressCode }, accessNotes = same { it.accessNotes }, notes = same { it.notes }, feeCents = fee, feeProposed = proposed,
     )
 }
 
@@ -46,7 +47,7 @@ fun List<Booking>.runChange(before: Booking, after: Booking): RunChange {
 /** A form for the same thing again: more of the run, starting where it leaves off, or one more booking on another day. */
 fun List<Booking>.again(booking: Booking, today: Long): BookingForm {
     val run = runOf(booking)
-    val fresh = booking.copy(id = 0, status = BookingStatus.CONFIRMED, tripSkipped = false, noCharge = false)
+    val fresh = booking.copy(id = 0, status = BookingStatus.CONFIRMED, tripSkipped = false, noCharge = false, feeProposed = false)
     if (run.size < 2) return BookingForm(fresh.copy(date = maxOf(today, booking.date + 7), seriesId = null), needsDate = true)
     val gap = (run.last().date - run[run.size - 2].date) / 7
     val weeks = if (gap in listOf(1L, 2L, 4L)) gap.toInt() else 1

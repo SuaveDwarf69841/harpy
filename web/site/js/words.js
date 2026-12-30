@@ -23,6 +23,9 @@ export const HARP_TYPES = { PEDAL: 'Pedal harp', LEVER: 'Lever harp', OTHER: 'Ot
 export const CARE_KINDS = { STRINGS: 'Strings', REGULATION: 'Regulation', REPAIR: 'Repair', OTHER: 'Other' };
 export const CONTRACT_KINDS = { PERFORMANCE: 'Performance agreement', LESSONS: 'Lesson agreement' };
 export const CONTRACT_STATUSES = { DRAFT: 'Not signed', SIGNED: 'Signed', CANCELLED: 'Cancelled' };
+export const GIG_KINDS = { FOLK_IN_THE_YARD: 'Folk in the Yard', OTHER: 'Other' };
+/** The websites whose numbers for a gig are kept. */
+export const COUNT_SOURCES = { HUMANITIX: 'Humanitix', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram' };
 export const DEPRECIATION = { SMALL_BUSINESS: 'Small business rules', DIMINISHING: 'Effective life, diminishing value', PRIME_COST: 'Effective life, prime cost' };
 export const PAPER_STYLES = { CLASSIC: 'Classic', BAND: 'Colour band', CENTRED: 'Centred', STRINGS: 'Harp strings' };
 
@@ -43,6 +46,7 @@ export const categoryName = expense => named(CATEGORIES, expense.category, expen
 export const workName = hours => named(HOME_WORK, hours.work, hours.otherWork);
 export const equipmentKindName = item => named(EQUIPMENT_KINDS, item.kind, item.otherKind);
 export const harpTypeName = profile => named(HARP_TYPES, profile.type, profile.otherType);
+export const gigKindName = gig => named(GIG_KINDS, gig.kind, gig.otherKind);
 
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
 export const PAYMENT_METHODS = ['Bank transfer', 'Cash', 'Card'];
@@ -62,6 +66,7 @@ export const pastCategories = data => pastWords(data.expenses, e => ownWords(e.c
 export const pastHomeWork = data => pastWords(data.homeHours, h => ownWords(h.work === 'OTHER', h.otherWork));
 export const pastEquipmentKinds = data => pastWords(data.equipment, e => ownWords(e.kind === 'OTHER', e.otherKind));
 export const pastHarpTypes = data => pastWords(data.harpProfiles, p => ownWords(p.type === 'OTHER', p.otherType));
+export const pastGigKinds = data => pastWords(data.gigs, g => ownWords(g.kind === 'OTHER', g.otherKind));
 export const pastCalls = data => pastWords(data.invoices, i => ownWords(i.otherCalls > 0, i.otherCallsName));
 export const pastPaymentMethods = data => pastWords(data.payments.filter(p => p.creditInvoiceId === null && !PAYMENT_METHODS.includes(p.method) && p.method !== OTHER_METHOD), p => p.method);
 

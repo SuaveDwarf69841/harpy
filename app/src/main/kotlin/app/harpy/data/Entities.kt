@@ -69,6 +69,7 @@ data class Booking(
     val address: String = "",
     /** Return trip, in tenths of a kilometre. */
     val returnKmTenths: Long = 0,
+    /** "Details" on the screen. */
     val runningOrder: String = "",
     val dressCode: String = "",
     /** Stairs, lifts, parking, shade for the harp. */
@@ -86,6 +87,10 @@ data class Booking(
     val addedOn: Long? = null,
     /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
     @ColumnInfo(defaultValue = "") val otherType: String = "",
+    /** What the harpist is paid for playing, not counting travel. Null until someone names a fee. */
+    val feeCents: Long? = null,
+    /** The client named [feeCents], and the harpist hasn't agreed to it yet. Only means anything while it is an enquiry. */
+    @ColumnInfo(defaultValue = "0") val feeProposed: Boolean = false,
 )
 
 @Serializable

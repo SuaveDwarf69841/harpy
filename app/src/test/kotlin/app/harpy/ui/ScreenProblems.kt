@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.text.TextLayoutResult
+import app.harpy.feature.bookings.HOURS
 
 /** What a person would trip over on the screen, or the dialog, that is open: words cut off, and buttons with no name or too small to hit. */
 internal fun ComposeContentTestRule.problems(): List<String> = (unnamed() + tooSmall() + cutOff()).distinct()
@@ -26,6 +27,9 @@ private fun ComposeContentTestRule.tooSmall(): List<String> {
         .map { "too small, ${(it.touchBoundsInRoot.width / dp).toInt()} by ${(it.touchBoundsInRoot.height / dp).toInt()}: ${words(it)}" }
 }
 
+/** A week on a phone has columns narrower than many words, so it breaks them as Google Calendar does. Each block says all of it aloud, and the schedule shows it. */
+private fun SemanticsNode.isOnTheHours(): Boolean = generateSequence(this) { it.parent }.any { it.config.getOrNull(SemanticsProperties.TestTag) == HOURS }
+
 private fun ComposeContentTestRule.cutOff(): List<String> = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
     .filter { it.config.getOrNull(SemanticsProperties.EditableText) == null }
     .mapNotNull { node ->
@@ -40,7 +44,7 @@ private fun ComposeContentTestRule.cutOff(): List<String> = onAllNodes(Semantics
             node.size.width == 0 || node.size.height == 0 -> null
             lines.any(layout::isLineEllipsized) -> "ends in dots: $text"
             short -> "cut off: $text"
-            split != null -> "splits a word: ${text.take(split)}|${text.drop(split)}"
+            split != null && !node.isOnTheHours() -> "splits a word: ${text.take(split)}|${text.drop(split)}"
             else -> null
         }
     }

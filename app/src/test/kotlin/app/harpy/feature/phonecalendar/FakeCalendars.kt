@@ -25,12 +25,14 @@ class FakeCalendars : ContentProvider() {
         execSQL(
             "CREATE TABLE events (_id INTEGER PRIMARY KEY AUTOINCREMENT, calendar_id INTEGER, title TEXT, eventLocation TEXT, description TEXT, dtstart INTEGER, dtend INTEGER, " +
                 "eventTimezone TEXT, allDay INTEGER DEFAULT 0, rrule TEXT, duration TEXT, eventStatus INTEGER, availability INTEGER DEFAULT 0, " +
-                "selfAttendeeStatus INTEGER DEFAULT 0, customAppPackage TEXT, deleted INTEGER DEFAULT 0)",
+                "selfAttendeeStatus INTEGER DEFAULT 0, customAppPackage TEXT, deleted INTEGER DEFAULT 0, eventColor INTEGER, eventColor_index TEXT, displayColor INTEGER)",
         )
+        execSQL("CREATE TABLE colors (_id INTEGER PRIMARY KEY AUTOINCREMENT, account_name TEXT, account_type TEXT, color_type INTEGER, color_index TEXT, color INTEGER)")
     }
 
     /** Events added, changed or deleted by the app since this was last set to 0. */
     var writes = 0
+    var refusesColours = false
 
     override fun onCreate() = true
     override fun getType(uri: Uri): String? = null
@@ -38,6 +40,7 @@ class FakeCalendars : ContentProvider() {
     override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor = when (uri.pathSegments[0]) {
         "calendars" -> db.query("calendars", columns, where, args, null, null, order)
         "events" -> db.query("events", columns, where, args, null, null, order)
+        "colors" -> db.query("colors", columns, where, args, null, null, order)
         "instances" -> {
             val (begin, end) = uri.pathSegments.takeLast(2)
             db.rawQuery(
@@ -54,11 +57,13 @@ class FakeCalendars : ContentProvider() {
             return ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, db.insertOrThrow("calendars", null, values))
         }
         require(values!!.getAsLong("dtstart") != null && values.getAsLong("dtend") != null && values.getAsString("eventTimezone") != null) { "Incomplete event" }
+        checkColour(values)
         writes++
         return ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, db.insertOrThrow("events", null, values))
     }
 
     override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?): Int {
+        checkColour(values!!)
         writes++
         return db.update("events", values, "_id = ${ContentUris.parseId(uri)}", null)
     }
@@ -68,6 +73,17 @@ class FakeCalendars : ContentProvider() {
         if (uri.pathSegments[0] == "calendars") return db.delete("calendars", where, args)
         writes++
         return db.update("events", ContentValues().apply { put("deleted", 1) }, "_id = ${ContentUris.parseId(uri)}", null)
+    }
+
+    /** The real one refuses the name of a colour that the account doesn't have. */
+    private fun checkColour(values: ContentValues) {
+        val key = values.getAsString("eventColor_index")
+        require(!(refusesColours && (key != null || values.containsKey("eventColor")))) { "No colours here" }
+        require(key == null || column("SELECT color FROM colors WHERE color_index = '$key'").size == 1) { "No such colour" }
+    }
+
+    fun addColour(account: CalendarRef, key: String, colour: Int) {
+        db.insertOrThrow("colors", null, ContentValues().apply { put("account_name", account.account); put("account_type", account.accountType); put("color_type", 1); put("color_index", key); put("color", colour) })
     }
 
     fun addCalendar(id: Long, name: String, account: String, type: String = "com.google", access: Int = 700, visible: Boolean = true): CalendarRef {

@@ -179,8 +179,8 @@ fun HarpyRoot(
             screen(Routes.CALENDAR) { latest.CalendarScreen() }
             screen(Routes.TIME_OFF) { latest.TimeOffScreen() }
             screen("booking/{id}") { latest.BookingScreen(it.id) }
-            screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}") {
-                latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"])
+            screen("editBooking/{id}?date={date}&client={client}&student={student}&again={again}&start={start}") {
+                latest.EditBookingScreen(it.id, it["date"], it["client"], it["student"], it["again"], it["start"]?.toInt())
             }
             screen(Routes.SEARCH) { latest.SearchScreen() }
             screen(Routes.CLIENTS) { latest.ClientsScreen() }

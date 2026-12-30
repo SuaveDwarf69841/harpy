@@ -33,7 +33,7 @@ export function fillIn(data, wording, clientId, booking) {
     'your business': data.settings.businessName.trim(), client: madeOutTo(data.client(clientId)), event: booking ? kindOfEvent(booking) : '',
     date: asDates(together.map(b => b.date)), 'start time': same(b => asTime(b.startMinute)), 'finish time': same(b => asTime(b.endMinute)),
     'arrival time': same(b => blockTime(timeBlock(b).arrive)), venue: same(b => filled([b.venue, b.address]).join(', ')),
-    'fee and payment': paymentText(data, booking ? priceFor(data, booking, clientId) : null, together.length),
+    'fee and payment': paymentText(data, booking ? priceFor(data, booking, clientId) : null, booking?.feeCents ?? null, together.length),
   };
   return wording.map(c => ({ ...c, text: c.text.replace(/\[([^[\]]+)]/g, (whole, name) => { const value = values[name.toLowerCase()]; return value === undefined ? whole : value || BLANK; }) }));
 }
@@ -59,8 +59,9 @@ export function bookingsUnder(data, contract) {
   const dates = datesIn(contract);
   return agreedWith(data, booking).filter(b => b.id === booking.id || dates.has(b.date));
 }
-function paymentText(data, price, days) {
-  if (!price) return `The fee is ${BLANK}, due by ${BLANK}.`;
+/** Goes by the quote or invoice, or by the [agreed] fee on the booking until there is one. */
+function paymentText(data, price, agreed, days) {
+  if (!price) return `The fee is ${agreed === null ? BLANK : asMoney(agreed)}, due by ${BLANK}.`;
   const total = summarise(data, price, price.issueDate).totalCents, fee = `The fee is ${asMoney(total)}${price.includesGst ? ', including GST' : ''}`, dates = days > 1 ? 'dates' : 'date';
   const deposit = price.depositCents, balance = asMoney(total - deposit);
   if (deposit > 0 && price.depositDueDate !== null) return `${fee}. A deposit of ${asMoney(deposit)} is due by ${asLongDate(price.depositDueDate)} to hold the ${dates}. The balance of ${balance} is due by ${asLongDate(price.dueDate)}.`;

@@ -12,7 +12,6 @@ import app.harpy.data.TimeOff
 import app.harpy.data.ownWords
 import app.harpy.domain.asDuration
 import app.harpy.domain.blockTime
-import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.clients.trimmed
@@ -27,16 +26,10 @@ internal const val DAY = 24 * 60
 private const val LESSON_MINUTES = 45
 private const val EVENT_MINUTES = 120
 
-/**
- * What to show for [day]: bookings that start on it, and any other whose travel, setup or late
- * finish runs into it. Cancelled ones take up no time, so they come last.
- */
-fun List<Booking>.onDay(day: Long): List<Booking> = filter {
-    val block = it.timeBlock()
-    it.date == day || (it.isActive && block.leave < (day + 1) * DAY && block.home > day * DAY)
-}.sortedWith(compareBy({ !it.isActive }, { it.timeBlock().start }))
-
 val Booking.playingMinutes: Int get() = timeBlock().let { (it.end - it.start).toInt() }
+
+/** Who named the fee, while it can still change. */
+fun Booking.feeFrom(): String = if (status != BookingStatus.ENQUIRY || feeCents == null) "" else if (feeProposed) "Proposed by the client" else "Quoted by you"
 
 /** "3:00 pm to 5:30 pm". */
 fun Booking.playingTimes(): String = timeBlock().let { "${it.start.blockTime()} to ${it.end.blockTime()}" }

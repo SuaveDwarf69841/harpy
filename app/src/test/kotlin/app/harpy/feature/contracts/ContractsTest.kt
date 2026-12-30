@@ -68,6 +68,11 @@ class ContractsTest {
         assertEquals(startingWording(ContractKind.LESSONS), mine.wordingFor(ContractKind.LESSONS))
     }
 
+    @Test fun theFeeOnTheBookingFillsItInUntilThereIsAQuote() {
+        val agreed = data.copy(bookings = data.bookings.map { if (it.id == 4L) it.copy(clientId = 1, feeCents = 48_000) else it })
+        assertEquals("The fee is $480.00, due by $BLANK.", agreed.newContract(4, null, today).clause("Fee and payment"))
+    }
+
     @Test fun aQuoteGivesTheFeeUntilThereIsAnInvoice() {
         val quote = Invoice(9, DocumentKind.QUOTE, "Q-0009", DocumentStatus.SENT, IncomeType.EVENTS, 1, 4, today, today + 30, depositCents = 10_000, includesGst = true)
         val with = data.copy(invoices = data.invoices + quote, invoiceLines = data.invoiceLines + InvoiceLine(90, 9, "Service", 1, 55_000))

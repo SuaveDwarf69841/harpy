@@ -425,7 +425,7 @@ abstract class GigDao {
     /** Takes them off every gig too. */
     @Delete abstract suspend fun delete(musician: Musician)
 
-    @Query("SELECT * FROM gig_musicians") abstract suspend fun players(): List<GigMusician>
+    @Query("SELECT * FROM gig_musicians ORDER BY gigId, musicianId") abstract suspend fun players(): List<GigMusician>
     @Upsert abstract suspend fun savePlayers(players: List<GigMusician>)
     @Delete abstract suspend fun delete(player: GigMusician)
 

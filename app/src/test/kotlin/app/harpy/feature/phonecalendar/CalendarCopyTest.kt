@@ -8,6 +8,7 @@ import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
+import app.harpy.data.SetListItem
 import app.harpy.data.Settings
 import app.harpy.data.TimeOff
 import app.harpy.domain.timeBlock
@@ -241,11 +242,80 @@ class CalendarCopyTest {
         assertTrue("1:45 pm  Leave" in usual.description)
         listOf("0400", "processional").forEach { assertFalse(it, it in usual.description) }
 
-        val all = data.eventFor(wedding, CalendarLink(phone = true, notes = true)).description
-        listOf("Priya Nair: 0400 000 001", "Running order: 3:30 pm processional", "Getting the harp in: Two steps").forEach { assertTrue(it, it in all) }
+        val some = data.eventFor(wedding, CalendarLink(phone = true, notes = true)).description
+        listOf("Priya Nair: 0400 000 001", "Details: 3:30 pm processional", "Getting the harp in: Two steps").forEach { assertTrue(it, it in some) }
+
+        val whole = data.copy(clients = data.clients.map { it.copy(email = "priya@example.com") }, setListItems = listOf(SetListItem(1, 1, null, "Canon in D", "Processional"), SetListItem(2, 1, null, "Clair de Lune", position = 1)))
+        val paid = wedding.copy(runningOrder = "3:00 pm guests\n3:30 pm processional", dressCode = "Black formal", notes = "Ask for Jo", feeCents = 80_000)
+        val all = whole.eventFor(paid, CalendarLink().copyingAll()).description
+        assertEquals(
+            """
+            1:45 pm  Leave
+            2:30 pm  Arrive and set up
+            3:00 pm  Start playing
+            5:00 pm  Finish
+            5:45 pm  Home
+
+            Priya Nair: 0400 000 001
+            priya@example.com
+
+            Details:
+            3:00 pm guests
+            3:30 pm processional
+
+            Dress code: Black formal
+
+            Getting the harp in: Two steps
+
+            Notes: Ask for Jo
+
+            Set list:
+            - Processional: Canon in D
+            - Clair de Lune
+
+            Fee: $800.00
+
+            Added by Harpy. Make changes in Harpy, not here.
+            [Harpy k1-1]
+            """.trimIndent(), all,
+        )
+        assertTrue("Fee: $800.00, Proposed by the client" in whole.eventFor(paid.copy(status = BookingStatus.ENQUIRY, feeProposed = true), CalendarLink(fee = true)).description)
+        listOf("800", "priya@", "Canon").forEach { assertFalse(it, it in whole.eventFor(paid, CalendarLink(phone = true, notes = true)).description) }
         assertEquals(1L, sourceIn(all, "k1"))
         assertNull(sourceIn(all, "k"))
         assertNull(sourceIn(all, ""))
+    }
+
+    @Test fun copiesHaveTheColoursTheyHaveInHarpy() {
+        val enquiry = lesson.copy(status = BookingStatus.ENQUIRY)
+        fun colours() = phone.column("SELECT ifnull(eventColor_index, '-') || ' ' || ifnull(eventColor, '-') FROM events WHERE deleted = 0 ORDER BY dtstart")
+        turnOn()
+        copy(wedding, enquiry)
+        assertEquals("a calendar that takes any colour", listOf("- ${0xFFD02A26.toInt()}", "- ${0xFFF8A6CC.toInt()}"), colours())
+        copy(wedding, enquiry.copy(status = BookingStatus.CONFIRMED))
+        assertEquals("confirmed", listOf("- ${0xFFD02A26.toInt()}", "- ${0xFFD02A26.toInt()}"), colours())
+        copy()
+
+        // Google numbers the ones it allows.
+        val google = mapOf("4" to 0xFFE67C73, "8" to 0xFF616161, "9" to 0xFF3F51B5, "11" to 0xFFD50000)
+        google.forEach { (key, colour) -> phone.addColour(mine, key, colour.toInt()) }
+        copy(wedding, enquiry)
+        assertEquals(listOf("11 -", "4 -"), colours())
+        copy()
+
+        // Others have their own names for them, and the nearest will do.
+        phone.db.execSQL("DELETE FROM colors")
+        mapOf("green" to 0xFF33B679, "rose" to 0xFFF4A0C0, "brick" to 0xFFB03030).forEach { (key, colour) -> phone.addColour(mine, key, colour.toInt()) }
+        copy(wedding, enquiry)
+        assertEquals(listOf("brick -", "rose -"), colours())
+        phone.writes = 0
+        copy(wedding, enquiry)
+        assertEquals("nothing changed, so nothing is written", 0, phone.writes)
+        copy()
+
+        phone.refusesColours = true
+        assertEquals("the event matters more than its colour", CopyState.UP_TO_DATE, copy(wedding))
+        assertEquals(listOf("- -"), colours())
     }
 
     @Test fun otherEventsAreReadInLocalTime() {
@@ -285,7 +355,5 @@ class CalendarCopyTest {
         assertEquals("From 10:00 pm", event.timesOn(100))
         assertEquals("Until 6:00 am", event.timesOn(101))
         assertEquals("All day", event.copy(end = 103 * 1440L).timesOn(101))
-        assertEquals(listOf(event), listOf(event).onDay(101))
-        assertTrue(listOf(event).onDay(102).isEmpty())
     }
 }

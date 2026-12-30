@@ -81,8 +81,19 @@ A harp in its green-lined case: deep green leads, gilt belongs to the harp, and 
 - Use `TextField` with `fieldColors()` when `Field` doesn't fit, not `OutlinedTextField`.
 - `Harp` draws the harp on Home and in the welcome, and `HarpShape` is its outline in centimetres, taken from a concert grand. Give it a height and it keeps its proportions. Never stretch it to fit, or use it as a chart. It belongs on the green cover: `Screen(cover = true)` and `strings.hero`. The icon files have the same outline.
 - Widgets can't use the app's fonts and don't redraw at midnight, so `NextUpWidget` uses the phone's serif and names days by date.
-- Red text means overdue or wrong. Always say it in words as well as colour.
+- Red text means overdue or wrong. Always say it in words as well as colour. Only the calendar uses red for something else.
 - Text follows the phone's size up to twice as large. Let it wrap, and look at your screen on a 320 dp phone with `RuntimeEnvironment.setFontScale(2f)`, as `LargeTextTest` does. Add a new screen's route to `EveryScreenTest`, which looks for words cut off, buttons a screen reader can't name and buttons too small to hit. Before a release, `./gradlew testDebugUnitTest -Ptaps --tests '*TapEverything*'` taps every button on those screens and types nonsense into every form, looking for crashes. `LimitTextSize` is only for places that can't grow.
+
+## Calendar
+
+The harpist asked for it to look like Google Calendar, with a confirmed booking red and an enquiry pink.
+
+- Its colours say how sure a booking is, and come from `colourOf` in `feature/bookings/EventBlock.kt` and the top of the calendar's part of `web/site/app.css`. Finished bookings are grey and overlaps are amber. Everywhere else a booking has the colour of its kind.
+- `CalendarPlan.kt` works out what goes on which day and where, for the hours, the month and the schedule. The website's own copy is `web/site/js/sums/calendar.js`. Test both when either changes (`CalendarPlanTest`, `web/test/calendar.test.mjs`).
+- `EventFacts.kt` lays out everything known about a booking, and `web/site/js/screens/event.js` does the same for its page and for the card over the website's calendar.
+- `feature/phonecalendar` copies bookings to a calendar on the phone in the same colours, with as many of the details as the harpist allows. It never touches an event that Harpy didn't make.
+- `Booking.runningOrder` is called "Details" on the screen.
+- `Booking.feeCents` is what the harpist quoted or the client proposed (`feeProposed`) while it is an enquiry, and the fee after that. A new quote, invoice or contract starts with it, and from then on goes by its own lines. It never counts as income by itself.
 
 ## Backups
 

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "ec75ec8a4def6977bcef2ed5a36d7a71",
+    "identityHash": "dd99dd5d230f4866c580b597b1047849",
     "entities": [
       {
         "tableName": "clients",
@@ -89,7 +89,7 @@
       },
       {
         "tableName": "bookings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `type` TEXT NOT NULL, `status` TEXT NOT NULL, `clientId` INTEGER, `date` INTEGER NOT NULL, `startMinute` INTEGER NOT NULL, `endMinute` INTEGER NOT NULL, `travelMinutes` INTEGER NOT NULL, `setupMinutes` INTEGER NOT NULL, `venue` TEXT NOT NULL, `address` TEXT NOT NULL, `returnKmTenths` INTEGER NOT NULL, `runningOrder` TEXT NOT NULL, `dressCode` TEXT NOT NULL, `accessNotes` TEXT NOT NULL, `notes` TEXT NOT NULL, `seriesId` INTEGER, `studentId` INTEGER, `tripSkipped` INTEGER NOT NULL DEFAULT 0, `noCharge` INTEGER NOT NULL DEFAULT 0, `addedOn` INTEGER, `otherType` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `type` TEXT NOT NULL, `status` TEXT NOT NULL, `clientId` INTEGER, `date` INTEGER NOT NULL, `startMinute` INTEGER NOT NULL, `endMinute` INTEGER NOT NULL, `travelMinutes` INTEGER NOT NULL, `setupMinutes` INTEGER NOT NULL, `venue` TEXT NOT NULL, `address` TEXT NOT NULL, `returnKmTenths` INTEGER NOT NULL, `runningOrder` TEXT NOT NULL, `dressCode` TEXT NOT NULL, `accessNotes` TEXT NOT NULL, `notes` TEXT NOT NULL, `seriesId` INTEGER, `studentId` INTEGER, `tripSkipped` INTEGER NOT NULL DEFAULT 0, `noCharge` INTEGER NOT NULL DEFAULT 0, `addedOn` INTEGER, `otherType` TEXT NOT NULL DEFAULT '', `feeCents` INTEGER, `feeProposed` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -227,6 +227,18 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "''"
+          },
+          {
+            "fieldPath": "feeCents",
+            "columnName": "feeCents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "feeProposed",
+            "columnName": "feeProposed",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -2576,7 +2588,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ec75ec8a4def6977bcef2ed5a36d7a71')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dd99dd5d230f4866c580b597b1047849')"
     ]
   }
 }

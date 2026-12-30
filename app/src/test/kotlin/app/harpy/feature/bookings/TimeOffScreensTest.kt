@@ -140,29 +140,22 @@ class TimeOffScreensTest {
     }
 
     @Test fun theCalendarShowsIt() {
-        val monday = today.monday + 7
-        compose.openHarpy(Routes.CALENDAR, data.copy(timeOff = listOf(TimeOff(1, monday, monday + 20, "Summer holidays"))))
-        compose.onNodeWithContentDescription("Next week").performClick()
-        compose.waitForIdle()
-        compose.onAllNodes(hasContentDescription("Summer holidays", substring = true)).assertCountEquals(7)
+        compose.openHarpy(Routes.CALENDAR, data.copy(timeOff = listOf(TimeOff(1, today.monday - 2, today.monday + 20, "Summer holidays"))))
+        compose.onAllNodes(hasContentDescription(", Summer holidays", substring = true)).assertCountEquals(7)
         compose.screenshot("calendar-time-off")
-        compose.onNodeWithContentDescription("Time off").performClick()
-        compose.screenshot("calendar-to-time-off")
+        compose.onNodeWithContentDescription("Summer holidays, ", substring = true).performClick()
         compose.onNodeWithContentDescription("Add time off").assertExists()
     }
 
-    @Test fun aWholeWeekOffSaysSo() {
-        val monday = today.monday + 28
-        compose.openHarpy(Routes.CALENDAR, SampleData.create().copy(timeOff = listOf(TimeOff(1, monday, monday + 6))))
-        repeat(4) { compose.onNodeWithContentDescription("Next week").performClick(); compose.waitForIdle() }
-        compose.onNodeWithText("You're off this week").performScrollTo().assertIsDisplayed()
-        compose.screenshot("calendar-week-off")
+    @Test fun theCalendarLeadsToIt() {
+        compose.openHarpy(Routes.CALENDAR, data)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Time off").performClick()
+        compose.onNodeWithContentDescription("Add time off").assertExists()
     }
 
     @Test fun inTheDark() {
-        val monday = today.monday + 7
-        compose.openHarpy(Routes.CALENDAR, data.copy(timeOff = listOf(TimeOff(1, monday + 2, monday + 20, "Summer holidays"))), dark = true)
-        compose.onNodeWithContentDescription("Next week").performClick()
+        compose.openHarpy(Routes.CALENDAR, data.copy(timeOff = listOf(TimeOff(1, today.monday + 2, today.monday + 20, "Summer holidays"))), dark = true)
         compose.screenshot("calendar-time-off-dark")
     }
 

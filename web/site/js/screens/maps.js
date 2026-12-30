@@ -1,6 +1,6 @@
 /* Google Maps: the harpist's key to it, and the venue, address and travel that it fills in on a form. */
 import { Button, Confirm, Field, FormDialog, Panel, Quiet, Row, Rows, Screen, SectionTitle, html, useEffect, useHarpy, useLayoutEffect, useRef, useState } from '../ui.js';
-import { filled } from '../formats.js';
+import { count, filled } from '../formats.js';
 import { ADDRESSES, DRIVES, PAGES, PLACES, addressOf, asTrouble, check, driveFor, near, placeOnMap, placesLike } from '../maps.js';
 import { NO_LOOKUP, answered, choose, differs, driveStart, driveWords, found, playedBefore, question, sameQuestion, takeGoogles, typedAddress } from '../sums/drives.js';
 import { onOneLine } from '../sums/expenses.js';
@@ -14,7 +14,7 @@ const mapsPage = () => `${location.href.split('#')[0]}#/maps`;
 
 /**
  * Looks up the place and the drive for the [booking] on a form. Without a key to Google Maps it leaves everything to the harpist.
- * [edit] is given what to do with the latest booking, because an answer may come after something else has changed.
+ * [edit] is given what to do with the latest booking, because an answer may come after something else has changed. There may be no booking, if it was deleted.
  */
 export function usePlaces(booking, needsDate, edit) {
   const { data } = useHarpy(), key = data.settings.mapsKey, start = driveStart(data), [, redraw] = useState(0);
@@ -26,7 +26,7 @@ export function usePlaces(booking, needsDate, edit) {
     it.lookup = lookup;
     return next;
   });
-  const asking = () => (key ? question({ booking, lookup: it.lookup }, start, needsDate) : null), isAnswered = asked => sameQuestion(asked, it.lookup.answer?.question);
+  const asking = () => (key && booking ? question({ booking, lookup: it.lookup }, start, needsDate) : null), isAnswered = asked => sameQuestion(asked, it.lookup.answer?.question);
   /** Whether an address or a drive is still on its way. */
   const busy = () => { const asked = asking(); return Boolean(key && !it.trouble && (it.lookup.choosing || (asked && !isAnswered(asked)))); };
   /** Puts an answer from Google on the form, unless the form has asked something else before it comes. */
@@ -93,7 +93,7 @@ export function TravelNote({ places, offers = true }) {
   else if (places.trouble) note = html`<${TroubleText} trouble=${places.trouble} onAgain=${places.tryAgain} />`;
   else if (places.busy) note = html`<p class="quiet" role="status">Working out the drive with Google Maps</p>`;
   else note = html`<${Panel}><p role="status">${driveWords(lookup)}</p>
-    <div class="buttons-row">${differs(form) && html`<${Button} kind="plain" onClick=${() => change(takeGoogles)}>Use Google’s figures<//>`}<${Button} kind="plain" onClick=${ask}>Set off from somewhere else<//></div><//>`;
+    <div class="buttons-row end">${differs(form) && html`<${Button} kind="plain" onClick=${() => change(takeGoogles)}>Use Google’s figures<//>`}<${Button} kind="plain" onClick=${ask}>Set off from somewhere else<//></div><//>`;
   return html`${note}${asking && html`<${StartDialog} onClose=${() => setAsking(false)} />`}`;
 }
 /** Asks where the harpist sets off from, for every drive from now on. */
@@ -112,7 +112,7 @@ function StartDialog({ onClose }) {
 }
 
 const NOTHING = { list: [], nowhere: false, trouble: null };
-/** A field that is typed in, with the places on Google Maps that match it while it is [open]. The arrow keys go down into the list, as they do on Google Maps itself. [children] go between the two. */
+/** A field that is typed in, with the places on Google Maps that match it while it is [open]. [children] go between the two. The arrow keys go down into the list, and Tab goes on to the next field, as they do on Google Maps itself. */
 function PlaceField({ open, onPick, onLook, onLeave, children, ...field }) {
   const { data } = useHarpy(), key = data.settings.mapsKey, start = driveStart(data), text = open && key ? onOneLine(field.value) : '', box = useRef(), [{ list, nowhere, trouble }, setPlaces] = useState(NOTHING);
   useEffect(() => {
@@ -123,8 +123,8 @@ function PlaceField({ open, onPick, onLook, onLeave, children, ...field }) {
     return () => { left = true; clearTimeout(pause); };
   }, [text, key]);
   const shown = text ? list : [], typed = () => box.current.querySelector('input, textarea');
-  // The list is over what comes next, so that nothing jumps, but a short window may end before it does.
-  useLayoutEffect(() => { if (shown.length) box.current.querySelector('.place-list').scrollIntoView({ block: 'nearest' }); }, [list, shown.length]);
+  // The list is over what comes next, so that nothing jumps, but a short window may end before it does. What they are typing stays in sight above all.
+  useLayoutEffect(() => { if (shown.length) for (const it of [box.current.querySelector('.place-list'), typed()]) it.scrollIntoView({ block: 'nearest' }); }, [list, shown.length]);
   const pick = place => { typed().focus(); onPick(place); };
   const keys = e => {
     if (!shown.length) return;
@@ -132,11 +132,11 @@ function PlaceField({ open, onPick, onLook, onLeave, children, ...field }) {
     if (to) { e.preventDefault(); to.focus(); } else if (e.key === 'Escape' && onLeave) { typed().focus(); onLeave(); }
   };
   return html`<div class="place-field" ref=${box} onKeyDown=${keys} onfocusin=${e => { if (e.target === typed() && !box.current.contains(e.relatedTarget)) onLook?.(); }} onfocusout=${e => { if (!box.current.contains(e.relatedTarget)) onLeave?.(); }}>
-    <${Field} ...${field} />${children}
+    <${Field} ...${field} />${children}<p class="unseen" role="status">${shown.length > 0 && `${count(shown.length, 'place', 'places')} on Google Maps. Press the down arrow to choose one.`}</p>
     ${text && nowhere && html`<p class="quiet" role="status">Google Maps doesn’t know a place like that. You can type the address yourself.</p>`}
     ${text && trouble && html`<${TroubleText} trouble=${trouble} />`}
     ${shown.length > 0 && html`<div class="place-list" role="group" aria-label="Places on Google Maps" onMouseDown=${e => e.preventDefault()}>
-      ${shown.map(p => html`<button type="button" key=${p.id} onClick=${() => pick(p)}><b>${p.name}</b>${p.area && html`<small>${p.area}</small>`}</button>`)}<p translate="no">Google Maps</p></div>`}
+      ${shown.map(p => html`<button type="button" key=${p.id} tabindex="-1" onClick=${() => pick(p)}><b>${p.name}</b>${p.area && html`<small>${p.area}</small>`}</button>`)}<p translate="no">Google Maps</p></div>`}
   </div>`;
 }
 /** What went wrong, with what to do about it. */
@@ -146,7 +146,7 @@ const TroubleText = ({ trouble, onAgain }) => html`<div><p class="error" role="a
 // The key
 
 /** For the row in Settings. */
-export const mapsSummary = data => (!data.settings.mapsKey ? 'Fill in a venue’s address and the travel by themselves' : driveStart(data) ? `Connected, setting off from ${driveStart(data)}` : 'Connected. Add where you set off from.');
+export const mapsSummary = data => (!data.settings.mapsKey ? 'Fills in a venue’s address and the travel for you' : driveStart(data) ? `Connected, setting off from ${driveStart(data)}` : 'Connected. Add where you set off from.');
 const saveKey = (act, mapsKey) => act(s => s.put('settings', { id: 1, mapsKey }));
 const Step = ({ href, label, children }) => html`<li><p>${children}</p>${href && html`<${Button} kind="plain" href=${href}>${label}<//>`}</li>`;
 /** What is wrong, each with Google's page for putting it right. */

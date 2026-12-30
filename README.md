@@ -1,6 +1,6 @@
 # Harpy
 
-An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips, follow-up messages and Australian tax records. It works offline and keeps its records on the phone. It goes online for two things only, each once the harpist connects it: email, and syncing with a website of their own that shows the same records on a computer.
+An Android app for running a harpist's business: bookings, clients, quotes and invoices, contracts, students, sheet music and set lists, reminders, harp care, expenses, trips, follow-up messages and Australian tax records. It works offline and keeps its records on the phone. It goes online only for what the harpist connects: email, a website of their own that shows the same records on a computer, the numbers of a gig's tickets and posts, and venues on Google Maps.
 
 ## Build
 
@@ -193,11 +193,25 @@ Harpy organises records; it does not give tax advice.
 
 ## Receipts
 
-`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for email and syncing, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
+`feature/expenses/ReceiptReading.kt` finds the amount, date, shop, GST and category in the text on a receipt, and only ever fills in empty fields on a form that the harpist then saves. The text comes from Google's ML Kit, which has its model inside the app (`platform/PhoneTextReader.kt`). Harpy has the internet permission for what the harpist connects, so the manifest takes out the three parts of the library that would use it to send usage statistics. After changing the version, check that the merged manifest still has no `datatransport` in it, so that nothing leaves the phone. Tests use a stand-in for it, so try a real photo with a release build after changing its version: `proguard-rules.pro` keeps parts that it finds by name.
 
 ## Trips
 
 `trips.kmTenths` is always the whole distance driven, so add it up as it is: a return trip has both ways in it already. `returnTrip` says which it was, and is null for a trip logged before Harpy 1.12 asked. The form asks for the distance each way on a return trip, because that is what a map shows, and `feature/expenses/TripSums.kt` turns one into the other. "See how far it is in Maps" sends the two addresses to Google Maps, and only when it is tapped.
+
+## Google Maps
+
+On a new booking or gig, typing a venue lists the places that match, and choosing one fills in the address, the travel and the return trip. `feature/maps` has all of it, and the website's copy is `web/site/js/maps.js`, `sums/drives.js` and `screens/maps.js`. It is off until the harpist pastes in a key, in Settings under Google Maps.
+
+- `GoogleMaps` asks for [places](https://developers.google.com/maps/documentation/places/web-service/place-autocomplete), the address of one, and [the drive](https://developers.google.com/maps/documentation/routes/compute_route_directions), without a library of Google's. The website asks from the browser, so Harpy's server never sees any of it, and `web/site/_headers` lists the addresses that it may ask.
+- `Drives.kt` works out what goes on the form. What the harpist typed always stays. A booking that is already there is only looked up when its address changes, or when they ask.
+- Travel is rounded up to the next five minutes, in the traffic at the time they would leave. Google only knows the traffic to come, so a day that has gone is asked about as if it were ahead.
+- `settings.mapsKey` syncs, so it is pasted once. Whoever has it can run up charges, so `Backups.kt` keeps it out of every backup file, and a phone that is restored keeps the one it has. Never log it.
+- [Google's terms](https://cloud.google.com/maps-platform/terms/maps-service-terms) let an app keep an address from the Geocoding API, but not one from the Places API, so that is where the address comes from. They don't mention keeping a drive. Harpy keeps only the minutes and kilometres on a booking that the harpist saves, and where the start is on a map stays in memory.
+- A list of Google's places always has the words "Google Maps" under it, in [the letters and colours it asks for](https://developers.google.com/maps/documentation/places/web-service/policies) where there is no room for its logo.
+- Tests use `FakeGoogle.kt` and `web/test/google.mjs`. The names in what is sent and read match the definitions in Google's own libraries (`@googlemaps/routing` 3.3.1 on npm, `google-maps-geocode` 0.3.1 on PyPI, and the Places API's discovery document), but nothing here has been tried with a real key yet.
+
+What it costs, checked in December 2026: Google's [demo key](https://developers.google.com/maps/demo-key) is free, with 100 look-ups of each kind a day, and is only for trying things out. Once a billing account is added to it, there is [no monthly fee](https://developers.google.com/maps/billing-and-pricing/pricing) for up to 5,000 drives and 10,000 of each of the others a month. The screen in Settings explains how to set a limit that stays under that, and how to restrict the key.
 
 ## Email
 

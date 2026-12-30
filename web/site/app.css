@@ -43,6 +43,7 @@ small { font-size: 15px; line-height: 20px; }
 .good { color: var(--good) !important; } .warning { color: var(--warning) !important; } .error { color: var(--error) !important; }
 .tempo { font: italic 500 21px/26px var(--serif); color: var(--quiet); }
 .words-only { white-space: pre-line; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 [hidden] { display: none !important; }
 
 /* The frame: a green side like a harp case, and along the bottom on a phone. */
@@ -447,9 +448,9 @@ mark { background: none; } mark.blank { color: var(--error); font-weight: 700; }
 #print.plain .panel { padding: 0; gap: 3px; background: none; } #print.plain h2 { margin: 7mm 0 2mm; font-size: 14pt; break-after: avoid; } #print.plain h3 { margin: 3mm 0 1mm; font-size: 11pt; break-after: avoid; } #print.plain .fact { break-inside: avoid; --quiet: #17212B; } #print.plain .fact.strong { font-size: 11pt; line-height: 1.4; } #print.plain .note { font-size: 9pt; line-height: 1.35; color: #47525C; }
 
 /* Places from Google Maps lie over whatever comes after their field. In a pop-up form, which would cut them off, they push it down. */
-.place-field { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.place-field { position: relative; display: flex; flex-direction: column; gap: 12px; } .place-field :is(input, textarea) { scroll-margin-top: 100px; }
 .place-list { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: var(--shade); scroll-margin: 160px 0 90px; }
-.dialog .place-list { position: static; box-shadow: none; }
+.dialog .place-list { position: static; box-shadow: none; } @media (max-width: 820px) { .place-list { scroll-margin: 150px 0 155px; } }
 .place-list button { display: block; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 8px; } .place-list button:hover, .place-list button:focus-visible { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .place-list b { display: block; font-weight: 500; line-height: 22px; } .place-list small { display: block; color: var(--quiet); }
 /* Google's rules: its places are never listed without its name, in these words, letters and colours. */

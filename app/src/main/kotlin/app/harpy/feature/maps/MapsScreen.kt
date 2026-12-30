@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
 
 /** For the row in Settings. */
 fun HarpyData.mapsSummary(): String = when {
-    settings.mapsKey.isEmpty() -> "Fill in a venue's address and the travel by themselves"
+    settings.mapsKey.isEmpty() -> "Fills in a venue's address and the travel for you"
     driveStart().isEmpty() -> "Connected. Add where you set off from."
     else -> "Connected, setting off from ${driveStart()}"
 }

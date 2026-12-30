@@ -230,6 +230,15 @@ class GigScreensTest {
         val id = saved.musicians.first { it.name == "Tilda Reyes" }.id
         assertEquals(listOf("DI box" to false, "Bass bug" to true), saved.gearOf(id).map { it.item to it.brings })
         app.untilShown("They need from you")
+        text("No phone number or email yet.").assertIsDisplayed()
+        tap("Add contact details")
+        field("Phone").performTextInput("0400 000 014")
+        field("Email").performTextInput("tilda@example.com")
+        text("Save").performClick()
+        val reached = app.until { data -> data.musician(id)?.email == "tilda@example.com" }
+        assertEquals("0400 000 014", reached.musician(id)!!.phone)
+        app.untilShown("Call")
+        compose.onNodeWithText("Add contact details").assertDoesNotExist()
         compose.screenshot("gigs-musician")
     }
 

@@ -34,7 +34,7 @@ class HarpyMigrationTest {
         val ONE_OF_EACH = setOf("number", "kind")
 
         /** The schemas people have on their phones, which must never change. */
-        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4", 3 to "afaf1190f601f2187b3c0907aeb3fc61", 4 to "2aeb8e5b702d87638e0739985ceef156", 5 to "581c5e5cd76b4ac6a33c28434f81dc2f", 6 to "025009ee30a2242d50c1d9f04a284406", 7 to "dd99dd5d230f4866c580b597b1047849")
+        val RELEASED = mapOf(1 to "702e805cc6dd84e00fe5418d0716d896", 2 to "2457510090e06a8cd2fe2535173e4fa4", 3 to "afaf1190f601f2187b3c0907aeb3fc61", 4 to "2aeb8e5b702d87638e0739985ceef156", 5 to "581c5e5cd76b4ac6a33c28434f81dc2f", 6 to "025009ee30a2242d50c1d9f04a284406", 7 to "dd99dd5d230f4866c580b597b1047849", 8 to "9a5726575d809345885443a72ec8fb69")
     }
 
     /** Builds the tables from the schema Room exported for [version]. */
@@ -92,6 +92,7 @@ class HarpyMigrationTest {
     @Test fun version5KeepsEveryColumn() = keepsEveryColumn(version = 5, tables = 32)
     @Test fun version6KeepsEveryColumn() = keepsEveryColumn(version = 6, tables = 32)
     @Test fun version7KeepsEveryColumn() = keepsEveryColumn(version = 7, tables = 32)
+    @Test fun version8KeepsEveryColumn() = keepsEveryColumn(version = 8, tables = 40)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {

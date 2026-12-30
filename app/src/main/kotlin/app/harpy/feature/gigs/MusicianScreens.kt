@@ -105,13 +105,20 @@ fun HarpyScope.MusicianScreen(id: Long) {
     val musician = data.musician(id) ?: return
     Screen(musician.name, ::back, actions = { IconButton(onClick = { go(Routes.editMusician(id)) }) { Icon(Icons.Outlined.Edit, "Edit musician") } }) { padding ->
         ScrollBody(padding) {
-            MusicianContact(musician)
-            Panel {
+            if (musician.instruments.isNotBlank() || musician.notes.isNotBlank()) Panel {
                 LabelledText("Plays", musician.instruments)
-                LabelledText("Phone", musician.phone)
-                LabelledText("Email", musician.email)
                 LabelledText("Notes", musician.notes)
-                if (listOf(musician.instruments, musician.phone, musician.email, musician.notes).all { it.isBlank() }) Text("No details yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SectionTitle("Contact details")
+            if (musician.phone.isBlank() && musician.email.isBlank()) {
+                Text("No phone number or email yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { go(Routes.editMusician(id)) }) { Text("Add contact details") }
+            } else {
+                MusicianContact(musician)
+                Panel {
+                    LabelledText("Phone", musician.phone)
+                    LabelledText("Email", musician.email)
+                }
             }
             val gear = data.gearOf(id)
             SectionTitle("Sound gear")
@@ -163,6 +170,7 @@ fun HarpyScope.EditMusicianScreen(id: Long, gigId: Long?) {
         ScrollBody(padding) {
             Field("Name", musician.name, { edit(musician.copy(name = it)) }, capitals = KeyboardCapitalization.Words, error = if (tried && musician.name.isBlank()) "Add their name." else "")
             Field("What they play", musician.instruments, { edit(musician.copy(instruments = it)) }, help = "Such as fiddle and vocals")
+            SectionTitle("Contact details")
             Field("Phone", musician.phone, { edit(musician.copy(phone = it)) }, keyboard = KeyboardType.Phone)
             Field("Email", musician.email, { edit(musician.copy(email = it)) }, keyboard = KeyboardType.Email)
             GearSection("Sound gear they need from you", "Harpy checks this against your list for each gig they play at.", form.gear, brings = false) { form = form.copy(gear = it) }
@@ -250,6 +258,7 @@ private fun HarpyScope.PlayerPanel(player: GigMusician, musician: Musician) = Pa
         IconButton(onClick = { delete("Musician at a gig, ${musician.name}") { gigs().delete(player) } }) { Icon(Icons.Filled.Close, "Take ${musician.name} off this gig") }
     }
     ChoiceChips(player.booked, listOf(false, true), { if (it) "Booked" else "Asked" }, { write<Unit> { gigs().savePlayers(listOf(player.copy(booked = it))) } })
+    LabelledText("Contact details", listOf(musician.phone, musician.email).filter { it.isNotBlank() }.joinToString("\n"))
     LabelledText("Needs from you", data.gearOf(musician.id).filter { !it.brings }.asGearText())
     LabelledText("Brings", data.gearOf(musician.id).filter { it.brings }.asGearText())
     if (player.demosSentOn != null) Text("Demos sent ${player.demosSentOn.asRelativeDate(today).let { if (it.startsWith("To") || it == "Yesterday") it.lowercase() else it }}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

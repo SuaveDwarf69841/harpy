@@ -22,9 +22,10 @@ export function Musician({ id }) {
   if (!m) return html`<${Missing} />`;
   const gigs = sorted(data.gigMusicians.filter(p => p.musicianId === id).map(player => { const gig = data.gig(player.gigId); return { player, gig, booking: gig && data.booking(gig.bookingId) }; }).filter(g => g.booking), g => -g.booking.date);
   return html`<${Screen} title=${m.name} back="musicians" actions=${html`<${IconButton} icon="edit" label="Edit musician" href=${`#/musician/${id}/edit`} />`}>
-    <${ContactButtons} client=${m} />
-    <${Panel}><${Labelled} label="Plays">${m.instruments}<//><${Labelled} label="Phone">${m.phone}<//><${Labelled} label="Email">${m.email}<//><${Labelled} label="Notes">${m.notes}<//>
-      ${!filled([m.instruments, m.phone, m.email, m.notes]).length && html`<${Quiet}>No details yet.<//>`}<//>
+    ${filled([m.instruments, m.notes]).length > 0 && html`<${Panel}><${Labelled} label="Plays">${m.instruments}<//><${Labelled} label="Notes">${m.notes}<//><//>`}
+    <${SectionTitle}>Contact details<//>
+    ${filled([m.phone, m.email]).length ? html`<${ContactButtons} client=${m} /><${Panel}><${Labelled} label="Phone">${m.phone}<//><${Labelled} label="Email">${m.email}<//><//>`
+      : html`<${Quiet}>No phone number or email yet.<//><${Button} kind="plain" icon="add" href=${`#/musician/${id}/edit`}>Add contact details<//>`}
     <${SectionTitle}>Sound gear<//>
     ${data.gearOf(id).length ? html`<${Panel}><${Labelled} label="They need from you">${linesOf(gearOf(data, id, false)) || 'Nothing'}<//><${Labelled} label="They bring">${linesOf(gearOf(data, id, true)) || 'Nothing'}<//><//>`
       : html`<${Quiet}>Nothing listed yet. Add what they bring and what they need from you with the pencil above.<//>`}
@@ -43,6 +44,7 @@ export function EditMusician({ id, gig }) {
   return html`<${Screen} title=${id ? 'Edit musician' : 'Add musician'} back=${back} save=${{ run: save, problem: tried && !musician.name.trim() && 'Add their name.' }}>
     <${Field} label="Name" capitals="words" value=${musician.name} onChange=${name => edit({ name })} error=${tried && !musician.name.trim() && 'Add their name.'} />
     <${Field} label="What they play" help="Such as fiddle and vocals" value=${musician.instruments} onChange=${instruments => edit({ instruments })} />
+    <${SectionTitle}>Contact details<//>
     <${Field} label="Phone" type="tel" value=${musician.phone} onChange=${phone => edit({ phone })} />
     <${Field} label="Email" type="email" value=${musician.email} onChange=${email => edit({ email })} />
     <${GearSection} title="Sound gear they need from you" help="Harpy checks this against your list for each gig they play at." gear=${gear} brings=${0} onChange=${g => edit({ gear: g })} />
@@ -89,6 +91,7 @@ export function GigMusicians({ id }) {
     ${players.map(({ player, musician: m }) => html`<${Panel} key=${m.id}>
       <div class="removable"><div><h3>${m.name}</h3>${m.instruments.trim() && html`<${Quiet}>${m.instruments}<//>`}</div><${IconButton} icon="close" label=${`Take ${m.name} off this gig`} onClick=${() => remove(`Musician at a gig, ${m.name}`, s => s.remove('gig_musicians', player.id))} /></div>
       <${Chips} label=${`Has ${m.name} said yes?`} value=${player.booked ? 1 : 0} choices=${[[0, 'Asked'], [1, 'Booked']]} onChange=${booked => put({ gigId: id, musicianId: m.id, booked })} />
+      <${Labelled} label="Contact details">${filled([m.phone, m.email]).join('\n')}<//>
       <${Labelled} label="Needs from you">${linesOf(gearOf(data, m.id, false))}<//><${Labelled} label="Brings">${linesOf(gearOf(data, m.id, true))}<//>
       ${player.demosSentOn !== null && html`<${Quiet}>Demos sent ${inSentence(player.demosSentOn, today)}<//>`}
       <div class="buttons-row end"><${Button} kind="plain" href=${`#/musician/${m.id}`}>Their details<//></div><//>`)}

@@ -1,5 +1,5 @@
-// Written by scripts/web-schema.mjs from version 8 of the phone's database. Don't edit it here.
-export const VERSION = 8;
+// Written by scripts/web-schema.mjs from version 9 of the phone's database. Don't edit it here.
+export const VERSION = 9;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
   clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":"","businessName":"","abn":"","invoiceEmail":"","invoiceAddress":""}},
@@ -7,7 +7,7 @@ export const TABLES = {
   packages: {"key":null,"links":{},"columns":{"name":"","description":"","priceCents":0}},
   expenses: {"key":null,"links":{},"columns":{"date":0,"supplier":"","category":"","amountCents":0,"gstCents":0,"businessPercent":0,"receiptFile":null,"notes":"","supplierAbn":"","otherCategory":""}},
   km_rates: {"key":["financialYear"],"links":{},"columns":{"financialYear":0,"cents":0}},
-  settings: {"key":["id"],"links":{},"columns":{"id":0,"businessName":"","abn":"","phone":"","email":"","address":"","paymentDetails":"","gstRegistered":0,"paymentTermDays":0,"travelFeeCentsPerKm":0,"defaultTravelMinutes":0,"defaultSetupMinutes":0,"defaultCar":"","packingTemplate":"","remindersOn":0,"reminderMinute":0,"nextQuoteNumber":0,"nextInvoiceNumber":0,"calendarKey":"","leaveAlertMinutes":60,"depreciation":"SMALL_BUSINESS","followQuiet":1,"followThanks":1,"followAnniversaries":1,"followDetails":1,"reviewLink":""}},
+  settings: {"key":["id"],"links":{},"columns":{"id":0,"businessName":"","abn":"","phone":"","email":"","address":"","paymentDetails":"","gstRegistered":0,"paymentTermDays":0,"travelFeeCentsPerKm":0,"defaultTravelMinutes":0,"defaultSetupMinutes":0,"defaultCar":"","packingTemplate":"","remindersOn":0,"reminderMinute":0,"nextQuoteNumber":0,"nextInvoiceNumber":0,"calendarKey":"","leaveAlertMinutes":60,"depreciation":"SMALL_BUSINESS","followQuiet":1,"followThanks":1,"followAnniversaries":1,"followDetails":1,"reviewLink":"","invoiceEmail":"","emailSignature":"","startAddress":"","mapsKey":""}},
   branding: {"key":["id"],"links":{},"columns":{"id":0,"logoFile":null,"style":"","colour":0,"tagline":"","signature":""}},
   contract_wordings: {"key":["kind"],"links":{},"columns":{"kind":"","clauses":""}},
   equipment: {"key":null,"links":{},"columns":{"kind":"","name":"","serial":"","supplier":"","boughtDate":null,"amountCents":0,"gstCents":0,"businessPercent":0,"receiptFile":null,"businessFrom":null,"lastValueCents":null,"lastValueYear":null,"lifeYears":null,"soldDate":null,"soldCents":0,"soldGstCents":0,"notes":"","supplierAbn":"","otherKind":""}},

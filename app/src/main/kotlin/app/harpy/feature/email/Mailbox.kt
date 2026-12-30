@@ -118,8 +118,9 @@ class Mailbox(
 
     private suspend fun load() {
         val mail = db.mail()
-        val messages = mail.messages()
+        // Drafts first: one that is sent meanwhile is then in both lists for a moment, and never in neither.
         val drafts = mail.drafts()
+        val messages = mail.messages()
         val files = mail.files()
         val choices = mail.choices()
         current.update { if (login == null) it else it.copy(messages = messages, drafts = drafts, files = files, choices = choices) }

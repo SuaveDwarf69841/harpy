@@ -373,7 +373,10 @@ class BackupsTest {
             settled(RestoreStep.Done::class.java)
             val data = load()
             assertEquals(made.name, "Willow Harp", data.settings.businessName)
-            assertEquals(made.name, listOf(3, 5, 5, 4, 2), listOf(data.clients.size, data.bookings.size, data.invoices.size, data.songs.size, data.payments.size))
+            // The sample has had gigs, each with a booking of its own, since version 8.
+            val gigs = if (made.name.filter(Char::isDigit).toInt() < 8) 0 else 3
+            assertEquals(made.name, gigs, data.gigs.count { data.booking(it.bookingId) != null })
+            assertEquals(made.name, listOf(3, 5 + gigs, 5, 4, 2), listOf(data.clients.size, data.bookings.size, data.invoices.size, data.songs.size, data.payments.size))
             assertEquals(made.name, listOf(215L to null), data.trips.map { it.kmTenths to it.returnTrip })
             assertEquals(made.name, "receipt", files()[data.expenses.first { it.receiptFile != null }.let { "receipts/${it.receiptFile}" }])
         }

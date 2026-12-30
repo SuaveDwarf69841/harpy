@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 /**
  * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6, version 4 in 1.7,
- * version 5 in 1.11, version 6 in 1.12 and version 7 in 1.21. Version 8 is for the release after that. Raising the version needs a migration, because
+ * version 5 in 1.11, version 6 in 1.12, version 7 in 1.21 and version 8 in 1.22. Raising the version needs a migration, because
  * people's tax records live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */

@@ -40,7 +40,7 @@ class PreviewTest {
             val before = app.load()
             val form = before.newInvoiceForm(quote, bookingId = 1, clientId = null, today = today)
                 .let { before.withDeposit(it.add(LineForm(0, description = "Ceremony", cents = 65_000)).add(LineForm(0, LineKind.DISCOUNT, "Friends", cents = 5_000)), true) }
-                .edit { copy(depositCents = 10_000, notes = " Dry, level ground please ") }
+                .edit { copy(depositCents = 10_000, notes = " Dry, level ground please ", shows = 2, otherCalls = 1, otherCallsName = " interview ", callMinute = 840).withSets(listOf(SetTime(900, 945), SetTime(960, 1_050))) }
             val preview = before.paperFor(form)
             app.write { invoices().save(form.savedInvoice(), form.savedLines(), form.covers) }
             val after = app.load()

@@ -93,6 +93,10 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
         }
         if (paper.occasion.isNotEmpty()) {
             column(paper.occasion, body, left, width)
+            y += if (paper.work.isEmpty()) 14f else 5f
+        }
+        if (paper.work.isNotEmpty()) {
+            facts(left, width, paper.work)
             y += 14f
         }
         if (paper.rows.isNotEmpty()) table()
@@ -265,9 +269,9 @@ class PaperPrinter(context: Context, private val paper: Paper, private val logo:
 
     // Parts of a page
 
-    private fun facts(x: Float, space: Float) {
+    private fun facts(x: Float, space: Float, facts: List<PaperFact> = paper.numbered()) {
         val labels = 70f
-        paper.numbered().forEach { fact ->
+        facts.forEach { fact ->
             val top = y
             column(fact.label, faint, x, labels)
             val end = y

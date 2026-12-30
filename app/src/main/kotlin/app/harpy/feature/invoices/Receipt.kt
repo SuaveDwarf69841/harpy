@@ -73,6 +73,8 @@ fun HarpyData.receiptPaper(payment: Payment): Paper? {
         title = if (refund) "Refund receipt" else "Receipt",
         number = "",
         receiptFor = invoice.number,
+        // Those were for planning the day, and a receipt is about the money.
+        work = emptyList(),
         facts = listOfNotNull(
             PaperFact("Date", payment.date.asLongDate()),
             payment.method.trim().takeIf { it.isNotEmpty() && it != OTHER_METHOD }?.let { PaperFact(if (refund) "Refunded by" else "Paid by", it) },

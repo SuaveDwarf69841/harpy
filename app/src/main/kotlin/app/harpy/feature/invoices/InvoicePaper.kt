@@ -89,6 +89,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
         ),
         client = client(invoice.clientId).addressLines(forInvoice = !isQuote),
         occasion = occasionFor(booking(invoice.bookingId), invoice.clientId),
+        work = invoice.workFacts(),
         rows = linesOf(invoice.id).map { PaperRow(it.description, it.quantity.toString(), it.unitCents.asMoney(), (it.quantity * it.unitCents).asMoney()) },
         totals = buildList {
             add(PaperFact("Total", summary.totalCents.asMoney(), strong = true))

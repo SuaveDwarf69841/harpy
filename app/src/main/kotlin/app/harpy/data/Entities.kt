@@ -192,6 +192,17 @@ data class Invoice(
     val notes: String = "",
     /** The quote this invoice was made from. Not a foreign key: the quote may be deleted later. */
     val quoteId: Long? = null,
+    /** How many calls it is for, which the client sees listed. They have nothing to do with the price. Read these and the times with CallsAndTimes.kt. */
+    @ColumnInfo(defaultValue = "0") val rehearsals: Int = 0,
+    @ColumnInfo(defaultValue = "0") val shows: Int = 0,
+    @ColumnInfo(defaultValue = "0") val otherCalls: Int = 0,
+    /** What the [otherCalls] were, such as "recording sessions". */
+    @ColumnInfo(defaultValue = "") val otherCallsName: String = "",
+    /** When to be there. */
+    val callMinute: Int? = null,
+    val soundCheckMinute: Int? = null,
+    /** When each set starts and ends, such as "1080-1125,1170-1215". */
+    @ColumnInfo(defaultValue = "") val setTimes: String = "",
 )
 
 @Serializable

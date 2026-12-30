@@ -62,6 +62,7 @@ export const pastCategories = data => pastWords(data.expenses, e => ownWords(e.c
 export const pastHomeWork = data => pastWords(data.homeHours, h => ownWords(h.work === 'OTHER', h.otherWork));
 export const pastEquipmentKinds = data => pastWords(data.equipment, e => ownWords(e.kind === 'OTHER', e.otherKind));
 export const pastHarpTypes = data => pastWords(data.harpProfiles, p => ownWords(p.type === 'OTHER', p.otherType));
+export const pastCalls = data => pastWords(data.invoices, i => ownWords(i.otherCalls > 0, i.otherCallsName));
 export const pastPaymentMethods = data => pastWords(data.payments.filter(p => p.creditInvoiceId === null && !PAYMENT_METHODS.includes(p.method) && p.method !== OTHER_METHOD), p => p.method);
 
 /** Lower case without accents or apostrophes, so "faure" finds "Fauré" and "carolans" finds "Carolan's". */

@@ -13,6 +13,7 @@ import app.harpy.data.Invoice
 import app.harpy.data.InvoiceLine
 import app.harpy.data.ServicePackage
 import app.harpy.data.Settings
+import app.harpy.data.ownWords
 import app.harpy.domain.AmountDue
 import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceSummary
@@ -108,6 +109,7 @@ data class InvoiceForm(
         depositCents = if (asksDeposit) invoice.depositCents else 0,
         depositDueDate = if (asksDeposit && !isQuote) invoice.depositDueDate else null,
         notes = invoice.notes.trim(),
+        otherCallsName = ownWords(invoice.otherCalls > 0, invoice.otherCallsName),
     )
 
     fun savedLines(): List<InvoiceLine> = lines.filterNot { it.isBlank }.map {

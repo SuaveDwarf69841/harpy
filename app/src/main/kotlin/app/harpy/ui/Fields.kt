@@ -234,17 +234,22 @@ private const val DAY_MILLIS = 86_400_000L
 fun TimeField(label: String, minute: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     PickerField(label, minute.asTime(), modifier, icon = Icons.Outlined.Schedule) { open = true }
-    if (open) {
-        val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = false)
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(label) },
-            // Its clock and its am and pm buttons don't grow, so neither may the words in them.
-            text = { LimitTextSize(1.3f) { TimePicker(state) } },
-            confirmButton = { TextButton(onClick = { onChange(state.hour * 60 + state.minute); open = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
-        )
-    }
+    if (open) TimeDialog(label, minute, { onChange(it); open = false }) { open = false }
+}
+
+/** The clock by itself, for a time that hasn't been given yet. It starts at [minute]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeDialog(label: String, minute: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+    val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = false)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(label) },
+        // Its clock and its am and pm buttons don't grow, so neither may the words in them.
+        text = { LimitTextSize(1.3f) { TimePicker(state) } },
+        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 /** Choose one of [options] from a menu. For an optional choice, include null in the options. */

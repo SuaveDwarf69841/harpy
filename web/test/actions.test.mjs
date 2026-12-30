@@ -156,6 +156,17 @@ test('a wedding that moves to another venue takes its travel fee with it', async
   assert.match(data.contracts.find(c => c.id === contract).clauses, /The fee is \$1,080\.00\./);
 });
 
+test('the call time, sound check and sets move with the booking', async () => {
+  await act(s => s.put('invoices', { ...data.invoice('i4'), shows: 1, callMinute: 1050, soundCheckMinute: 1080, setTimes: '1110-1155,1185-1260' }));
+  const before = data.booking('b3'), after = { ...before, startMinute: 1050, endMinute: 1215 }, follow = followOn(data, [[before, after]], today);
+  assert.deepEqual([follow.size, describeFollowOn(data, follow)], [1, ['The times on INV-0004 would move with it: call time 4:30 pm, sound check 5:00 pm, set times 5:30 pm to 6:15 pm and 6:45 pm to 8:15 pm.']]);
+  await act(s => actions.saveBooking(s, data, bookingForm(after), today, { follow }));
+  const { shows, callMinute, soundCheckMinute, setTimes } = data.invoice('i4');
+  assert.deepEqual([shows, callMinute, soundCheckMinute, setTimes], [1, 990, 1020, '1050-1095,1125-1215']);
+  // Sets that never started with the booking are the harpist's own.
+  assert.equal(followOn(data, [[{ ...after, startMinute: 900 }, { ...after, startMinute: 960 }]], today).size, 0);
+});
+
 test('a drive and hours at home follow a booking that is put right', async () => {
   const lesson = { ...newBooking(data.settings, today - 5, null), type: 'LESSON', startMinute: 600, endMinute: 645, travelMinutes: 0, returnKmTenths: 0 };
   const id = await act(s => actions.saveBooking(s, data, bookingForm(lesson), today)), gig = await act(s => actions.saveBooking(s, data, bookingForm({ ...lesson, type: 'WEDDING', venue: 'Old Mill', returnKmTenths: 400 }), today));

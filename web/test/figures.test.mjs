@@ -10,6 +10,7 @@ import { asLongDate, yearLabel } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
 import * as attention from '../site/js/sums/attention.js';
 import * as billing from '../site/js/sums/billing.js';
+import * as calls from '../site/js/sums/calls.js';
 import * as care from '../site/js/sums/care.js';
 import * as contracts from '../site/js/sums/contracts.js';
 import * as documents from '../site/js/sums/documents.js';
@@ -28,7 +29,7 @@ const line = (...parts) => parts.map(p => (Array.isArray(p) ? p.map(x => x ?? 'n
 
 const money = p => p.map(f => `${f.label} ${f.value} ${f.strong}`).join(', ');
 const paper = p => [
-  p.title, documents.paperSubject(p), documents.paperName(p), [p.brand.name, p.brand.tagline, ...p.brand.details].join(', '), money(documents.numbered(p)), p.client.join(', '), p.occasion,
+  p.title, documents.paperSubject(p), documents.paperName(p), [p.brand.name, p.brand.tagline, ...p.brand.details].join(', '), money(documents.numbered(p)), p.client.join(', '), p.occasion + p.work.map(f => ` [${f.label}: ${f.value}]`).join(''),
   p.rows.map(r => `${r.description} ${r.quantity} ${r.each} ${r.amount}`).join(', '), money(p.totals), p.sections.map(s => `${s.heading}: ${s.text}`).join(', '),
   p.signatures.map(s => `${s.role} ${s.name} ${s.note} ${s.strokes.length}`).join(', '),
 ];
@@ -146,6 +147,14 @@ function figures(data, today, minute) {
     const copy = i.kind === 'QUOTE' ? billing.invoiceFromQuote(data, i, today) : billing.repeatOf(data, i, today);
     return line(i.number, about(copy.invoice), copy.lines.map(l => `${l.description} ${l.quantity} ${l.unitCents}`));
   });
+  const starts = f => { const next = calls.nextSet(data, f); return [calls.likelyCall(data, f), calls.likelySoundCheck(data, f), next.start, next.end]; };
+  made.calls = [
+    ...invoices.map(i => {
+      const copy = i.kind === 'QUOTE' ? billing.invoiceFromQuote(data, i, today) : billing.repeatOf(data, i, today);
+      return line(i.number, calls.callsText(i), calls.timesInSentence(i), calls.workFacts(copy.invoice).map(([, value]) => value), starts(billing.invoiceFormFor(data, i)));
+    }),
+    ...bookings.filter(b => b.clientId !== null).map(b => line(b.id, starts(billing.newInvoiceForm(data, { bookingId: b.id }, today)))), ...clients.map(c => line(c.id, starts(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
+  ];
   made.numbers = ['QUOTE', 'INVOICE'].map(kind => line(kind, billing.lowestNextNumber(data, kind)));
 
   made.contracts = [

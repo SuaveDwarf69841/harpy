@@ -5,6 +5,7 @@
  */
 import { asDuration, asKm, asLongDate, asMoney, distinct, sorted, sum } from '../formats.js';
 import { WAYS_TO_COUNT_KM, formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withTravel } from './billing.js';
+import { followingTimes, timesInSentence } from './calls.js';
 import { bookingsUnder, contractsCovering, refilled } from './contracts.js';
 import { followingTrip } from './expenses.js';
 import { isActive, playingMinutes } from './planning.js';
@@ -18,9 +19,9 @@ const isChanged = ([before, after]) => JSON.stringify(before) !== JSON.stringify
 export const UNSAVED_CLIENT = 'unsaved';
 
 /**
- * What should follow changes to bookings, given as [before, after] pairs: balances due around the day,
- * contracts nobody has signed, invoices for several bookings with dates on them, and travel fees for
- * another distance. Each is as it would be saved, the travel fees last, as they have the other changes
+ * What should follow changes to bookings, given as [before, after] pairs: balances due around the day
+ * and the times on the day, contracts nobody has signed, invoices for several bookings with dates on
+ * them, and travel fees for another distance. Each is as it would be saved, the travel fees last, as they have the other changes
  * in them too. [trips] and [hours] were logged for a booking that has happened, before it was put
  * right. [madeOut] are quotes and invoices, by id, that go to the booking's new client, who
  * is called [client]. With a [newClient], the bookings after have UNSAVED_CLIENT.
@@ -28,7 +29,7 @@ export const UNSAVED_CLIENT = 'unsaved';
 export function followOn(data, changes, today, newClient = null) {
   const ahead = changes.filter(([, after]) => after.date >= today && after.status !== 'CANCELLED'), moved = new Map(ahead.map(([before, after]) => [before.id, after]));
   const madeOut = new Map(changes.flatMap(([before, after]) => toNewClient(data, before, changes).map(id => [id, after.clientId])));
-  const invoices = ahead.flatMap(([before, after]) => movedBalances(data, before, after, today)), due = new Map(invoices.map(i => [i.id, i]));
+  const invoices = movedTimes(data, changes, ahead.flatMap(([before, after]) => movedBalances(data, before, after, today)), today), due = new Map(invoices.map(i => [i.id, i]));
   const dates = movedDates(data, changes), travel = movedTravel(data, changes, due, dates, today), charged = new Set(travel.map(f => f.invoice.id));
   const changed = data.with({ clients: newClient ? [...data.clients, { ...newClient, id: UNSAVED_CLIENT }] : data.clients, bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => { const now = due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }),
     // A contract gives the fee, and that includes travel.
@@ -53,6 +54,13 @@ function toNewClient(data, before, changes) {
   if (!before.clientId || !to.clientId || before.clientId === to.clientId || to.status === 'CANCELLED') return [];
   return data.invoicesCovering(before.id).filter(i => i.clientId === before.clientId && (i.status === 'DRAFT' || i.status === 'SENT') && !data.paymentsOf(i.id).length &&
     data.bookingsFor(i).every(b => (after.get(b.id) ?? b).clientId === to.clientId)).map(i => i.id);
+}
+/** [balances], and open quotes and invoices with the call time, sound check or sets of a booking whose time changed. */
+function movedTimes(data, changes, balances, today) {
+  const moved = changes.filter(([, after]) => after.status !== 'CANCELLED').flatMap(([before, after]) => data.invoicesFor(before.id)
+    .filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && (i.kind === 'QUOTE' || summarise(data, i, today).owingCents > 0))
+    .map(i => balances.find(b => b.id === i.id) ?? i).map(i => [i, followingTimes(i, before, after)]).filter(([old, now]) => timesInSentence(old) !== timesInSentence(now)).map(([, now]) => now));
+  return [...balances.filter(b => !moved.some(i => i.id === b.id)), ...moved];
 }
 /** Invoices for several bookings, such as a term of lessons, that print the day of one that moved. */
 function movedDates(data, changes) {
@@ -105,17 +113,18 @@ function movedBalances(data, before, after, today) {
 /** Says what following on would do, for asking first. */
 export function describeFollowOn(data, change) {
   const madeOut = change.madeOut.map(id => data.invoice(id)).filter(Boolean).map(i => [i.id, `${i.number} would be made out to ${change.client} instead of ${data.client(i.clientId)?.name}.`]);
-  const balances = change.invoices.map(now => {
+  const balances = change.invoices.filter(i => i.dueDate !== data.invoice(i.id)?.dueDate).map(now => {
     const old = data.invoice(now.id) ?? now;
     return [now.id, `The ${now.depositCents > 0 ? `balance of ${now.number}` : `payment for ${now.number}`} would be due on ${asLongDate(now.dueDate)} instead of ${asLongDate(old.dueDate)}.` +
       (now.depositDueDate !== null && now.depositDueDate !== old.depositDueDate ? ` The deposit would be due on ${asLongDate(now.depositDueDate)}.` : '')];
   });
+  const times = change.invoices.filter(i => timesInSentence(i) !== timesInSentence(data.invoice(i.id) ?? i)).map(i => [i.id, `The times on ${i.number} would move with it: ${timesInSentence(i)}.`]);
   const dates = change.dates.map(({ invoice }) => [invoice.id, `${invoice.number} lists the days it’s for, so it would get the new date.`]);
   const travel = change.travel.map(form => {
     const { id, number } = form.invoice, total = formTotal(form), fee = sum(form.lines.filter(l => l.kind === 'TRAVEL'), l => l.quantity * l.cents), was = fee + totalOf(data.linesOf(id)) - total;
     return [id, `${fee === 0 ? `The ${asMoney(was)} for travel would come off ${number}` : `Travel on ${number} would be ${asMoney(fee)} instead of ${asMoney(was)}`}, which makes it ${asMoney(total)} altogether.`];
   });
-  const documents = [...madeOut, ...balances, ...dates, ...travel], last = new Map(documents.map(([id], at) => [id, at]));
+  const documents = [...madeOut, ...balances, ...times, ...dates, ...travel], last = new Map(documents.map(([id], at) => [id, at]));
   const n = change.contracts.length, contracts = !n ? [] : [n === 1 ? 'The contract isn’t signed yet, so it can still get the new details.' : `${n} contracts aren’t signed yet, so they can still get the new details.`];
   const changes = (list, old, one, parts, many) => (!list.length ? [] : list.length > 1 ? [`${list.length} ${many} would change to match.`] : [`${one} would change to ${parts(list[0], old.find(o => o.id === list[0].id)).filter(Boolean).join(', ')}.`]);
   const trips = changes(change.trips, data.trips, 'The drive in your trip log', (now, old) => [now.date !== old.date && asLongDate(now.date), now.toPlace !== old.toPlace && now.toPlace, now.kmTenths !== old.kmTenths && asKm(now.kmTenths)], 'drives in your trip log');

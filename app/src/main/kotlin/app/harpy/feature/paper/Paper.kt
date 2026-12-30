@@ -11,6 +11,8 @@ data class Paper(
     val facts: List<PaperFact>,
     val client: List<String>,
     val occasion: String = "",
+    /** How many calls it is for, and the times on the day. */
+    val work: List<PaperFact> = emptyList(),
     val rows: List<PaperRow> = emptyList(),
     val totals: List<PaperFact> = emptyList(),
     val sections: List<PaperSection> = emptyList(),

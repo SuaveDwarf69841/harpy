@@ -6,6 +6,7 @@ import { asLongDate, asMoney, filled, gstIn } from '../formats.js';
 import { greeting, signOff } from '../data.js';
 import { CONTRACT_KINDS, KINDS, OTHER_METHOD } from '../words.js';
 import { amountDue, creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
+import { workFacts } from './calls.js';
 import { abnLine, addressLines } from './clients.js';
 import { bookingsUnder, clausesOf, signedText } from './contracts.js';
 import { forWhat, occasionFor } from './wording.js';
@@ -19,7 +20,7 @@ function paperBrand({ settings, branding }) {
     details: filled([abnLine(settings.abn), settings.address, settings.phone, settings.email]), style: branding.style, colour: branding.colour,
   };
 }
-const paper = (data, parts) => ({ number: '', facts: [], client: [], occasion: '', rows: [], totals: [], sections: [], signatures: [], receiptFor: '', brand: paperBrand(data), ...parts });
+const paper = (data, parts) => ({ number: '', facts: [], client: [], occasion: '', work: [], rows: [], totals: [], sections: [], signatures: [], receiptFor: '', brand: paperBrand(data), ...parts });
 /** The number and dates at the top. */
 export const numbered = p => [...(p.number.trim() ? [fact('Number', p.number)] : []), ...p.facts];
 /** What to call it when it is saved as a PDF. */
@@ -40,7 +41,7 @@ export function invoicePaper(data, invoice) {
   return paper(data, {
     title: (isQuote ? 'Quote' : invoice.includesGst ? 'Tax invoice' : 'Invoice') + (isVoid ? ' (void)' : ''), number: invoice.number,
     facts: [fact('Date', asLongDate(invoice.issueDate)), isQuote ? fact('Valid until', asLongDate(invoice.dueDate)) : due && fact(due.isDeposit ? 'Balance due' : 'Due', asLongDate(invoice.dueDate))].filter(Boolean),
-    client: addressLines(data.client(invoice.clientId), !isQuote), occasion: occasionFor(data, booking, invoice.clientId),
+    client: addressLines(data.client(invoice.clientId), !isQuote), occasion: occasionFor(data, booking, invoice.clientId), work: workFacts(invoice).map(([label, value]) => fact(label, value)),
     rows: data.linesOf(invoice.id).map(l => ({ description: l.description, quantity: String(l.quantity), each: asMoney(l.unitCents), amount: asMoney(l.quantity * l.unitCents) })),
     totals: [
       fact('Total', asMoney(summary.totalCents), true), invoice.includesGst && fact('Includes GST of', asMoney(summary.gstCents)),
@@ -99,6 +100,8 @@ export function receiptPaper(data, payment) {
   return {
     // The invoice has the words, the client and the items. A receipt only says something else about the money.
     ...invoicePaper(data, invoice), title: refund ? 'Refund receipt' : 'Receipt', number: '', receiptFor: invoice.number,
+    // Those were for planning the day, and a receipt is about the money.
+    work: [],
     facts: [fact('Date', asLongDate(payment.date)), method && method !== OTHER_METHOD && fact(refund ? 'Refunded by' : 'Paid by', method), fact(KINDS.INVOICE, invoice.number + (isVoid ? ' (void)' : ''))].filter(Boolean),
     totals: [
       fact('Total', asMoney(total)), invoice.includesGst && fact('Includes GST of', asMoney(gstIn(total))), ...paidBy(data, payment).slice(0, -1).map(p => fact(label(p), asMoney(p.amountCents))),

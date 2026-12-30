@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.domain.byCar
 import app.harpy.feature.clients.addressLines
+import app.harpy.feature.invoices.workFacts
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -202,6 +203,19 @@ class HarpyMigrationTest {
         db.close()
         assertEquals(Trip(1, 20_800, "Rehearsal", "Home", "Fremantle", 215, "Outback", null, returnTrip = null), data.trips.single())
         assertEquals(215L, data.trips.byCar().single().tenths)
+    }
+
+    /** Harpy 1.20 and earlier had no calls or times on an invoice. */
+    @Test fun version6InvoicesHaveNoCallsOrTimes() = runBlocking {
+        oldDatabase(6) {
+            execSQL("INSERT INTO clients VALUES (1, 'Priya', '', '', '', '', '')")
+            execSQL("INSERT INTO invoices VALUES (1, 'INVOICE', 'INV-0001', 'SENT', 'EVENTS', 1, NULL, 20440, 20454, 0, NULL, 0, 'Thank you', NULL)")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals(Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.EVENTS, 1, null, 20440, 20454, notes = "Thank you"), data.invoices.single())
+        assertEquals(emptyList<Any>(), data.invoices.single().workFacts())
     }
 
     /** Harpy 1.20 and earlier had nowhere to put a client's business. */

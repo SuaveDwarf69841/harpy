@@ -3,7 +3,7 @@
  * domain/Invoicing.kt and feature/invoices/{Billing,SeveralBookings,Credit}.kt on the phone.
  */
 import { asDuration, asKm, asLongDate, asMoney, asSentence, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
-import { NUMBER_PREFIX } from '../words.js';
+import { NUMBER_PREFIX, ownWords } from '../words.js';
 import { greeting } from '../data.js';
 import { nameAndBusiness } from './clients.js';
 import { bookingCount, drivenKmTenths, isActive, playingMinutes, runOf, startOf } from './planning.js';
@@ -189,6 +189,7 @@ export const editLine = (form, key, change) => ({ ...form, lines: form.lines.map
 /** What to store, once there are no problems. */
 export const savedInvoice = ({ invoice, asksDeposit }) => ({
   ...invoice, depositCents: asksDeposit ? invoice.depositCents : 0, depositDueDate: asksDeposit && invoice.kind !== 'QUOTE' ? invoice.depositDueDate : null, notes: invoice.notes.trim(), number: invoice.number.trim(),
+  otherCallsName: ownWords(invoice.otherCalls > 0, invoice.otherCallsName),
 });
 export const savedLines = form => form.lines.filter(l => !isBlankLine(l)).map(l => ({ description: l.description.trim(), quantity: l.quantity, unitCents: l.kind === 'DISCOUNT' ? -l.cents : l.cents }));
 
@@ -401,6 +402,7 @@ export function newInvoiceForm(data, { quote = false, bookingId = null, clientId
     kind: quote ? 'QUOTE' : 'INVOICE', number: '', status: 'DRAFT', incomeType: usualIncome(data, client?.id), clientId: booking?.clientId ?? client?.id ?? null, bookingId: null,
     issueDate: today, dueDate: quote ? quoteEnds(today, null) : dueDates(today, data.settings.paymentTermDays, null, false).balance,
     depositCents: 0, depositDueDate: null, includesGst: data.settings.gstRegistered, notes: '', quoteId: null,
+    rehearsals: 0, shows: 0, otherCalls: 0, otherCallsName: '', callMinute: null, soundCheckMinute: null, setTimes: '',
     // With nothing on the price list, the only way to start is to type an item.
   }, data.packages.length ? [] : [newLine('ITEM', { key: 1 })]);
   const own = toBill && client ? toBillNow(data, client.id, today) : [], several = own.length || !toBill || !client ? own : paysFor(data, client.id).flatMap(c => toBillNow(data, c, today));

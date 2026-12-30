@@ -167,6 +167,10 @@ class FiguresTest {
             .map { withIssueDate(it, today - 100) }.map { line(it.invoice.bookingId, it.invoice.dueDate, it.invoice.depositDueDate) } +
             invoices.take(12).map { i -> newInvoiceForm(false, null, i.clientId, today).edit { copy(number = i.number.lowercase() + " ") }.let { line(numberProblem(it), numberProblem(invoiceFormFor(i)), numberProblem(it.edit { copy(number = "") })) } }
         made["copied invoices"] = invoices.map { i -> (if (i.kind == DocumentKind.QUOTE) invoiceFromQuote(i, today) else repeatOf(i, today)).let { new -> line(i.number, about(new.invoice), new.lines.map { "${it.description} ${it.quantity} ${it.unitCents}" }) } }
+        made["calls"] = invoices.map { i ->
+            val copy = if (i.kind == DocumentKind.QUOTE) invoiceFromQuote(i, today) else repeatOf(i, today)
+            line(i.number, i.callsText(), i.timesInSentence(), copy.invoice.workFacts().map { it.value }, starts(invoiceFormFor(i)))
+        } + bookings.filter { it.clientId != null }.map { line(it.id, starts(newInvoiceForm(false, it.id, null, today))) } + clients.map { line(it.id, starts(newInvoiceForm(false, null, it.id, today, toBill = true))) }
         made["numbers"] = DocumentKind.entries.map { line(it, lowestNextNumber(it)) }
 
         made["contracts"] = contracts.map { c -> line(c.id, shown(paperFor(c)), coverMessage(c), bookingsUnder(c).map { it.id }, missesDate(c, today), cancelledDates(c, today)) } +
@@ -185,8 +189,10 @@ class FiguresTest {
         made
     }
 
+    private fun HarpyData.starts(form: InvoiceForm) = nextSet(form).let { listOf(likelyCall(form), likelySoundCheck(form), it.start, it.end) }
+
     private fun shown(paper: Paper) = listOf(
-        paper.title, paper.subject, paper.fileName.removeSuffix(".pdf"), paper.brand.run { listOf(name, tagline) + details }.joinToString(", "), paper.numbered().joinToString(", ") { "${it.label} ${it.value} ${it.strong}" }, paper.client.joinToString(", "), paper.occasion,
+        paper.title, paper.subject, paper.fileName.removeSuffix(".pdf"), paper.brand.run { listOf(name, tagline) + details }.joinToString(", "), paper.numbered().joinToString(", ") { "${it.label} ${it.value} ${it.strong}" }, paper.client.joinToString(", "), paper.occasion + paper.work.joinToString("") { " [${it.label}: ${it.value}]" },
         paper.rows.joinToString(", ") { "${it.description} ${it.quantity} ${it.each} ${it.amount}" }, paper.totals.joinToString(", ") { "${it.label} ${it.value} ${it.strong}" },
         paper.sections.joinToString(", ") { "${it.heading}: ${it.text}" }, paper.signatures.joinToString(", ") { "${it.role} ${it.name} ${it.note} ${it.signature.strokes.size}" },
     )
@@ -220,6 +226,18 @@ private fun schoolTerm(today: Long): HarpyData {
         trips = school.map { Trip(it.id, it.date, "Harp lesson", toPlace = it.venue, kmTenths = it.returnKmTenths, bookingId = it.id) },
         settings = Settings(travelFeeCentsPerKm = 100),
     )
+}
+
+/** Calls and times on some of them: ones that start with the booking, one that goes past midnight, and ones that have nothing to do with it. */
+private fun Invoice.withCalls(booking: Booking?): Invoice {
+    val start = booking?.startMinute ?: 1_080
+    val end = booking?.endMinute ?: 1_200
+    return when (id % 5) {
+        1L -> copy(rehearsals = 3, shows = 5).withSets(listOf(SetTime(start, end)))
+        2L -> copy(shows = 1, callMinute = 990, soundCheckMinute = 1_020).withSets(listOf(SetTime(1_080, 1_125), SetTime(1_410, 15)))
+        3L -> copy(otherCalls = 2, otherCallsName = if (id % 2 == 0L) "recording sessions" else "", callMinute = Math.floorMod(start - 60, 1_440), soundCheckMinute = start).withSets(listOf(SetTime(start, start + 20), SetTime(start + 30, end)))
+        else -> this
+    }
 }
 
 /** What an agency or a card reader took out of a few of the payments. */
@@ -315,7 +333,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
     val wordings = ContractKind.entries.map { kind -> ContractWording(kind, listOf(Clause("What", Detail.entries.joinToString("\n") { "${it.label}: [${it.label}]" }), Clause("", "Thank you [client]. [nobody knows]")).stored()) }
     HarpyData(
         settings = settings.copy(businessName = "Willow Harp", email = "hello@example.com", packingTemplate = "Harp and cover\nTuning key\n\nStool "), branding = Branding(tagline = "Music for the day "),
-        clients = clients, students = students, bookings = bookings, invoices = invoices, invoiceLines = lines, payments = payments, invoiceBookings = covers, expenses = expenses,
+        clients = clients, students = students, bookings = bookings, invoices = invoices.map { i -> i.withCalls(bookings.firstOrNull { it.id == i.bookingId }) }, invoiceLines = lines, payments = payments, invoiceBookings = covers, expenses = expenses,
         lessonNotes = List(20) { LessonNote(it + 1L, it % 4 + 1L, null, today - it * 5, "Scales $it", if (maybe(3)) "" else "Bars $it to ${it + 8}") },
         packing = bookings.filter { it.date >= today && maybe(3) }.flatMap { b -> List(3) { b.id to it } }.mapIndexed { i, (b, at) -> PackingItem(i + 1L, b, listOf("Harp and cover", "tuning key", "Lights")[at], maybe(2), at) },
         songs = List(9) { Song(it + 1L, "Piece ${it + 1}", if (it % 2 == 0) "Debussy" else "", "Calm, Classical", it % 4 * 2) },

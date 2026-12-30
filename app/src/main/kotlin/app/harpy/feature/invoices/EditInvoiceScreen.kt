@@ -149,6 +149,8 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
                     SwitchRow("Prices include GST", form.invoice.includesGst, { form = form.edit { copy(includesGst = it) } })
                 }
 
+                CallsAndTimes(form) { form = it }
+
                 Dates(form, shown) { form = it }
 
                 Field("Note to client", form.invoice.notes, { form = form.edit { copy(notes = it) } }, lines = 2, help = "Printed at the bottom")
@@ -164,7 +166,7 @@ fun HarpyScope.EditInvoiceScreen(id: Long, quote: Boolean, bookingId: Long?, cli
 private const val MOST_NUMBER = 24
 
 @Composable
-private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Hint(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun ErrorText(text: String) {
@@ -295,15 +297,15 @@ private fun LineEditor(line: LineForm, error: String, onChange: (LineForm) -> Un
     }
 }
 
+@Composable
+internal fun AddButton(label: String, onClick: () -> Unit) =
+    FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+ $label") }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm) -> Unit) {
     var choosing by rememberSaveable { mutableStateOf(false) }
     var travel by rememberSaveable { mutableStateOf(false) }
-
-    @Composable
-    fun Add(label: String, onClick: () -> Unit) =
-        FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+ $label") }
 
     val also = remember(data, form) { data.alsoLastTime(form) }
     if (also.isNotEmpty()) Hint("Their last invoice for ${if (form.covers.all { data.booking(it)?.type == BookingType.LESSON }) "lessons" else "bookings"} also had ${also.map { it.description.firstLine() }.asSentence()}.")
@@ -312,9 +314,9 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
     fun add(line: LineForm) = onChange(form.copy(lines = form.lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line))
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        also.forEach { line -> Add(line.description.firstLine()) { onChange(form.add(line)) } }
+        also.forEach { line -> AddButton(line.description.firstLine()) { onChange(form.add(line)) } }
         Box {
-            Add("From price list") { choosing = true }
+            AddButton("From price list") { choosing = true }
             DropdownMenu(choosing, onDismissRequest = { choosing = false }, Modifier.heightIn(max = 420.dp)) {
                 data.packages.forEach { item ->
                     DropdownMenuItem(
@@ -329,9 +331,9 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
                 )
             }
         }
-        Add("Item") { onChange(form.add(LineForm(0))) }
-        Add("Travel") { travel = true }
-        if (form.lines.none { it.kind == LineKind.DISCOUNT }) Add("Discount") { onChange(form.add(LineForm(0, LineKind.DISCOUNT, "Discount"))) }
+        AddButton("Item") { onChange(form.add(LineForm(0))) }
+        AddButton("Travel") { travel = true }
+        if (form.lines.none { it.kind == LineKind.DISCOUNT }) AddButton("Discount") { onChange(form.add(LineForm(0, LineKind.DISCOUNT, "Discount"))) }
     }
 
     if (travel) TravelDialog(form, { add(it) }) { travel = false }

@@ -1,8 +1,9 @@
 /* One quote or invoice: what it says, sending it, its payments, and the form for it. */
-import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, OtherField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, TimeField, html, useDraft, useHarpy, useState } from '../ui.js';
 import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
-import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence } from '../words.js';
+import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence, pastCalls } from '../words.js';
 import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
+import { likelyCall, likelySoundCheck, nextSet, setsOf, storedSets } from '../sums/calls.js';
 import { emailFor, nameAndBusiness, worksFor } from '../sums/clients.js';
 import { contractFor } from '../sums/contracts.js';
 import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
@@ -120,6 +121,7 @@ export function EditInvoice({ id, quote, booking, client, toBill }) {
     <${Panel}><${Fact} label="Total" value=${asMoney(total)} strong />${invoice.includesGst > 0 && html`<${Fact} label="Includes GST of" value=${asMoney(gstIn(total))} />`}<//>
     ${credit > 0 && html`<${Quiet}>${data.client(invoice.clientId)?.name} has ${asMoney(credit)} in credit. You can put it towards this once you’ve saved it.<//>`}
     ${(data.settings.gstRegistered || invoice.includesGst) > 0 && html`<${Switch} label="Prices include GST" on=${invoice.includesGst} onChange=${includesGst => set({ includesGst })} />`}
+    <${CallsAndTimes} ...${{ form, set }} />
     <${Dates} ...${{ form, edit, set, shown, total }} />
     <${Field} label="Note to client" lines=${2} value=${invoice.notes} onChange=${notes => set({ notes })} help="Printed at the bottom" />
     <${SectionTitle}>For your tax records<//>
@@ -187,6 +189,28 @@ function TravelDialog({ form, onAdd, onClose }) {
   const { data } = useHarpy(), [tenths, setTenths] = useState(drivenKmTenths(distinct([...form.covers, form.invoice.bookingId]).map(b => data.booking(b)).filter(Boolean))), [rate, setRate] = useState(data.settings.travelFeeCentsPerKm), fee = travelCents(tenths, rate);
   return html`<${FormDialog} title="Add travel" save="Add" canSave=${fee > 0} onClose=${onClose} onSave=${() => onAdd(travelLine(tenths, rate))}>
     <${KmField} label="Distance, there and back" tenths=${tenths} onChange=${setTenths} /><${MoneyField} label="Fee per km" cents=${rate} onChange=${setRate} help=${data.settings.travelFeeCentsPerKm === 0 && 'Set your usual fee in Settings'} /><${Fact} label="Travel fee" value=${asMoney(fee)} strong /><//>`;
+}
+const MOST_CALLS = 999;
+/** How many rehearsals and shows it's for, and the times on the day. The client sees them, and none of it changes the price. */
+function CallsAndTimes({ form, set }) {
+  // Stays once it's there, because clearing the number to type another makes it 0 for a moment.
+  const { data } = useHarpy(), { invoice } = form, sets = setsOf(invoice), [showsOther, setShowsOther] = useState(invoice.otherCalls > 0);
+  const calls = (label, column) => html`<${NumberIn} label=${label} most=${MOST_CALLS} value=${invoice[column]} onChange=${n => set({ [column]: n })} />`;
+  const removable = (label, onRemove, fields, key) => html`<div class="removable" key=${key}>${fields}<${IconButton} icon="close" label=${label} onClick=${onRemove} /></div>`;
+  const time = (label, column) => invoice[column] !== null && removable(`Remove ${label.toLowerCase()}`, () => set({ [column]: null }), html`<${TimeField} label=${label} minute=${invoice[column]} onChange=${m => set({ [column]: m })} />`);
+  const put = next => set({ setTimes: storedSets(next) }), add = (label, onClick) => html`<${Button} icon="add" onClick=${onClick}>${label}<//>`;
+  return html`<${SectionTitle}>Calls and times<//>
+    <${Quiet}>Your client sees these on the ${nounOf(invoice)}. They don’t change the price.<//>
+    <${Pair}>${calls('Rehearsals', 'rehearsals')}${calls('Shows', 'shows')}<//>
+    ${showsOther && calls('Other calls', 'otherCalls')}
+    ${showsOther && invoice.otherCalls > 0 && html`<${OtherField} label="What were they?" value=${invoice.otherCallsName} onChange=${otherCallsName => set({ otherCallsName })} past=${pastCalls(data)} otherwise="other calls" example="recording sessions" capitals="none" />`}
+    ${time('Call time', 'callMinute')}${time('Sound check', 'soundCheckMinute')}
+    ${sets.map((s, i) => {
+      const name = sets.length > 1 ? `Set ${i + 1}` : 'Set', change = to => put(sets.map((old, at) => (at === i ? { ...old, ...to } : old)));
+      return removable(`Remove ${name.toLowerCase()}`, () => put(sets.filter((_, at) => at !== i)), html`<${Pair}><${TimeField} label=${`${name} starts`} minute=${s.start} onChange=${start => change({ start })} /><${TimeField} label=${`${name} ends`} minute=${s.end} onChange=${end => change({ end })} /><//>`, i);
+    })}
+    <div class="buttons-row">${invoice.callMinute === null && add('Call time', () => set({ callMinute: likelyCall(data, form) }))}${invoice.soundCheckMinute === null && add('Sound check', () => set({ soundCheckMinute: likelySoundCheck(data, form) }))}
+      ${add(sets.length ? 'Another set' : 'Set time', () => put([...sets, nextSet(data, form)]))}${!showsOther && add('Other calls', () => setShowsOther(true))}</div>`;
 }
 /** Long enough for any system's numbers, and short enough for one line on paper. */
 const MOST_NUMBER = 24;

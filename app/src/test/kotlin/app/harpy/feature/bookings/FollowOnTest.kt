@@ -14,6 +14,9 @@ import app.harpy.feature.contracts.missesDate
 import app.harpy.feature.contracts.newContract
 import app.harpy.feature.contracts.stored
 import app.harpy.feature.invoices.InvoiceForm
+import app.harpy.feature.invoices.SetTime
+import app.harpy.feature.invoices.timesInSentence
+import app.harpy.feature.invoices.withSets
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -216,6 +219,24 @@ class FollowOnTest {
         val cancelled = booking.copy(status = BookingStatus.CANCELLED)
         assertEquals(listOf("INV-0001 still asks for $600.00"), data.toSettle(cancelled, today).filter { it.what == LooseEnd.OWED }.map { it.document!!.stillOwed() })
         assertTrue(data.withInvoice { copy(status = DocumentStatus.VOID) }.toSettle(cancelled, today).none { it.what == LooseEnd.OWED })
+    }
+
+    @Test fun theTimesOnTheDayMoveWithTheBooking() {
+        val timed = data.withInvoice { copy(callMinute = 840, soundCheckMinute = 870).withSets(listOf(SetTime(900, 945), SetTime(960, 1020))) }.copy(contracts = emptyList())
+        fun FollowOn.times() = invoices.map { it.timesInSentence() }
+        val later = timed.change { copy(startMinute = 960, endMinute = 1080) }
+        assertEquals(listOf("call time 3:00 pm, sound check 3:30 pm, set times 4:00 pm to 4:45 pm and 5:00 pm to 6:00 pm"), later.times())
+        assertEquals("The times on INV-0001 would move with it: ${later.times().single()}. You've already sent it, so send it again afterwards.", timed.describe(later))
+        val both = timed.change { copy(date = new, startMinute = 960, endMinute = 1080) }
+        assertEquals("one invoice, however much of it changes", Triple(1, listOf(new), later.times()), Triple(both.size, both.due(), both.times()))
+        assertEquals("said once, at the end", 1, timed.describe(both).split("already sent").size - 1)
+        val farther = timed.copy(bookings = timed.bookings.map { it.copy(returnKmTenths = 400) }, invoiceLines = timed.invoiceLines + InvoiceLine(2, 1, "Travel, 40 km", 1, 4_000)).change { copy(startMinute = 960, endMinute = 1080, returnKmTenths = 500) }
+        assertEquals("with its travel fee", later.times(), farther.travel.map { it.invoice.timesInSentence() })
+        assertTrue("a quote", timed.withInvoice { copy(kind = DocumentKind.QUOTE) }.change { copy(startMinute = 960) }.times().isNotEmpty())
+        assertTrue("only the day", timed.change { copy(date = new) }.let { timed.describe(it) }.none { it == ':' })
+        assertTrue("paid", timed.copy(payments = listOf(Payment(1, 1, today, 90_000))).change { copy(startMinute = 960) }.isEmpty)
+        assertTrue("called off", timed.change { copy(startMinute = 960, status = BookingStatus.CANCELLED) }.isEmpty)
+        assertTrue("their own times", timed.withInvoice { withSets(listOf(SetTime(930, 990))) }.change { copy(startMinute = 960) }.isEmpty)
     }
 
     @Test fun askingSaysWhatWouldChange() {

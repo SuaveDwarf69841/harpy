@@ -64,6 +64,7 @@ fun PaperSheet(paper: Paper, logo: Bitmap?, modifier: Modifier = Modifier, onCli
                 Column(Modifier.padding(start = SIDE, end = SIDE, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     ForWhom(paper)
                     if (paper.occasion.isNotEmpty()) Text(paper.occasion, style = MaterialTheme.typography.bodyLarge)
+                    Facts(paper.work)
                     if (paper.rows.isNotEmpty()) Rows(paper)
                     if (paper.totals.isNotEmpty()) Totals(paper)
                     paper.sections.forEach { Section(it, paper.accent) }
@@ -194,7 +195,11 @@ private fun ForWhom(paper: Paper) {
             Text(line, style = if (i == 0) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, color = if (i == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    val facts = paper.numbered()
+    Facts(paper.numbered())
+}
+
+@Composable
+private fun Facts(facts: List<PaperFact>) {
     if (facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { facts.forEach { FactRow(it.label, it.value) } }
 }
 

@@ -168,6 +168,7 @@ a.row:hover::before, button.row:hover::before { background: color-mix(in srgb, v
 .search input { padding: 6px 0; }
 .search .icon { color: var(--quiet); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.removable { display: flex; gap: 4px; align-items: center; } .removable > :first-child { flex: 1; min-width: 0; }
 .switch { display: flex; align-items: center; gap: 16px; min-height: 48px; cursor: pointer; }
 .switch > span { flex: 1; } .switch b { font-weight: 400; display: block; } .switch small { color: var(--quiet); display: block; }
 .switch input { appearance: none; width: 50px; height: 30px; border-radius: 15px; border: 2px solid var(--outline); background: var(--deep); position: relative; flex: none; cursor: pointer; transition: background .15s; }

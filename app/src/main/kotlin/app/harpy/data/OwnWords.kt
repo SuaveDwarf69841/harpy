@@ -45,5 +45,6 @@ fun HarpyData.pastExpenseCategories(): List<String> = expenses.words({ it.id }) 
 fun HarpyData.pastHomeWork(): List<String> = homeHours.words({ it.id }) { ownWords(it.work == HomeWork.OTHER, it.otherWork) }
 fun HarpyData.pastEquipmentKinds(): List<String> = equipment.words({ it.id }) { ownWords(it.kind == EquipmentKind.OTHER, it.otherKind) }
 fun HarpyData.pastHarpTypes(): List<String> = harpProfiles.words({ it.equipmentId }) { ownWords(it.type == HarpType.OTHER, it.otherType) }
+fun HarpyData.pastCalls(): List<String> = invoices.words({ it.id }) { ownWords(it.otherCalls > 0, it.otherCallsName) }
 fun HarpyData.pastPaymentMethods(): List<String> =
     payments.filter { it.creditInvoiceId == null && it.method !in PAYMENT_METHODS && it.method != OTHER_METHOD }.words({ it.id }) { it.method }

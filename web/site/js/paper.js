@@ -207,8 +207,8 @@ export function layOut(paper, measure, logo = null) {
   }
 
   // Parts of a page
-  function facts(x, space) {
-    numbered(paper).forEach(f => {
+  function facts(x, space, list = numbered(paper)) {
+    list.forEach(f => {
       const top = y;
       column(f.label, faint, x, 70);
       const end = y;
@@ -297,7 +297,8 @@ export function layOut(paper, measure, logo = null) {
 
   newPage();
   headers[style]();
-  if (paper.occasion) { column(paper.occasion, body, left, width); y += 14; }
+  if (paper.occasion) { column(paper.occasion, body, left, width); y += paper.work.length ? 5 : 14; }
+  if (paper.work.length) { facts(left, width, paper.work); y += 14; }
   if (paper.rows.length) table();
   totals();
   paper.sections.forEach(s => {

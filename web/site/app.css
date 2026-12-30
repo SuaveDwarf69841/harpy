@@ -446,6 +446,16 @@ mark { background: none; } mark.blank { color: var(--error); font-weight: 700; }
 .bas summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; } .bas summary::-webkit-details-marker { display: none; } .bas .words { display: flex; flex-direction: column; flex: 1; } .bas .words.end { flex: none; text-align: right; } .bas small { color: var(--quiet); } .bas[open] summary .icon { transform: rotate(180deg); } .bas[open] summary { margin-bottom: 8px; }
 #print.plain .panel { padding: 0; gap: 3px; background: none; } #print.plain h2 { margin: 7mm 0 2mm; font-size: 14pt; break-after: avoid; } #print.plain h3 { margin: 3mm 0 1mm; font-size: 11pt; break-after: avoid; } #print.plain .fact { break-inside: avoid; --quiet: #17212B; } #print.plain .fact.strong { font-size: 11pt; line-height: 1.4; } #print.plain .note { font-size: 9pt; line-height: 1.35; color: #47525C; }
 
+/* Places from Google Maps lie over whatever comes after their field. In a pop-up form, which would cut them off, they push it down. */
+.place-field { position: relative; display: flex; flex-direction: column; gap: 12px; }
+.place-list { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; padding: 6px; border-radius: 12px; background: var(--card); box-shadow: var(--shade); scroll-margin: 160px 0 90px; }
+.dialog .place-list { position: static; box-shadow: none; }
+.place-list button { display: block; width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 8px; } .place-list button:hover, .place-list button:focus-visible { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.place-list b { display: block; font-weight: 500; line-height: 22px; } .place-list small { display: block; color: var(--quiet); }
+/* Google's rules: its places are never listed without its name, in these words, letters and colours. */
+.place-list p { padding: 5px 10px 4px; font: 400 13px/18px Roboto, Arial, sans-serif; color: #5E5E5E; white-space: nowrap; } @media (prefers-color-scheme: dark) { .place-list p { color: #FFFFFF; } }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; } .steps .btn { margin-left: -12px; }
+
 /* Settings and search */
 .logo { max-width: 260px; max-height: 120px; object-fit: contain; align-self: flex-start; background: #fff; border-radius: 8px; padding: 8px; }
 .letter { background: var(--ground); border-radius: 8px; padding: 12px 14px; }

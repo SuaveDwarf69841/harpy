@@ -9,6 +9,7 @@ import { samplePaper } from '../sums/documents.js';
 import { QUIET_DAYS, askLater, doneWith, stopAsking, toFollowUp } from '../sums/followups.js';
 import { toTellAbout } from '../sums/planning.js';
 import { PickFile, shrink, tooBig } from './files.js';
+import { mapsSummary } from './maps.js';
 import { Pages, useLogo } from './paper-view.js';
 import { InvoiceRow, MessageButtons, TellPanel, bookingString } from './parts.js';
 import { StudentRow } from './people.js';
@@ -46,6 +47,7 @@ export function Settings() {
     <${Rows}><${Row} icon="mail" title="Invoice email" detail="The message that goes with an invoice" href="#/invoice-email" /><${Row} icon="packages" title="Packages and prices" detail="What you offer, ready to add to a quote" href="#/packages" /><//>
     <${SectionTitle}>New bookings start with<//>
     <${Pair}><${NumberIn} label="Travel" suffix="min" most=${1440} value=${draft.defaultTravelMinutes} onChange=${defaultTravelMinutes => edit({ defaultTravelMinutes })} /><${NumberIn} label="Setup" suffix="min" most=${1440} value=${draft.defaultSetupMinutes} onChange=${defaultSetupMinutes => edit({ defaultSetupMinutes })} /><//>
+    <${Rows}><${Row} icon="place" title="Google Maps" detail=${mapsSummary(data)} href="#/maps" /><//>
     ${text('Car', 'defaultCar', { capitals: 'words', help: 'Used in the trip log, such as the make or number plate' })}${text('Packing checklist', 'packingTemplate', { lines: 8, help: 'One item per line' })}
     <${SectionTitle}>Reminders on your phone<//>
     <${Switch} label="Daily reminder" on=${draft.remindersOn} onChange=${on => edit({ remindersOn: on ? 1 : 0 })} help="Tomorrow’s bookings, packing, unpaid balances and harp care" />

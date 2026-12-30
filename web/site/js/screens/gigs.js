@@ -7,6 +7,7 @@ import { packingProgress } from '../sums/attention.js';
 import { setListSummary } from '../sums/music.js';
 import { isActive } from '../sums/planning.js';
 import { DOORS_BEFORE, GIGS_TITLE, countsSummary, dayTime, demosSummary, fitted, fittingIn, gigDayPlan, gigProgress, gigToFollow, gigsAhead, gigsWithBookings, jobsOnTheDay, leadText, moved, newGig, nextTaskText, playersSummary, readyMinute, soundSummary, startingTasks, timeline, tooLate } from '../sums/gigs.js';
+import { PlaceFields, SaveWhenFound, TravelNote, WAITING_LABEL, usePlaces } from './maps.js';
 import { Missing } from './missing.js';
 import { DELETED_NOTE, bookingString } from './parts.js';
 
@@ -152,11 +153,13 @@ function PlanGig({ given }) {
   const { data, today, finish } = useHarpy(), known = data.booking(given), [tried, setTried] = useState(false);
   const [form, edit] = useDraft(() => { const fresh = newGig(data, 'FOLK_IN_THE_YARD', '', today); return { ...(known ? { gig: { ...fresh.gig, doorsMinute: null }, booking: known, needsDate: false } : fresh), touched: false }; });
   const { gig, booking } = form, set = change => edit({ booking: { ...booking, ...change }, touched: true }), left = booking.date - today;
+  const places = usePlaces(booking, form.needsDate, change => edit(latest => ({ booking: change(latest.booking), touched: true })));
   const tasks = startingTasks(data, gig.kind, gig.otherKind), before = data.booking(gigToFollow(data, gig.kind, gig.otherKind)?.bookingId), problem = form.needsDate && 'Choose a date. You can change it later, and the to-do list moves with it.';
   // Nothing typed about the gig is lost by changing what kind it is.
   const change = more => edit(more.kind && more.kind !== gig.kind && !known && !form.touched ? newGig(data, more.kind, gig.otherKind, today) : { gig: { ...gig, ...more } });
-  const save = () => { setTried(true); if (!problem) finish(s => addGig(s, { gig, booking }, fitted(tasks, left)), made => `gig/${made}`); };
-  return html`<${Screen} title="Plan a gig" back="gigs" save=${{ label: 'Make the plan', run: save, problem: tried && problem }}>
+  const save = () => { setTried(true); if (!problem && places.readyToSave()) finish(s => addGig(s, { gig, booking }, fitted(tasks, left)), made => `gig/${made}`); };
+  return html`<${Screen} title="Plan a gig" back="gigs" save=${{ label: places.waiting ? WAITING_LABEL : 'Make the plan', run: save, problem: tried && (problem || places.saveProblem) }}>
+    <${SaveWhenFound} places=${places} save=${save} />
     <${KindFields} gig=${gig} onChange=${change} />
     ${known ? html`<${Panel}><b>${data.titleOf(booking)}</b><${Quiet}>${asFullDate(booking.date, today)}. Already in your calendar.<//><//>`
       : html`<${Field} label="Name (optional)" capitals="words" value=${booking.title} onChange=${title => set({ title })} help=${!booking.title.trim() && `Leave empty to call it “${gigKindName(gig)}”`} />
@@ -166,8 +169,7 @@ function PlanGig({ given }) {
           <${TimeField} label="Finishes" minute=${booking.endMinute} onChange=${endMinute => set({ endMinute })} /><//>`}
     <${DoorsFields} gig=${gig} start=${booking.startMinute} onChange=${more => edit({ gig: { ...gig, ...more } })} />
     ${!known && html`<${SectionTitle}>Where<//>
-      <${Field} label="Venue" capitals="words" value=${booking.venue} onChange=${venue => set({ venue })} help="Leave it empty if you haven’t chosen one yet" />
-      <${Field} label="Address" lines=${2} capitals="words" value=${booking.address} onChange=${address => set({ address })} />`}
+      <${PlaceFields} places=${places} venueHelp="Leave it empty if you haven’t chosen one yet" /><${TravelNote} places=${places} offers=${false} />`}
     <${SectionTitle}>To-do list<//>
     <p class="quiet">Starts with ${tasks.length} things to do, each with a date to do it by. ${before && `They come from ${data.titleOf(before)} on ${asShortDate(before.date, today)}, with the times you set for it. `}You can change, add and remove them afterwards.${
       !form.needsDate && left > 0 && Math.max(...tasks.map(t => t.daysBefore)) > left && ' There is less time than usual, so Harpy brings the dates closer together to fit.'}</p><//>`;

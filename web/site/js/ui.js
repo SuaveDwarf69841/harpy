@@ -122,7 +122,7 @@ export function Field({ label, value, onChange, lines = 1, type = 'text', help, 
   useLayoutEffect(() => grow(area.current), [value]);
   const options = useMemo(() => list && `list${++made}`, []);
   return html`<${Slip} ...${{ label, help, error }}>${(id, helpId) => (lines > 1
-    ? html`<textarea ref=${area} id=${id} rows=${lines} value=${value} aria-describedby=${helpId} autocapitalize=${capitals} onInput=${e => onChange(e.target.value)}></textarea>`
+    ? html`<textarea ref=${area} id=${id} rows=${lines} value=${value} aria-describedby=${helpId} autocapitalize=${capitals} autocomplete="off" onInput=${e => onChange(e.target.value)}></textarea>`
     : html`<input id=${id} type=${type} inputmode=${inputmode} value=${value} aria-describedby=${helpId} placeholder=${placeholder} autocapitalize=${type === 'text' ? capitals : 'none'} autocomplete="off" list=${options} autofocus=${autofocus} onInput=${e => onChange(e.target.value)} />
       ${list && html`<datalist id=${options}>${list.map(w => html`<option value=${w} />`)}</datalist>`}`)}<//>`;
 }

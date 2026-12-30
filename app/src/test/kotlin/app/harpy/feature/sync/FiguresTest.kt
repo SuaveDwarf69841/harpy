@@ -193,10 +193,10 @@ class FiguresTest {
         made["drives"] = listOf(line(driveStart())) + bookings.map { b ->
             val n = b.id.toInt()
             // The made-up ones hardly ever have an address.
-            val typed = PlaceForm(b.copy(address = b.address.ifBlank { "$n Example Road,\nFremantle WA" }), Lookup(ownMinutes = n % 5 == 0, ownKm = n % 6 == 0, lastTime = if (n % 9 == 0) 180 else 0)).typedAddress()
-            val asked = typed.question(driveStart().ifEmpty { "Example Hall" }, needsDate = n % 4 == 0)
-            val done = asked?.let { typed.answered(DriveAnswer(it, if (n % 7 == 0) null else Drive(211 * n, 2_273 * n, traffic = n % 3 > 0, startUnsure = n % 11 == 0, endUnsure = n % 8 == 1))) }
-            line(b.id, asked?.run { listOf(from, to, arrive) }, done?.run { listOf(booking.travelMinutes, booking.returnKmTenths, differs, lookup.words()) }, asked?.arrive?.let { leavingAt(it, 45, now) })
+            val typed = PlaceForm(b.copy(address = b.address.ifBlank { "$n Example Road,\nFremantle WA" }), Lookup(ownMinutes = n % 5 == 0, ownKm = n % 6 == 0)).typedAddress()
+            val asked = typed.question(driveStart().ifEmpty { "Example Hall" }, needsDate = n % 4 == 0)!!
+            val done = typed.answered(DriveAnswer(asked, if (n % 7 == 0) null else Drive(211 * n, 2_273 * n, traffic = n % 3 > 0, startUnsure = n % 11 == 0, endUnsure = n % 8 == 1)))
+            line(b.id, asked.run { listOf(from, to, arrive) }, done.run { listOf(booking.travelMinutes, booking.returnKmTenths, differs, lookup.words()) }, asked.arrive?.let { leavingAt(it, 45, now) })
         }
         made["hours"] = listOf(line(usualWork(), HomeWork.entries.map { usualMinutes(it) }))
         made["harps"] = harps().map { h -> line(h.name, careJobs(h.id, today).map { "${it.job.title} ${it.text(today)} ${everyText(it.job.everyMonths)}" }) } + line(harpsSummary(today)) + careEntries.map { line(it.id, it.date.ago(today)) }

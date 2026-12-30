@@ -8,13 +8,14 @@ import { GIGS_TITLE } from '../sums/gigs.js';
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
 import { setListSummary } from '../sums/music.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
-import { again, atVenueOf, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
+import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
 import { TimeOffDialog } from './calendar.js';
 import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
 import { GigPlanRow } from './gigs.js';
+import { PlaceFields, SaveWhenFound, TravelNote, WAITING_LABEL, usePlaces } from './maps.js';
 import { PaymentDialog } from './payment.js';
 import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel } from './parts.js';
 import { NoteCard } from './people.js';
@@ -139,6 +140,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
     const of = data.student(student), usual = newBooking(data.settings, date ? Number(date) : today, of?.clientId ?? client ?? null), fresh = start ? withStart(usual, Number(start)) : usual;
     return bookingForm(of ? { ...withType(fresh, 'LESSON', data.settings), studentId: of.id } : fresh, { needsDate: !date });
   }, stored);
+  const places = usePlaces(form.booking, form.needsDate, change => edit(latest => ({ booking: change(latest.booking) })));
   if (id && !stored) return html`<${Missing} />`;
   const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, booking) : { count: 0 };
   const follow = wholeRun => {
@@ -148,7 +150,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   };
   const save = (wholeRun = null, match = null) => {
     setTried(true);
-    if (problem) return;
+    if (problem || !places.readyToSave()) return;
     if (wholeRun === null && !newDay && runs.count > 0) return setAsking(true);
     const more = follow(wholeRun === true);
     if (match === null && more.size) return setMatching(wholeRun === true);
@@ -159,8 +161,9 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   const { newClient, newStudent } = form, called = (lesson && newStudent?.trim()) || newClient?.name.trim(), title = called ? `${typeName(booking)}, ${called}` : data.titleOf({ ...booking, title: '', studentId: lesson ? booking.studentId : null });
   const deleteThese = gone => { setDeleting(false); remove(gone.length === 1 ? `Booking, ${bookingLabel(data, stored, today)}` : `${gone.length} bookings, ${data.titleOf(stored)}`, s => gone.forEach(b => s.remove('bookings', b.id)), 'calendar'); };
   const later = id ? laterInRun(data.bookings, stored) : [], kept = `${data.gigOf(id) ? `Its gig in ${GIGS_TITLE} goes with it, with the to-do list and sound gear. ` : ''}Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
-  return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && problem }}>
-    <${Chips} label="Kind of booking" value=${booking.type} choices=${BOOKING_TYPES} onChange=${type => put(id ? { ...booking, type } : withType(booking, type, data.settings))} />
+  return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: places.waiting ? WAITING_LABEL : id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && (problem || places.saveProblem) }}>
+    <${SaveWhenFound} places=${places} save=${() => save()} />
+    <${Chips} label="Kind of booking" value=${booking.type} choices=${BOOKING_TYPES} onChange=${type => put(id ? { ...booking, type } : places.keepTravel(withType(booking, type, data.settings)))} />
     ${booking.type === 'OTHER' && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${otherType => set({ otherType })} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}
     <${ClientPart} form=${form} edit=${edit} tried=${tried} />
     ${lesson && (booking.clientId || newClient) && html`<${Choice} label="Student" value=${newStudent !== null ? NEW_STUDENT : booking.studentId} choices=${[[null, 'No student chosen'], ...data.studentsOf(booking.clientId).map(s => [s.id, s.name]), [NEW_STUDENT, 'Add a student']]}
@@ -176,13 +179,12 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
     <${Pair}><${TimeField} label="Start" minute=${booking.startMinute} onChange=${m => put(withStart(booking, m))} /><${TimeField} label="Finish" minute=${booking.endMinute} onChange=${endMinute => set({ endMinute })} /><//>
     ${!id && html`<${Repeat} form=${form} edit=${edit} />`}
     <${SectionTitle}>Where<//>
-    <${Field} label="Venue" capitals="words" value=${booking.venue} onChange=${venue => set({ venue })} />
-    ${venues.length > 0 && html`<div class="lines"><${Quiet}>Played here before? Choose it to fill in the address and travel.<//><${Suggestions} words=${venues.map(b => b.venue)} onPick=${v => put(atVenueOf(booking, venues.find(b => b.venue === v)))} /></div>`}
-    <${Field} label="Address" lines=${2} capitals="words" value=${booking.address} onChange=${address => set({ address })} />
+    <${PlaceFields} places=${places}>
+      ${venues.length > 0 && html`<div class="lines"><${Quiet}>Played here before? Choose it to fill in the address and travel.<//><${Suggestions} words=${venues.map(b => b.venue)} onPick=${v => places.playedAt(venues.find(b => b.venue === v))} /></div>`}<//>
     <${Field} label="Getting the harp in" lines=${2} value=${booking.accessNotes} onChange=${accessNotes => set({ accessNotes })} help="Stairs, lifts, parking, and shade if you play outside" />
-    <${SectionTitle}>Travel and setup<//>
-    <${Pair}><${NumberIn} label="Travel, one way" suffix="min" most=${1440} value=${booking.travelMinutes} onChange=${travelMinutes => set({ travelMinutes })} /><${NumberIn} label="Setup" suffix="min" most=${1440} value=${booking.setupMinutes} onChange=${setupMinutes => set({ setupMinutes })} /><//>
-    <${KmField} label="Return trip" tenths=${booking.returnKmTenths} onChange=${returnKmTenths => set({ returnKmTenths })} help="Used for travel fees and your trip log" />
+    <${SectionTitle}>Travel and setup<//><${TravelNote} places=${places} />
+    <${Pair}><${NumberIn} label="Travel, one way" suffix="min" most=${1440} value=${booking.travelMinutes} onChange=${places.typeMinutes} /><${NumberIn} label="Setup" suffix="min" most=${1440} value=${booking.setupMinutes} onChange=${setupMinutes => set({ setupMinutes })} /><//>
+    <${KmField} label="Return trip" tenths=${booking.returnKmTenths} onChange=${places.typeKm} help="Used for travel fees and your trip log" />
     <${Panel}><${DayPlan} booking=${booking} /><${ClashText} clashes=${clashes} />
       ${off.length > 0 && html`<p class="warning">${form.everyWeeks === 0 || id ? 'This is in your time off' : `${off.length} of these are in your time off`}${timeOffName(off[0]) === 'Time off' ? '.' : `, ${timeOffName(off[0])}.`}</p>`}<//>
     <${SectionTitle}>On the day<//>

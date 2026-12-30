@@ -18,6 +18,7 @@ import { Contract, ContractPaper, Contracts, EditContract, SignContract, Wording
 import { Tax, YearChecklist } from './screens/tax.js';
 import { Branding, FollowUps, Search, Settings } from './screens/settings.js';
 import { Devices } from './screens/devices.js';
+import { Maps } from './screens/maps.js';
 
 export const ROUTES = {
   home: Home,
@@ -36,5 +37,5 @@ export const ROUTES = {
   harps: Harps, 'harp/:id': HarpCare, 'harp/:id/setup': HarpSetup, 'care/new': EditCare, 'care/:id': EditCare, 'care-job/new': EditCareJob, 'care-job/:id': EditCareJob,
   contracts: Contracts, 'contract/new': EditContract, 'contract/:id': Contract, 'contract/:id/edit': EditContract, 'contract/:id/paper': ContractPaper, 'contract/:id/sign': SignContract, 'wording/:kind': Wording,
   tax: Tax, 'year-checklist/:year': YearChecklist,
-  'follow-ups': FollowUps, search: Search, settings: Settings, branding: Branding, devices: Devices,
+  'follow-ups': FollowUps, search: Search, settings: Settings, branding: Branding, maps: Maps, devices: Devices,
 };

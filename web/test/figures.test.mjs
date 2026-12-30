@@ -14,6 +14,7 @@ import * as calls from '../site/js/sums/calls.js';
 import * as care from '../site/js/sums/care.js';
 import * as contracts from '../site/js/sums/contracts.js';
 import * as documents from '../site/js/sums/documents.js';
+import * as drives from '../site/js/sums/drives.js';
 import * as expenses from '../site/js/sums/expenses.js';
 import * as followups from '../site/js/sums/followups.js';
 import * as gigs from '../site/js/sums/gigs.js';
@@ -179,6 +180,13 @@ function figures(data, today, minute) {
     line(expenses.usualStart(data), expenses.knownCars(data)), line(ids(expenses.bookingsWithoutTrip(data, today))), line(expenses.startsLike(data, '')), line(expenses.endsLike(data, '', null)), line(ids(expenses.pastTrips(data, ''))),
     ...bookings.map(b => { const t = expenses.tripFrom(data, b); return line(b.id, t.date, t.purpose, t.fromPlace, t.toPlace, t.kmTenths, t.car, yes(t.returnTrip)); }), ...data.trips.map(t => line(t.id, expenses.legTenths(t))),
   ];
+  const start = drives.driveStart(data);
+  made.drives = [line(start), ...bookings.map(b => {
+    const n = Number(b.id.split('#')[1]), booking = { ...b, address: b.address.trim() ? b.address : `${n} Example Road,\nFremantle WA` };
+    const typed = drives.typedAddress({ booking, lookup: { ...drives.NO_LOOKUP, ownMinutes: n % 5 === 0, ownKm: n % 6 === 0 } }), asked = drives.question(typed, start || 'Example Hall', n % 4 === 0);
+    const drive = n % 7 ? { seconds: 211 * n, metres: 2_273 * n, traffic: n % 3 > 0, startUnsure: n % 11 === 0, endUnsure: n % 8 === 1 } : null, done = drives.answered(typed, { question: asked, drive });
+    return line(b.id, [asked.from, asked.to, asked.arrive], [done.booking.travelMinutes, done.booking.returnKmTenths, drives.differs(done), drives.driveWords(done.lookup)], asked.arrive === null ? null : drives.leavingAt(asked.arrive, 45, now));
+  })];
   made.hours = [line(expenses.usualWork(data).work, ['TEACHING', 'PRACTICE', 'ADMIN', 'OTHER'].map(w => `[${expenses.usualMinutes(data, w).join(', ')}]`))];
   made.harps = [
     ...data.harps().map(h => line(h.name, care.jobsFor(data, h.id, today).map(s => `${s.job.title} ${care.statusText(s, today)} ${care.everyText(s.job.everyMonths)}`))), line(care.harpsSummary(data, today)),

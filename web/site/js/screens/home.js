@@ -5,7 +5,7 @@ import { receivedByMonth, unpaidInvoices } from '../sums/billing.js';
 import { needsAttention, packingProgress } from '../sums/attention.js';
 import { harpsSummary } from '../sums/care.js';
 import { onMyWay } from '../sums/followups.js';
-import { blockTime, isActive, notOver, timeBlock, upcoming } from '../sums/planning.js';
+import { blockTime, isActive, notOver, sameDrive, startOf, timeBlock, upcoming } from '../sums/planning.js';
 import { Harp } from '../harp.js';
 import { BookingRow, MessageDialog, mapOf } from './parts.js';
 
@@ -42,9 +42,10 @@ function Cover({ ahead }) {
   </div></section>`;
 }
 function Next({ booking: b }) {
-  const { data, today } = useHarpy(), block = timeBlock(b), play = `Play ${blockTime(block.start)} to ${blockTime(block.end)}`, under = [b.venue.trim(), b.status === 'ENQUIRY' && 'Not confirmed yet'].filter(Boolean).join(', ');
+  // After the first of a day of lessons at one place, the harpist is already there.
+  const { data, today } = useHarpy(), block = timeBlock(b), there = sameDrive(data, b).some(o => startOf(o) < block.start), play = `Play ${blockTime(block.start)} to ${blockTime(block.end)}`, under = [b.venue.trim(), b.status === 'ENQUIRY' && 'Not confirmed yet'].filter(Boolean).join(', ');
   // The one time that can't be missed comes first and largest.
-  const [first, then] = b.travelMinutes > 0 ? [`Leave ${blockTime(block.leave)}`, play] : b.setupMinutes > 0 ? [`Set up ${blockTime(block.arrive)}`, play] : [`Start ${blockTime(block.start)}`, `Finish ${blockTime(block.end)}`];
+  const [first, then] = !there && b.travelMinutes > 0 ? [`Leave ${blockTime(block.leave)}`, play] : !there && b.setupMinutes > 0 ? [`Set up ${blockTime(block.arrive)}`, play] : [`Start ${blockTime(block.start)}`, `Finish ${blockTime(block.end)}`];
   return html`<a class="next" href=${`#/booking/${b.id}`}><p class="tempo">${asFullDate(b.date, today)}</p><h2>${data.titleOf(b)}</h2>${under && html`<p class="under">${under}</p>`}<p class="leave">${first}</p><p class="under">${then}</p></a>`;
 }
 /** What the harpist reaches for on the day, without opening the booking first. */

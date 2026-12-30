@@ -32,6 +32,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.domain.clashesWith
 import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
+import app.harpy.feature.expenses.sameDrive
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.BillingButtons
 import app.harpy.feature.clients.ContactButtons
@@ -230,8 +231,11 @@ private fun HarpyScope.Trip(booking: Booking) {
             trailing = it.minutes.asDuration(), onClick = { go(Routes.inYear(Routes.HOME_HOURS, FinancialYear.of(it.date).endYear)) },
         )
     }
+    val same = if (booking.isActive) data.sameDrive(booking).mapTo(mutableSetOf()) { it.id } else emptySet()
+    val shared = data.trips.firstOrNull { it.bookingId in same }
     when {
         trips.isNotEmpty() -> {}
+        shared != null -> ListRow("Drive logged", detail = "With ${data.titleOf(data.booking(shared.bookingId)!!)}, on the same visit", trailing = shared.kmTenths.asKm(), onClick = { go(Routes.editTrip(shared.id)) })
         booking.isActive && booking.date <= today && booking.returnKmTenths > 0 ->
             ListRow("Log the drive", detail = "${booking.returnKmTenths.asKm()} return, for your tax records", onClick = { go(Routes.editTrip(bookingId = booking.id)) })
     }

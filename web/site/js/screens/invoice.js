@@ -2,11 +2,11 @@
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, html, useDraft, useHarpy, useState } from '../ui.js';
 import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence } from '../words.js';
-import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, billable, bookingsToChoose, creditLabel, creditsFor, editInvoice, editLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
+import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
 import { contractFor } from '../sums/contracts.js';
 import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
 import { keptText } from '../sums/kept-fees.js';
-import { bookingCount, isActive, startOf } from '../sums/planning.js';
+import { bookingCount, drivenKmTenths, isActive, startOf } from '../sums/planning.js';
 import { setAsideFrom } from '../sums/tax.js';
 import { asDates } from '../sums/wording.js';
 import { acceptQuote, deleteInvoice, saveDocument, saveInvoice, trimmedClient } from '../actions.js';
@@ -154,6 +154,8 @@ function SeveralBookings({ form, edit }) {
 function BookingsDialog({ bookings, now, forQuote, ticked, onDone, onClose }) {
   const { data, today } = useHarpy(), [first] = useState(ticked.map(b => b.id)), [chosen, setChosen] = useState(first), all = sorted(bookings, startOf), ahead = all.filter(b => forQuote || b.date > today), been = all.filter(b => !ahead.includes(b));
   // Older ones are only there in case an earlier invoice missed them.
+  // A year of weekly lessons is easier to tick a term at a time.
+  const terms = byTerm(ahead);
   const isLikely = b => now.includes(b) || first.includes(b.id) || b.date === today, likely = been.filter(isLikely), older = been.filter(b => !isLikely(b));
   const Group = ({ title, group }) => {
     const ids = group.map(b => b.id), every = ids.every(b => chosen.includes(b));
@@ -161,7 +163,7 @@ function BookingsDialog({ bookings, now, forQuote, ticked, onDone, onClose }) {
       ${group.map(b => html`<label class="row" key=${b.id}><input class="tick" type="checkbox" checked=${chosen.includes(b.id)} onChange=${e => setChosen(e.target.checked ? [...chosen, b.id] : chosen.filter(c => c !== b.id))} /><span class="words"><b>${asShortDate(b.date, today)}, ${asTime(b.startMinute)}</b><span>${lineName(data, b)}</span></span></label>`)}`;
   };
   return html`<${FormDialog} title=${`Which ${bookings.every(b => b.type === 'LESSON') ? 'lessons' : 'bookings'}?`} save=${chosen.length ? `Use ${chosen.length}` : first.length ? 'Use none' : 'Use'} canSave=${chosen.length > 0 || first.length > 0} onClose=${onClose} onSave=${() => onDone(bookings.filter(b => chosen.includes(b.id)))}>
-    ${Group({ title: !ahead.length && !older.length ? '' : 'Not invoiced yet', group: likely })}${Group({ title: forQuote ? 'Coming up' : 'Still to come', group: ahead })}
+    ${Group({ title: !ahead.length && !older.length ? '' : 'Not invoiced yet', group: likely })}${terms.length < 2 ? Group({ title: forQuote ? 'Coming up' : 'Still to come', group: ahead }) : terms.map(t => Group({ title: `${asShortDate(t[0].date, today)} to ${asShortDate(t.at(-1).date, today)}`, group: t }))}
     ${Group({ title: !likely.length && !ahead.length ? '' : older.every(b => b.type === 'LESSON') ? 'Before your last invoice for lessons' : 'Others without an invoice', group: older })}<//>`;
 }
 function Line({ line, error, onChange, onRemove }) {
@@ -172,15 +174,16 @@ function Line({ line, error, onChange, onRemove }) {
         <${MoneyField} label=${line.quantity > 1 ? 'Price each' : 'Price'} cents=${line.cents} onChange=${cents => onChange({ cents })} />${close}`}</div>`;
 }
 function AddLines({ form, edit }) {
-  const { data } = useHarpy(), [asking, setAsking] = useState(''), close = () => setAsking('');
-  return html`<div class="buttons-row"><${Button} icon="add" onClick=${() => setAsking('LIST')}>From price list<//><${Button} icon="add" onClick=${() => edit(addLine(form, newLine()))}>Item<//><${Button} icon="add" onClick=${() => setAsking('TRAVEL')}>Travel<//>
+  const { data } = useHarpy(), [asking, setAsking] = useState(''), close = () => setAsking(''), also = alsoLastTime(data, form);
+  return html`${also.length > 0 && html`<${Quiet}>Their last invoice for ${form.covers.every(b => data.booking(b)?.type === 'LESSON') ? 'lessons' : 'bookings'} also had ${asSentence(also.map(l => firstLine(l.description)))}.<//>`}
+    <div class="buttons-row">${also.map(l => html`<${Button} key=${l.key} icon="add" onClick=${() => edit(addLine(form, l))}>${firstLine(l.description)}<//>`)}<${Button} icon="add" onClick=${() => setAsking('LIST')}>From price list<//><${Button} icon="add" onClick=${() => edit(addLine(form, newLine()))}>Item<//><${Button} icon="add" onClick=${() => setAsking('TRAVEL')}>Travel<//>
       ${!form.lines.some(l => l.kind === 'DISCOUNT') && html`<${Button} icon="add" onClick=${() => edit(addLine(form, newLine('DISCOUNT', { description: 'Discount' })))}>Discount<//>`}</div>
     ${asking === 'LIST' && html`<${Dialog} title="Price list" onClose=${close} buttons=${html`<${Button} kind="plain" onClick=${close}>Cancel<//>`}><${Rows}>${data.packages.map(p => html`<${Row} key=${p.id} title=${p.name} detail=${p.description} trailing=${asMoney(p.priceCents)} onClick=${() => { close(); edit(addPackage(form, p)); }} />`)}
       ${!data.packages.length && html`<${Quiet}>Add what you usually charge to your price list, under Money, and choose it from here.<//>`}<//><//>`}
     ${asking === 'TRAVEL' && html`<${TravelDialog} form=${form} onClose=${close} onAdd=${line => { close(); edit(addInstead(form, line)); }} />`}`;
 }
 function TravelDialog({ form, onAdd, onClose }) {
-  const { data } = useHarpy(), [tenths, setTenths] = useState(sum(distinct([...form.covers, form.invoice.bookingId]), b => data.booking(b)?.returnKmTenths ?? 0)), [rate, setRate] = useState(data.settings.travelFeeCentsPerKm), fee = travelCents(tenths, rate);
+  const { data } = useHarpy(), [tenths, setTenths] = useState(drivenKmTenths(distinct([...form.covers, form.invoice.bookingId]).map(b => data.booking(b)).filter(Boolean))), [rate, setRate] = useState(data.settings.travelFeeCentsPerKm), fee = travelCents(tenths, rate);
   return html`<${FormDialog} title="Add travel" save="Add" canSave=${fee > 0} onClose=${onClose} onSave=${() => onAdd(travelLine(tenths, rate))}>
     <${KmField} label="Distance, there and back" tenths=${tenths} onChange=${setTenths} /><${MoneyField} label="Fee per km" cents=${rate} onChange=${setRate} help=${data.settings.travelFeeCentsPerKm === 0 && 'Set your usual fee in Settings'} /><${Fact} label="Travel fee" value=${asMoney(fee)} strong /><//>`;
 }

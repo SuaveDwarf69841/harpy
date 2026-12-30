@@ -47,6 +47,7 @@ import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.bookings.DAY
 import app.harpy.feature.bookings.asFullDate
+import app.harpy.feature.expenses.sameDrive
 import app.harpy.feature.followups.ReadyMessageDialog
 import app.harpy.feature.followups.onMyWay
 import app.harpy.feature.reminders.minuteNow
@@ -112,8 +113,11 @@ private fun HarpyScope.Next(booking: Booking?) {
         Text(data.titleOf(booking), style = MaterialTheme.typography.headlineLarge, color = ink)
         val under = listOf(booking.venue, if (booking.status == BookingStatus.ENQUIRY) "Not confirmed yet" else "").filter { it.isNotBlank() }
         if (under.isNotEmpty()) Text(under.joinToString(", "), style = MaterialTheme.typography.bodyLarge, color = quiet)
+        // After the first of a day of lessons at one place, the harpist is already there.
+        val there = data.sameDrive(booking).any { it.timeBlock().start < block.start }
         // The one time that can't be missed comes first and largest.
         val (first, then) = when {
+            there -> "Start ${block.start.blockTime()}" to "Finish ${block.end.blockTime()}"
             booking.travelMinutes > 0 -> "Leave ${block.leave.blockTime()}" to "Play ${block.start.blockTime()} to ${block.end.blockTime()}"
             booking.setupMinutes > 0 -> "Set up ${block.arrive.blockTime()}" to "Play ${block.start.blockTime()} to ${block.end.blockTime()}"
             else -> "Start ${block.start.blockTime()}" to "Finish ${block.end.blockTime()}"

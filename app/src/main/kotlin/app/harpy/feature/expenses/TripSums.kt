@@ -4,6 +4,7 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.Trip
+import app.harpy.domain.visits
 
 /*
  * Trip.kmTenths is always the whole drive, and everything that adds up kilometres uses it as it is.
@@ -45,13 +46,34 @@ fun HarpyData.pastTrips(typed: String): List<Trip> = trips
 fun HarpyData.knownCars(): List<String> =
     (listOf(settings.defaultCar) + trips.map { it.car }).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 
-/** Bookings that have happened, were probably driven to, and have no trip yet. Newest first. [skipped] brings back the ones marked as not driven. */
-fun HarpyData.bookingsWithoutTrip(today: Long, skipped: Boolean = false): List<Booking> {
+/** Whether it has happened and was probably driven to. */
+private fun Booking.wasDrivenTo(today: Long): Boolean =
+    date <= today && (status == BookingStatus.CONFIRMED || status == BookingStatus.COMPLETED) && (returnKmTenths > 0 || venue.isNotBlank() || address.isNotBlank())
+
+/** Bookings to log a drive for, newest first, with one for each visit, as five lessons at a school are one drive. */
+fun HarpyData.bookingsWithoutTrip(today: Long): List<Booking> {
     val logged = trips.mapNotNull { it.bookingId }.toSet()
-    return bookings.filter {
-        it.date <= today && it.id !in logged && (skipped || !it.tripSkipped) && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) &&
-            (it.returnKmTenths > 0 || it.venue.isNotBlank() || it.address.isNotBlank())
-    }.sortedByDescending { it.date }
+    val driven = bookings.filter { it.wasDrivenTo(today) }
+    val ask = driven.visits().filter { visit -> visit.none { it.id in logged } }
+        .mapNotNull { visit -> visit.filterNot { it.tripSkipped }.let { left -> left.firstOrNull { it.returnKmTenths > 0 } ?: left.firstOrNull() }?.id }.toSet()
+    return driven.filter { it.id in ask }.sortedByDescending { it.date }
+}
+
+/** Every booking a drive could be for, newest first, even one that was marked as not driven or shares a visit. */
+fun HarpyData.bookingsToDriveTo(today: Long): List<Booking> {
+    val logged = trips.mapNotNull { it.bookingId }.toSet()
+    return bookings.filter { it.wasDrivenTo(today) && it.id !in logged }.sortedByDescending { it.date }
+}
+
+/** The other bookings that a drive to this one was for as well. */
+fun HarpyData.sameDrive(booking: Booking): List<Booking> =
+    bookings.filter { it.date == booking.date && (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED || it.id == booking.id) }
+        .visits().firstOrNull { visit -> visit.any { it.id == booking.id } }.orEmpty().filter { it.id != booking.id }
+
+/** Drives logged more than once for one visit, which would claim too much. */
+fun HarpyData.extraDrives(trips: List<Trip>): Int {
+    val byBooking = trips.filter { it.kmTenths > 0 && it.returnTrip != false }.mapNotNull { trip -> booking(trip.bookingId)?.takeIf { it.date == trip.date } }.distinct()
+    return byBooking.visits().sumOf { it.size - 1 }
 }
 
 /** Where most of the last three trips there and back began. One night away doesn't change it, and typing a new address twice does. */
@@ -99,7 +121,7 @@ fun HarpyData.tripFrom(booking: Booking): Trip {
     val earlier = if (booking.returnKmTenths > 0) null else earlierTripTo(booking)
     return Trip(
         date = booking.date,
-        purpose = titleOf(booking),
+        purpose = titleOf(booking) + sameDrive(booking).size.let { if (it == 0) "" else " and $it more" },
         fromPlace = earlier?.fromPlace?.ifBlank { null } ?: usualStart(),
         toPlace = booking.place,
         kmTenths = earlier?.kmTenths ?: booking.returnKmTenths,

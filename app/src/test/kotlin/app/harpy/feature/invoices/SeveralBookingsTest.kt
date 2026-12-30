@@ -72,6 +72,44 @@ class SeveralBookingsTest {
         assertEquals(listOf(6_000L, 0L), next.lines.map { it.cents })
     }
 
+    @Test fun nextTermCanBeInvoicedBeforeTheHolidays() {
+        val term = (0..9L).map { lesson(20 + it, LocalDate.of(2027, 2, 4).toEpochDay() + it * 7) }
+        val planned = data.copy(bookings = data.bookings + term + lesson(40, LocalDate.of(2027, 4, 29).toEpochDay()))
+        assertTrue("to the last week", planned.billable(1, today).map { it.id }.containsAll(term.map { it.id }))
+        assertEquals(listOf(listOf(5L, 6L), term.map { it.id }, listOf(40L)), planned.billable(1, today).filter { it.date > today }.byTerm().map { part -> part.map { it.id } })
+        assertEquals("fortnightly lessons stay together", 1, (0..5L).map { lesson(it, today + it * 14) }.byTerm().size)
+        assertEquals(0, emptyList<Booking>().byTerm().size)
+        assertEquals("and two on one day", 1, listOf(lesson(1, today), lesson(2, today, student = 2)).byTerm().size)
+    }
+
+    @Test fun hiringOutAHarpIsntALessonAnInvoiceForgotToName() {
+        fun billedFor(vararg what: String, quantity: Int = 1) = data.copy(
+            invoices = listOf(Invoice(80, clientId = 1, number = "INV-0080", status = DocumentStatus.SENT, issueDate = day(12, 18), dueDate = day(12, 30), incomeType = IncomeType.LESSONS)),
+            invoiceLines = what.mapIndexed { i, words -> InvoiceLine(800L + i, 80, words, quantity, 4_000, position = i) },
+        )
+        assertEquals("the lessons still have to be paid for", 5, billedFor("Harp hire, December", "New strings").lessonsToBill(today).single().lessons.size)
+        assertEquals("nor is it what a lesson costs", 0L, start(billedFor("Harp hire", quantity = 3)).lines.first().cents)
+        assertTrue("this could be anything", billedFor("December").lessonsToBill(today).isEmpty())
+        assertTrue(billedFor("Harp lessons and hire").lessonsToBill(today).isEmpty())
+        assertTrue(billedFor("Harp lessons", "Harp hire").lessonsToBill(today).isEmpty())
+    }
+
+    @Test fun whatElseWasOnTheirLastInvoiceIsOfferedAgain() {
+        val first = data.withBookings(start(), listOf(data.booking(1)!!)).let { it.add(LineForm(0, description = "Harp hire\nNovember", cents = 4_000)).add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 500)) }
+        val billed = data.with(first)
+        val next = start(billed)
+        assertEquals(listOf("Harp hire\nNovember" to 4_000L), billed.alsoLastTime(next).map { it.description to it.cents })
+        assertEquals("and stays in its place", listOf("Harp lesson, Isla, 45 min", "Harp hire", "Harp lesson, Finn, 45 min"), billed.withBookings(first.copy(covers = listOf(1L)), listOf(1L, 2L, 7L).map { billed.booking(it)!! }).lines.filter { it.kind == LineKind.ITEM }.map { it.description.firstLine() })
+        assertEquals("once is enough", 0, billed.alsoLastTime(next.add(billed.alsoLastTime(next).single())).size)
+        assertEquals("only beside lessons or bookings", 0, billed.alsoLastTime(billed.newInvoiceForm(false, null, 1, today)).size)
+        assertEquals("and never on one already saved", 0, billed.alsoLastTime(billed.invoiceFormFor(billed.invoice(90)!!)).size)
+    }
+
+    @Test fun aFamilyPaysForTheDriveOnce() {
+        val away = data.copy(settings = Settings(travelFeeCentsPerKm = 100), bookings = listOf(lesson(1, today - 7), lesson(2, today - 7, student = 2).copy(startMinute = 16 * 60 + 45, endMinute = 17 * 60 + 30), lesson(3, today - 1)).map { it.copy(venue = "Their place", returnKmTenths = 200) })
+        assertEquals("two days of 20 km", listOf("Travel, 40 km" to 4_000L), start(away).lines.filter { it.kind == LineKind.TRAVEL }.map { it.description to it.cents })
+    }
+
     @Test fun thePriceComesFromAnOlderInvoiceForSeveralLessonsOrThePriceList() {
         val old = Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.LESSONS, 1, null, day(11, 1), day(11, 15))
         fun priced(vararg lines: InvoiceLine) = start(data.copy(invoices = listOf(old), invoiceLines = lines.toList())).lines.first().cents
@@ -174,7 +212,7 @@ class SeveralBookingsTest {
         val opened = stored.invoiceFormFor(stored.invoice(90)!!)
         assertEquals(form.covers.sorted(), opened.covers.sorted())
         val changed = stored.withBookings(opened, listOf(stored.booking(7)!!))
-        assertEquals(listOf("Sheet music" to 1, "Harp lesson, Finn, 45 min\n17 December 2026" to 1), changed.lines.map { it.description to it.quantity })
+        assertEquals("in the order they were", listOf("Harp lesson, Finn, 45 min\n17 December 2026" to 1, "Sheet music" to 1), changed.lines.map { it.description to it.quantity })
         assertEquals("its own lessons can stay on it", 7, stored.billable(1, today, invoiceId = 90).size)
         assertEquals(listOf(5L, 6L), stored.billable(1, today).map { it.id })
     }
@@ -230,11 +268,15 @@ class SeveralBookingsTest {
     @Test fun travelIsAddedUpAndFollowsTheChoice() {
         val driven = data.copy(settings = Settings(travelFeeCentsPerKm = 100), bookings = data.bookings.map { it.copy(returnKmTenths = 100) })
         val form = start(driven)
-        assertEquals("Travel, 50 km" to 5_000L, form.lines.last().let { it.description to it.cents })
+        assertEquals("two of the five were in a row", "Travel, 40 km" to 4_000L, form.lines.last().let { it.description to it.cents })
         val fewer = driven.withBookings(form, listOf(driven.booking(1)!!))
         assertEquals("Travel, 10 km", fewer.lines.last().description)
         assertEquals(2, fewer.lines.size)
         val own = driven.withBookings(form.editLine(form.lines.last().key) { copy(cents = 2_000) }, listOf(driven.booking(1)!!))
+        val off = form.copy(lines = form.lines.filter { it.kind != LineKind.TRAVEL })
+        assertEquals("one that was taken off stays off", 0, driven.withBookings(off, listOf(driven.booking(1)!!)).lines.count { it.kind == LineKind.TRAVEL })
+        val near = driven.copy(bookings = driven.bookings.map { if (it.id == 1L) it.copy(returnKmTenths = 0) else it })
+        assertEquals("the first one that needs a drive brings it", "Travel, 10 km", near.withBookings(near.withBookings(form, listOf(near.booking(1)!!)), listOf(1L, 2L).map { near.booking(it)!! }).lines.last().description)
         assertEquals("a fee the harpist chose stays", 2_000L, own.lines.single { it.kind == LineKind.TRAVEL }.cents)
     }
 

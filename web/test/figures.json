@@ -340,6 +340,14 @@
 "Musicians' Insurance | 100 | ",
 "Phone plan | 40 | "
 ],
+"visits":[
+"1388 | 0 | 0 | 5"
+],
+"terms":[
+"3 |  | ",
+"1 |  | ",
+"2 | 1 | "
+],
 "trips":[
 "Home | Subaru Outback",
 "5",
@@ -1343,7 +1351,7 @@
 "4 | INV-0023; INV-0005; INV-0029; Q-0002 | 175163 | EVENTS | 23; 24; 25; 75; 27; 28 | 15; 62; 20; 22; 23; 24; 25; 75; 27; 28 | 15; 20; 22",
 "1 | INV-0033; INV-0004; INV-0036; INV-0021 | 443463 | EVENTS |  | 63 | 63",
 "8 | INV-0001; INV-0015 | 249375 | EVENTS | 85 | 85 | ",
-"2 | INV-0032; INV-0006; INV-0037; INV-0007; Q-0011; Q-0010; INV-0031; Q-0017 | 80867 | EVENTS | 73; 78 | 1; 2; 3; 73 | 1; 2; 3"
+"2 | INV-0032; INV-0006; INV-0037; INV-0007; Q-0011; Q-0010; INV-0031; Q-0017 | 80867 | EVENTS | 73; 78 | 1; 2; 3; 73; 78 | 1; 2; 3"
 ],
 "months":[
 "2026-27 | 7/2026 11157; 8/2026 1150; 9/2026 107157; 10/2026 88545; 11/2026 44150; 12/2026 184717; 1/2027 0; 2/2027 0; 3/2027 0; 4/2027 0; 5/2027 0; 6/2027 0",
@@ -2811,6 +2819,19 @@
 "Phone plan | 40 | ",
 "Yearly cover | 100 | "
 ],
+"visits":[
+"13133 | 0 | 0 | 69; 36; 66; 68; 34; 33; 32; 59; 31; 30; 29; 93; 101; 89"
+],
+"terms":[
+"6 | 1 | ",
+"7 | 10; 4; 3 | ",
+"3 | 2 | ",
+"5 | 2 | ",
+"4 | 1; 2; 7 | ",
+"1 | 1 | ",
+"8 | 1 | ",
+"2 | 3; 1; 1 | "
+],
 "trips":[
 "Home | Outback; Kombi",
 "36; 66; 68; 34; 33; 32; 59; 31; 30; 29; 93; 101",
@@ -4106,7 +4127,7 @@
 ],
 "clients":[
 "6 | INV-0003; INV-0012; Q-0002; Q-0009; Q-0014 | 259734 | EVENTS | 80 | 57; 80 | 57",
-"7 | INV-0029; INV-0004; INV-0017; INV-0025; INV-0031; Q-0017; INV-0008; INV-0014; Q-0012; INV-0024; Q-0008; Q-0011 | 56300 | EVENTS | 37; 51; 82; 39; 41; 74; 73 | 29; 30; 44; 31; 60; 46; 47; 49; 50; 37; 51; 82; 39; 41; 74 | 29; 30; 44; 31; 46; 47; 49; 50",
+"7 | INV-0029; INV-0004; INV-0017; INV-0025; INV-0031; Q-0017; INV-0008; INV-0014; Q-0012; INV-0024; Q-0008; Q-0011 | 56300 | EVENTS | 37; 51; 82; 39; 41; 74; 73 | 29; 30; 44; 31; 60; 46; 47; 49; 50; 37; 51; 82; 39; 41; 74; 73 | 29; 30; 44; 31; 46; 47; 49; 50",
 "3 | INV-0001; Q-0005; INV-0019 | 83325 | EVENTS |  |  | ",
 "5 | Q-0001; INV-0009; INV-0010; INV-0028; Q-0015 | 0 | EVENTS | 88 | 88 | ",
 "4 | INV-0030; INV-0020; INV-0006; INV-0011; INV-0034; INV-0027; INV-0016; Q-0016; INV-0013; Q-0010; INV-0002; INV-0005; INV-0035; INV-0018 | 677906 | EVENTS | 27; 28; 77 | 16; 17; 18; 27; 28; 77 | 16; 17; 18",
@@ -5637,6 +5658,19 @@
 "Officeworks | 100 | 51824753556",
 "Yearly cover | 100 | "
 ],
+"visits":[
+"14241 | 0 | 0 | 84; 36; 35; 66; 34; 33; 70; 32; 60; 64; 31; 30; 29; 96; 95; 90; 101; 102; 94"
+],
+"terms":[
+"6 | 2 | ",
+"7 | 7; 6; 2; 1 | ",
+"3 |  | ",
+"5 | 1 | ",
+"4 | 3; 2; 1 | ",
+"1 |  | ",
+"8 | 2; 1 | ",
+"2 | 4; 1; 6 | "
+],
 "trips":[
 "Home | Outback; Kombi",
 "84; 36; 35; 66; 34; 33; 32; 60; 64; 31; 30; 29; 96; 95; 90; 101; 94",
@@ -6917,14 +6951,14 @@
 "INV-0015 |  | INV-0005 3000"
 ],
 "clients":[
-"6 | INV-0025; Q-0010; Q-0005; INV-0022 | 160250 | EVENTS | 81; 78 |  | ",
+"6 | INV-0025; Q-0010; Q-0005; INV-0022 | 160250 | EVENTS | 81; 78 | 81; 78 | ",
 "7 | INV-0005; Q-0011; INV-0034; INV-0001; INV-0026; INV-0015 | 3000 | EVENTS | 38; 52; 53; 40; 87; 41; 55; 42; 56 | 33; 34; 35; 49; 36; 50; 38; 52; 53; 40; 87; 41; 55; 42; 56 | 33; 34; 35; 49; 36; 50",
 "3 | INV-0027; INV-0021; INV-0024; INV-0006; INV-0011; Q-0014; Q-0013; INV-0020; INV-0003 | 441452 | EVENTS | 73; 88 |  | ",
 "5 | Q-0006; INV-0019 | 0 | EVENTS | 72; 84 | 59; 72 | 59",
 "4 | INV-0032; INV-0013; INV-0009; INV-0017; INV-0014; Q-0004; INV-0010; Q-0012; Q-0007; Q-0009; Q-0001; Q-0003; INV-0031 | 287720 | EVENTS | 23 | 15; 16; 17; 18; 19; 70; 20; 21; 22; 23 | 17; 18; 19; 20; 21; 22",
-"1 | INV-0036; INV-0030; Q-0017; INV-0018; Q-0016 | 158300 | EVENTS | 71 |  | ",
+"1 | INV-0036; INV-0030; Q-0017; INV-0018; Q-0016 | 158300 | EVENTS | 71 | 71 | ",
 "8 | INV-0012; INV-0004; Q-0002; Q-0008 | 71100 | EVENTS | 83 |  | ",
-"2 | INV-0033; INV-0028; INV-0008; INV-0007; INV-0023; INV-0037; INV-0035; INV-0016; INV-0002; INV-0029; Q-0015 | 464732 | EVENTS | 85; 75 | 3; 64; 4; 5; 6; 7; 8; 67; 85 | 3; 4; 5; 6; 7; 8"
+"2 | INV-0033; INV-0028; INV-0008; INV-0007; INV-0023; INV-0037; INV-0035; INV-0016; INV-0002; INV-0029; Q-0015 | 464732 | EVENTS | 85; 75 | 3; 64; 4; 5; 6; 7; 8; 67; 85; 75 | 3; 4; 5; 6; 7; 8"
 ],
 "months":[
 "2026-27 | 7/2026 122275; 8/2026 0; 9/2026 0; 10/2026 0; 11/2026 0; 12/2026 0; 1/2027 0; 2/2027 0; 3/2027 0; 4/2027 0; 5/2027 0; 6/2027 0",
@@ -8396,6 +8430,19 @@
 "Musicians' Insurance | 100 | 51824753556",
 "Yearly cover | 100 | "
 ],
+"visits":[
+"14334 | 0 | 0 | 36; 35; 60; 34; 33; 61; 32; 31; 57; 94; 29; 97; 89; 100; 99; 96"
+],
+"terms":[
+"6 | 2 | ",
+"7 | 15 | ",
+"3 |  | ",
+"5 | 2 | ",
+"4 | 10 | ",
+"1 | 1 | ",
+"8 |  | ",
+"2 | 8; 1; 1 | "
+],
 "trips":[
 "Home | outback; Kombi",
 "36; 35; 60; 34; 33; 61; 32; 31; 57; 94; 29; 97; 89; 100; 99; 96",
@@ -8701,6 +8748,479 @@
 "7 | ",
 "8 | 60; 66; 59",
 "9 | 59; 61; 68; 64"
+]
+}},
+{"name":"school term","today":20857,"minute":840,"records":[
+["branding","branding|1",{"id":1,"style":"CLASSIC","colour":-15251137}],
+["clients","clients #0001",{"name":"Hillside College"}],
+["clients","clients #0002",{"name":"Beth Lowe"}],
+["clients","clients #0003",{"name":"Omar Aziz"}],
+["settings","settings|1",{"id":1,"paymentTermDays":14,"travelFeeCentsPerKm":100,"defaultTravelMinutes":30,"defaultSetupMinutes":45,"packingTemplate":"Harp and cover\nTuning key\nElectronic tuner\nSpare strings\nMusic stand and light\nSheet music or tablet\nStool\nTrolley\nPerformance clothes\nExtension lead","remindersOn":1,"reminderMinute":1020,"nextQuoteNumber":1,"nextInvoiceNumber":3}],
+["students","students #0001",{"clientId":"clients #0002","name":"Isla","lessonCents":6500}],
+["students","students #0002",{"clientId":"clients #0002","name":"Finn","lessonCents":4500}],
+["bookings","bookings #0001",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0001","date":20854,"startMinute":540,"endMinute":570,"travelMinutes":20,"venue":"Hillside College","returnKmTenths":184}],
+["bookings","bookings #0002",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0001","date":20854,"startMinute":585,"endMinute":615,"travelMinutes":20,"venue":"Hillside College","returnKmTenths":184}],
+["bookings","bookings #0003",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0001","date":20854,"startMinute":630,"endMinute":660,"travelMinutes":20,"venue":"Hillside College","returnKmTenths":184}],
+["bookings","bookings #0004",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0001","date":20854,"startMinute":675,"endMinute":705,"travelMinutes":20,"venue":"Hillside College","returnKmTenths":184}],
+["bookings","bookings #0011",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20808,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0012",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20808,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0013",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20815,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0014",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20815,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0015",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20857,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0016",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20857,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0017",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20864,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0018",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20864,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0019",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20871,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0020",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20871,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0021",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20927,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0022",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20927,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0023",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20934,"startMinute":960,"endMinute":1005,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0001"}],
+["bookings","bookings #0024",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0002","date":20934,"startMinute":1005,"endMinute":1035,"travelMinutes":15,"address":"3 Sample St","returnKmTenths":126,"studentId":"students #0002"}],
+["bookings","bookings #0040",{"title":"Staff dinner","type":"WEDDING","status":"CONFIRMED","clientId":"clients #0001","date":20854,"startMinute":1080,"endMinute":1200,"travelMinutes":20,"venue":"Hillside College","returnKmTenths":184}],
+["bookings","bookings #0050",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0003","date":20847,"startMinute":900,"endMinute":930}],
+["bookings","bookings #0051",{"type":"LESSON","status":"CONFIRMED","clientId":"clients #0003","date":20847,"startMinute":930,"endMinute":960}],
+["invoices","invoices #0001",{"kind":"INVOICE","number":"INV-0001","status":"SENT","incomeType":"LESSONS","clientId":"clients #0002","issueDate":20816,"dueDate":20830}],
+["invoices","invoices #0002",{"kind":"INVOICE","number":"INV-0002","status":"SENT","incomeType":"LESSONS","clientId":"clients #0003","issueDate":20856,"dueDate":20870}],
+["trips","trips #0001",{"date":20854,"purpose":"Harp lesson","fromPlace":"Home","toPlace":"Hillside College","kmTenths":184,"bookingId":"bookings #0001"}],
+["trips","trips #0002",{"date":20854,"purpose":"Harp lesson","fromPlace":"Home","toPlace":"Hillside College","kmTenths":184,"bookingId":"bookings #0002"}],
+["trips","trips #0003",{"date":20854,"purpose":"Harp lesson","fromPlace":"Home","toPlace":"Hillside College","kmTenths":184,"bookingId":"bookings #0003"}],
+["trips","trips #0004",{"date":20854,"purpose":"Harp lesson","fromPlace":"Home","toPlace":"Hillside College","kmTenths":184,"bookingId":"bookings #0004"}],
+["invoice_bookings","invoice_bookings|invoices #0001|bookings #0011",{"invoiceId":"invoices #0001","bookingId":"bookings #0011"}],
+["invoice_bookings","invoice_bookings|invoices #0001|bookings #0013",{"invoiceId":"invoices #0001","bookingId":"bookings #0013"}],
+["invoice_lines","invoice_lines #0001",{"invoiceId":"invoices #0001","description":"Harp lesson, Isla, 45 min","quantity":2,"unitCents":6500}],
+["invoice_lines","invoice_lines #0002",{"invoiceId":"invoices #0001","description":"Harp hire","quantity":1,"unitCents":4000,"position":1}],
+["invoice_lines","invoice_lines #0003",{"invoiceId":"invoices #0002","description":"Harp hire, term 1","quantity":3,"unitCents":4000}]
+],"figures":{
+"invoices":[
+"INV-0002 | 12000 | 0 | 0 | 12000 | UNPAID | 12000; 20870; false |  | 0 | true",
+"INV-0001 | 17000 | 0 | 0 | 17000 | OVERDUE | 17000; 20830; false |  for 2 harp lessons | 0 | true"
+],
+"unpaid":[
+"INV-0001 | Hi Beth Lowe,\n\nThis is a friendly reminder that $170.00 for invoice INV-0001 was due on 12 January 2027.\n\nIf you've already paid, please ignore this message.\n\nThank you,",
+"INV-0002 | Hi Omar Aziz,\n\nThis is a friendly reminder that $120.00 for invoice INV-0002 is due on 21 February 2027.\n\nIf you've already paid, please ignore this message.\n\nThank you,"
+],
+"paper":[
+"Invoice; Invoice INV-0002; INV-0002; , ; Number INV-0002 false, Date 7 February 2027 false, Due 21 February 2027 false; Omar Aziz; ; Harp hire, term 1 3 $40.00 $120.00; Total $120.00 true; : No GST has been charged.;  | Hi Omar Aziz,\n\nHere is invoice INV-0002. $120.00 is due by 21 February 2027.\n\nKind regards,",
+"Invoice; Invoice INV-0001; INV-0001; , ; Number INV-0001 false, Date 29 December 2026 false, Due 12 January 2027 false; Beth Lowe; ; Harp lesson, Isla, 45 min 2 $65.00 $130.00, Harp hire 1 $40.00 $40.00; Total $170.00 true; : No GST has been charged.;  | Hi Beth Lowe,\n\nHere is invoice INV-0001 for 2 harp lessons. $170.00 is due by 12 January 2027.\n\nKind regards,"
+],
+"receipts":[
+
+],
+"credit":[
+"2 | ",
+"1 | ",
+"3 | ",
+"INV-0002 |  | ",
+"INV-0001 |  | "
+],
+"clients":[
+"2 | INV-0001 | 17000 | LESSONS | 15; 16; 17; 18; 19; 20; 21; 22; 23; 24 | 12; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24 | 12; 14",
+"1 |  | 0 | EVENTS |  | 1; 2; 3; 4; 40 | 1; 2; 3; 4",
+"3 | INV-0002 | 12000 | LESSONS |  | 50; 51 | 50; 51"
+],
+"months":[
+"2026-27 | 7/2026 0; 8/2026 0; 9/2026 0; 10/2026 0; 11/2026 0; 12/2026 0; 1/2027 0; 2/2027 0; 3/2027 0; 4/2027 0; 5/2027 0; 6/2027 0"
+],
+"tax 2026-27":[
+"0 | 0 | 0 | 0 | 0 | 6698 | 0 | -6698 | 0 | 0 | false | false | 0",
+"income | ",
+"sources | Events 0; Lessons 0",
+"categories | ",
+"covered | ",
+"cars | 91 false true | Car not named 736 6698",
+"home | 0; 70; false; false; true; 0",
+"J | Other business income | 0 | ",
+"N | Motor vehicle expenses | 6698 | Car not named, 73.6 km at 91c 6698",
+"result | -6698",
+"NOTE | Part of the year may be missing | The first sale in Harpy is on 21 December 2026. If you earned anything from 1 July until then, add it here. One total for each month is enough.",
+"TO_DO | 1 job has no invoice | Staff dinner",
+"TO_DO | 8 lessons have no invoice | From the last 6 months. Send one, or say that they don't need it.",
+"NOTE | 2 invoices aren't paid yet | $290.00 altogether. It counts in the year you're paid.",
+"NOTE | Nothing bought | Add strings, repairs, insurance and anything else you paid for.",
+"TO_DO | 4 bookings have no trip | Log the drive, or say you didn't drive there.",
+"NOTE | 3 drives may be counted twice | More than one is logged for the same visit, such as two lessons in a row at one place. Delete any you didn't make.",
+"TO_DO | 2 lessons at home aren't counted | 1 hr of teaching you may be able to claim for.",
+"NOTE | This year made a loss | A performer can take it off their other income, if that comes to less than $40,000. If it's more, ask your accountant, because the loss may have to wait for a later year.",
+"RECEIPT | ",
+"SUPPLIER | ",
+"ABN | ",
+"lessons to count | 50; 51"
+],
+"ahead":[
+"29000; 12000; null; 29000; CLEAR; null; 20808",
+"0; 0; 0; 0; true; 0; 0; true",
+"-"
+],
+"attention":[
+"Beth Lowe owes $170.00 | INV-0001 was due Tue 12 Jan | true",
+"No invoice yet for Staff dinner | Played Fri 5 Feb | false",
+"8 lessons to invoice | For 3 clients, the first from Mon 21 Dec 2026 | false",
+"Thank Hillside College | Staff dinner, Fri 5 Feb | false"
+],
+"follow up":[
+"THANKS | 40 | Thank Hillside College | Staff dinner, Fri 5 Feb | Thank you | Hi Hillside College,\n\nCongratulations again, and thank you for having me play at your wedding at Hillside College. I hope you enjoyed the day.\n\nKind regards, | -"
+],
+"lessons":[
+"2 | 12; 14",
+"3 | 50; 51",
+"1 | 1; 2; 3; 4",
+"2; 3; 1",
+""
+],
+"bookings":[
+"11 | Lesson, Isla | 29964465; 29964480; 29964480; 29964525; 29964540 | 4:00 pm to 4:45 pm | Leave Mon 21 Dec 2026 at 3:45 pm | Lesson on 21 December 2026 | Harp lesson, Isla, 45 min |  | false | INV-0001",
+"12 | Lesson, Finn | 29964510; 29964525; 29964525; 29964555; 29964570 | 4:45 pm to 5:15 pm | Leave Mon 21 Dec 2026 at 4:30 pm | Lesson on 21 December 2026 | Harp lesson, Finn, 30 min |  | false | ",
+"13 | Lesson, Isla | 29974545; 29974560; 29974560; 29974605; 29974620 | 4:00 pm to 4:45 pm | Leave Mon 28 Dec 2026 at 3:45 pm | Lesson on 28 December 2026 | Harp lesson, Isla, 45 min |  | false | INV-0001",
+"14 | Lesson, Finn | 29974590; 29974605; 29974605; 29974635; 29974650 | 4:45 pm to 5:15 pm | Leave Mon 28 Dec 2026 at 4:30 pm | Lesson on 28 December 2026 | Harp lesson, Finn, 30 min |  | false | ",
+"50 | Lesson, Omar Aziz | 30020580; 30020580; 30020580; 30020610; 30020610 | 3:00 pm to 3:30 pm | Starts Fri 29 Jan at 3:00 pm | Lesson on 29 January 2027 | Harp lesson, 30 min |  | false | ",
+"51 | Lesson, Omar Aziz | 30020610; 30020610; 30020610; 30020640; 30020640 | 3:30 pm to 4:00 pm | Starts Fri 29 Jan at 3:30 pm | Lesson on 29 January 2027 | Harp lesson, 30 min |  | false | ",
+"1 | Lesson, Hillside College | 30030280; 30030300; 30030300; 30030330; 30030350 | 9:00 am to 9:30 am | Leave Fri 5 Feb at 8:40 am | Lesson on 5 February 2027 at Hillside College | Harp lesson, 30 min |  | false | ",
+"2 | Lesson, Hillside College | 30030325; 30030345; 30030345; 30030375; 30030395 | 9:45 am to 10:15 am | Leave Fri 5 Feb at 9:25 am | Lesson on 5 February 2027 at Hillside College | Harp lesson, 30 min |  | false | ",
+"3 | Lesson, Hillside College | 30030370; 30030390; 30030390; 30030420; 30030440 | 10:30 am to 11:00 am | Leave Fri 5 Feb at 10:10 am | Lesson on 5 February 2027 at Hillside College | Harp lesson, 30 min |  | false | ",
+"4 | Lesson, Hillside College | 30030415; 30030435; 30030435; 30030465; 30030485 | 11:15 am to 11:45 am | Leave Fri 5 Feb at 10:55 am | Lesson on 5 February 2027 at Hillside College | Harp lesson, 30 min |  | false | ",
+"40 | Staff dinner | 30030820; 30030840; 30030840; 30030960; 30030980 | 6:00 pm to 8:00 pm | Leave Fri 5 Feb at 5:40 pm | Wedding on 5 February 2027 at Hillside College | Staff dinner, 2 hr |  | true | ",
+"15 | Lesson, Isla | 30035025; 30035040; 30035040; 30035085; 30035100 | 4:00 pm to 4:45 pm | Leave today at 3:45 pm | Lesson on 8 February 2027 | Harp lesson, Isla, 45 min |  | false | ",
+"16 | Lesson, Finn | 30035070; 30035085; 30035085; 30035115; 30035130 | 4:45 pm to 5:15 pm | Leave today at 4:30 pm | Lesson on 8 February 2027 | Harp lesson, Finn, 30 min |  | false | ",
+"17 | Lesson, Isla | 30045105; 30045120; 30045120; 30045165; 30045180 | 4:00 pm to 4:45 pm | Leave Mon 15 Feb at 3:45 pm | Lesson on 15 February 2027 | Harp lesson, Isla, 45 min |  | false | ",
+"18 | Lesson, Finn | 30045150; 30045165; 30045165; 30045195; 30045210 | 4:45 pm to 5:15 pm | Leave Mon 15 Feb at 4:30 pm | Lesson on 15 February 2027 | Harp lesson, Finn, 30 min |  | false | ",
+"19 | Lesson, Isla | 30055185; 30055200; 30055200; 30055245; 30055260 | 4:00 pm to 4:45 pm | Leave Mon 22 Feb at 3:45 pm | Lesson on 22 February 2027 | Harp lesson, Isla, 45 min |  | false | ",
+"20 | Lesson, Finn | 30055230; 30055245; 30055245; 30055275; 30055290 | 4:45 pm to 5:15 pm | Leave Mon 22 Feb at 4:30 pm | Lesson on 22 February 2027 | Harp lesson, Finn, 30 min |  | false | ",
+"21 | Lesson, Isla | 30135825; 30135840; 30135840; 30135885; 30135900 | 4:00 pm to 4:45 pm | Leave Mon 19 Apr at 3:45 pm | Lesson on 19 April 2027 | Harp lesson, Isla, 45 min |  | false | ",
+"22 | Lesson, Finn | 30135870; 30135885; 30135885; 30135915; 30135930 | 4:45 pm to 5:15 pm | Leave Mon 19 Apr at 4:30 pm | Lesson on 19 April 2027 | Harp lesson, Finn, 30 min |  | false | ",
+"23 | Lesson, Isla | 30145905; 30145920; 30145920; 30145965; 30145980 | 4:00 pm to 4:45 pm | Leave Mon 26 Apr at 3:45 pm | Lesson on 26 April 2027 | Harp lesson, Isla, 45 min |  | false | ",
+"24 | Lesson, Finn | 30145950; 30145965; 30145965; 30145995; 30146010 | 4:45 pm to 5:15 pm | Leave Mon 26 Apr at 4:30 pm | Lesson on 26 April 2027 | Harp lesson, Finn, 30 min |  | false | "
+],
+"days":[
+"11 | 29964465 Leave 15 min travel; 29964480 Lesson starts 45 min; 29964525 Lesson ends 15 min travel; 29964540 Home  | 11 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"12 | 29964510 Leave 15 min travel; 29964525 Lesson starts 30 min; 29964555 Lesson ends 15 min travel; 29964570 Home  | 12 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"13 | 29974545 Leave 15 min travel; 29974560 Lesson starts 45 min; 29974605 Lesson ends 15 min travel; 29974620 Home  | 13 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"14 | 29974590 Leave 15 min travel; 29974605 Lesson starts 30 min; 29974635 Lesson ends 15 min travel; 29974650 Home  | 14 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"50 | 30020580 Lesson starts 30 min; 30020610 Lesson ends  | 50 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"51 | 30020610 Lesson starts 30 min; 30020640 Lesson ends  | 51 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"1 | 30030280 Leave 20 min travel; 30030300 Lesson starts 30 min; 30030330 Lesson ends 20 min travel; 30030350 Home  | 1 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"2 | 30030325 Leave 20 min travel; 30030345 Lesson starts 30 min; 30030375 Lesson ends 20 min travel; 30030395 Home  | 2 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"3 | 30030370 Leave 20 min travel; 30030390 Lesson starts 30 min; 30030420 Lesson ends 20 min travel; 30030440 Home  | 3 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"4 | 30030415 Leave 20 min travel; 30030435 Lesson starts 30 min; 30030465 Lesson ends 20 min travel; 30030485 Home  | 4 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"40 | 30030820 Leave 20 min travel; 30030840 Start playing 2 hr; 30030960 Finish 20 min travel; 30030980 Home  | 40 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"15 | 30035025 Leave 15 min travel; 30035040 Lesson starts 45 min; 30035085 Lesson ends 15 min travel; 30035100 Home  | 15 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"16 | 30035070 Leave 15 min travel; 30035085 Lesson starts 30 min; 30035115 Lesson ends 15 min travel; 30035130 Home  | 16 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"17 | 30045105 Leave 15 min travel; 30045120 Lesson starts 45 min; 30045165 Lesson ends 15 min travel; 30045180 Home  | 17 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"18 | 30045150 Leave 15 min travel; 30045165 Lesson starts 30 min; 30045195 Lesson ends 15 min travel; 30045210 Home  | 18 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"19 | 30055185 Leave 15 min travel; 30055200 Lesson starts 45 min; 30055245 Lesson ends 15 min travel; 30055260 Home  | 19 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"20 | 30055230 Leave 15 min travel; 30055245 Lesson starts 30 min; 30055275 Lesson ends 15 min travel; 30055290 Home  | 20 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"21 | 30135825 Leave 15 min travel; 30135840 Lesson starts 45 min; 30135885 Lesson ends 15 min travel; 30135900 Home  | 21 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"22 | 30135870 Leave 15 min travel; 30135885 Lesson starts 30 min; 30135915 Lesson ends 15 min travel; 30135930 Home  | 22 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"23 | 30145905 Leave 15 min travel; 30145920 Lesson starts 45 min; 30145965 Lesson ends 15 min travel; 30145980 Home  | 23 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -",
+"24 | 30145950 Leave 15 min travel; 30145965 Lesson starts 30 min; 30145995 Lesson ends 15 min travel; 30146010 Home  | 24 | 0 0 | Harp and cover; Tuning key; Electronic tuner; Spare strings; Music stand and light; Sheet music or tablet; Stool; Trolley; Performance clothes; Extension lead | -"
+],
+"messages":[
+"15 | Say you're on your way | Says you should be there at about 2:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 2:15 pm.\n\nKind regards,",
+"15 | Send a reminder | Says when the lesson is | Harp lesson on 8 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Isla's harp lesson on Monday 8 February 2027 at 4:00 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"15 | Say you're on your way | Says you should be there at about 3:30 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 3:30 pm.\n\nKind regards,",
+"16 | Send a reminder | Says when the lesson is | Harp lesson on 8 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 8 February 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"16 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm.\n\nKind regards,",
+"17 | Send a reminder | Says when the lesson is | Harp lesson on 15 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Isla's harp lesson on Monday 15 February 2027 at 4:00 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"17 | Say you're on your way | Says you should be there at about 3:30 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 3:30 pm.\n\nKind regards,",
+"18 | Send a reminder | Says when the lesson is | Harp lesson on 15 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 15 February 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"18 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm.\n\nKind regards,",
+"19 | Send a reminder | Says when the lesson is | Harp lesson on 22 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Isla's harp lesson on Monday 22 February 2027 at 4:00 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"19 | Say you're on your way | Says you should be there at about 3:30 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 3:30 pm.\n\nKind regards,",
+"20 | Send a reminder | Says when the lesson is | Harp lesson on 22 February 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 22 February 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"20 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm.\n\nKind regards,",
+"21 | Send a reminder | Says when the lesson is | Harp lesson on 19 April 2027 | Hi Beth Lowe,\n\nThis is a reminder of Isla's harp lesson on Monday 19 April 2027 at 4:00 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"21 | Say you're on your way | Says you should be there at about 3:30 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 3:30 pm.\n\nKind regards,",
+"22 | Send a reminder | Says when the lesson is | Harp lesson on 19 April 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 19 April 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"22 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm.\n\nKind regards,",
+"23 | Send a reminder | Says when the lesson is | Harp lesson on 26 April 2027 | Hi Beth Lowe,\n\nThis is a reminder of Isla's harp lesson on Monday 26 April 2027 at 4:00 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"23 | Say you're on your way | Says you should be there at about 3:30 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 3:30 pm.\n\nKind regards,",
+"24 | Send a reminder | Says when the lesson is | Harp lesson on 26 April 2027 | Hi Beth Lowe,\n\nThis is a reminder of Finn's harp lesson on Monday 26 April 2027 at 4:45 pm. If that no longer suits you, please let me know as soon as you can.\n\nKind regards,",
+"24 | Say you're on your way | Says you should be there at about 4:15 pm | On my way | Hi Beth Lowe,\n\nI'm on my way, and should be there at about 4:15 pm.\n\nKind regards,"
+],
+"time off":[
+
+],
+"settling":[
+"11 | ",
+"12 | ",
+"13 | ",
+"14 | ",
+"50 | ",
+"51 | ",
+"1 | ",
+"2 | ",
+"3 | ",
+"4 | ",
+"40 | ",
+"15 | ",
+"16 | ",
+"17 | ",
+"18 | ",
+"19 | ",
+"20 | ",
+"21 | ",
+"22 | ",
+"23 | ",
+"24 | "
+],
+"moving":[
+"15 | 0 |  |  |  | ",
+"16 | 0 |  |  |  | ",
+"17 | 0 |  |  |  | ",
+"18 | 0 |  |  |  | ",
+"19 | 0 |  |  |  | ",
+"20 | 0 |  |  |  | ",
+"21 | 0 |  |  |  | ",
+"22 | 0 |  |  |  | ",
+"23 | 0 |  |  |  | ",
+"24 | 0 |  |  |  | "
+],
+"another venue":[
+
+],
+"put right":[
+"1 | 1 | The drive in your trip log would change to 4 February 2027, Hillside College Hall, 20.4 km. | 1 20853 Hillside College Hall 204 | ",
+"2 | 1 | The drive in your trip log would change to 4 February 2027, Hillside College Hall, 20.4 km. | 2 20853 Hillside College Hall 204 | ",
+"3 | 1 | The drive in your trip log would change to 4 February 2027, Hillside College Hall, 20.4 km. | 3 20853 Hillside College Hall 204 | ",
+"4 | 1 | The drive in your trip log would change to 4 February 2027, Hillside College Hall, 20.4 km. | 4 20853 Hillside College Hall 204 | "
+],
+"old prices":[
+"2 | 2 lessons since Mon 21 Dec 2026 aren't on an invoice yet, so they would be charged at this price too. Invoice them first if they were at the old one. | ",
+"1 |  | "
+],
+"new invoices":[
+"11 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n21 December 2026 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [11] 0 7760",
+"11 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n21 December 2026 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [11] 0 7760",
+"12 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n21 December 2026 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [12] 0 5760",
+"12 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n21 December 2026 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [12] 0 5760",
+"13 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n28 December 2026 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [13] 0 7760",
+"13 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n28 December 2026 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [13] 0 7760",
+"14 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n28 December 2026 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [14] 0 5760",
+"14 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n28 December 2026 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [14] 0 5760",
+"50 | QUOTE; DRAFT; LESSONS; 3; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n29 January 2027 1 0 Harp lesson, 30 min; false [50] 0 0",
+"50 | INVOICE; DRAFT; LESSONS; 3; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n29 January 2027 1 0 Harp lesson, 30 min; false [50] 0 0",
+"51 | QUOTE; DRAFT; LESSONS; 3; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n29 January 2027 1 0 Harp lesson, 30 min; false [51] 0 0",
+"51 | INVOICE; DRAFT; LESSONS; 3; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n29 January 2027 1 0 Harp lesson, 30 min; false [51] 0 0",
+"1 | QUOTE; DRAFT; LESSONS; 1; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [1] 0 1840",
+"1 | INVOICE; DRAFT; LESSONS; 1; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [1] 0 1840",
+"2 | QUOTE; DRAFT; LESSONS; 1; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [2] 0 1840",
+"2 | INVOICE; DRAFT; LESSONS; 1; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [2] 0 1840",
+"3 | QUOTE; DRAFT; LESSONS; 1; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [3] 0 1840",
+"3 | INVOICE; DRAFT; LESSONS; 1; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [3] 0 1840",
+"4 | QUOTE; DRAFT; LESSONS; 1; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [4] 0 1840",
+"4 | INVOICE; DRAFT; LESSONS; 1; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 1 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [4] 0 1840",
+"40 | QUOTE; DRAFT; EVENTS; 1; 40; 20857; 20887; 0; -; false; ; -; ITEM  1 0 ; TRAVEL Travel, 18.4 km 1 1840 ; false [] 0 1840",
+"40 | INVOICE; DRAFT; EVENTS; 1; 40; 20857; 20871; 0; -; false; ; -; ITEM  1 0 ; TRAVEL Travel, 18.4 km 1 1840 ; false [] 0 1840",
+"15 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n8 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [15] 0 7760",
+"15 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n8 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [15] 0 7760",
+"16 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n8 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [16] 0 5760",
+"16 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n8 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [16] 0 5760",
+"17 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20864; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n15 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [17] 0 7760",
+"17 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n15 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [17] 0 7760",
+"18 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20864; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n15 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [18] 0 5760",
+"18 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n15 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [18] 0 5760",
+"19 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n22 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [19] 0 7760",
+"19 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n22 February 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [19] 0 7760",
+"20 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n22 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [20] 0 5760",
+"20 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n22 February 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [20] 0 5760",
+"21 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n19 April 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [21] 0 7760",
+"21 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n19 April 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [21] 0 7760",
+"22 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n19 April 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [22] 0 5760",
+"22 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n19 April 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [22] 0 5760",
+"23 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n26 April 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [23] 0 7760",
+"23 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min\n26 April 2027 1 6500 Harp lesson, Isla, 45 min; TRAVEL Travel, 12.6 km 1 1260 ; false [23] 0 7760",
+"24 | QUOTE; DRAFT; LESSONS; 2; -; 20857; 20887; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n26 April 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [24] 0 5760",
+"24 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n26 April 2027 1 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 12.6 km 1 1260 ; false [24] 0 5760",
+"2 | INVOICE; DRAFT; LESSONS; 2; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, Finn, 30 min\n21 and 28 December 2026 2 4500 Harp lesson, Finn, 30 min; TRAVEL Travel, 25.2 km 1 2520 ; false [12, 14] 0 11520",
+"1 | INVOICE; DRAFT; LESSONS; 1; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n5 February 2027 4 0 Harp lesson, 30 min; TRAVEL Travel, 18.4 km 1 1840 ; false [1, 2, 3, 4] 0 1840",
+"3 | INVOICE; DRAFT; LESSONS; 3; -; 20857; 20871; 0; -; false; ; -; ITEM Harp lesson, 30 min\n29 January 2027 2 0 Harp lesson, 30 min; false [50, 51] 0 0"
+],
+"paid by others":[
+"INV-0002 | 2 | INVOICE; SENT; LESSONS; 2; -; 20856; 20870; 0; -; false; ; -; ITEM Harp hire, term 1 3 4000 ; false [] 0 12000 | ",
+"INV-0002 | 1 | INVOICE; SENT; EVENTS; 1; -; 20856; 20870; 0; -; false; ; -; ITEM Harp hire, term 1 3 4000 ; false [] 0 12000 | ",
+"INV-0002 | 3 | INVOICE; SENT; LESSONS; 3; -; 20856; 20870; 0; -; false; ; -; ITEM Harp hire, term 1 3 4000 ; false [] 0 12000 | ",
+"INV-0001 | 2 | INVOICE; SENT; LESSONS; 2; -; 20816; 20830; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min 2 6500 Harp lesson, Isla, 45 min; ITEM Harp hire 1 4000 ; false [11, 13] 0 17000 | ",
+"INV-0001 | 1 | INVOICE; SENT; LESSONS; 1; -; 20816; 20830; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min 2 6500 Harp lesson, Isla, 45 min; ITEM Harp hire 1 4000 ; false [11, 13] 0 17000 | Booked by Beth Lowe. The invoice goes to Hillside College.",
+"INV-0001 | 3 | INVOICE; SENT; LESSONS; 3; -; 20816; 20830; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min 2 6500 Harp lesson, Isla, 45 min; ITEM Harp hire 1 4000 ; false [11, 13] 0 17000 | Booked by Beth Lowe. The invoice goes to Omar Aziz.",
+"2 |  |  | 23; 24; 21; 22; 19; 20; 17; 18; 15; 16; 13; 14; 11; 12",
+"1 |  |  | 1; 2; 3; 4; 40; 11",
+"3 |  |  | 50; 51; 11"
+],
+"kept fees":[
+"INV-0002 | 0; 0; 0; 6000; 1200 | 1",
+"INV-0001 | 0; 0; 0; 8500; 1700 | 1"
+],
+"edited invoices":[
+"INV-0002 | INVOICE; SENT; LESSONS; 3; -; 20856; 20870; 0; -; false; ; -; ITEM Harp hire, term 1 3 4000 ; false [] 0 12000 | INVOICE; SENT; LESSONS; 3; -; 20856; 20870; 0; 20856; false; ; -; ITEM Harp hire, term 1 3 4000 ; true [] 0 12000 | -",
+"INV-0001 | INVOICE; SENT; LESSONS; 2; -; 20816; 20830; 0; -; false; ; -; ITEM Harp lesson, Isla, 45 min 2 6500 Harp lesson, Isla, 45 min; ITEM Harp hire 1 4000 ; false [11, 13] 0 17000 | INVOICE; SENT; LESSONS; 2; -; 20816; 20830; 0; 20816; false; ; -; ITEM Harp lesson, Isla, 45 min 2 6500 Harp lesson, Isla, 45 min; ITEM Harp hire 1 4000 ; true [11, 13] 0 17000 | -"
+],
+"sent before Harpy":[
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20808 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20808 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20815 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20815 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20847 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20847 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20854 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20854 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20854 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20854 | 20771",
+"40 | 20787 | -",
+"40 | 20787 | -",
+"40 | 20771 | -",
+"40 | 20854 | 20771",
+"- | 20787 | -",
+"- | 20787 | -",
+"- | 20771 | -",
+"- | 20857 | 20771",
+"INV-0002 is already used for Omar Aziz |  | ",
+"INV-0001 is already used for Beth Lowe |  | "
+],
+"copied invoices":[
+"INV-0002 | INVOICE; DRAFT; LESSONS; 3; null; 20857; 20871; 0; null; false; ; null | Harp hire, term 1 3 4000",
+"INV-0001 | INVOICE; DRAFT; LESSONS; 2; null; 20857; 20871; 0; null; false; ; null | Harp lesson, Isla, 45 min 2 6500; Harp hire 1 4000"
+],
+"numbers":[
+"QUOTE | 1",
+"INVOICE | 3"
+],
+"contracts":[
+"11 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 21 December 2026, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"12 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 21 December 2026, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"13 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 28 December 2026, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"14 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 28 December 2026, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"50 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Omar Aziz (“you”).\\nStudent: ________\\nFirst lesson: 29 January 2027, 3:00 pm to 3:30 pm\\nPlace: ________\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"51 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Omar Aziz (“you”).\\nStudent: ________\\nFirst lesson: 29 January 2027, 3:30 pm to 4:00 pm\\nPlace: ________\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"1 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Hillside College (“you”).\\nStudent: ________\\nFirst lesson: 5 February 2027, 9:00 am to 9:30 am\\nPlace: Hillside College\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"2 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Hillside College (“you”).\\nStudent: ________\\nFirst lesson: 5 February 2027, 9:45 am to 10:15 am\\nPlace: Hillside College\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"3 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Hillside College (“you”).\\nStudent: ________\\nFirst lesson: 5 February 2027, 10:30 am to 11:00 am\\nPlace: Hillside College\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"4 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Hillside College (“you”).\\nStudent: ________\\nFirst lesson: 5 February 2027, 11:15 am to 11:45 am\\nPlace: Hillside College\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"40 | PERFORMANCE | [{\"heading\":\"The booking\",\"text\":\"________ (“the harpist”) will play for Hillside College (“you”).\\nEvent: Wedding\\nDate: 5 February 2027\\nPlaying: 6:00 pm to 8:00 pm\\nPlace: Hillside College\"},{\"heading\":\"Fee and payment\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Setting up\",\"text\":\"The harpist will arrive at about 6:00 pm to set up and tune. Please make sure someone can let them in, and tell them beforehand about stairs, gravel, sand or a long walk from the car park.\"},{\"heading\":\"Looking after the harp\",\"text\":\"The harp needs a firm, level space about two metres square, out of direct sun, rain, strong wind and extreme heat. For an outdoor event, please arrange shade or cover and somewhere dry to move to. The harpist may move, pause or stop if the harp or anyone near it could be harmed. If that happens, they will do their best to carry on somewhere safe.\"},{\"heading\":\"Music\",\"text\":\"Please send song requests at least four weeks before the event. The harpist will play them where they suit the harp and there is time to prepare, and will choose the rest of the music to fit the occasion.\"},{\"heading\":\"If the event runs late\",\"text\":\"The harpist will stay longer if they can. Extra time is charged at a rate you both agree to on the day, before it starts.\"},{\"heading\":\"Changing the date\",\"text\":\"Tell the harpist as soon as you can. If they are free on the new date, everything you have paid moves to it.\"},{\"heading\":\"If you cancel\",\"text\":\"Please cancel in writing. The harpist will refund what you have paid, less a reasonable amount for costs already spent and for work turned away to keep your date free. If they fill the date with another booking, they will take that into account.\"},{\"heading\":\"If the harpist can't play\",\"text\":\"If illness, an accident or something else outside their control stops the harpist playing, they will tell you straight away and try to find a replacement you are happy with. If they can't, they will refund everything you have paid for the music you didn't receive.\"},{\"heading\":\"If the event can't go ahead\",\"text\":\"If something outside everyone's control stops the event, such as a flood, a fire or a government order, you and the harpist will first try to agree on a new date. If that isn't possible, the harpist will refund what you have paid, less reasonable costs already spent.\"},{\"heading\":\"Photos and recording\",\"text\":\"You and your guests are welcome to take photos and short videos. Please ask the harpist before streaming or publishing a whole performance.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"15 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 8 February 2027, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"16 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 8 February 2027, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"17 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 15 February 2027, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"18 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 15 February 2027, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"19 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 22 February 2027, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"20 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 22 February 2027, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"21 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 19 April 2027, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"22 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 19 April 2027, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"23 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 26 April 2027, 4:00 pm to 4:45 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]",
+"24 | LESSONS | [{\"heading\":\"The lessons\",\"text\":\"________ (“the teacher”) will teach harp to the student named by Beth Lowe (“you”).\\nStudent: ________\\nFirst lesson: 26 April 2027, 4:45 pm to 5:15 pm\\nPlace: 3 Sample St\"},{\"heading\":\"Fees\",\"text\":\"The fee is ________, due by ________.\"},{\"heading\":\"Missing a lesson\",\"text\":\"Please give at least 24 hours' notice if the student can't come, and the teacher will offer another time. With less notice the lesson may still be charged, unless the teacher fills the time. Nobody should come to a lesson while they are sick, so please ring as early as you can.\"},{\"heading\":\"If the teacher can't teach\",\"text\":\"The teacher will tell you as early as they can and offer another time. If none suits you, you won't be charged for that lesson, or it will be refunded.\"},{\"heading\":\"Harp and music\",\"text\":\"The student needs a harp to practise on at home. The teacher can advise on hiring or buying one. Sheet music and strings are not included in the fee.\"},{\"heading\":\"Students under 18\",\"text\":\"A parent or guardian signs this agreement, is welcome to sit in on any lesson, and makes sure the student is collected on time.\"},{\"heading\":\"Photos and recording\",\"text\":\"Neither the teacher nor the family will share photos or recordings of the student without the other's permission.\"},{\"heading\":\"Stopping lessons\",\"text\":\"Either side can stop lessons with two weeks' notice. Any lessons already paid for and not given after that time will be refunded.\"},{\"heading\":\"Your rights\",\"text\":\"Nothing in this agreement takes away rights you have under the Australian Consumer Law.\"}]"
+],
+"bills":[
+
+],
+"suppliers":[
+
+],
+"visits":[
+"11; 12 | 1; 1",
+"13; 14 | 1; 1",
+"50; 51 | 1; 1",
+"1; 2; 3; 4 | 3; 3; 3; 3",
+"15; 16 | 1; 1",
+"17; 18 | 1; 1",
+"19; 20 | 1; 1",
+"21; 22 | 1; 1",
+"23; 24 | 1; 1",
+"1250 | 3 | 11 | 15; 16; 40; 13; 14; 11; 12"
+],
+"terms":[
+"2 | 2; 6; 4 | Harp hire 4000",
+"1 | 5 | ",
+"3 | 2 | "
+],
+"trips":[
+"Home | ",
+"15; 40; 13; 11",
+"Home",
+"Hillside College; Home",
+"",
+"11 | 20808 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"12 | 20808 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"13 | 20815 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"14 | 20815 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"50 | 20847 | Lesson, Omar Aziz and 1 more | Home |  | 0 |  | true",
+"51 | 20847 | Lesson, Omar Aziz and 1 more | Home |  | 0 |  | true",
+"1 | 20854 | Lesson, Hillside College and 3 more | Home | Hillside College | 184 |  | true",
+"2 | 20854 | Lesson, Hillside College and 3 more | Home | Hillside College | 184 |  | true",
+"3 | 20854 | Lesson, Hillside College and 3 more | Home | Hillside College | 184 |  | true",
+"4 | 20854 | Lesson, Hillside College and 3 more | Home | Hillside College | 184 |  | true",
+"40 | 20854 | Staff dinner | Home | Hillside College | 184 |  | true",
+"15 | 20857 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"16 | 20857 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"17 | 20864 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"18 | 20864 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"19 | 20871 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"20 | 20871 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"21 | 20927 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"22 | 20927 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"23 | 20934 | Lesson, Isla and 1 more | Home | 3 Sample St | 126 |  | true",
+"24 | 20934 | Lesson, Finn and 1 more | Home | 3 Sample St | 126 |  | true",
+"4 | 184",
+"3 | 184",
+"2 | 184",
+"1 | 184"
+],
+"hours":[
+"PRACTICE | []; []; []; []"
+],
+"harps":[
+"Strings, regulation and repairs"
+],
+"set lists":[
+"11 | Nothing on the set list yet | Set list for Lesson, Isla\n21 December 2026\n",
+"12 | Nothing on the set list yet | Set list for Lesson, Finn\n21 December 2026\n",
+"13 | Nothing on the set list yet | Set list for Lesson, Isla\n28 December 2026\n",
+"14 | Nothing on the set list yet | Set list for Lesson, Finn\n28 December 2026\n",
+"50 | Nothing on the set list yet | Set list for Lesson, Omar Aziz\n29 January 2027\n",
+"51 | Nothing on the set list yet | Set list for Lesson, Omar Aziz\n29 January 2027\n",
+"1 | Nothing on the set list yet | Set list for Lesson, Hillside College\n5 February 2027\n",
+"2 | Nothing on the set list yet | Set list for Lesson, Hillside College\n5 February 2027\n",
+"3 | Nothing on the set list yet | Set list for Lesson, Hillside College\n5 February 2027\n",
+"4 | Nothing on the set list yet | Set list for Lesson, Hillside College\n5 February 2027\n",
+"40 | Nothing on the set list yet | Set list for Staff dinner\n5 February 2027\n",
+"15 | Nothing on the set list yet | Set list for Lesson, Isla\n8 February 2027\n",
+"16 | Nothing on the set list yet | Set list for Lesson, Finn\n8 February 2027\n",
+"17 | Nothing on the set list yet | Set list for Lesson, Isla\n15 February 2027\n",
+"18 | Nothing on the set list yet | Set list for Lesson, Finn\n15 February 2027\n",
+"19 | Nothing on the set list yet | Set list for Lesson, Isla\n22 February 2027\n",
+"20 | Nothing on the set list yet | Set list for Lesson, Finn\n22 February 2027\n",
+"21 | Nothing on the set list yet | Set list for Lesson, Isla\n19 April 2027\n",
+"22 | Nothing on the set list yet | Set list for Lesson, Finn\n19 April 2027\n",
+"23 | Nothing on the set list yet | Set list for Lesson, Isla\n26 April 2027\n",
+"24 | Nothing on the set list yet | Set list for Lesson, Finn\n26 April 2027\n",
+"",
+""
 ]
 }}
 ]

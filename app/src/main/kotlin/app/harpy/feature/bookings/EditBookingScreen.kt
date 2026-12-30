@@ -62,7 +62,7 @@ import app.harpy.ui.rememberDraft
 import app.harpy.ui.stop
 import app.harpy.ui.strings
 
-/** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. */
+/** [id] 0 is a new booking, optionally with the day, client or student already chosen, or [again] for more like an earlier one. With both the same, it was called off and gets a new day. */
 @Composable
 fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, studentId: Long? = null, again: Long? = null) {
     if (id != 0L && data.booking(id) == null) return
@@ -77,7 +77,8 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             )
         }
     }
-    var form by rememberDraft { original }
+    val newDay = id != 0L && again == id
+    var form by rememberDraft { if (newDay) original.copy(booking = original.booking.copy(status = BookingStatus.CONFIRMED), needsDate = true) else original }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +103,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     fun save(wholeRun: Boolean? = null, match: Boolean? = null) {
         tried = true
         if (form.problem().isNotEmpty() || saving) return
-        if (wholeRun == null && runChange().count > 0) {
+        if (wholeRun == null && !newDay && runChange().count > 0) {
             asking = true
             return
         }
@@ -119,7 +120,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     }
 
     Screen(
-        if (id == 0L) "New booking" else "Edit booking", rememberDiscardGuard(form != original, ::back),
+        if (id == 0L) "New booking" else if (newDay) "Choose another day" else "Edit booking", rememberDiscardGuard(form != original, ::back),
         bottomBar = {
             SaveBar(if (id != 0L) "Save" else if (form.everyWeeks > 0) "Add ${form.times} bookings" else "Add booking", problem = problem) { save() }
         },

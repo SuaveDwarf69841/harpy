@@ -26,11 +26,47 @@ export const playingTimes = booking => { const { start, end } = timeBlock(bookin
 /** Clock time of a block value, with the weekday added when it is not the booking's own day. */
 export const clock = (booking, minutes) => blockTime(minutes) + (dayOfBlock(minutes) === booking.date ? '' : ` ${shortWeekday(dayOfBlock(minutes))}`);
 
-/** Other bookings that overlap this one once travel and setup are counted. */
+/** Other bookings that overlap this one once travel and setup are counted. Between two in one visit there is neither. */
 export function clashesWith(bookings, booking) {
   const block = timeBlock(booking);
-  return bookings.filter(b => b.id !== booking.id && isActive(b) && Math.abs(b.date - booking.date) < 4 && overlaps(timeBlock(b), block));
+  return bookings.filter(b => {
+    if (b.id === booking.id || !isActive(b) || Math.abs(b.date - booking.date) >= 4) return false;
+    const other = timeBlock(b);
+    return overlaps(other, block) && ((other.start < block.end && block.start < other.end) || !sameVisit(b, booking));
+  });
 }
+
+/** How long the harpist would wait at a place, or nearby, before the next thing there. Longer if it is further away. */
+const STAYS_MINUTES = 120;
+const plain = text => text.toLowerCase().replace(/[^\p{L}\p{Nd}]/gu, '');
+/** Whether these say the same place, as far as each of them says. Null when neither says one. */
+function samePlaceAs(a, b) {
+  const both = [[plain(a.venue), plain(b.venue)], [plain(a.address), plain(b.address)]];
+  if (!both.flat().some(Boolean)) return null;
+  const said = both.filter(([one, other]) => one && other);
+  return said.length > 0 && said.every(([one, other]) => one === other);
+}
+/** Whether one drive does for both, such as two lessons in a row for one family or a day of teaching at a school. */
+export function sameVisit(a, b) {
+  const [first, second] = sorted([timeBlock(a), timeBlock(b)], block => block.start);
+  if (second.start - first.end > Math.max(STAYS_MINUTES, a.travelMinutes + b.travelMinutes)) return false;
+  // For one client, both without a place are at the usual one.
+  return samePlaceAs(a, b) ?? (a.clientId !== null && a.clientId === b.clientId);
+}
+/** Puts the bookings that share a drive together, each in the order they start. */
+export const visits = bookings => [...groupBy(bookings, b => b.date).values()].flatMap(day => {
+  const found = [];
+  for (const booking of sorted(day, startOf)) {
+    const visit = found.find(v => sameVisit(v.at(-1), booking));
+    if (visit) visit.push(booking); else found.push([booking]);
+  }
+  return found;
+});
+/** How far it is there and back for all of these, in tenths of a kilometre. */
+export const drivenKmTenths = bookings => visits(bookings).reduce((all, visit) => all + Math.max(...visit.map(b => b.returnKmTenths)), 0);
+/** The other bookings that a drive to this one was for as well. */
+export const sameDrive = (data, booking) => visits(data.bookings.filter(b => b.date === booking.date && (b.status === 'CONFIRMED' || b.status === 'COMPLETED' || b.id === booking.id)))
+  .find(v => v.some(b => b.id === booking.id))?.filter(b => b.id !== booking.id) ?? [];
 /** Bookings still ahead of us, soonest first. */
 export const upcoming = (bookings, today) => sorted(bookings.filter(b => isActive(b) && b.status !== 'COMPLETED' && b.date >= today), startOf);
 /** Leaves out bookings whose playing has finished by [minute] of [today]. */

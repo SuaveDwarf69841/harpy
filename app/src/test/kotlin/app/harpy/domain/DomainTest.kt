@@ -61,6 +61,22 @@ class DomainTest {
         assertTrue(listOf(late).clashesWith(early.copy(startMinute = 90)).isEmpty())
     }
 
+    @Test fun oneDriveDoesForLessonsInARow() {
+        fun lesson(id: Long, start: Int, client: Long = id, venue: String = "Hillside College", date: Long = 100) =
+            Booking(id, type = BookingType.LESSON, clientId = client, date = date, startMinute = start, endMinute = start + 30, travelMinutes = 25, returnKmTenths = 300, venue = venue)
+        val school = listOf(lesson(1, 540), lesson(2, 570), lesson(3, 660, venue = " hillside college"), lesson(4, 980), lesson(5, 610, venue = "Town Hall"), lesson(6, 570, date = 101))
+        assertEquals(listOf(listOf(1L, 2L, 3L), listOf(5L), listOf(4L), listOf(6L)), school.visits().map { visit -> visit.map { it.id } })
+        assertEquals("three visits and another day", 1_200L, school.drivenKmTenths())
+        assertTrue("no travel between them", school.take(2).clashesWith(school[1]).isEmpty())
+        assertEquals("but nobody can teach two at once", 1, school.take(1).clashesWith(lesson(7, 560)).size)
+        assertEquals("nor get across town in time", listOf(1L, 2L), school.take(2).clashesWith(school[4]).map { it.id })
+        // With no place written down, one client's are together and two clients' aren't.
+        assertTrue(lesson(1, 960, client = 1, venue = "").sameVisit(lesson(2, 990, client = 1, venue = "")))
+        assertFalse(lesson(1, 960, client = 1, venue = "").sameVisit(lesson(2, 990, client = 2, venue = "")))
+        assertTrue("an address says more", lesson(1, 960).copy(address = "3 Sample St").sameVisit(lesson(2, 990)))
+        assertFalse(lesson(1, 960).copy(address = "3 Sample St").sameVisit(lesson(2, 990).copy(address = "9 Sample St")))
+    }
+
     @Test fun invoiceStates() {
         val invoice = Invoice(1, status = DocumentStatus.SENT, clientId = 1, issueDate = 0, dueDate = 50, depositCents = 300, depositDueDate = 10, includesGst = true)
         fun at(today: Long, vararg paid: Long, inv: Invoice = invoice) = HarpyData(

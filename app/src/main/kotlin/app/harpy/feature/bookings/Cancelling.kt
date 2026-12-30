@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.room.withTransaction
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
 import app.harpy.data.Contract
 import app.harpy.data.ContractStatus
 import app.harpy.data.DocumentKind
@@ -105,6 +106,13 @@ internal fun HarpyScope.Settling(booking: Booking) {
     if (steps.isEmpty()) return
     var refunding by rememberSaveable { mutableStateOf<Long?>(null) }
     SectionTitle("Now it's cancelled")
+    // A second booking would look as if nobody had been charged for it.
+    steps.firstNotNullOfOrNull { step -> step.document?.invoice?.takeIf { it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID } }?.let { invoice ->
+        Step(
+            if (booking.type == BookingType.LESSON) "Making it up another day?" else "Only moving to another day?",
+            "Give this one its new day instead of adding another booking, and ${invoice.number} goes on charging for it.", "Choose a day", { go(Routes.newDayFor(booking.id)) },
+        ) { go(Routes.newDayFor(booking.id)) }
+    }
     steps.forEach { step ->
         val document = step.document
         val invoice = document?.invoice

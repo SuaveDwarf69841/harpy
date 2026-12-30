@@ -155,6 +155,11 @@ function figures(data, today, minute) {
 
   made.bills = expenses.billsDue(data, today).map(b => line(b.last.id, b.howOften, b.due));
   made.suppliers = expenses.suppliers(data).map(e => line(e.supplier, expenses.usualShare(data, e.supplier), expenses.abnOf(data, e.supplier)));
+  made.visits = [
+    ...planning.visits(bookings).filter(v => v.length > 1).map(v => line(ids(v), v.map(b => planning.sameDrive(data, b).length))),
+    line(planning.drivenKmTenths(bookings), expenses.extraDrives(data, data.trips), expenses.extraDrives(data, bookings.map(b => ({ ...expenses.tripFrom(data, b), kmTenths: 10 }))), ids(expenses.bookingsToDriveTo(data, today))),
+  ];
+  made.terms = clients.map(c => line(c.id, billing.byTerm(billing.billable(data, c.id, today)).map(t => t.length), billing.alsoLastTime(data, billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)).map(l => `${l.description} ${l.cents}`)));
   made.trips = [
     line(expenses.usualStart(data), expenses.knownCars(data)), line(ids(expenses.bookingsWithoutTrip(data, today))), line(expenses.startsLike(data, '')), line(expenses.endsLike(data, '', null)), line(ids(expenses.pastTrips(data, ''))),
     ...bookings.map(b => { const t = expenses.tripFrom(data, b); return line(b.id, t.date, t.purpose, t.fromPlace, t.toPlace, t.kmTenths, t.car, yes(t.returnTrip)); }), ...data.trips.map(t => line(t.id, expenses.legTenths(t))),

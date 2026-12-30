@@ -5,7 +5,7 @@
 import { MONTHS, asDuration, asKm, asLongDate, asMoney, count, dateOf, dayOf, gstIn, groupBy, inYear, percentOf, plusMonths, sorted, sum, tenthsText, yearEnd, yearLabel, yearOf, yearStart } from '../formats.js';
 import { CATEGORIES, INCOME_TYPES, OTHER_INCOME_KINDS, categoryName, equipmentKindName, incomeName, placeIn } from '../words.js';
 import { creditLabel, lessonsToBill, lessonsWithoutClient, needsInvoice, summarise, unpaidInvoices } from './billing.js';
-import { bookingsWithoutTrip, businessCents, deductibleCents, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
+import { bookingsWithoutTrip, businessCents, deductibleCents, extraDrives, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
 import { keptFrom } from './kept-fees.js';
 import { isActive, playingMinutes } from './planning.js';
 
@@ -449,6 +449,8 @@ export function yearChecks(data, year, today, minute) {
   if (noTrip.length) add('TO_DO', count(noTrip.length, 'booking has no trip', 'bookings have no trip'), 'Log the drive, or say you didn’t drive there.', list('trips'));
   else if (tax.trips.length) add('DONE', 'Trips are logged', asKm(sum(tax.trips, t => t.kmTenths)), list('trips'));
   else add('NOTE', 'No trips', 'If you drove to anything, each trip adds to what you can claim.', list('trips'));
+  const twice = extraDrives(data, tax.trips);
+  if (twice) add('NOTE', count(twice, 'drive may be counted twice', 'drives may be counted twice'), 'More than one is logged for the same visit, such as two lessons in a row at one place. Delete any you didn’t make.', list('trips'));
   if (tax.cars.length && !tax.carRate.confirmed) add('TO_DO', 'Check the ATO’s car rate', `Harpy doesn’t have the ${yearLabel(year)} rate yet. You can type it in on the Tax page.`, 'tax');
 
   const uncounted = tax.home.isClaimed ? lessonsToCount(data, year, today, minute) : [];

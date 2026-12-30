@@ -7,7 +7,7 @@ import { packingProgress, usualItems, usualItemsMissing } from '../sums/attentio
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
 import { setListSummary } from '../sums/music.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
-import { again, atVenueOf, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
+import { again, atVenueOf, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
@@ -100,9 +100,11 @@ function ContractRow({ booking }) {
 function TripRow({ booking }) {
   const { data, today } = useHarpy(), trips = data.trips.filter(t => t.bookingId === booking.id);
   const on = isActive(booking), day = logged => (logged === booking.date ? undefined : asLongDate(logged)), hours = data.homeHours.filter(h => h.bookingId === booking.id && h.minutes > 0 && (!on || h.date !== booking.date));
+  const same = on ? sameDrive(data, booking).map(b => b.id) : [], shared = !trips.length && data.trips.find(t => same.includes(t.bookingId));
   return html`${trips.map(t => html`<${Row} key=${t.id} icon="car" title="Drive logged" detail=${on ? day(t.date) : 'Still in your trip log. Delete it if you didn’t go.'} trailing=${asKm(t.kmTenths)} href=${`#/trip/${t.id}`} />`)}
     ${hours.map(h => html`<${Row} key=${h.id} icon="clock" title="Counted as time at home" detail=${on ? day(h.date) : 'Still in your hours at home. Delete it if you didn’t teach.'} trailing=${asDuration(h.minutes)} href=${`#/home-hours?year=${yearOf(h.date)}`} />`)}
-    ${on && !trips.length && booking.date <= today && html`<${Row} icon="car" title="Log the drive" detail=${booking.returnKmTenths > 0 ? `${asKm(booking.returnKmTenths)} return, for your tax records` : 'For your tax records'} href=${`#/trip/new?booking=${booking.id}`} />`}`;
+    ${shared && html`<${Row} icon="car" title="Drive logged" detail=${`With ${data.titleOf(data.booking(shared.bookingId))}, on the same visit`} trailing=${asKm(shared.kmTenths)} href=${`#/trip/${shared.id}`} />`}
+    ${on && !trips.length && !shared && booking.date <= today && html`<${Row} icon="car" title="Log the drive" detail=${booking.returnKmTenths > 0 ? `${asKm(booking.returnKmTenths)} return, for your tax records` : 'For your tax records'} href=${`#/trip/new?booking=${booking.id}`} />`}`;
 }
 
 /** Everything left over from a cancelled booking, each with a button to settle it. */
@@ -112,7 +114,10 @@ function Settling({ booking }) {
   const Step = ({ title, href, action, onAction, other, children }) => html`<${Panel}><a href=${`#/${href}`}><b>${title}</b></a><p class="quiet">${children}</p>
     <div class="buttons-row end">${other}<${Button} kind="plain" onClick=${onAction}>${action}<//></div><//>`;
   const mark = (invoice, status) => act(s => s.put('invoices', { ...invoice, status }));
-  return html`<${SectionTitle}>Now it’s cancelled<//>${steps.map(({ what, document, contract }) => {
+  // A second booking would look as if nobody had been charged for it.
+  const still = steps.map(s => s.document?.invoice).find(i => i?.kind === 'INVOICE' && i.status !== 'VOID'), newDay = `booking/${booking.id}/edit?again=${booking.id}`;
+  return html`<${SectionTitle}>Now it’s cancelled<//>${still && html`<${Step} title=${booking.type === 'LESSON' ? 'Making it up another day?' : 'Only moving to another day?'} href=${newDay} action="Choose a day" onAction=${() => go(newDay)}>
+    Give this one its new day instead of adding another booking, and ${still.number} goes on charging for it.<//>`}${steps.map(({ what, document, contract }) => {
     const invoice = document?.invoice, href = invoice && `invoice/${invoice.id}`;
     if (what === 'OWED') return html`<${Step} title=${stillOwed(document)} href=${href} action="Void it" onAction=${() => mark(invoice, 'VOID')}>Void it if they no longer have to pay. Leave it if you’re charging them for cancelling.<//>`;
     if (what === 'DRAFT') return html`<${Step} title=${`${invoice.number} was never sent`} href=${href} action="Delete it" onAction=${() => remove(`Invoice ${invoice.number}`, s => deleteInvoice(s, invoice))}>Delete it, unless you’re charging them for cancelling.<//>`;
@@ -136,11 +141,11 @@ function Settling({ booking }) {
 // The form
 
 const NEW_STUDENT = 'new';
-/** A new booking may start with a day, client or student, or be more like an earlier one. */
+/** A new booking may start with a day, client or student, or be more like an earlier one. One that is more like itself was called off and gets a new day. */
 export function EditBooking({ id, date, client, student, again: like }) {
-  const { data, today, finish, remove } = useHarpy(), stored = data.booking(id), [tried, setTried] = useState(false), [asking, setAsking] = useState(false), [matching, setMatching] = useState(null), [deleting, setDeleting] = useState(false);
+  const { data, today, finish, remove } = useHarpy(), stored = data.booking(id), [tried, setTried] = useState(false), [asking, setAsking] = useState(false), [matching, setMatching] = useState(null), [deleting, setDeleting] = useState(false), newDay = Boolean(id) && like === id;
   const [form, edit] = useDraft(() => {
-    if (id) return stored && bookingForm(stored);
+    if (id) return stored && (newDay ? bookingForm({ ...stored, status: 'CONFIRMED' }, { needsDate: true }) : bookingForm(stored));
     if (data.booking(like)) return again(data.bookings, data.booking(like), today);
     const of = data.student(student), fresh = newBooking(data.settings, date ? Number(date) : today, of?.clientId ?? client ?? null);
     return bookingForm(of ? { ...withType(fresh, 'LESSON', data.settings), studentId: of.id } : fresh, { needsDate: !date });
@@ -155,7 +160,7 @@ export function EditBooking({ id, date, client, student, again: like }) {
   const save = (wholeRun = null, match = null) => {
     setTried(true);
     if (problem) return;
-    if (wholeRun === null && runs.count > 0) return setAsking(true);
+    if (wholeRun === null && !newDay && runs.count > 0) return setAsking(true);
     const more = follow(wholeRun === true);
     if (match === null && more.size) return setMatching(wholeRun === true);
     finish(s => saveBooking(s, data, form, today, { wholeRun: wholeRun === true, follow: match ? more : null }), id ? null : made => `booking/${made}`, id ? `booking/${id}` : 'calendar');
@@ -165,7 +170,7 @@ export function EditBooking({ id, date, client, student, again: like }) {
   const { newClient, newStudent } = form, called = (lesson && newStudent?.trim()) || newClient?.name.trim(), title = called ? `${typeName(booking)}, ${called}` : data.titleOf({ ...booking, title: '', studentId: lesson ? booking.studentId : null });
   const deleteThese = gone => { setDeleting(false); remove(gone.length === 1 ? `Booking, ${bookingLabel(data, stored, today)}` : `${gone.length} bookings, ${data.titleOf(stored)}`, s => gone.forEach(b => s.remove('bookings', b.id)), 'calendar'); };
   const later = id ? laterInRun(data.bookings, stored) : [], kept = `Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
-  return html`<${Screen} title=${id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && problem }}>
+  return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && problem }}>
     <${Chips} label="Kind of booking" value=${booking.type} choices=${BOOKING_TYPES} onChange=${type => put(id ? { ...booking, type } : withType(booking, type, data.settings))} />
     ${booking.type === 'OTHER' && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${otherType => set({ otherType })} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}
     <${ClientPart} form=${form} edit=${edit} tried=${tried} />

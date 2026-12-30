@@ -8,6 +8,8 @@ import androidx.test.core.app.ApplicationProvider
 import app.harpy.HarpyApp
 import app.harpy.SampleData
 import app.harpy.data.Booking
+import app.harpy.data.BookingStatus
+import app.harpy.data.BookingType
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
 import kotlinx.coroutines.runBlocking
@@ -45,6 +47,18 @@ class LeaveAlertTest {
         assertEquals(leave, alarms.peekNextScheduledAlarm()!!.triggerAtMs)
         LeaveAlerts.schedule(app, data.copy(settings = data.settings.copy(leaveAlertMinutes = 0)), now)
         assertNull("turned off", alarms.peekNextScheduledAlarm())
+    }
+
+    @Test fun aDayOfLessonsAtOnePlaceIsLeftForOnce() {
+        val day = LocalDate.of(2027, 2, 8).toEpochDay()
+        val lessons = (0..2).map { Booking(it + 1L, type = BookingType.LESSON, clientId = it + 1L, date = day, startMinute = 600 + it * 30, endMinute = 630 + it * 30, travelMinutes = 25, venue = "Hillside College") }
+        val data = HarpyData(bookings = lessons, settings = Settings(leaveAlertMinutes = 10))
+        val leave = day * 1440 + 575
+        assertEquals(leave - 10, data.nextLeaveAlert(leave - 60))
+        assertNull(data.nextLeaveAlert(leave - 10))
+        assertEquals(0, data.leaveNotices(leave + 20).size)
+        assertNull("even once the first is marked as done", data.copy(bookings = listOf(lessons[0].copy(status = BookingStatus.COMPLETED)) + lessons.drop(1)).nextLeaveAlert(leave - 60))
+        assertEquals("somewhere else still counts", leave + 20, data.copy(bookings = lessons.take(1) + lessons[1].copy(venue = "Town Hall")).nextLeaveAlert(leave))
     }
 
     @Test fun stillSetsOneWhenExactAlarmsAreRefused() {

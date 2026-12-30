@@ -50,6 +50,7 @@ import app.harpy.data.IncomeType
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
+import app.harpy.domain.drivenKmTenths
 import app.harpy.domain.gstIn
 import app.harpy.domain.timeBlock
 import app.harpy.feature.paper.PaperScreen
@@ -265,7 +266,10 @@ private fun HarpyScope.BookingsDialog(bookings: List<Booking>, now: List<Booking
             }
         }
         Group(if (ahead.isEmpty() && older.isEmpty()) "" else "Not invoiced yet", likely)
-        Group(if (forQuote) "Coming up" else "Still to come", ahead)
+        // A year of weekly lessons is easier to tick a term at a time.
+        val terms = ahead.byTerm()
+        if (terms.size < 2) Group(if (forQuote) "Coming up" else "Still to come", ahead)
+        else terms.forEach { term -> Group("${term.first().date.asShortDate(today)} to ${term.last().date.asShortDate(today)}", term) }
         Group(if (likely.isEmpty() && ahead.isEmpty()) "" else if (older.all { it.type == BookingType.LESSON }) "Before your last invoice for lessons" else "Others without an invoice", older)
     }
 }
@@ -300,10 +304,14 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
     fun Add(label: String, onClick: () -> Unit) =
         FilledTonalButton(onClick, Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("+ $label") }
 
+    val also = remember(data, form) { data.alsoLastTime(form) }
+    if (also.isNotEmpty()) Hint("Their last invoice for ${if (form.covers.all { data.booking(it)?.type == BookingType.LESSON }) "lessons" else "bookings"} also had ${also.map { it.description.firstLine() }.asSentence()}.")
+
     // An untouched first line is only a starting point, so choosing a package takes its place.
     fun add(line: LineForm) = onChange(form.copy(lines = form.lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line))
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        also.forEach { line -> Add(line.description.firstLine()) { onChange(form.add(line)) } }
         Box {
             Add("From price list") { choosing = true }
             DropdownMenu(choosing, onDismissRequest = { choosing = false }, Modifier.heightIn(max = 420.dp)) {
@@ -330,7 +338,7 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
 
 @Composable
 private fun HarpyScope.TravelDialog(form: InvoiceForm, onAdd: (LineForm) -> Unit, onClose: () -> Unit) {
-    var tenths by rememberSaveable { mutableLongStateOf((form.covers + form.invoice.bookingId).sumOf { data.booking(it)?.returnKmTenths ?: 0 }) }
+    var tenths by rememberSaveable { mutableLongStateOf((form.covers + form.invoice.bookingId).distinct().mapNotNull(data::booking).drivenKmTenths()) }
     var rate by rememberSaveable { mutableLongStateOf(data.settings.travelFeeCentsPerKm) }
     val fee = travelCents(tenths, rate)
     FormDialog("Add travel", onSave = { onAdd(travelLine(tenths, rate)); onClose() }, onClose = onClose, save = "Add", canSave = fee > 0) {

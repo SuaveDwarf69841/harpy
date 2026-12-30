@@ -53,6 +53,7 @@ class FiguresTest {
             business("small business", day, 9 * 60, madeUp(1, day, Settings(paymentDetails = "BSB 000-000", travelFeeCentsPerKm = 95, defaultCar = "Outback", reviewLink = "https://example.com/review"))),
             business("registered for GST", LocalDate.of(2027, 2, 10).toEpochDay(), 14 * 60 + 20, madeUp(2, day + 48, Settings(abn = "51824753556", gstRegistered = true, depreciation = DepreciationRules.PRIME_COST, paymentTermDays = 7))),
             business("diminishing value", LocalDate.of(2026, 7, 3).toEpochDay(), 20 * 60, madeUp(3, day - 174, Settings(depreciation = DepreciationRules.DIMINISHING, travelFeeCentsPerKm = 150, paymentTermDays = 0))),
+            business("school term", LocalDate.of(2027, 2, 8).toEpochDay(), 14 * 60, schoolTerm(LocalDate.of(2027, 2, 8).toEpochDay())),
         ).joinToString(",\n", "[\n", "\n]\n")
         val file = File("../web/test/figures.json")
         if (file.exists() && file.readText() == made) return@runBlocking
@@ -173,6 +174,9 @@ class FiguresTest {
 
         made["bills"] = billsDue(today).map { line(it.last.id, it.howOften.label, it.due) }
         made["suppliers"] = suppliers().map { line(it.supplier, usualShare(it.supplier), abnOf(it.supplier)) }
+        made["visits"] = bookings.visits().filter { it.size > 1 }.map { visit -> line(visit.map { it.id }, visit.map { b -> sameDrive(b).size }) } +
+            line(bookings.drivenKmTenths(), extraDrives(trips), extraDrives(bookings.map { b -> tripFrom(b).copy(kmTenths = 10) }), bookingsToDriveTo(today).map { it.id })
+        made["terms"] = clients.map { c -> line(c.id, billable(c.id, today).byTerm().map { it.size }, newInvoiceForm(false, null, c.id, today, toBill = true).let { form -> alsoLastTime(form).map { "${it.description} ${it.cents}" } }) }
         made["trips"] = listOf(line(usualStart(), knownCars()), line(bookingsWithoutTrip(today).map { it.id }), line(startsLike("")), line(endsLike("", null)), line(pastTrips("").map { it.id })) +
             bookings.map { b -> tripFrom(b).run { line(b.id, date, purpose, fromPlace, toPlace, kmTenths, car, returnTrip) } } + trips.map { line(it.id, it.legTenths) }
         made["hours"] = listOf(line(usualWork(), HomeWork.entries.map { usualMinutes(it) }))
@@ -193,6 +197,30 @@ class FiguresTest {
 
 /** Backups and bank statements are only on the phone. */
 private val PHONE_ONLY = setOf("Check your bank statement", "Backed up", "Make a backup")
+
+/** A teacher's first week of term: a day at a school, a family with two children who hire a harp, and lessons already planned into next term. */
+private fun schoolTerm(today: Long): HarpyData {
+    val school = (0..3).map { Booking(it + 1L, type = BookingType.LESSON, clientId = 1, date = today - 3, startMinute = 540 + it * 45, endMinute = 570 + it * 45, venue = "Hillside College", returnKmTenths = 184, travelMinutes = 20) }
+    val family = listOf(-49L, -42L, 0L, 7L, 14L, 70L, 77L).flatMapIndexed { i, days ->
+        listOf(1L, 2L).map { child ->
+            Booking(10L + i * 2 + child, type = BookingType.LESSON, clientId = 2, studentId = child, date = today + days, startMinute = if (child == 1L) 960 else 1005, endMinute = if (child == 1L) 1005 else 1035, address = "3 Sample St", returnKmTenths = 126, travelMinutes = 15)
+        }
+    }
+    val evening = Booking(40, "Staff dinner", clientId = 1, date = today - 3, startMinute = 18 * 60, endMinute = 20 * 60, venue = "Hillside College", returnKmTenths = 184, travelMinutes = 20)
+    return HarpyData(
+        clients = listOf(Client(1, "Hillside College"), Client(2, "Beth Lowe"), Client(3, "Omar Aziz")),
+        students = listOf(Student(1, 2, "Isla", lessonCents = 6_500), Student(2, 2, "Finn", lessonCents = 4_500)),
+        bookings = school + evening + family + Booking(50, type = BookingType.LESSON, clientId = 3, date = today - 10, startMinute = 900, endMinute = 930) + Booking(51, type = BookingType.LESSON, clientId = 3, date = today - 10, startMinute = 930, endMinute = 960),
+        invoices = listOf(
+            Invoice(1, number = "INV-0001", status = DocumentStatus.SENT, incomeType = IncomeType.LESSONS, clientId = 2, issueDate = today - 41, dueDate = today - 27),
+            Invoice(2, number = "INV-0002", status = DocumentStatus.SENT, incomeType = IncomeType.LESSONS, clientId = 3, issueDate = today - 1, dueDate = today + 13),
+        ),
+        invoiceLines = listOf(InvoiceLine(1, 1, "Harp lesson, Isla, 45 min", 2, 6_500), InvoiceLine(2, 1, "Harp hire", 1, 4_000), InvoiceLine(3, 2, "Harp hire, term 1", 3, 4_000)),
+        invoiceBookings = listOf(InvoiceBooking(1, 11), InvoiceBooking(1, 13)),
+        trips = school.map { Trip(it.id, it.date, "Harp lesson", toPlace = it.venue, kmTenths = it.returnKmTenths, bookingId = it.id) },
+        settings = Settings(travelFeeCentsPerKm = 100),
+    )
+}
 
 /** What an agency or a card reader took out of a few of the payments. */
 private fun HarpyData.fees(): List<Expense> = payments.filter { it.amountCents > 5_000 && it.creditInvoiceId == null }.filterIndexed { i, _ -> i % 4 == 0 }

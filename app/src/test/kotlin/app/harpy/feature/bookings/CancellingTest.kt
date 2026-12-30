@@ -26,8 +26,15 @@ import app.harpy.data.Invoice
 import app.harpy.data.InvoiceBooking
 import app.harpy.data.InvoiceLine
 import app.harpy.data.Payment
+import app.harpy.data.Student
 import app.harpy.domain.summarise
+import app.harpy.feature.invoices.InvoiceForm
+import app.harpy.feature.invoices.LineForm
+import app.harpy.feature.invoices.LineKind
 import app.harpy.feature.invoices.asDates
+import app.harpy.feature.invoices.newInvoiceForm
+import app.harpy.feature.invoices.travelLine
+import app.harpy.feature.invoices.withBookings
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
@@ -133,6 +140,17 @@ class CancellingTest {
         compose.onAllNodesWithText("Take it off").assertCountEquals(0)
     }
 
+    @Test fun aLessonMadeUpAnotherDayStaysOnItsInvoice() {
+        val app = LiveApp(compose, Routes.booking(12), lessons(DocumentStatus.SENT))
+        compose.onNodeWithText("Making it up another day?").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Choose a day").performScrollTo().performClick()
+        app.untilShown("Choose another day")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Choose the date.").assertIsDisplayed()
+        assertEquals("nothing changes before then", BookingStatus.CANCELLED, app.load().booking(12)!!.status)
+        compose.screenshot("another-day")
+    }
+
     @Test fun aLessonComesOffAQuoteForSeveralInsteadOfClosingIt() {
         val quoted = lessons(DocumentStatus.SENT).let { d -> d.copy(invoices = d.invoices.map { if (it.id == 6L) it.copy(kind = DocumentKind.QUOTE, number = "Q-0002") else it }) }
         assertEquals(listOf(LooseEnd.SHARED), quoted.steps(12))
@@ -209,6 +227,37 @@ class CancellingTest {
         app.untilShown("Put back")
         compose.onNodeWithText("Put back").performClick()
         app.until { it.invoice(4) != null }
+    }
+
+    @Test fun aMakeUpGetsItsDayOnTheInvoiceAndTravelStaysAsItWas() {
+        // Isla and Finn share a drive of 10 km each week, and Isla makes one up on a Saturday.
+        val plain = lessons(DocumentStatus.SENT)
+        val both = plain.copy(
+            settings = plain.settings.copy(travelFeeCentsPerKm = 100), students = plain.students.filter { it.id == 1L } + Student(2, 2, "Finn"),
+            bookings = plain.bookings.filter { it.id < 10 } + days.flatMapIndexed { i, day -> listOf(10L + i, 20L + i).map { Booking(it, type = BookingType.LESSON, clientId = 2, date = day, startMinute = if (it < 20) 960 else 1005, endMinute = if (it < 20) 1005 else 1050, studentId = if (it < 20) 1 else 2, returnKmTenths = 100) } },
+            invoices = plain.invoices.filter { it.id != 6L }, invoiceLines = plain.invoiceLines.filter { it.invoiceId != 6L }, invoiceBookings = emptyList(),
+        )
+        fun written(change: InvoiceForm.() -> InvoiceForm): HarpyData = both.withBookings(both.newInvoiceForm(false, null, 2, today), both.bookings.filter { it.id >= 10 }).change().let { form ->
+            both.copy(
+                invoices = both.invoices + form.savedInvoice().copy(id = 6, number = "INV-0005", status = DocumentStatus.SENT),
+                invoiceLines = both.invoiceLines + form.savedLines().mapIndexed { i, line -> line.copy(id = 70L + i, invoiceId = 6, position = i) }, invoiceBookings = form.covers.map { InvoiceBooking(6, it) },
+            )
+        }
+        fun travelOn(lines: List<InvoiceLine>) = lines.filter { it.description.startsWith("Travel") }.map { it.description to it.unitCents }
+        fun InvoiceForm.travel(change: LineForm.() -> LineForm) = editLine(lines.single { it.kind == LineKind.TRAVEL }.key, change)
+        val before = "one drive a week" to written { this }
+        val each = "each on its own, as Harpy used to" to written { travel { travelLine(600, 100).copy(key = key) } }
+        val none = "taken off by the harpist" to written { copy(lines = lines.filter { it.kind != LineKind.TRAVEL }) }
+        for ((what, data) in listOf(before, each, none)) {
+            val lesson = data.booking(12)!!
+            val form = data.followOn(listOf(lesson.copy(status = BookingStatus.CANCELLED) to lesson.copy(date = today + 8)), today).dates.single()
+            assertEquals(what, "Harp lesson, Isla, 45 min\n${(days.take(2) + (today + 8)).asDates()}", form.savedLines().first().description)
+            assertEquals(what, travelOn(data.linesOf(6)), travelOn(form.savedLines()))
+        }
+        fun without(data: HarpyData, id: Long) = data.copy(bookings = data.bookings.map { if (it.id == id) it.copy(status = BookingStatus.CANCELLED) else it }).let { travelOn(it.takeCancelledOff(it.invoice(6)!!).form.savedLines()) }
+        assertEquals("Finn's still needs the drive", listOf("Travel, 30 km" to 3_000L), without(before.second, 12))
+        assertEquals(listOf("Travel, 50 km" to 5_000L), without(each.second, 12))
+        assertEquals("and it doesn't come back", emptyList<Any>(), without(none.second, 12))
     }
 
     @Test fun movingALessonChangesTheDayOnItsInvoice() {

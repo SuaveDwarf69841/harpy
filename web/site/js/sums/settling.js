@@ -4,7 +4,7 @@
  * or closed by itself, because only the harpist knows what was agreed.
  */
 import { asDuration, asKm, asLongDate, asMoney, distinct, sorted, sum } from '../formats.js';
-import { formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withTravel } from './billing.js';
+import { WAYS_TO_COUNT_KM, formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withTravel } from './billing.js';
 import { bookingsUnder, contractsCovering, refilled } from './contracts.js';
 import { followingTrip } from './expenses.js';
 import { isActive, playingMinutes } from './planning.js';
@@ -61,10 +61,15 @@ function movedDates(data, changes) {
   const changed = data.with({ bookings: data.bookings.map(b => moved.get(b.id) ?? b) });
   return data.invoices.filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && data.bookingsOn(i.id).some(b => moved.has(b.id))).flatMap(invoice => {
     const old = invoiceFormFor(data, invoice);
+    // Travel stays as it is, even if this takes another drive.
+    const withItemsIn = records => {
+      const now = withBookings(records, old, records.bookingsOn(invoice.id)).lines.filter(l => l.kind !== 'TRAVEL'), same = (a, b) => a.key === b.key || (a.group && a.group === b.group);
+      return { ...old, lines: [...old.lines.map(l => (l.kind === 'TRAVEL' ? l : now.find(n => same(n, l)))).filter(Boolean), ...now.filter(n => !old.lines.some(l => same(n, l)))] };
+    };
     // The harpist may have written the days their own way, and then they are left alone.
-    if (!sameLines(withBookings(data, old, data.bookingsOn(invoice.id)), old)) return [];
-    const form = withBookings(changed, old, changed.bookingsOn(invoice.id));
+    if (!sameLines(withItemsIn(data), old)) return [];
     // Only the days may change this way, never what the client pays.
+    const form = withItemsIn(changed);
     return !sameLines(form, old) && formTotal(form) === formTotal(old) ? [form] : [];
   });
 }
@@ -77,8 +82,8 @@ function movedTravel(data, changes, due, dates, today) {
   return distinct([...after.keys()].flatMap(id => data.invoicesCovering(id)))
     .filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && (i.kind === 'QUOTE' || summarise(data, i, today).owingCents > 0))
     .map(invoice => {
-      const covered = data.bookingsFor(invoice), form = dates.find(f => f.invoice.id === invoice.id) ?? invoiceFormFor(data, due.get(invoice.id) ?? invoice);
-      return withTravel(form, sum(covered, b => b.returnKmTenths), sum(covered, b => (after.get(b.id) ?? b).returnKmTenths));
+      const covered = data.bookingsFor(invoice), now = covered.map(b => after.get(b.id) ?? b), form = dates.find(f => f.invoice.id === invoice.id) ?? invoiceFormFor(data, due.get(invoice.id) ?? invoice);
+      return WAYS_TO_COUNT_KM.reduce((found, way) => found ?? withTravel(form, way(covered), way(now)), null);
     }).filter(Boolean);
 }
 /**

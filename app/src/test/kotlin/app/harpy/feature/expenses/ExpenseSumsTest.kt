@@ -68,9 +68,9 @@ class ExpenseSumsTest {
             bookings = listOf(
                 gig, gig.copy(id = 2, date = today, status = BookingStatus.COMPLETED, returnKmTenths = 0),
                 gig.copy(id = 3, date = today + 1), gig.copy(id = 4, status = BookingStatus.CANCELLED), gig.copy(id = 5, status = BookingStatus.ENQUIRY),
-                Booking(6, "Lesson at home", BookingType.LESSON, date = today - 1), gig.copy(id = 7),
+                Booking(6, "Lesson at home", BookingType.LESSON, date = today - 1), gig.copy(id = 7, date = today - 5),
             ),
-            trips = listOf(Trip(1, today - 3, bookingId = 7)),
+            trips = listOf(Trip(1, today - 5, bookingId = 7)),
         )
         assertEquals(listOf(2L, 1L), data.bookingsWithoutTrip(today).map { it.id })
     }
@@ -130,6 +130,23 @@ class ExpenseSumsTest {
     @Test fun skippedBookingsAreOnlyThereWhenAskedFor() {
         val data = HarpyData(bookings = listOf(Booking(1, "Wedding", date = today, venue = "Vineyard", tripSkipped = true)))
         assertEquals(0, data.bookingsWithoutTrip(today).size)
-        assertEquals(1, data.bookingsWithoutTrip(today, skipped = true).size)
+        assertEquals(1, data.bookingsToDriveTo(today).size)
+    }
+
+    @Test fun aDayOfLessonsAtASchoolIsOneDrive() {
+        val lessons = (0..4).map { Booking(it + 1L, type = BookingType.LESSON, clientId = it + 1L, date = today - 1, startMinute = 540 + it * 30, endMinute = 570 + it * 30, venue = "Hillside College", returnKmTenths = 300) }
+        val evening = Booking(9, "Recital", date = today - 1, startMinute = 19 * 60, endMinute = 20 * 60, venue = "Hillside College", returnKmTenths = 300)
+        val data = HarpyData(bookings = lessons + evening)
+        assertEquals("the harpist went home before the recital", listOf(1L, 9L), data.bookingsWithoutTrip(today).map { it.id }.sorted())
+        assertEquals("any of them can still be chosen", 6, data.bookingsToDriveTo(today).size)
+        val trip = data.tripFrom(lessons[0])
+        assertEquals(300L to "Lesson and 4 more", trip.kmTenths to trip.purpose)
+        val logged = data.copy(trips = listOf(trip.copy(id = 1, bookingId = 3)))
+        assertEquals("logged for any of them", listOf(9L), logged.bookingsWithoutTrip(today).map { it.id })
+        assertEquals(0, logged.extraDrives(logged.trips))
+        val twice = lessons.map { data.tripFrom(it).copy(id = it.id) } + data.tripFrom(evening).copy(id = 9)
+        assertEquals("the way Harpy used to add them", 4, data.copy(trips = twice).extraDrives(twice))
+        val first = data.copy(bookings = listOf(lessons[0].copy(tripSkipped = true)) + lessons.drop(1))
+        assertEquals("the next one, when only the first wasn't driven to", listOf(2L), first.bookingsWithoutTrip(today).map { it.id })
     }
 }

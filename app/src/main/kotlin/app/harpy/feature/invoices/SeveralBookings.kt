@@ -36,11 +36,8 @@ private const val NEXT_LESSON_DAYS = 14L
 /** Anything older was probably charged for before it was kept in Harpy. */
 private const val LOOK_BACK_DAYS = 180L
 
-/** A term ahead, for lessons that are paid for before they start. */
-private const val LOOK_AHEAD_DAYS = 84L
-
-/** A quote can be for a whole year of evenings. */
-private const val QUOTE_AHEAD_DAYS = 370L
+/** A year ahead, as next term's lessons are often invoiced before the holidays, and a quote can be for a whole year of evenings. */
+private const val LOOK_AHEAD_DAYS = 370L
 
 private val MONTH = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
 
@@ -53,7 +50,7 @@ internal fun HarpyData.isOpen(booking: Booking, exceptInvoice: Long = 0): Boolea
 
 /** What a quote to this client could be for, soonest first: anything still to come without an invoice, confirmed or not. */
 fun HarpyData.quotable(clientId: Long, today: Long): List<Booking> = bookings
-    .filter { it.clientId == clientId && it.date in today..today + QUOTE_AHEAD_DAYS && isOpen(it) }
+    .filter { it.clientId == clientId && it.date in today..today + LOOK_AHEAD_DAYS && isOpen(it) }
     .sortedBy { it.timeBlock().start }
 
 /** Which bookings a quote asked for on [booking] starts with. An enquiry about a run is about all of it. Nothing for a single event, which has its own way of being on a quote. */
@@ -80,13 +77,33 @@ fun HarpyData.billable(clientId: Long, today: Long, invoiceId: Long = 0): List<B
     .filter { it.clientId == clientId && it.date in today - LOOK_BACK_DAYS..today + LOOK_AHEAD_DAYS && isUnbilled(it, invoiceId) }
     .sortedBy { it.timeBlock().start }
 
+/** Splits a run of bookings where it stops for a while, as lessons do for the school holidays. Fortnightly ones stay together. */
+fun List<Booking>.byTerm(): List<List<Booking>> {
+    val sorted = sortedBy { it.timeBlock().start }
+    val gaps = sorted.zipWithNext { a, b -> b.date - a.date }
+    val usual = gaps.filter { it > 0 }.minOrNull() ?: return listOf(sorted).filter { it.isNotEmpty() }
+    val breaks = gaps.indices.filter { gaps[it] >= TERM_BREAK_DAYS && gaps[it] > usual * 2 }.map { it + 1 }
+    return (listOf(0) + breaks).zip(breaks + sorted.size) { from, to -> sorted.subList(from, to) }
+}
+
+private const val TERM_BREAK_DAYS = 14L
+
+/** What students pay for besides lessons. */
+private val NOT_LESSONS = Regex("\\b(hire|hiring|rent|rental|loan|bond|strings?|books?|sheet music|exams?|repairs?|concerts?|recitals?|tickets?|accompan\\w*)\\b", RegexOption.IGNORE_CASE)
+
+/** Whether an invoice says it is only for something else, such as hiring a harp to a student. */
+private fun HarpyData.isBesidesLessons(invoice: Invoice): Boolean {
+    val items = linesOf(invoice.id).filter { it.unitCents > 0 && !it.description.startsWith("Travel") }
+    return items.isNotEmpty() && items.all { NOT_LESSONS in it.description && !it.description.contains("lesson", ignoreCase = true) }
+}
+
 /**
  * The last time this client was invoiced for lessons without saying which ones, as happened before
  * Harpy could keep track. Lessons up to then were probably on it.
  */
 private fun HarpyData.lessonsPaidUpTo(clientId: Long): Long = invoices
     .filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID && it.incomeType == IncomeType.LESSONS }
-    .filter { it.bookingId == null && bookingsOn(it.id).isEmpty() }
+    .filter { it.bookingId == null && bookingsOn(it.id).isEmpty() && !isBesidesLessons(it) }
     .maxOfOrNull { it.issueDate } ?: Long.MIN_VALUE
 
 /**
@@ -180,7 +197,7 @@ private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): L
     if (same != null) return same.unitCents
     if (!lesson) return 0
     // An invoice for four lessons may be one line of four, or one line for the lot, which says nothing about the price of one.
-    val each = theirs.filter { it.incomeType == IncomeType.LESSONS }.firstNotNullOfOrNull { invoice ->
+    val each = theirs.filter { it.incomeType == IncomeType.LESSONS && !isBesidesLessons(it) }.firstNotNullOfOrNull { invoice ->
         linesOf(invoice.id).singleOrNull { it.unitCents > 0 }?.takeIf { it.quantity > 1 || booking(invoice.bookingId)?.type == BookingType.LESSON }
     }
     return each?.unitCents ?: packages.filter { "lesson" in it.name.lowercase() }.singleOrNull()?.priceCents ?: 0
@@ -194,13 +211,18 @@ internal fun String.firstLine(): String = lineSequence().first().trim()
  */
 fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceForm {
     val before = form.covers.mapNotNull(::booking)
-    val oldTravel = travelLineFor(before)
-    val old = form.lines.filter { it.group.isNotEmpty() }.associateBy { it.group }
+    val way = WAYS_TO_COUNT_KM.firstOrNull { way -> travelLineFor(way(before))?.let { line -> form.lines.any { it.copy(key = 0) == line } } == true }
+    val oldTravel = way?.let { travelLineFor(it(before)) }
     val loose = withBooking(form, null)
-    val kept = loose.lines.filter { it.group.isEmpty() && !it.isBlank && (oldTravel == null || it.copy(key = 0) != oldTravel) }
     val groups = chosen.sortedBy { it.timeBlock().start }.groupBy(::lineName)
+    // The harpist may have reworded the name or added something under the dates.
+    fun LineForm.now(bookings: List<Booking>) = description.lines().let { words ->
+        copy(description = (words.take(1) + bookings.map { it.date }.asDates() + words.drop(2)).joinToString("\n"), quantity = bookings.size)
+    }
+    val (named, others) = loose.lines.partition { it.group.isNotEmpty() }
+    val kept = named.distinctBy { it.group }.filter { it.group in groups } + others.filter { !it.isBlank && (oldTravel == null || it.copy(key = 0) != oldTravel) }
 
-    var changed = loose.copy(lines = kept, covers = chosen.map { it.id }).edit {
+    var changed = loose.copy(lines = loose.lines.filter { it in kept }, covers = chosen.map { it.id }).edit {
         copy(
             clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId,
             // The dates of something already saved are the harpist's own choice.
@@ -208,25 +230,30 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
         )
     }.let { if (it.asksDeposit && !it.isQuote && it.invoice.id == 0L) withDeposit(it, true) else it }
     for ((name, group) in groups) {
-        val line = old[name]
+        val line = kept.firstOrNull { it.group == name }
+        if (line != null) {
+            changed = changed.rewriteLine(line.key) { now(group) }
+            continue
+        }
         // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
-        val theirs = if (line == null) group.filter { it.id !in form.covers } else group
-        if (theirs.isEmpty()) continue
-        // The harpist may have reworded the name or added something under the dates.
-        val words = line?.description?.lines() ?: listOf(name)
-        val description = (words.take(1) + theirs.map { it.date }.asDates() + words.drop(2)).joinToString("\n")
-        changed = changed.add(
-            LineForm(
-                0, description = description, quantity = theirs.size,
-                cents = line?.cents ?: usualPrice(changed.invoice.clientId, name, theirs.first()), group = name,
-            ),
-        )
+        val theirs = group.filter { it.id !in form.covers }
+        if (theirs.isNotEmpty()) changed = changed.add(LineForm(0, description = name, cents = usualPrice(changed.invoice.clientId, name, theirs.first()), group = name).now(theirs))
     }
-    travelLineFor(chosen)?.takeIf { changed.lines.none { it.kind == LineKind.TRAVEL } }?.let { changed = changed.add(it) }
+    // If it had a distance and no travel, the harpist took that off.
+    if (way != null || before.none { it.returnKmTenths > 0 }) travelLineFor((way ?: WAYS_TO_COUNT_KM.first())(chosen))?.takeIf { changed.lines.none { it.kind == LineKind.TRAVEL } }?.let { changed = changed.add(it) }
     if (chosen.isEmpty()) return if (changed.lines.isEmpty() && packages.isEmpty()) changed.add(LineForm(0)) else changed
     // Once there are some, the kind of income may be the harpist's own choice.
     if (form.covers.isNotEmpty()) return changed
     return changed.edit { copy(incomeType = if (chosen.all { it.type == BookingType.LESSON }) IncomeType.LESSONS else IncomeType.EVENTS) }
+}
+
+/** Items beside the lessons on this client's last invoice for some, such as hiring a harp, that a new one might need as well. */
+fun HarpyData.alsoLastTime(form: InvoiceForm): List<LineForm> {
+    if (form.invoice.id != 0L || form.isQuote || form.covers.isEmpty()) return emptyList()
+    val last = invoices.filter { it.clientId == form.invoice.clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID && bookingsOn(it.id).isNotEmpty() }
+        .maxWithOrNull(compareBy({ it.issueDate }, { it.id })) ?: return emptyList()
+    val not = form.lines.map { it.description.firstLine() } + bookingsOn(last.id).map(::lineName)
+    return invoiceFormFor(last).lines.filter { it.kind == LineKind.ITEM && it.group.isEmpty() && it.cents > 0 && it.description.firstLine() !in not && !it.description.contains("lesson", ignoreCase = true) }
 }
 
 /** Taking a line off the invoice also lets go of the bookings it was for, so that they still count as not invoiced. */

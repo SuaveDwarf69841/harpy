@@ -14,6 +14,7 @@ import app.harpy.feature.bank.bankCheck
 import app.harpy.feature.bank.summary
 import app.harpy.feature.expenses.PurchaseGap
 import app.harpy.feature.expenses.bookingsWithoutTrip
+import app.harpy.feature.expenses.extraDrives
 import app.harpy.feature.expenses.purchasesWith
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.minutes
@@ -102,6 +103,9 @@ private fun HarpyData.carChecks(tax: TaxYear, today: Long): List<Check> {
             missing.isNotEmpty() -> Check(CheckState.TO_DO, count(missing.size, "booking has no trip", "bookings have no trip"), "Log the drive, or say you didn't drive there.", trips)
             tax.trips.isNotEmpty() -> Check(CheckState.DONE, "Trips are logged", tax.trips.sumOf { it.kmTenths }.asKm(), trips)
             else -> Check(CheckState.NOTE, "No trips", "If you drove to anything, each trip adds to what you can claim.", trips)
+        },
+        extraDrives(tax.trips).takeIf { it > 0 }?.let {
+            Check(CheckState.NOTE, count(it, "drive may be counted twice", "drives may be counted twice"), "More than one is logged for the same visit, such as two lessons in a row at one place. Delete any you didn't make.", trips)
         },
         if (tax.cars.isEmpty() || tax.carRate.confirmed) null
         else Check(CheckState.TO_DO, "Check the ATO's car rate", "Harpy doesn't have the ${tax.year.label} rate yet. You can type it in on the Tax tab.", Routes.TAX),

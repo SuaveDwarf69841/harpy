@@ -23,7 +23,9 @@ import app.harpy.feature.contracts.refilled
 import app.harpy.feature.expenses.following
 import app.harpy.feature.homehours.minutes
 import app.harpy.feature.invoices.InvoiceForm
+import app.harpy.feature.invoices.LineForm
 import app.harpy.feature.invoices.LineKind
+import app.harpy.feature.invoices.WAYS_TO_COUNT_KM
 import app.harpy.feature.invoices.invoiceFormFor
 import app.harpy.feature.invoices.withBookings
 import app.harpy.feature.invoices.withTravel
@@ -92,10 +94,16 @@ private fun HarpyData.movedDates(changes: List<Pair<Booking, Booking>>): List<In
         .filter { invoice -> bookingsOn(invoice.id).any { it.id in moved } }
         .mapNotNull { invoice ->
             val old = invoiceFormFor(invoice)
+            // Travel stays as it is, even if this takes another drive.
+            fun HarpyData.withItemsNow(): InvoiceForm {
+                val now = withBookings(old, bookingsOn(invoice.id)).lines.filter { it.kind != LineKind.TRAVEL }
+                fun LineForm.isNow(other: LineForm) = key == other.key || group.isNotEmpty() && group == other.group
+                return old.copy(lines = old.lines.mapNotNull { line -> if (line.kind == LineKind.TRAVEL) line else now.firstOrNull(line::isNow) } + now.filter { line -> old.lines.none(line::isNow) })
+            }
             // The harpist may have written the days their own way, and then they are left alone.
-            val asWritten = withBookings(old, bookingsOn(invoice.id)).savedLines() == old.savedLines()
+            val asWritten = withItemsNow().savedLines() == old.savedLines()
             // Only the days may change this way, never what the client pays.
-            changed.withBookings(old, changed.bookingsOn(invoice.id)).takeIf { asWritten && it.savedLines() != old.savedLines() && it.totalCents == old.totalCents }
+            changed.withItemsNow().takeIf { asWritten && it.savedLines() != old.savedLines() && it.totalCents == old.totalCents }
         }
 }
 
@@ -110,8 +118,8 @@ private fun HarpyData.movedTravel(changes: List<Pair<Booking, Booking>>, balance
         .filter { it.kind == DocumentKind.QUOTE || summarise(it, today).owingCents > 0 }
         .mapNotNull { invoice ->
             val covered = bookingsFor(invoice)
-            (dates.firstOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice))
-                .withTravel(covered.sumOf { it.returnKmTenths }, covered.sumOf { (after[it.id] ?: it).returnKmTenths })
+            val form = dates.firstOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice)
+            WAYS_TO_COUNT_KM.firstNotNullOfOrNull { way -> form.withTravel(way(covered), way(covered.map { after[it.id] ?: it })) }
         }
 }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
 import app.harpy.data.Booking
 import app.harpy.data.Trip
 import app.harpy.domain.CAR_CAP_TENTHS
@@ -140,14 +141,17 @@ private fun CarTotals(cars: List<CarDistance>) = Panel {
 }
 
 @Composable
-private fun HarpyScope.MissingTripRow(booking: Booking) = ListRow(
-    data.titleOf(booking),
-    detail = listOf(booking.date.asShortDate(today), booking.venue).filter { it.isNotBlank() }.joinToString(", "),
-    trailing = "Add trip",
-    trailingDetail = data.tripFrom(booking).kmTenths.let { if (it > 0) it.asKm() else "" },
-    string = MaterialTheme.strings.of(booking.type),
-    onClick = { go(Routes.editTrip(bookingId = booking.id)) },
-)
+private fun HarpyScope.MissingTripRow(booking: Booking) {
+    val trip = data.tripFrom(booking)
+    ListRow(
+        trip.purpose,
+        detail = listOf(booking.date.asShortDate(today), booking.venue).filter { it.isNotBlank() }.joinToString(", "),
+        trailing = "Add trip",
+        trailingDetail = if (trip.kmTenths > 0) trip.kmTenths.asKm() else "",
+        string = MaterialTheme.strings.of(booking.type),
+        onClick = { go(Routes.editTrip(bookingId = booking.id)) },
+    )
+}
 
 @Composable
 private fun HarpyScope.TripRow(trip: Trip) = ListRow(
@@ -186,7 +190,7 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
     val purposeError = if (checked && draft.purpose.isBlank()) "Say what the trip was for" else ""
     val kmError = if (checked && draft.kmTenths == 0L) "Enter how far you drove" else ""
     val linked = data.booking(draft.bookingId)
-    val choices = (listOfNotNull(linked) + data.bookingsWithoutTrip(today, skipped = true)).distinctBy { it.id }
+    val choices = (listOfNotNull(linked) + data.bookingsToDriveTo(today)).distinctBy { it.id }
     val sameBooking = data.trips.firstOrNull { it.bookingId != null && it.bookingId == draft.bookingId && it.id != draft.id }
 
     fun fillIn(trip: Trip) {
@@ -227,7 +231,7 @@ fun HarpyScope.EditTripScreen(id: Long, bookingId: Long?) {
                 )
             }
             if (id == 0L && linked != null && !linked.tripSkipped && sameBooking == null) {
-                TextButton(onClick = { write(then = { _: Unit -> back() }) { expenses().skipTrip(linked.id) } }) { Text("I didn't drive to this one") }
+                TextButton(onClick = { write(then = { _: Unit -> back() }) { withTransaction { (listOf(linked) + data.sameDrive(linked)).forEach { expenses().skipTrip(it.id) } } } }) { Text("I didn't drive to this one") }
             }
             Field("Purpose", draft.purpose, { draft = draft.copy(purpose = it) }, error = purposeError, help = "Such as the performance, rehearsal or repair it was for")
             if (id == 0L && draft.bookingId == null && draft.kmTenths == 0L) {

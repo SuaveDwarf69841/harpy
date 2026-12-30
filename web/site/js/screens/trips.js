@@ -1,7 +1,8 @@
 /* The trip log: where each drive started and ended, how far it was, and whether it was there and back. */
 import { Button, Chips, Choice, Confirm, DateField, DeleteButton, Empty, Fact, Field, KmField, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, html, useDraft, useHarpy, useState } from '../ui.js';
 import { asKm, asShortDate, distinctBy, groupBy, inYear, monthLabel, sum, yearLabel } from '../formats.js';
-import { bookingsWithoutTrip, earlierTripTo, endsLike, knownCars, legTenths, newTrip, onOneLine, pastTrips, startsLike, tripFrom, tripRoute, trimmedTrip, wayLabel, withLeg, withReturn, yearsWith } from '../sums/expenses.js';
+import { bookingsToDriveTo, bookingsWithoutTrip, earlierTripTo, endsLike, knownCars, legTenths, newTrip, onOneLine, pastTrips, startsLike, tripFrom, tripRoute, trimmedTrip, wayLabel, withLeg, withReturn, yearsWith } from '../sums/expenses.js';
+import { sameDrive } from '../sums/planning.js';
 import { CAR_CAP_TENTHS, carClaims } from '../sums/tax.js';
 import { Missing } from './missing.js';
 import { DELETED_NOTE } from './parts.js';
@@ -16,7 +17,7 @@ export function Trips({ year: first }) {
         <${Quiet}>${c.overCap ? `${asKm(c.drivenTenths - CAR_CAP_TENTHS)} over the 5,000 km a year you can claim by the kilometre. Ask your accountant about a logbook instead.` : `${asKm(CAR_CAP_TENTHS - c.drivenTenths)} left of the 5,000 km a year you can claim by the kilometre.`}<//>`)}
       <${Quiet}>This limit is for cars. A van or ute that carries a tonne or more is claimed on its actual costs.<//><//>`}
     ${missing.length > 0 && html`<${SectionTitle} action=${ready.length > 1 && html`<${Button} kind="plain" onClick=${() => setAsking(true)}>Add ${ready.length} trips<//>`}>Bookings without a trip<//>
-      <${Rows}>${(all ? missing : missing.slice(0, 3)).map(b => { const far = tripFrom(data, b).kmTenths; return html`<${Row} key=${b.id} title=${data.titleOf(b)} detail=${[asShortDate(b.date, today), b.venue].filter(t => t.trim()).join(', ')} trailing="Add trip" under=${far > 0 && asKm(far)} string=${b.type.toLowerCase()} href=${`#/trip/new?booking=${b.id}`} />`; })}<//>
+      <${Rows}>${(all ? missing : missing.slice(0, 3)).map(b => { const { kmTenths: far, purpose } = tripFrom(data, b); return html`<${Row} key=${b.id} title=${purpose} detail=${[asShortDate(b.date, today), b.venue].filter(t => t.trim()).join(', ')} trailing="Add trip" under=${far > 0 && asKm(far)} string=${b.type.toLowerCase()} href=${`#/trip/new?booking=${b.id}`} />`; })}<//>
       ${!all && missing.length > 3 && html`<${Button} kind="plain" onClick=${() => setAll(true)}>Show all ${missing.length}<//>`}`}
     ${!trips.length && html`<${Empty} title=${`No trips in ${yearLabel(year)}`}>${missing.length ? 'Choose a booking above to add its trip, or add another drive for the business.' : 'Add each drive for the business. Bookings you have driven to will be suggested here.'}<//>`}
     ${[...groupBy(trips, t => monthLabel(t.date))].map(([month, list]) => html`<${SectionTitle} action=${html`<b>${asKm(sum(list, t => t.kmTenths))}</b>`}>${month}<//><${Rows}>${list.map(t => html`<${Row} key=${t.id} title=${t.purpose} detail=${[asShortDate(t.date, today), tripRoute(t)].filter(Boolean).join(', ')} trailing=${asKm(t.kmTenths)} under=${wayLabel(t)} href=${`#/trip/${t.id}`} />`)}<//>`)}
@@ -33,7 +34,7 @@ export function EditTrip({ id, booking }) {
   const [form, edit] = useDraft(() => { const start = stored ?? (data.booking(booking) ? tripFrom(data, data.booking(booking)) : newTrip(data, today)); return { trip: start, untyped: start, typed: false }; }, stored);
   if (id && !stored) return html`<${Missing} />`;
   const { trip, untyped, typed } = form, set = change => edit({ trip: { ...trip, ...change } }), fillIn = t => edit({ trip: t, untyped: t, typed: false });
-  const linked = data.booking(trip.bookingId), choices = distinctBy([...(linked ? [linked] : []), ...bookingsWithoutTrip(data, today, true)], b => b.id), same = data.trips.find(t => t.bookingId !== null && t.bookingId === trip.bookingId && t.id !== id), leg = legTenths(trip);
+  const linked = data.booking(trip.bookingId), choices = distinctBy([...(linked ? [linked] : []), ...bookingsToDriveTo(data, today)], b => b.id), same = data.trips.find(t => t.bookingId !== null && t.bookingId === trip.bookingId && t.id !== id), leg = legTenths(trip);
   const problem = !trip.purpose.trim() ? 'Say what the trip was for' : !trip.kmTenths ? 'Enter how far you drove' : '', earlier = !id && linked && linked.returnKmTenths === 0 ? earlierTripTo(data, linked) : null, past = !id && trip.bookingId === null && !trip.kmTenths ? pastTrips(data, trip.purpose) : [], nameOf = t => [t.purpose, t.toPlace].filter(w => w.trim()).join(', ');
   const save = () => { setTried(true); if (!problem) finish(s => s.put('trips', trimmedTrip(trip)), null, 'trips'); };
   const from = onOneLine(trip.fromPlace), to = onOneLine(trip.toPlace);
@@ -41,7 +42,7 @@ export function EditTrip({ id, booking }) {
     ${choices.length > 0 && html`<${Choice} label="Booking" value=${linked?.id ?? null} choices=${[[null, 'Not for a booking'], ...choices.map(b => [b.id, `${asShortDate(b.date, today)}, ${data.titleOf(b)}`])]}
       onChange=${b => (b === null || id ? set({ bookingId: b }) : fillIn({ ...tripFrom(data, data.booking(b)), car: trip.car }))} />`}
     ${same && html`<${Rows}><${Row} title="This booking already has a trip" detail=${`${asShortDate(same.date, today)}, ${asKm(same.kmTenths)}. Choose this to open it.`} string="warning" href=${`#/trip/${same.id}`} /><//>`}
-    ${!id && linked && !linked.tripSkipped && !same && html`<div><${Button} kind="plain" onClick=${async () => { if ((await act(s => s.put('bookings', { id: linked.id, tripSkipped: 1 }))).done) goBack('trips'); }}>I didn’t drive to this one<//></div>`}
+    ${!id && linked && !linked.tripSkipped && !same && html`<div><${Button} kind="plain" onClick=${async () => { if ((await act(s => [linked, ...sameDrive(data, linked)].forEach(b => s.put('bookings', { id: b.id, tripSkipped: 1 })))).done) goBack('trips'); }}>I didn’t drive to this one<//></div>`}
     <${Field} label="Purpose" value=${trip.purpose} onChange=${purpose => set({ purpose })} help="Such as the performance, rehearsal or repair it was for" error=${tried && !trip.purpose.trim() && 'Say what the trip was for'} />
     <${Suggestions} words=${past.map(nameOf)} onPick=${w => { const p = past.find(t => nameOf(t) === w); fillIn({ ...p, id: undefined, date: trip.date, returnTrip: p.returnTrip ?? 1 }); }} />
     <${DateField} label="Date" day=${trip.date} onChange=${date => set({ date })} />${trip.date > today && html`<${Quiet}>This date hasn’t happened yet.<//>`}

@@ -5,7 +5,7 @@
 import { asDuration, asKm, asLongDate, asMoney, asSentence, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
 import { NUMBER_PREFIX } from '../words.js';
 import { greeting } from '../data.js';
-import { bookingCount, isActive, playingMinutes, runOf, startOf } from './planning.js';
+import { bookingCount, drivenKmTenths, isActive, playingMinutes, runOf, startOf } from './planning.js';
 import { asDates, bookerOf, kindOfEvent } from './wording.js';
 
 export const documentNumber = (kind, n) => NUMBER_PREFIX[kind] + String(n).padStart(4, '0');
@@ -67,7 +67,9 @@ export const stillOwed = summary => `${summary.invoice.number} still asks for ${
 
 // Which bookings have been charged for
 
-const LESSONS_WAIT_DAYS = 28, NEXT_LESSON_DAYS = 14, LOOK_BACK_DAYS = 180, LOOK_AHEAD_DAYS = 84, QUOTE_AHEAD_DAYS = 370, QUOTE_DAYS = 30;
+const LESSONS_WAIT_DAYS = 28, NEXT_LESSON_DAYS = 14, LOOK_BACK_DAYS = 180, QUOTE_DAYS = 30, TERM_BREAK_DAYS = 14;
+/** A year ahead, as next term’s lessons are often invoiced before the holidays, and a quote can be for a whole year of evenings. */
+const LOOK_AHEAD_DAYS = 370;
 
 /** Going ahead or might be, and not already on an invoice. */
 export const isOpen = (data, booking, exceptInvoice = null) => isActive(booking) && !booking.noCharge &&
@@ -79,7 +81,7 @@ export const needsInvoice = (data, booking) => booking.type !== 'LESSON' && isUn
 const between = (day, from, to) => day >= from && day <= to;
 
 /** What a quote to this client could be for, soonest first. */
-export const quotable = (data, clientId, today) => sorted(data.bookings.filter(b => b.clientId === clientId && between(b.date, today, today + QUOTE_AHEAD_DAYS) && isOpen(data, b)), startOf);
+export const quotable = (data, clientId, today) => sorted(data.bookings.filter(b => b.clientId === clientId && between(b.date, today, today + LOOK_AHEAD_DAYS) && isOpen(data, b)), startOf);
 /** Which bookings a quote asked for on this one starts with. An enquiry about a run is about all of it. */
 export function toQuote(data, booking, today) {
   if (booking.type !== 'LESSON' && booking.seriesId === null) return [];
@@ -97,9 +99,22 @@ export function bookingsToChoose(data, clientId, chosen) {
   const any = !clientId || !data.bookings.some(b => b.clientId === clientId && b.status !== 'CANCELLED');
   return sorted(data.bookings.filter(b => b.id === chosen || (b.status !== 'CANCELLED' && (any || b.clientId === null || b.clientId === clientId))), b => -b.date);
 }
+/** Splits a run of bookings where it stops for a while, as lessons do for the school holidays. Fortnightly ones stay together. */
+export function byTerm(bookings) {
+  const all = sorted(bookings, startOf), gaps = all.slice(1).map((b, i) => b.date - all[i].date), usual = Math.min(...gaps.filter(g => g > 0)), terms = [];
+  all.forEach((b, i) => { if (!i || (gaps[i - 1] >= TERM_BREAK_DAYS && gaps[i - 1] > usual * 2)) terms.push([b]); else terms.at(-1).push(b); });
+  return terms;
+}
+/** What students pay for besides lessons. */
+const NOT_LESSONS = /\b(hire|hiring|rent|rental|loan|bond|strings?|books?|sheet music|exams?|repairs?|concerts?|recitals?|tickets?|accompan\w*)\b/i;
+/** Whether an invoice says it is only for something else, such as hiring a harp to a student. */
+function isBesidesLessons(data, invoice) {
+  const items = data.linesOf(invoice.id).filter(l => l.unitCents > 0 && !l.description.startsWith('Travel'));
+  return items.length > 0 && items.every(l => NOT_LESSONS.test(l.description) && !/lesson/i.test(l.description));
+}
 /** The last time this client was invoiced for lessons without saying which ones. Lessons up to then were probably on it. */
 const lessonsPaidUpTo = (data, clientId) => Math.max(-Infinity, ...data.invoices
-  .filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && i.incomeType === 'LESSONS' && i.bookingId === null && !data.bookingsOn(i.id).length)
+  .filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && i.incomeType === 'LESSONS' && i.bookingId === null && !data.bookingsOn(i.id).length && !isBesidesLessons(data, i))
   .map(i => i.issueDate));
 /** Which of [billable] to start with: what has already happened, unless an earlier invoice was probably for it. */
 export function toBillNow(data, clientId, today) {
@@ -167,6 +182,8 @@ export function addPackage(form, item) {
   if (unpriced.length !== 1) return addInstead(form, line);
   return addLine({ ...form, lines: form.lines.filter(l => l !== unpriced[0]) }, { ...unpriced[0], description: `${unpriced[0].description}\n${line.description}`, cents: line.cents });
 }
+/** Writes a line again where it is, with a new key so that its fields show what it says now. */
+const rewriteLine = (form, key, change) => ({ ...editLine(form, key, { ...change, key: form.lastKey + 1 }), lastKey: form.lastKey + 1 });
 export const editLine = (form, key, change) => ({ ...form, lines: form.lines.map(l => (l.key === key ? { ...l, ...change } : l)) });
 /** What to store, once there are no problems. */
 export const savedInvoice = ({ invoice, asksDeposit }) => ({
@@ -219,10 +236,12 @@ export function dueDates(issued, termDays, bookingDate, hasDeposit) {
 export const quoteEnds = (issued, bookingDate) => (bookingDate !== null && bookingDate > issued ? Math.min(issued + QUOTE_DAYS, bookingDate) : issued + QUOTE_DAYS);
 export const travelCents = (kmTenths, centsPerKm) => Math.trunc((kmTenths * centsPerKm + 5) / 10);
 export const travelLine = (kmTenths, centsPerKm) => newLine('TRAVEL', { description: `Travel, ${asKm(kmTenths)}`, cents: travelCents(kmTenths, centsPerKm) });
-const travelLineFor = (data, bookings) => {
-  const tenths = sum(bookings, b => b.returnKmTenths), rate = data.settings.travelFeeCentsPerKm;
+const travelLineFor = (data, tenths) => {
+  const rate = data.settings.travelFeeCentsPerKm;
   return tenths > 0 && rate > 0 ? travelLine(tenths, rate) : null;
 };
+/** How far an invoice for several bookings says it is. One written before Harpy knew that a drive can do for two goes on counting each. */
+export const WAYS_TO_COUNT_KM = [drivenKmTenths, bookings => sum(bookings, b => b.returnKmTenths)];
 const sameLine = (a, b) => ['kind', 'description', 'quantity', 'cents', 'group'].every(k => a[k] === b[k]);
 
 /**
@@ -250,7 +269,7 @@ export function lineName(data, booking) {
   const student = data.student(booking.studentId)?.name.trim();
   return filled([thing, student !== undefined && student !== data.client(booking.clientId)?.name.trim() && !thing.includes(student) ? student : '', asDuration(playingMinutes(booking))]).join(', ');
 }
-const firstLine = text => text.split('\n')[0].trim();
+export const firstLine = text => text.split('\n')[0].trim();
 
 /** The price kept with the student, or what was charged for the same thing last time, or their only price for a lesson. */
 function usualPrice(data, clientId, name, like) {
@@ -261,7 +280,7 @@ function usualPrice(data, clientId, name, like) {
   if (before) return before.unitCents;
   if (!lesson) return 0;
   // An invoice for four lessons may be one line of four, or one line for the lot, which says nothing about the price of one.
-  for (const invoice of theirs.filter(i => i.incomeType === 'LESSONS')) {
+  for (const invoice of theirs.filter(i => i.incomeType === 'LESSONS' && !isBesidesLessons(data, i))) {
     const lines = data.linesOf(invoice.id).filter(l => l.unitCents > 0);
     if (lines.length === 1 && (lines[0].quantity > 1 || data.booking(invoice.bookingId)?.type === 'LESSON')) return lines[0].unitCents;
   }
@@ -271,13 +290,13 @@ function usualPrice(data, clientId, name, like) {
 
 /** Links the form to one booking, swapping the travel fee unless the harpist has changed it. */
 export function withBooking(data, form, booking) {
-  const oldTravel = travelLineFor(data, [data.booking(form.invoice.bookingId)].filter(Boolean));
+  const oldTravel = travelLineFor(data, data.booking(form.invoice.bookingId)?.returnKmTenths ?? 0);
   const kept = form.lines.filter(l => !(oldTravel && sameLine(l, oldTravel)));
   let next = editInvoice({ ...form, lines: kept }, {
     bookingId: booking?.id ?? null, clientId: form.invoice.clientId || (booking?.clientId ?? null),
     incomeType: booking ? (booking.type === 'LESSON' ? 'LESSONS' : 'EVENTS') : form.invoice.incomeType,
   });
-  const travel = travelLineFor(data, [booking].filter(Boolean));
+  const travel = travelLineFor(data, booking?.returnKmTenths ?? 0);
   if (travel && !kept.some(l => l.kind === 'TRAVEL')) next = addLine(next, travel);
   // The dates of something already saved are the harpist's own choice.
   if (form.invoice.id) return next;
@@ -309,34 +328,47 @@ export function withIssueDate(data, form, day) {
  * its price, and the travel fee follows unless the harpist has changed it.
  */
 export function withBookings(data, form, chosen) {
-  const isQuote = form.invoice.kind === 'QUOTE', oldTravel = travelLineFor(data, form.covers.map(id => data.booking(id)).filter(Boolean));
-  const old = new Map(form.lines.filter(l => l.group).map(l => [l.group, l]));
-  const loose = withBooking(data, form, null);
-  let next = { ...loose, lines: loose.lines.filter(l => !l.group && !isBlankLine(l) && !(oldTravel && sameLine(l, oldTravel))), covers: chosen.map(b => b.id) };
+  const isQuote = form.invoice.kind === 'QUOTE', before = form.covers.map(id => data.booking(id)).filter(Boolean);
+  const way = WAYS_TO_COUNT_KM.find(km => { const line = travelLineFor(data, km(before)); return line && form.lines.some(l => sameLine(l, line)); });
+  const oldTravel = way && travelLineFor(data, way(before));
+  const loose = withBooking(data, form, null), groups = groupBy(sorted(chosen, startOf), b => lineName(data, b));
+  // The harpist may have reworded the name or added something under the dates.
+  const now = (line, bookings) => {
+    const words = line.description.split('\n');
+    return { description: [words[0], asDates(bookings.map(b => b.date)), ...words.slice(2)].join('\n'), quantity: bookings.length };
+  };
+  const kept = loose.lines.filter((line, at) => (line.group ? groups.has(line.group) && loose.lines.findIndex(l => l.group === line.group) === at : !isBlankLine(line) && !(oldTravel && sameLine(line, oldTravel))));
+  let next = { ...loose, lines: kept, covers: chosen.map(b => b.id) };
   next = editInvoice(next, {
     clientId: next.invoice.clientId || (chosen.find(b => b.clientId !== null)?.clientId ?? null),
     // The dates of something already saved are the harpist's own choice.
     dueDate: isQuote && !next.invoice.id ? quoteEnds(next.invoice.issueDate, chosen.length ? Math.min(...chosen.map(b => b.date)) : null) : next.invoice.dueDate,
   });
   if (next.asksDeposit && !isQuote && !next.invoice.id) next = withDeposit(data, next, true);
-  for (const [name, group] of groupBy(sorted(chosen, startOf), b => lineName(data, b))) {
-    const line = old.get(name);
+  for (const [name, group] of groups) {
+    const line = kept.find(l => l.group === name);
+    if (line) { next = rewriteLine(next, line.key, now(line, group)); continue; }
     // The harpist may have written up the ones it had in their own way, and then only the new ones need a line.
-    const theirs = line ? group : group.filter(b => !form.covers.includes(b.id));
-    if (!theirs.length) continue;
-    // The harpist may have reworded the name or added something under the dates.
-    const words = line ? line.description.split('\n') : [name];
-    next = addLine(next, newLine('ITEM', {
-      description: [words[0], asDates(theirs.map(b => b.date)), ...words.slice(2)].join('\n'), quantity: theirs.length,
-      cents: line?.cents ?? usualPrice(data, next.invoice.clientId, name, theirs[0]), group: name,
-    }));
+    const theirs = group.filter(b => !form.covers.includes(b.id));
+    if (theirs.length) next = addLine(next, newLine('ITEM', { ...now({ description: name }, theirs), cents: usualPrice(data, next.invoice.clientId, name, theirs[0]), group: name }));
   }
-  const travel = travelLineFor(data, chosen);
+  // If it had a distance and no travel, the harpist took that off.
+  const travel = (way || !before.some(b => b.returnKmTenths > 0)) && travelLineFor(data, (way ?? drivenKmTenths)(chosen));
   if (travel && !next.lines.some(l => l.kind === 'TRAVEL')) next = addLine(next, travel);
   if (!chosen.length) return !next.lines.length && !data.packages.length ? addLine(next, newLine()) : next;
   // Once there are some, the kind of income may be the harpist's own choice.
   if (form.covers.length) return next;
   return editInvoice(next, { incomeType: chosen.every(b => b.type === 'LESSON') ? 'LESSONS' : 'EVENTS' });
+}
+/** Items beside the lessons on this client's last invoice for some, such as hiring a harp, that a new one might need as well. */
+export function alsoLastTime(data, form) {
+  const { id, kind, clientId } = form.invoice;
+  if (id || kind === 'QUOTE' || !form.covers.length) return [];
+  const last = data.invoices.filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && data.bookingsOn(i.id).length)
+    .reduce((latest, i) => (latest && (latest.issueDate - i.issueDate || (latest.id < i.id ? -1 : 1)) > 0 ? latest : i), null);
+  if (!last) return [];
+  const not = [...form.lines.map(l => firstLine(l.description)), ...data.bookingsOn(last.id).map(b => lineName(data, b))];
+  return invoiceFormFor(data, last).lines.filter(l => l.kind === 'ITEM' && !l.group && l.cents > 0 && !not.includes(firstLine(l.description)) && !/lesson/i.test(l.description));
 }
 /** Taking a line off also lets go of the bookings it was for, so that they still count as not invoiced. */
 export const withoutLine = (data, form, line) => ({

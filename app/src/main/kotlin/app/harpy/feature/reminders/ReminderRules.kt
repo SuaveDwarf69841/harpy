@@ -21,6 +21,7 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.domain.unpaidInvoices
+import app.harpy.domain.visits
 import app.harpy.feature.bookings.summary
 import app.harpy.feature.followups.title
 import app.harpy.feature.followups.toFollowUp
@@ -267,8 +268,9 @@ private fun HarpyData.careNotices(today: Long): List<Notice> = harps().flatMap {
     }
 }
 
-/** Confirmed bookings away from home, which are the ones there is a right time to leave for. */
-private val HarpyData.drives: List<Booking> get() = bookings.filter { it.status == BookingStatus.CONFIRMED && it.travelMinutes > 0 }
+/** Confirmed bookings away from home, which are the ones there is a right time to leave for. The harpist is already there for the rest of a visit. */
+private val HarpyData.drives: List<Booking> get() = bookings.filter { (it.status == BookingStatus.CONFIRMED || it.status == BookingStatus.COMPLETED) && it.travelMinutes > 0 }
+    .visits().map { it.first() }.filter { it.status == BookingStatus.CONFIRMED }
 
 /** When the next "time to leave" alert is due. [now] and the result are in minutes since the epoch, local time, like a TimeBlock. */
 fun HarpyData.nextLeaveAlert(now: Long): Long? {

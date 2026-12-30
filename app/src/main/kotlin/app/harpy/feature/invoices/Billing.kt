@@ -20,6 +20,7 @@ import app.harpy.domain.asKm
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
+import app.harpy.domain.drivenKmTenths
 import app.harpy.domain.isActive
 import app.harpy.domain.toDate
 import app.harpy.domain.totalCents
@@ -82,6 +83,9 @@ data class InvoiceForm(
     }
 
     fun editLine(key: Long, change: LineForm.() -> LineForm): InvoiceForm = copy(lines = lines.map { if (it.key == key) it.change() else it })
+
+    /** Writes a line again where it is, with a new key so that its fields show what it says now. */
+    fun rewriteLine(key: Long, change: LineForm.() -> LineForm): InvoiceForm = editLine(key) { change().copy(key = lastKey + 1) }.copy(lastKey = lastKey + 1)
 
     /** Travel stays under what was played, and discounts stay last. */
     fun add(line: LineForm): InvoiceForm {
@@ -257,10 +261,13 @@ internal fun HarpyData.paysFor(clientId: Long): List<Long> = invoices
     .filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
     .flatMap { bookingsOn(it.id) }.mapNotNull { it.clientId }.distinct() - clientId
 
-private fun HarpyData.travelLineFor(booking: Booking?): LineForm? = travelLineFor(listOfNotNull(booking))
+private fun HarpyData.travelLineFor(booking: Booking?): LineForm? = travelLineFor(booking?.returnKmTenths ?: 0)
 
-internal fun HarpyData.travelLineFor(bookings: List<Booking>): LineForm? =
-    bookings.sumOf { it.returnKmTenths }.takeIf { it > 0 && settings.travelFeeCentsPerKm > 0 }?.let { travelLine(it, settings.travelFeeCentsPerKm) }
+internal fun HarpyData.travelLineFor(kmTenths: Long): LineForm? =
+    if (kmTenths > 0 && settings.travelFeeCentsPerKm > 0) travelLine(kmTenths, settings.travelFeeCentsPerKm) else null
+
+/** How far an invoice for several bookings says it is. One written before Harpy knew that a drive can do for two goes on counting each. */
+internal val WAYS_TO_COUNT_KM: List<(List<Booking>) -> Long> = listOf({ it.drivenKmTenths() }, { all -> all.sumOf { it.returnKmTenths } })
 
 /** [toBill] starts it with whatever this client has had and not been invoiced for. */
 fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, today: Long, toBill: Boolean = false): InvoiceForm {

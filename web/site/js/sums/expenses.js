@@ -1,7 +1,7 @@
 /* Purchases, trips and hours at home. The same as feature/expenses and feature/homehours on the phone. */
-import { DAY, distinctBy, filled, groupBy, gstIn, inYear, percentOf, plusMonths, sorted, sum, yearOf } from '../formats.js';
+import { DAY, distinct, distinctBy, filled, groupBy, gstIn, inYear, percentOf, plusMonths, sorted, sum, yearOf } from '../formats.js';
 import { CATEGORIES, isValidAbn, ownWords } from '../words.js';
-import { playingMinutes, startOf, timeBlock } from './planning.js';
+import { playingMinutes, sameDrive, startOf, timeBlock, visits } from './planning.js';
 
 /** The part of the price that was for the business, GST included. */
 export const businessCents = item => percentOf(item.amountCents, item.businessPercent);
@@ -105,11 +105,26 @@ export const pastTrips = (data, typed) => distinctBy(
   data.trips.filter(t => t.bookingId === null && t.purpose.toLowerCase().includes(typed.trim().toLowerCase())), t => `${t.purpose.trim().toLowerCase()}|${t.toPlace.trim().toLowerCase()}`).slice(0, 3);
 /** Every car named so far, the usual one first. */
 export const knownCars = data => distinctBy(filled([data.settings.defaultCar, ...data.trips.map(t => t.car)]), c => c.toLowerCase());
-/** Bookings that have happened, were probably driven to, and have no trip yet, newest first. */
-export function bookingsWithoutTrip(data, today, skipped = false) {
+/** Whether it has happened and was probably driven to. */
+const wasDrivenTo = (b, today) => b.date <= today && (b.status === 'CONFIRMED' || b.status === 'COMPLETED') && Boolean(b.returnKmTenths > 0 || b.venue.trim() || b.address.trim());
+/** Bookings to log a drive for, newest first, with one for each visit, as five lessons at a school are one drive. */
+export function bookingsWithoutTrip(data, today) {
+  const logged = new Set(data.trips.map(t => t.bookingId)), driven = data.bookings.filter(b => wasDrivenTo(b, today));
+  const ask = new Set(visits(driven).filter(visit => !visit.some(b => logged.has(b.id))).map(visit => {
+    const left = visit.filter(b => !b.tripSkipped);
+    return (left.find(b => b.returnKmTenths > 0) ?? left[0])?.id;
+  }));
+  return sorted(driven.filter(b => ask.has(b.id)), b => -b.date);
+}
+/** Every booking a drive could be for, newest first, even one that was marked as not driven or shares a visit. */
+export function bookingsToDriveTo(data, today) {
   const logged = new Set(data.trips.map(t => t.bookingId));
-  return sorted(data.bookings.filter(b => b.date <= today && !logged.has(b.id) && (skipped || !b.tripSkipped) && (b.status === 'CONFIRMED' || b.status === 'COMPLETED') &&
-    (b.returnKmTenths > 0 || b.venue.trim() || b.address.trim())), b => -b.date);
+  return sorted(data.bookings.filter(b => wasDrivenTo(b, today) && !logged.has(b.id)), b => -b.date);
+}
+/** Drives logged more than once for one visit, which would claim too much. */
+export function extraDrives(data, trips) {
+  const driven = distinct(trips.filter(t => t.kmTenths > 0 && t.returnTrip !== 0).map(t => { const b = data.booking(t.bookingId); return b?.date === t.date ? b : null; }).filter(Boolean));
+  return sum(visits(driven), visit => visit.length - 1);
 }
 /** Where most of the last three trips there and back began. */
 export function usualStart(data) {
@@ -143,9 +158,9 @@ export const followingTrip = (trip, before, after) => ({
 });
 /** A trip there and back, because that is how a booking's distance is entered. A distance from an earlier trip comes with where that one began. */
 export function tripFrom(data, booking) {
-  const earlier = booking.returnKmTenths > 0 ? null : earlierTripTo(data, booking);
+  const earlier = booking.returnKmTenths > 0 ? null : earlierTripTo(data, booking), more = sameDrive(data, booking).length;
   return {
-    date: booking.date, purpose: data.titleOf(booking), fromPlace: earlier?.fromPlace.trim() ? earlier.fromPlace : usualStart(data), toPlace: placeOf(booking),
+    date: booking.date, purpose: data.titleOf(booking) + (more ? ` and ${more} more` : ''), fromPlace: earlier?.fromPlace.trim() ? earlier.fromPlace : usualStart(data), toPlace: placeOf(booking),
     kmTenths: earlier?.kmTenths ?? booking.returnKmTenths, car: knownCars(data)[0] ?? '', bookingId: booking.id, returnTrip: 1,
   };
 }

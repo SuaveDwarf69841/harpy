@@ -20,6 +20,7 @@ val OtherIncome.kindName: String get() = named(kind.label, kind == OtherIncomeKi
 val Expense.categoryName: String get() = named(category.label, category == ExpenseCategory.OTHER, otherCategory)
 val HomeHours.workName: String get() = named(work.label, work == HomeWork.OTHER, otherWork)
 val Equipment.kindName: String get() = named(kind.label, kind == EquipmentKind.OTHER, otherKind)
+val Gig.kindName: String get() = named(kind.label, kind == GigKind.OTHER, otherKind)
 val HarpProfile.typeName: String get() = named(type.label, type == HarpType.OTHER, otherType)
 
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
@@ -46,5 +47,6 @@ fun HarpyData.pastHomeWork(): List<String> = homeHours.words({ it.id }) { ownWor
 fun HarpyData.pastEquipmentKinds(): List<String> = equipment.words({ it.id }) { ownWords(it.kind == EquipmentKind.OTHER, it.otherKind) }
 fun HarpyData.pastHarpTypes(): List<String> = harpProfiles.words({ it.equipmentId }) { ownWords(it.type == HarpType.OTHER, it.otherType) }
 fun HarpyData.pastCalls(): List<String> = invoices.words({ it.id }) { ownWords(it.otherCalls > 0, it.otherCallsName) }
+fun HarpyData.pastGigKinds(): List<String> = gigs.words({ it.id }) { ownWords(it.kind == GigKind.OTHER, it.otherKind) }
 fun HarpyData.pastPaymentMethods(): List<String> =
     payments.filter { it.creditInvoiceId == null && it.method !in PAYMENT_METHODS && it.method != OTHER_METHOD }.words({ it.id }) { it.method }

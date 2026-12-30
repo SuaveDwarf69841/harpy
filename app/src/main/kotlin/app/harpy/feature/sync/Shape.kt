@@ -21,7 +21,7 @@ internal val NOT_SYNCED = setOf("deleted_records")
 private val SOFT_LINKS = mapOf("bookings.studentId" to "students", "invoices.quoteId" to "invoices", "payments.creditInvoiceId" to "invoices")
 
 /** Columns with the name of a file, and the folder it is in. */
-internal val FILE_COLUMNS = mapOf("expenses.receiptFile" to "receipts", "equipment.receiptFile" to "receipts", "sheets.file" to "sheets", "branding.logoFile" to "brand")
+internal val FILE_COLUMNS = mapOf("expenses.receiptFile" to "receipts", "equipment.receiptFile" to "receipts", "sheets.file" to "sheets", "branding.logoFile" to "brand", "demos.file" to "demos")
 
 /** Every booking of a run has the same number here. It names the run, and points at nothing. */
 internal const val GROUPS = "bookings.seriesId"

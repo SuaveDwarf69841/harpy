@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.harpy.domain.asDuration
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.timeBlock
+import app.harpy.feature.gigs.SongDemos
 import app.harpy.ui.FactRow
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
@@ -60,6 +61,7 @@ fun HarpyScope.SongScreen(id: Long) {
                 Button(onClick = { go(Routes.playSong(id)) }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open on the music stand", textAlign = TextAlign.Center) }
             }
             SheetSection(song)
+            SongDemos(song)
 
             val bookings = data.bookingsWith(id)
             if (bookings.isNotEmpty()) {

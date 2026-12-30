@@ -33,12 +33,13 @@ import app.harpy.domain.upcoming
 import app.harpy.feature.backup.backupAttention
 import app.harpy.feature.email.EmailButton
 import app.harpy.feature.email.emailAttention
-import app.harpy.feature.sync.syncAttention
+import app.harpy.feature.gigs.GigsRow
 import app.harpy.feature.harps.harpsSummary
 import app.harpy.feature.homehours.HoursTimer
 import app.harpy.feature.invoices.receivedByMonth
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
+import app.harpy.feature.sync.syncAttention
 import app.harpy.ui.Figure
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
@@ -112,6 +113,9 @@ fun HarpyScope.HomeScreen() = Screen(
                 )
             }
         }
+
+        SectionTitle("Projects")
+        GigsRow()
 
         val year = FinancialYear.of(today)
         SectionTitle("Money")

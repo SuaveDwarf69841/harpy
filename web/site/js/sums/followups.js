@@ -4,12 +4,12 @@
  * the phone.
  */
 import { asLongDate, asRelativeDate, asShortDate, asTime, dateOf, filled, groupBy, least, most, plusYears, sorted, upper, weekday } from '../formats.js';
-import { greeting, signOff } from '../data.js';
+import { greeting } from '../data.js';
 import { blockTime, clock, playingTimes, timeBlock, what } from './planning.js';
 import { forBooking, forWhat, isForOthers, kindOfEvent, ownName, whose } from './wording.js';
 
 export const QUIET_DAYS = 7;
-const letter = (data, clientId, body) => `${greeting(data.client(clientId))}\n\n${body}\n\n${signOff(data)}`;
+const letter = (data, clientId, body) => `${greeting(data.client(clientId))}\n\n${body}`;
 const nameOf = (data, clientId) => data.client(clientId)?.name.trim() || 'a client';
 /** A run of bookings counts once, by the picked one. */
 const oncePerRun = (bookings, pick) => [...groupBy(bookings, b => b.seriesId ?? `alone ${b.id}`).values()].map(pick);

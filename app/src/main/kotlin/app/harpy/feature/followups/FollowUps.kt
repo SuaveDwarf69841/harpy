@@ -21,7 +21,6 @@ import app.harpy.feature.invoices.greeting
 import app.harpy.feature.invoices.isForOthers
 import app.harpy.feature.invoices.kindOfEvent
 import app.harpy.feature.invoices.ownName
-import app.harpy.feature.invoices.signOff
 import app.harpy.feature.invoices.whose
 
 /*
@@ -70,7 +69,7 @@ fun ToFollowUp.askLater(today: Long) = FollowUp(kind, recordId, today + if (kind
 fun ToFollowUp.stop() = FollowUp(kind, recordId, null)
 
 private fun HarpyData.nameOf(clientId: Long?): String = client(clientId)?.name.orEmpty().ifBlank { "a client" }
-internal fun HarpyData.letter(clientId: Long, body: String) = greeting(client(clientId)) + "\n\n" + body + "\n\n" + signOff()
+internal fun HarpyData.letter(clientId: Long, body: String) = greeting(client(clientId)) + "\n\n" + body
 
 /** A run of bookings counts once, by the [pick]ed one. */
 private fun List<Booking>.oncePerRun(pick: (List<Booking>) -> Booking): List<Booking> = groupBy { it.seriesId ?: -it.id }.values.map(pick)

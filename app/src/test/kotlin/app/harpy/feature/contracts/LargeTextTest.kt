@@ -64,6 +64,7 @@ class LargeTextTest {
     }
     @Test fun contract() = look(Routes.contract(2), "large-contract", "Sign now, on this phone")
     @Test fun branding() = look(Routes.BRANDING, "large-branding", "Save")
+    @Test fun invoiceEmail() = look(Routes.INVOICE_EMAIL, "large-invoice-email", "Save")
     @Test fun signing() {
         look(Routes.signContract(2), "large-signing", "Next: your client signs")
         compose.onNodeWithText("Next: your client signs").performClick()

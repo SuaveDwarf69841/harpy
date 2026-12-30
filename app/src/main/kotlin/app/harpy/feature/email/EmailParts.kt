@@ -51,7 +51,7 @@ import app.harpy.data.typeName
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
-import app.harpy.feature.invoices.signOff
+import app.harpy.feature.invoices.withSignature
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.printPaper
 import app.harpy.platform.email
@@ -114,17 +114,17 @@ fun HarpyScope.emailAttention(): List<EmailAttention> {
 fun HarpyScope.emailStarter(): (Client) -> Unit {
     val context = LocalContext.current
     val write = emailWriter() ?: return { context.email(it.email) }
-    return { client -> write(MailDraft(sendTo = client.email.ifBlank { client.invoiceEmail }.addresses().joinToString(", "), text = "\n\n" + data.signOff()), emptyList()) }
+    return { client -> write(MailDraft(sendTo = client.email.ifBlank { client.invoiceEmail }.addresses().joinToString(", ")), emptyList()) }
 }
 
-/** Opens a new email with everything in [MailDraft] filled in. Null when no account is connected. */
+/** Opens a new email with everything in [MailDraft] filled in, and the harpist's signature under it. Null when no account is connected. */
 @Composable
 fun HarpyScope.emailWriter(): ((MailDraft, List<OutgoingFile>) -> Unit)? {
     val mail = mailbox()
     val state by mail.state.collectAsState()
     val scope = rememberCoroutineScope()
     if (!state.connected) return null
-    return { draft, files -> scope.launch { go(Routes.writeEmail(mail.startDraft(draft, files))) } }
+    return { draft, files -> scope.launch { go(Routes.writeEmail(mail.startDraft(draft.copy(text = data.withSignature(draft.text)), files))) } }
 }
 
 /** Whether Harpy can write to whatever a client has as their [address]. */
@@ -140,7 +140,7 @@ fun HarpyScope.paperEmailer(address: String, invoiceId: Long? = null): (Paper, S
     return { paper, message ->
         scope.launch {
             val file = OutgoingFile(paper.fileName, "application/pdf", context.printPaper(paper, data.branding.logoFile))
-            val draft = MailDraft(sendTo = address.addresses().joinToString(", "), subject = paper.subject, text = message, invoiceId = invoiceId)
+            val draft = MailDraft(sendTo = address.addresses().joinToString(", "), subject = paper.subject, text = data.withSignature(message), invoiceId = invoiceId)
             go(Routes.writeEmail(mail.startDraft(draft, listOf(file))))
         }
     }

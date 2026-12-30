@@ -139,6 +139,7 @@ A backup without a password is a zip. With one, the zip is encrypted with AES-25
 ## Quotes, invoices and contracts
 
 - `feature/paper` prints all three, and receipts. Build a `Paper` (the words), then `sendPaper` makes the PDF and shares it, or `PaperScreen` shows it before sending, either as a `PaperSheet` that can be read on a phone or as the PDF's own pages. The pages draw with `PaperPrinter`, so they can't differ from the PDF. A new layout is a `PaperStyle`, a header in `PaperPrinter` and a top in `PaperSheet`; `PaperLooksTest` draws every layout both ways.
+- `feature/invoices/InvoiceEmail.kt` has the words of the email with an invoice. The harpist can write their own in Settings (`settings.invoiceEmail`, empty for Harpy's), with parts in brackets that `fillIn` replaces for each invoice. The website's own copy is in `sums/documents.js`.
 - `paperFor(form)` is a quote or invoice that isn't saved yet, for the preview in its form. `receiptPaper(payment)` is the receipt for one payment or refund, and says only what had been paid by then. Credit moved between invoices has no receipt: use `receiptsFor(invoiceId)`.
 - The logo is a PNG in `filesDir/brand`. A new logo gets a new file name.
 - A contract's clauses are stored filled in, so changing the usual wording never changes a contract. Once signed it can't be edited or deleted, only cancelled.
@@ -202,6 +203,7 @@ Harpy organises records; it does not give tax advice.
 
 `feature/email` connects to the email account the harpist already has. It is off until they connect one, and nothing about it shows on other screens before that.
 
+- No message that Harpy writes has a sign-off, because email apps put the harpist's own signature under it. They don't for an email that Harpy sends itself, and don't let Harpy read it either, so `settings.emailSignature` goes under those (`withSignature`). Text messages end with `signedOff`.
 - `Mailbox` is the only way in for screens: its state, checking, reading, drafts and sending. `MailLink` is what it needs from a provider. `ProviderLink` is the usual one, over IMAP and SMTP, and `GraphLink` is the one for Outlook. Tests use `FakeProvider` and `FakeMicrosoft`; `ProviderLinkTest` and `WebTest` run the real connections against servers on the same computer.
 - Only the Send button sends. `FAILED` means certainly not sent. `UNSURE` means the connection dropped after the email began to leave, and then only the harpist can send it again. The email keeps its Message-ID, so a copy in the Sent folder settles it.
 - Every connection is encrypted and checks the server's certificate and name. Where a server starts plain (port 587), Harpy won't go on unless it can encrypt. Never add a way around that, and never log an address, a password or what an email says.

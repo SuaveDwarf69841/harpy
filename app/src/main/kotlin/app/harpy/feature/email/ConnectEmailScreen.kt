@@ -35,6 +35,7 @@ import app.harpy.ui.ChoiceField
 import app.harpy.ui.ConfirmDialog
 import app.harpy.ui.Field
 import app.harpy.ui.HarpyScope
+import app.harpy.ui.ListRow
 import app.harpy.ui.IntField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
@@ -271,6 +272,8 @@ private fun HarpyScope.AccountScreen(account: MailAccount, onAgain: () -> Unit) 
     val scope = rememberCoroutineScope()
     var disconnecting by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf(account.name) }
+    var signing by rememberSaveable { mutableStateOf(false) }
+    if (signing) SignatureDialog(onClose = { signing = false })
     Screen("Email settings", ::back) { padding ->
         ScrollBody(padding) {
             Panel {
@@ -278,6 +281,7 @@ private fun HarpyScope.AccountScreen(account: MailAccount, onAgain: () -> Unit) 
                 Quiet("Connected through ${account.provider.label.replaceFirstChar { if (account.provider == MailProvider.OTHER) it.lowercase() else it.toString() }}")
             }
             Field("Your name", name, { name = it; mail.change { account -> account.copy(name = it.trim()) } }, capitals = KeyboardCapitalization.Words, help = "What people see beside your address")
+            ListRow("Signature", detail = data.settings.emailSignature.ifBlank { "None yet. The one in your email app isn't added to emails you send from Harpy." }, onClick = { signing = true })
             ChoiceField("Tell me about", account.alerts, MailAlerts.entries, { it.label }, { choice -> mail.change { it.copy(alerts = choice) } })
             if (account.alerts != MailAlerts.NEVER) {
                 Quiet("Harpy checks about every half hour, a little less often when the phone is saving power.")

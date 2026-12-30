@@ -101,6 +101,9 @@ class FiguresTest {
         made["invoices"] = sums.map { s -> line(s.invoice.number, s.totalCents, s.gstCents, s.paidCents, s.owingCents, s.state, s.nextDue?.run { listOf(cents, date, isDeposit) }, forWhat(s.invoice), creditOn(s.invoice), isOverdrawn(s.invoice)) }
         made["unpaid"] = unpaidInvoices(today).map { line(it.invoice.number, reminderMessage(it, today)) }
         made["paper"] = invoices.map { line(shown(paperFor(it)), coverMessage(it, today)) }
+        made["invoice email"] = invoices.filter { it.kind == DocumentKind.INVOICE }.flatMap { i ->
+            listOf("[Event], [invoice number]: [total]. [what to pay]\n\n[what to pay]\n\n[invoice] is attached, [NAME].", "[what to pay] Thank you!\n[what to pay]").map { own -> copy(settings = settings.copy(invoiceEmail = own)).run { line(i.number, coverMessage(i, today)) } }
+        } + listOf("Hi [name]", "Hi [Name], [amount] is due", "[]", "[a [name] b]").map { line(invoiceEmailProblem(it)) }
         made["receipts"] = payments.map { p -> line(p.id, creditLabel(p), receiptPaper(p)?.let(::shown), receiptMessage(p), setAsideFrom(p, today)?.run { listOf(taxCents, gstCents, totalCents) }) }
         made["credit"] = clients.map { c -> line(c.id, creditsFor(c.id).map { "${it.from.number} ${it.cents}" }) } +
             invoices.map { i -> line(i.number, creditsToUse(i).map { it.from.number }, placesForCredit(i).map { "${it.number} ${creditToMove(i, it)}" }) }

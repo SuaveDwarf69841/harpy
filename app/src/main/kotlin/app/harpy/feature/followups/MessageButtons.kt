@@ -16,12 +16,13 @@ import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.email.MailDraft
 import app.harpy.feature.email.addresses
 import app.harpy.feature.email.emailWriter
+import app.harpy.feature.invoices.signedOff
 import app.harpy.platform.email
 import app.harpy.platform.shareText
 import app.harpy.platform.textMessage
 import app.harpy.ui.HarpyScope
 
-/** Opens a message to [client] that is already written, for the harpist to change and send. */
+/** Opens a message to [client] that is already written, for the harpist to change and send. Only a text says who it is from, because an email has a signature. */
 @Composable
 fun HarpyScope.MessageButtons(client: Client?, subject: String, message: String) {
     val context = LocalContext.current
@@ -35,7 +36,7 @@ fun HarpyScope.MessageButtons(client: Client?, subject: String, message: String)
                 else writeEmail(MailDraft(sendTo = address.addresses().joinToString(", "), subject = subject, text = message), emptyList())
             }
         }
-        if (phone.isNotBlank()) ActionButton("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(phone, message) }
-        if (address.isBlank() && phone.isBlank()) ActionButton("Share the message", Icons.Outlined.Share) { context.shareText(message, subject) }
+        if (phone.isNotBlank()) ActionButton("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(phone, data.signedOff(message)) }
+        if (address.isBlank() && phone.isBlank()) ActionButton("Share the message", Icons.Outlined.Share) { context.shareText(data.signedOff(message), subject) }
     }
 }

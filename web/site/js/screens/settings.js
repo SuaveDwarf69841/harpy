@@ -43,7 +43,7 @@ export function Settings() {
     <${MoneyField} label="Travel fee per km" cents=${draft.travelFeeCentsPerKm} onChange=${travelFeeCentsPerKm => edit({ travelFeeCentsPerKm })} help="Leave empty if you don’t charge for travel" />
     <${Switch} label="Registered for GST" on=${draft.gstRegistered} onChange=${on => edit({ gstRegistered: on ? 1 : 0 })} help="New invoices will show GST. Invoices you already have won’t change." />
     <${Pair}>${number('Next invoice', 'INVOICE')}${number('Next quote', 'QUOTE')}<//>
-    <${Rows}><${Row} icon="packages" title="Packages and prices" detail="What you offer, ready to add to a quote" href="#/packages" /><//>
+    <${Rows}><${Row} icon="mail" title="Invoice email" detail="The message that goes with an invoice" href="#/invoice-email" /><${Row} icon="packages" title="Packages and prices" detail="What you offer, ready to add to a quote" href="#/packages" /><//>
     <${SectionTitle}>New bookings start with<//>
     <${Pair}><${NumberIn} label="Travel" suffix="min" most=${1440} value=${draft.defaultTravelMinutes} onChange=${defaultTravelMinutes => edit({ defaultTravelMinutes })} /><${NumberIn} label="Setup" suffix="min" most=${1440} value=${draft.defaultSetupMinutes} onChange=${defaultSetupMinutes => edit({ defaultSetupMinutes })} /><//>
     ${text('Car', 'defaultCar', { capitals: 'words', help: 'Used in the trip log, such as the make or number plate' })}${text('Packing checklist', 'packingTemplate', { lines: 8, help: 'One item per line' })}

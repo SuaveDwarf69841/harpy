@@ -63,6 +63,10 @@ function figures(data, today, minute) {
   });
   made.unpaid = billing.unpaidInvoices(data, today).map(s => line(s.invoice.number, billing.reminderMessage(data, s, today)));
   made.paper = invoices.map(i => line(paper(documents.invoicePaper(data, i)), documents.invoiceMessage(data, i, today)));
+  made['invoice email'] = invoices.filter(i => i.kind === 'INVOICE').flatMap(i => [
+    '[Event], [invoice number]: [total]. [what to pay]\n\n[what to pay]\n\n[invoice] is attached, [NAME].', '[what to pay] Thank you!\n[what to pay]',
+  ].map(invoiceEmail => line(i.number, documents.invoiceMessage(data.with({ settings: { ...data.settings, invoiceEmail } }), i, today))))
+    .concat(['Hi [name]', 'Hi [Name], [amount] is due', '[]', '[a [name] b]'].map(wording => line(documents.invoiceEmailProblem(wording))));
   made.receipts = data.payments.map(p => {
     const kept = tax.setAsideFrom(data, p, today);
     return line(p.id, billing.creditLabel(data, p), paper(documents.receiptPaper(data, p)), documents.receiptMessage(data, p), kept && [kept.taxCents, kept.gstCents, kept.totalCents]);

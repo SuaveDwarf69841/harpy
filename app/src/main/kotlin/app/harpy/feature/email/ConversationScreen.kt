@@ -47,7 +47,6 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
 import app.harpy.feature.invoices.MoreMenu
-import app.harpy.feature.invoices.signOff
 import app.harpy.platform.contentUri
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.ListRow
@@ -92,7 +91,7 @@ fun HarpyScope.ConversationScreen(emailId: Long) {
         val to = (if (latest.mine) latest.recipients else if (everyone) listOf(latest.writer) + latest.recipients else listOf(latest.writer)).filter { it != state.own }.distinct()
         val who = if (latest.mine) "I" else data.nameAt(latest.fromAddress, state.messages)
         val draft = MailDraft(
-            sendTo = to.joinToString(", "), subject = "Re: ${conversation.subject}", text = "\n\n" + data.signOff(),
+            sendTo = to.joinToString(", "), subject = "Re: ${conversation.subject}",
             answers = (latest.answers.split(' ') + latest.messageId).filter { it.isNotEmpty() && !it.startsWith("none-") }.takeLast(20).joinToString(" "),
             quoted = texts[latest.id]?.let { quotation("${latest.date.toDay().asLongDate()} at ${latest.date.timeOfDay()}, $who", it.text) }.orEmpty(),
         )

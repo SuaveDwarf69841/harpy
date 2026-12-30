@@ -116,7 +116,7 @@ fun HarpyData.receiptMessage(payment: Payment): String {
         invoice.status == DocumentStatus.VOID -> "Your receipt for $amount$about is attached."
         else -> "Thank you for your payment of $amount$about. Your receipt is attached, and everything is now paid."
     }
-    return greeting(client(invoice.clientId)) + "\n\n" + body + "\n\n" + signOff()
+    return greeting(client(invoice.clientId)) + "\n\n" + body
 }
 
 /** A receipt to look over and send. [id] is the payment's. */

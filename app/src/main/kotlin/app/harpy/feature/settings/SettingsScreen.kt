@@ -61,7 +61,7 @@ fun HarpyScope.SettingsScreen() {
         if (problem.isNotEmpty()) return
         val edited = draft
         write(then = { saved: Settings -> Reminders.sync(context, saved); back() }) {
-            // The rows on this screen lead to more settings, which may have changed since it was opened.
+            // The next numbers move on by themselves, and the invoice email and Google Maps have screens of their own that open from this one.
             catchUp(original, edited, settings().get()).also { settings().update(it) }
         }
     }
@@ -90,6 +90,7 @@ fun HarpyScope.SettingsScreen() {
                 { NextNumber("Next invoice", DocumentKind.INVOICE, draft.nextInvoiceNumber, invoiceProblem, it) { next -> draft = draft.copy(nextInvoiceNumber = next) } },
                 { NextNumber("Next quote", DocumentKind.QUOTE, draft.nextQuoteNumber, quoteProblem, it) { next -> draft = draft.copy(nextQuoteNumber = next) } },
             )
+            ListRow("Invoice email", detail = "The message that goes with an invoice", onClick = { go(Routes.INVOICE_EMAIL) })
             ListRow("Packages and prices", detail = "What you offer, ready to add to a quote", onClick = { go(Routes.PACKAGES) })
 
             SectionTitle("New bookings start with")

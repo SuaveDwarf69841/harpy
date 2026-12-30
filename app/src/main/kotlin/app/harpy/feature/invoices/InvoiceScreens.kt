@@ -137,6 +137,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     if (invoice.status == DocumentStatus.SENT && data.paymentsOf(id).isEmpty()) "Mark as not sent" to { setStatus(DocumentStatus.DRAFT) } else null,
                     if (invoice.status == DocumentStatus.DECLINED) "Reopen quote" to { setStatus(DocumentStatus.SENT) } else null,
                     if (emailed) "Send with another app" to shareElsewhere else null,
+                    if (!isQuote) "Change the email's wording" to { go(Routes.INVOICE_EMAIL) } else null,
                     // The dates on it have been charged for, so the next one starts from what hasn't.
                     if (covered.isNotEmpty() && !isQuote) "Invoice them again" to { go(Routes.editInvoice(clientId = invoice.clientId, toBill = true)) }
                     else "Make a copy" to {
@@ -190,7 +191,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                         val subject = "Payment reminder for ${invoice.number}"
                         val message = data.reminderMessage(summary, today)
                         if (emailed && writeEmail != null) writeEmail(MailDraft(sendTo = sendTo.addresses().joinToString(", "), subject = subject, text = message), emptyList())
-                        else context.shareText(message, subject)
+                        else context.shareText(data.signedOff(message), subject)
                     },
                     if (isQuote && invoice.status == DocumentStatus.SENT) QuickAction("Declined", Icons.Outlined.Close) { setStatus(DocumentStatus.DECLINED) } else null,
                     data.receiptsFor(id).lastOrNull()?.let { QuickAction("Receipt", Icons.AutoMirrored.Outlined.ReceiptLong) { go(Routes.receipt(it.id)) } },

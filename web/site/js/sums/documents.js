@@ -2,8 +2,9 @@
  * The words on a printed quote, invoice, receipt or contract, ready to be laid out by paper.js. The
  * same as feature/invoices/{InvoicePaper,Receipt}.kt and the end of Contracts.kt on the phone.
  */
-import { asLongDate, asMoney, filled, gstIn } from '../formats.js';
-import { greeting, signOff } from '../data.js';
+import { asLongDate, asMoney, filled, gstIn, upper } from '../formats.js';
+import { greeting, nameFor } from '../data.js';
+import { TABLES } from '../schema.js';
 import { CONTRACT_KINDS, KINDS, OTHER_METHOD } from '../words.js';
 import { amountDue, creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
 import { workFacts } from './calls.js';
@@ -68,20 +69,62 @@ export function formPaper(data, form) {
   }), invoice);
 }
 
+/** What the email with an invoice says until the harpist writes their own. */
+export const INVOICE_EMAIL = 'Hi [name],\n\nHere is [invoice]. [what to pay]';
+/** The words in brackets that Harpy fills in for each invoice. */
+export const EMAIL_DETAILS = ['name', 'invoice', 'what to pay', 'invoice number', 'event', 'total'];
+/** The harpist's own wording for the email with an invoice, or the wording Harpy starts with. */
+export const invoiceEmail = data => (data.settings.invoiceEmail.trim() ? data.settings.invoiceEmail : INVOICE_EMAIL);
+/** What to store. Harpy's own wording isn't stored, and neither is an empty message. */
+export const invoiceEmailToSave = typed => (typed.trim() === INVOICE_EMAIL ? '' : typed.trim());
+/** Why the wording can't be used, or nothing. A client would get the brackets just as they are. */
+export function invoiceEmailProblem(wording) {
+  const unknown = wording.match(/\[[^[\]]+\]/g)?.find(found => !EMAIL_DETAILS.includes(found.slice(1, -1).toLowerCase()));
+  return unknown ? `Harpy can't fill in ${unknown}. Choose one from the list, or take the brackets off.` : '';
+}
+/** The wording with each part in brackets replaced by its value. One with nothing to say leaves no gap, and one that starts a sentence gets a capital. */
+export function fillIn(wording, values) {
+  let made = '', from = 0;
+  for (const match of wording.matchAll(/\[[^[\]]+\]/g)) {
+    made += wording.slice(from, match.index);
+    from = match.index + match[0].length;
+    const value = values[match[0].slice(1, -1).toLowerCase()] ?? match[0], before = made.replace(/ +$/, ''), starts = !before || before.endsWith('\n');
+    if (value) { made += starts || /[.!?]$/.test(before) ? upper(value) : value; continue; }
+    const rest = wording.slice(from).replace(/^ +/, '');
+    if (starts && (!rest || rest.startsWith('\n'))) made = made.trimEnd();
+    else if (starts) from = wording.length - rest.length;
+    else made = before;
+  }
+  return (made + wording.slice(from)).trim();
+}
+
 /** What goes in the email with the PDF. The person can change it before sending. */
 export function invoiceMessage(data, invoice, today) {
-  const { totalCents, paidCents, nextDue: due } = summarise(data, asSent(invoice), today), about = forWhat(data, invoice), payments = data.paymentsOf(invoice.id), several = data.bookingsOn(invoice.id).length > 1;
-  const credits = payments.filter(p => p.creditInvoiceId !== null), credit = credits.reduce((n, p) => n + p.amountCents, 0), here = `Here is invoice ${invoice.number}${about}`;
-  let body;
+  const { totalCents, paidCents, nextDue: due } = summarise(data, asSent(invoice), today), about = forWhat(data, invoice), payments = data.paymentsOf(invoice.id), several = data.bookingsOn(invoice.id).length > 1, client = data.client(invoice.clientId);
   if (invoice.kind === 'QUOTE') {
-    body = `Thank you for getting in touch. Here is my quote${about}, for ${asMoney(totalCents)}. It's valid until ${asLongDate(invoice.dueDate)}` +
+    return `${greeting(client)}\n\nThank you for getting in touch. Here is my quote${about}, for ${asMoney(totalCents)}. It's valid until ${asLongDate(invoice.dueDate)}` +
       `${invoice.depositCents > 0 ? `, and a deposit of ${asMoney(invoice.depositCents)} holds the ${several ? 'dates' : 'date'}` : ''}. Please let me know if you'd like to go ahead, or if you have any questions.`;
+  }
+  const credits = payments.filter(p => p.creditInvoiceId !== null), credit = credits.reduce((n, p) => n + p.amountCents, 0);
   // Whatever else was paid came from another invoice, and saying thank you for it again would puzzle them.
-  } else if (!due && paidCents > 0) body = credits.length === payments.length ? `${here}. Your credit covers it, so there's nothing to pay.` : `Thank you for your payment. ${here}, showing what you've paid.`;
-  else if (!due) body = `${here}.`;
-  else if (due.isDeposit) body = `${here}. A deposit of ${asMoney(due.cents)} is due by ${asLongDate(due.date)}, and the balance by ${asLongDate(invoice.dueDate)}.`;
-  else body = `${here}. ${asMoney(due.cents)} is due by ${asLongDate(due.date)}${credit > 0 ? `, after your credit of ${asMoney(credit)}` : ''}.`;
-  return `${greeting(data.client(invoice.clientId))}\n\n${body}\n\n${signOff(data)}`;
+  const toPay = !due ? paidCents <= 0 ? '' : credits.length === payments.length ? "Your credit covers it, so there's nothing to pay." : "It shows what you've paid, and there's nothing left to pay. Thank you."
+    : due.isDeposit ? `A deposit of ${asMoney(due.cents)} is due by ${asLongDate(due.date)}, and the balance by ${asLongDate(invoice.dueDate)}.`
+      : `${asMoney(due.cents)} is due by ${asLongDate(due.date)}${credit > 0 ? `, after your credit of ${asMoney(credit)}` : ''}.`;
+  return fillIn(invoiceEmail(data), {
+    name: nameFor(client), invoice: `invoice ${invoice.number}${about}`, 'what to pay': toPay, 'invoice number': invoice.number, event: about.replace(/^ for /, '') || 'harp music', total: asMoney(totalCents),
+  });
+}
+/** An invoice to try the wording on: the newest one, or a made-up one before there are any. */
+export function invoiceEmailExample(data, wording, today) {
+  const settings = { ...data.settings, invoiceEmail: wording }, real = data.invoices.filter(i => i.kind === 'INVOICE' && i.status !== 'VOID').reduce((last, i) => (!last || i.issueDate >= last.issueDate ? i : last), null);
+  if (real) return { title: `With ${real.number} it says`, message: invoiceMessage(data.with({ settings }), real, today) };
+  const start = (table, row) => ({ ...TABLES[table].columns, id: 'example', ...row });
+  const invoice = start('invoices', { kind: 'INVOICE', status: 'DRAFT', number: 'INV-0024', clientId: 'example', bookingId: 'example', issueDate: today, dueDate: today + settings.paymentTermDays });
+  const made = data.with({
+    settings, clients: [start('clients', { name: 'Alex Example', greetingName: 'Alex' })], bookings: [start('bookings', { type: 'WEDDING', status: 'CONFIRMED', clientId: 'example', date: today + 40 })],
+    invoices: [invoice], invoiceLines: [start('invoice_lines', { invoiceId: 'example', quantity: 1, unitCents: 119_000 })],
+  });
+  return { title: 'It could say', message: invoiceMessage(made, invoice, today) };
 }
 
 /** What had been paid once this payment was in, so that a receipt still says the same after later payments. */
@@ -120,7 +163,7 @@ export function receiptMessage(data, payment) {
     : left ? `Thank you for your payment of ${amount}${about}. Your receipt is attached. The ${asMoney(left.cents)} left ${left.isDeposit ? 'of the deposit' : 'to pay'} ` +
       `${left.date < payment.date ? 'was' : 'is'} due by ${asLongDate(left.date)}${left.isDeposit ? `, and the balance of ${asMoney(left.balance)} is due by ${asLongDate(invoice.dueDate)}` : ''}.`
       : invoice.status === 'VOID' ? `Your receipt for ${amount}${about} is attached.` : `Thank you for your payment of ${amount}${about}. Your receipt is attached, and everything is now paid.`;
-  return `${greeting(data.client(invoice.clientId))}\n\n${body}\n\n${signOff(data)}`;
+  return `${greeting(data.client(invoice.clientId))}\n\n${body}`;
 }
 
 /** A signature is kept as the strokes that were drawn, on a pad 1000 wide and 400 high: "x,y x,y|x,y". */

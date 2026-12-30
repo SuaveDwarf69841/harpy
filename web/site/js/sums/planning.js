@@ -4,7 +4,7 @@
  */
 import { DAY, asDuration, asLongDate, asShortDate, asTime, by, distinctBy, filled, groupBy, mod, shortWeekday, sorted, weekday } from '../formats.js';
 import { ownWords } from '../words.js';
-import { greeting, signOff } from '../data.js';
+import { greeting } from '../data.js';
 import { whose, yourEvent } from './wording.js';
 
 const LESSON_MINUTES = 45, EVENT_MINUTES = 120;
@@ -241,7 +241,7 @@ export function toTell(data, today) {
   });
   const all = [...groupBy(changes, c => c.booking.clientId)].map(([clientId, theirs]) => {
     const client = data.client(clientId), list = sorted(theirs, c => c.told.date, c => c.told.startMinute);
-    return { client, changes: list, subject: subjectFor(list), message: `${greeting(client)}\n\n${wordsFor(data, list)}\n\n${signOff(data)}` };
+    return { client, changes: list, subject: subjectFor(list), message: `${greeting(client)}\n\n${wordsFor(data, list)}` };
   });
   return sorted(all, item => item.changes[0].told.date);
 }

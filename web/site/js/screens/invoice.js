@@ -1,12 +1,12 @@
 /* One quote or invoice: what it says, sending it, its payments, and the form for it. */
-import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Menu, MoneyField, NumberIn, OtherField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, TimeField, html, useDraft, useHarpy, useState } from '../ui.js';
+import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Labelled, Menu, MoneyField, NumberIn, OtherField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, TimeField, html, useDraft, useHarpy, useRef, useState } from '../ui.js';
 import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence, pastCalls } from '../words.js';
 import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
 import { likelyCall, likelySoundCheck, nextSet, setsOf, storedSets } from '../sums/calls.js';
 import { emailFor, nameAndBusiness, worksFor } from '../sums/clients.js';
 import { contractFor } from '../sums/contracts.js';
-import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
+import { EMAIL_DETAILS, INVOICE_EMAIL, formPaper, invoiceEmail, invoiceEmailExample, invoiceEmailProblem, invoiceEmailToSave, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
 import { keptText } from '../sums/kept-fees.js';
 import { bookingCount, drivenKmTenths, isActive, startOf } from '../sums/planning.js';
 import { setAsideFrom } from '../sums/tax.js';
@@ -22,7 +22,30 @@ const nounOf = invoice => (invoice.kind === 'QUOTE' ? 'quote' : 'invoice');
 function SendInvoice({ invoice, onClose }) {
   const { data, today, act } = useHarpy(), draft = invoice.status === 'DRAFT';
   return html`<${SendDialog} paper=${invoicePaper(data, invoice)} client=${data.client(invoice.clientId)} to=${emailFor(data.client(invoice.clientId), invoice)} message=${invoiceMessage(data, invoice, today)} onClose=${onClose}
-    sent=${draft && (() => { onClose(); act(s => s.put('invoices', { id: invoice.id, status: 'SENT' })); })} note=${invoice.kind === 'QUOTE' ? 'Harpy will track this quote until it’s accepted or it ends.' : 'Harpy will track this invoice until it’s paid.'} />`;
+    sent=${draft && (() => { onClose(); act(s => s.put('invoices', { id: invoice.id, status: 'SENT' })); })} note=${invoice.kind === 'QUOTE' ? 'Harpy will track this quote until it’s accepted or it ends.' : 'Harpy will track this invoice until it’s paid.'}>
+    ${invoice.kind === 'INVOICE' && html`<div><${Button} kind="plain" href="#/invoice-email">Change the wording for every invoice<//></div>`}<//>`;
+}
+/** What the harpist gets for each part in brackets. */
+const EMAIL_HELP = {
+  name: 'What you call them', invoice: 'Its number and what it’s for', 'what to pay': 'How much is due and when, a deposit, or that it’s paid', 'invoice number': 'Only the number', event: 'What they booked, when and where', total: 'The whole amount',
+};
+/** The harpist's own wording for the email that goes with every invoice. */
+export function InvoiceEmail() {
+  const { data, today, finish } = useHarpy(), [{ wording }, edit] = useDraft(() => ({ wording: invoiceEmail(data) })), [tried, setTried] = useState(false), form = useRef(), problem = invoiceEmailProblem(wording), example = invoiceEmailExample(data, wording, today);
+  const save = () => { setTried(true); if (!problem) finish(s => s.put('settings', { id: 1, invoiceEmail: invoiceEmailToSave(wording) }), null, 'settings'); };
+  /** Where the cursor was, with a space on each side where it needs one. */
+  const add = detail => {
+    const area = form.current.querySelector('textarea'), before = wording.slice(0, area.selectionStart), after = wording.slice(area.selectionEnd), put = `${!before || /\s$/.test(before) ? '' : ' '}[${detail}]${/^[\p{L}\d]/u.test(after) ? ' ' : ''}`;
+    edit({ wording: before + put + after });
+    requestAnimationFrame(() => { area.focus(); area.selectionStart = area.selectionEnd = before.length + put.length; });
+  };
+  return html`<${Screen} title="Invoice email" back="settings" save=${{ label: 'Save', run: save, problem: tried && problem }}>
+    <p>This goes with every invoice you email. You can still change each one before you send it.</p>
+    <div ref=${form}><${Field} label="Message" lines=${7} value=${wording} onChange=${text => edit({ wording: text })} /></div>
+    ${invoiceEmailToSave(wording) && html`<div><${Button} kind="plain" onClick=${() => edit({ wording: INVOICE_EMAIL })}>Go back to Harpy’s wording<//></div>`}
+    <div class="tags"><small>Words in [brackets] are filled in for each invoice. Choose one to add it where you’re typing.</small><div class="chips">${EMAIL_DETAILS.map(d => html`<button type="button" class="chip" onClick=${() => add(d)}>${d}</button>`)}</div></div>
+    <${SectionTitle}>${example.title}<//><p class="words-only letter">${example.message}</p>
+    <${SectionTitle}>What each one says<//><${Panel}>${EMAIL_DETAILS.map(d => html`<${Labelled} label=${`[${d}]`}>${EMAIL_HELP[d]}<//>`)}<//><//>`;
 }
 
 export function Invoice({ id }) {

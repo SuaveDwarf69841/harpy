@@ -473,8 +473,7 @@ fun HarpyData.reminderMessage(summary: InvoiceSummary, today: Long): String {
         greeting(client(summary.invoice.clientId)),
         "This is a friendly reminder that ${if (due.isDeposit || summary.paidCents > 0) "the " else ""}$what for invoice ${summary.invoice.number} $verb ${due.date.asLongDate()}.",
         settings.paymentDetails.trim().let { if (it.isEmpty()) "" else "You can pay to:\n$it\nReference: ${summary.invoice.number}" },
-        "If you've already paid, please ignore this message.",
-        "Thank you,\n${settings.businessName}".trim(),
+        "If you've already paid, please ignore this message. Thank you.",
     ).filter { it.isNotBlank() }.joinToString("\n\n")
 }
 

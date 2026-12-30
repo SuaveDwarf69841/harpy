@@ -4,7 +4,7 @@ import { Calendar, TimeOff } from './screens/calendar.js';
 import { Booking, EditBooking, Packing } from './screens/booking.js';
 import { Client, Clients, EditClient, EditNote, EditStudent, Student } from './screens/people.js';
 import { LessonsToBill, Money, Packages } from './screens/money.js';
-import { EditInvoice, Invoice, InvoicePaper, Receipt } from './screens/invoice.js';
+import { EditInvoice, Invoice, InvoiceEmail, InvoicePaper, Receipt } from './screens/invoice.js';
 import { EditEquipment, EditExpense, EquipmentList, Expenses } from './screens/spending.js';
 import { EditTrip, Trips } from './screens/trips.js';
 import { EditOtherIncome, HomeHours, OtherIncome } from './screens/hours.js';
@@ -26,7 +26,7 @@ export const ROUTES = {
   clients: Clients, 'client/new': EditClient, 'client/:id': Client, 'client/:id/edit': EditClient,
   'student/new': EditStudent, 'student/:id': Student, 'student/:id/edit': EditStudent, 'note/new': EditNote, 'note/:id': EditNote,
   money: Money, 'lessons-to-bill': LessonsToBill, packages: Packages,
-  'invoice/new': EditInvoice, 'invoice/:id': Invoice, 'invoice/:id/edit': EditInvoice, 'invoice/:id/paper': InvoicePaper, 'receipt/:id': Receipt,
+  'invoice/new': EditInvoice, 'invoice/:id': Invoice, 'invoice/:id/edit': EditInvoice, 'invoice/:id/paper': InvoicePaper, 'invoice-email': InvoiceEmail, 'receipt/:id': Receipt,
   expenses: Expenses, 'expense/new': EditExpense, 'expense/:id/edit': EditExpense, equipment: EquipmentList, 'equipment/new': EditEquipment, 'equipment/:id/edit': EditEquipment,
   trips: Trips, 'trip/new': EditTrip, 'trip/:id': EditTrip,
   'home-hours': HomeHours, 'other-income': OtherIncome, 'other-income/new': EditOtherIncome, 'other-income/:id/edit': EditOtherIncome,

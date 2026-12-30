@@ -30,7 +30,7 @@ class FollowUpsTest {
         val item = enquiry(today - 7).toFollowUp(today).single()
         assertEquals("No answer yet from Priya", item.title)
         assertEquals(
-            "Hi Priya,\n\nI'm just checking in about harp music for your wedding on 13 November 2026 at Rose Hall. Would you still like to go ahead? I'm happy to answer any questions.\n\nKind regards,\nWillow Harp",
+            "Hi Priya,\n\nI'm just checking in about harp music for your wedding on 13 November 2026 at Rose Hall. Would you still like to go ahead? I'm happy to answer any questions.",
             item.message,
         )
         assertTrue(enquiry(today - 7, type = BookingType.LESSON).toFollowUp(today).single().message.contains("checking in about harp lessons."))
@@ -53,7 +53,7 @@ class FollowUpsTest {
         assertTrue("a regular night isn't over", data(booking(1, today - 5, BookingType.EVENT, series = 9), booking(2, today + 2, BookingType.EVENT, series = 9)).found().isEmpty())
         val settings = Settings(businessName = "Willow Harp", reviewLink = " https://example.com/review ")
         val message = data(booking(1, today - 2), settings = settings).toFollowUp(today).single().message
-        assertTrue(message, message.endsWith("a short review would mean a lot to me:\nhttps://example.com/review\n\nKind regards,\nWillow Harp"))
+        assertTrue(message, message.endsWith("a short review would mean a lot to me:\nhttps://example.com/review"))
         assertFalse(data(booking(1, today - 2)).toFollowUp(today).single().message.contains("review"))
     }
 
@@ -102,7 +102,7 @@ class FollowUpsTest {
         assertEquals(
             "Hi Priya,\n\nI'm looking forward to playing at your wedding on Monday 21 September 2026. Here is what I have written down.\n\n" +
                 "Where: Rose Hall, 2 Hill St\n\nWhen I'll arrive: 2:15 pm, to set up\n\nWhen I'll play: 3:00 pm to 5:30 pm\n\n" +
-                "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- the order of the day\n- any music you'd like\n\nAnd please let me know if anything has changed.\n\nKind regards,\nWillow Harp",
+                "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- the order of the day\n- any music you'd like\n\nAnd please let me know if anything has changed.",
             message(bare),
         )
         val full = message(bare.copy(accessNotes = "Lift at the back", runningOrder = "3:00 pm guests\n3:30 pm processional"), listOf("Canon in D", "Clair de Lune"))

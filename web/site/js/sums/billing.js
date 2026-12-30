@@ -489,8 +489,7 @@ export function reminderMessage(data, summary, today) {
     greeting(data.client(summary.invoice.clientId)),
     `This is a friendly reminder that ${part ? 'the ' : ''}${thing} for invoice ${number} ${verb} ${asLongDate(due.date)}.`,
     pay && `You can pay to:\n${pay}\nReference: ${number}`,
-    "If you've already paid, please ignore this message.",
-    `Thank you,\n${data.settings.businessName}`,
+    "If you've already paid, please ignore this message. Thank you.",
   ]).join('\n\n');
 }
 

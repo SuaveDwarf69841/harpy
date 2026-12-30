@@ -45,6 +45,7 @@ import app.harpy.domain.InvoiceState
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
 import app.harpy.feature.email.emailStarter
+import app.harpy.feature.paper.filled
 import app.harpy.platform.dial
 import app.harpy.platform.textMessage
 import app.harpy.ui.Field
@@ -126,7 +127,7 @@ internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, 
                 PickerRow(if (name.isEmpty()) "Add a new client" else "Add “$name” as a new client", MaterialTheme.colorScheme.primary) { onNew(name) }
             }
             items(clients.matching(search, students), key = { it.id }) { client ->
-                val theirs = students.filter { it.clientId == client.id && it.name != client.name }.joinToString(", ") { it.name }
+                val theirs = (listOf(client.worksFor) + students.filter { it.clientId == client.id && it.name != client.name }.map { it.name }).filled().joinToString(", ")
                 PickerRow(if (theirs.isEmpty()) client.name else "${client.name} ($theirs)") { onPick(client) }
             }
             if (search.isBlank()) item { PickerRow("No client", MaterialTheme.colorScheme.onSurfaceVariant) { onPick(null) } }

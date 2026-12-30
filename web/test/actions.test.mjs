@@ -5,6 +5,7 @@ import { Data } from '../site/js/data.js';
 import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
 import { editInvoice, invoiceFormFor, summarise } from '../site/js/sums/billing.js';
+import { emailFor, nameAndBusiness } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
 import { bookingForm, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
@@ -108,6 +109,14 @@ test('a new booking brings its client, its packing list and the rest of its run'
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => [b.date - today, b.startMinute, b.venue]), [[40, 600, 'The Quarry'], [47, 600, 'The Quarry'], [54, 600, 'The Quarry']]);
   await act(s => actions.cancelBookings(s, run.slice(1), today));
   assert.deepEqual(data.bookings.filter(b => b.seriesId === booking.seriesId).map(b => b.status), ['CONFIRMED', 'CANCELLED', 'CANCELLED']);
+});
+
+test('a business client is kept without stray spaces, and their invoices go to whoever pays them', async () => {
+  const id = await act(s => s.put('clients', actions.trimmedClient({ name: ' Mia Hart ', email: 'mia@example.com', businessName: 'Perth Events ', invoiceEmail: ' accounts@example.com' }))), mia = data.client(id);
+  assert.deepEqual([mia.name, mia.businessName, mia.abn, mia.invoiceEmail, mia.invoiceAddress], ['Mia Hart', 'Perth Events', '', 'accounts@example.com', '']);
+  assert.deepEqual([emailFor(mia, { kind: 'INVOICE' }), emailFor(mia, { kind: 'QUOTE' }), nameAndBusiness(mia)], ['accounts@example.com', 'mia@example.com', 'Mia Hart, Perth Events']);
+  await act(s => s.put('clients', { ...mia, invoiceEmail: '' }));
+  assert.equal(emailFor(data.client(id), { kind: 'INVOICE' }), 'mia@example.com');
 });
 
 test('open paperwork goes to the new client of its booking', async () => {

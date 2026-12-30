@@ -37,7 +37,7 @@ class SearchIndex(data: HarpyData, today: Long) {
     private fun <T> List<T>.index(text: (T) -> String) = map { Entry(it, text(it)) }
     private fun <T> List<Entry<T>>.with(wanted: List<String>) = filter { entry -> wanted.all { it in entry.words } }.map { it.item }
 
-    private val clients = data.clients.index { "${it.name} ${it.greetingName} ${it.phone} ${it.phone.filter(Char::isDigit)} ${it.email} ${it.address} ${it.notes}" }
+    private val clients = data.clients.index { "${it.name} ${it.greetingName} ${it.businessName} ${it.phone} ${it.phone.filter(Char::isDigit)} ${it.abn} ${it.abn.filter(Char::isDigit)} ${it.email} ${it.invoiceEmail} ${it.address} ${it.invoiceAddress} ${it.notes}" }
     private val students = data.students.index { "${it.name} ${data.client(it.clientId)?.name.orEmpty()} ${it.level}" }
     // What is coming up, soonest first, and then back through the past.
     private val bookings = data.bookings.sortedBy { it.timeBlock().start }.partition { it.date >= today }.let { (ahead, past) -> ahead + past.reversed() }

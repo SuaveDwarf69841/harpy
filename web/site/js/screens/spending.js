@@ -1,7 +1,7 @@
 /* Expenses, and the harps and other gear in the equipment register. */
 import { Button, Chips, Choice, DateField, Empty, Fact, Field, MoneyField, NumberIn, OtherField, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, DeleteButton, at, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { asMoney, asShortDate, distinct, distinctBy, groupBy, gstIn, inYear, monthLabel, percentOf, sorted, sum, yearLabel, yearOf } from '../formats.js';
-import { CATEGORIES, EQUIPMENT_KINDS, categoryName, equipmentKindName, isValidAbn, ownWords, pastCategories, pastEquipmentKinds, placeIn } from '../words.js';
+import { CATEGORIES, EQUIPMENT_KINDS, abnProblem, categoryName, equipmentKindName, ownWords, pastCategories, pastEquipmentKinds, placeIn } from '../words.js';
 import { GST_ON, HINTS, abnOf, billsDue, businessCents, claimableGst, deductibleCents, gapRoute, gapsAfter, gstDraft, needsAbn, pastSuppliers, tooMuchGst, usualShare, yearsWith } from '../sums/expenses.js';
 import { Missing } from './missing.js';
 import { PickFile, ShowFile, isPdf, shrink, tooBig } from './files.js';
@@ -62,7 +62,7 @@ const ShareField = ({ cents, percent, onChange, tried }) => html`<${NumberIn} la
 const GstField = ({ gst, cents, percent, onChange }) => html`<${SectionTitle}>GST<//><${Chips} label="GST" value=${gst.on} choices=${GST_ON} onChange=${on => onChange({ ...gst, on })} />
   ${gst.on === 'SOME' && html`<${MoneyField} label="GST on the receipt" cents=${gst.receiptCents} onChange=${receiptCents => onChange({ ...gst, receiptCents })} error=${tooMuchGst(gst, cents) && `GST can’t be more than ${asMoney(gstIn(cents))} on this price`} />`}
   ${gst.on !== 'NONE' && html`<${Quiet}>You can claim back ${asMoney(claimableGst(gst, cents, percent))}.${needsAbn(cents, 1) ? ' Over $82.50, you need a tax invoice to claim it.' : ''}<//>`}`;
-const AbnField = ({ abn, cents, claims, onChange }) => html`<${Field} label="Supplier’s ABN" value=${abn} onChange=${onChange} error=${abn.trim() && !isValidAbn(abn) && 'Check this ABN. It should have 11 digits.'}
+const AbnField = ({ abn, cents, claims, onChange }) => html`<${Field} label="Supplier’s ABN" value=${abn} onChange=${onChange} error=${abnProblem(abn)}
   help=${claims && needsAbn(cents, 1) ? 'Needed to claim the GST. It’s on the tax invoice.' : 'On their receipt or invoice'} />`;
 const FixingNote = ({ gap, after }) => html`<${Quiet}>${{ RECEIPT: 'This one has no receipt photo.', SUPPLIER: 'This one doesn’t say who it was bought from.', ABN: 'This one needs the supplier’s ABN.' }[gap]}
   ${after === 0 ? ' It’s the last one.' : after === 1 ? ' There’s 1 more after it.' : ` There are ${after} more after it.`}<//>`;

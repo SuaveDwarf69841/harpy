@@ -234,7 +234,13 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
     fun gst(cents: Long) = if (settings.gstRegistered && nextInt(4) > 0) (cents + 5) / 11 else if (nextInt(8) == 0) cents / 13 else 0L
     fun maybe(chance: Int) = nextInt(chance) == 0
     val names = listOf("Priya Nair", "Tom Whitlam", "Harbour View Events", "Noor Aziz", "Mia Chen", "", "Aoife O'Brien", "Sam")
-    val clients = names.mapIndexed { i, name -> Client(i + 1L, name, email = if (i % 3 == 0) "" else "client$i@example.com", address = if (i % 2 == 0) "$i Example Street" else "", greetingName = if (i == 3) "Dr Aziz" else "") }
+    val clients = names.mapIndexed { i, name -> Client(i + 1L, name, email = if (i % 3 == 0) "" else "client$i@example.com", address = if (i % 2 == 0) "$i Example Street" else "", greetingName = if (i == 3) "Dr Aziz" else "") }.map {
+        when (it.name) {
+            "Mia Chen" -> it.copy(businessName = "Perth Events", abn = "10000000000", invoiceEmail = "accounts@example.com", invoiceAddress = "PO Box 1, Perth WA 6000")
+            "Harbour View Events" -> it.copy(businessName = "Harbour View Events Pty Ltd")
+            else -> it
+        }
+    }
     val students = listOf(Student(1, 2, "Isla", "Grade 2", lessonCents = 5_500), Student(2, 4, "Noor Aziz"), Student(3, 7, "Finn", lessonCents = 6_000), Student(4, 7, "Orla"))
 
     val bookings = mutableListOf<Booking>()

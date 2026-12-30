@@ -70,7 +70,7 @@ export function printThis(content, name, plain = false) {
 }
 
 /** Both halves of sending something: the PDF, and the message to go with it. [sent] is what to do once it has gone. */
-export function SendDialog({ paper, client, message, note, sent, onClose }) {
+export function SendDialog({ paper, client, to, message, note, sent, onClose }) {
   const { data } = useHarpy(), logo = useLogo(data.branding.logoFile);
   return html`<${Dialog} title=${client ? `Send to ${client.name}` : 'Send'} onClose=${onClose} buttons=${sent
     ? html`<${Button} kind="plain" onClick=${onClose}>Not yet<//><${Button} kind="main" onClick=${sent}>Yes, it’s sent<//>` : html`<${Button} kind="plain" onClick=${onClose}>Close<//>`}>
@@ -79,7 +79,7 @@ export function SendDialog({ paper, client, message, note, sent, onClose }) {
     <div class="buttons-row"><${Button} icon="print" disabled=${logo === undefined} onClick=${() => printPaper(paper, logo)}>Save or print<//></div>
     <h3>2. Send it with a message</h3>
     <p class="words-only">${message}</p>
-    <${MessageButtons} client=${client} subject=${paperSubject(paper)} message=${message} />
+    <${MessageButtons} client=${client} to=${to} subject=${paperSubject(paper)} message=${message} />
     <${Quiet}>Add the PDF to the email before you send it.<//>
     ${sent && html`<h3>Did you send it?</h3><${Quiet}>${note}<//>`}<//>`;
 }

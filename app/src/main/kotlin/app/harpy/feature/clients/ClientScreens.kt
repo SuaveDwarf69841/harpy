@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
@@ -43,6 +44,9 @@ import app.harpy.feature.students.nextLesson
 import app.harpy.feature.invoices.CreditRows
 import app.harpy.feature.invoices.LessonsToBillRow
 import app.harpy.feature.invoices.greeting
+import app.harpy.feature.paper.filled
+import app.harpy.feature.paper.spacedAbn
+import app.harpy.feature.settings.abnProblem
 import app.harpy.feature.undo.DELETED_NOTE
 import app.harpy.platform.directionsTo
 import app.harpy.feature.reminders.minuteNow
@@ -94,7 +98,7 @@ fun HarpyScope.ClientsScreen() {
                 val next = data.nextBookingFor(client.id, today, minuteNow())
                 val owed = data.owedBy(client.id, today)
                 ListRow(
-                    client.name, detail = if (next != null) "${next.date.asRelativeDate(today)}, ${next.typeInSentence}" else client.phone.ifBlank { client.email },
+                    client.name, detail = listOf(client.worksFor, if (next != null) "${next.date.asRelativeDate(today)}, ${next.typeInSentence}" else client.phone.ifBlank { client.email }).filled().joinToString("\n"),
                     trailing = if (owed > 0) owed.asMoney() else "", trailingDetail = if (owed > 0) "Owing" else "",
                     trailingDetailColor = MaterialTheme.strings.warning, onClick = { go(Routes.client(client.id)) },
                 )
@@ -128,6 +132,15 @@ fun HarpyScope.ClientScreen(id: Long) {
                 LabelledText("Address", client.address)
                 LabelledText("Notes", client.notes)
                 if (client.address.isNotBlank()) ActionButton("Directions", Icons.Outlined.Directions) { context.directionsTo(client.address) }
+            }
+            if (client.hasBusinessDetails) {
+                SectionTitle("Business details")
+                Panel {
+                    LabelledText("Business name", client.businessName)
+                    LabelledText("ABN", spacedAbn(client.abn))
+                    LabelledText("Email for invoices", client.invoiceEmail)
+                    LabelledText("Address for invoices", client.invoiceAddress)
+                }
             }
 
             val students = data.studentsOf(id)
@@ -185,6 +198,24 @@ private fun HarpyScope.ClientBooking(booking: Booking) = ListRow(
     onClick = { go(Routes.booking(booking.id)) },
 )
 
+/** Who the paperwork is made out to, when that isn't the client themselves. */
+@Composable
+private fun BusinessFields(client: Client, onChange: (Client) -> Unit) {
+    Field(
+        "Business name", client.businessName, { onChange(client.copy(businessName = it)) }, capitals = KeyboardCapitalization.Words,
+        help = "Invoices and contracts are made out to this" + if (client.worksFor.isEmpty() || client.name.isBlank()) "" else ", for the attention of ${client.name.trim()}",
+    )
+    Field("ABN", client.abn, { onChange(client.copy(abn = it)) }, keyboard = KeyboardType.Number, error = abnProblem(client.abn))
+    Field(
+        "Email for invoices", client.invoiceEmail, { onChange(client.copy(invoiceEmail = it)) }, keyboard = KeyboardType.Email,
+        help = "Invoices and receipts go here. Leave it empty to use the email above.",
+    )
+    Field(
+        "Address for invoices", client.invoiceAddress, { onChange(client.copy(invoiceAddress = it)) }, lines = 2, capitals = KeyboardCapitalization.Words,
+        help = "Leave it empty to use the address above",
+    )
+}
+
 @Composable
 fun HarpyScope.EditClientScreen(id: Long) {
     if (id != 0L && data.client(id) == null) return
@@ -193,6 +224,7 @@ fun HarpyScope.EditClientScreen(id: Long) {
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var business by rememberSaveable { mutableStateOf(original.hasBusinessDetails) }
 
     fun save() {
         tried = true
@@ -214,6 +246,9 @@ fun HarpyScope.EditClientScreen(id: Long) {
             )
             Field("Address", draft.address, { draft = draft.copy(address = it) }, lines = 2, capitals = KeyboardCapitalization.Words, help = "Printed on their invoices")
             Field("Notes", draft.notes, { draft = draft.copy(notes = it) }, lines = 3)
+            SectionTitle("Business details") { if (!business) TextButton(onClick = { business = true }) { Text("Add business") } }
+            if (business) BusinessFields(draft) { draft = it }
+            else Text("For a venue, agency, school or company. Its name and ABN go on their invoices.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (id != 0L) {
                 if (data.canDeleteClient(id)) {
                     TextButton(onClick = { deleting = true }) { Text("Delete client", color = MaterialTheme.colorScheme.error) }

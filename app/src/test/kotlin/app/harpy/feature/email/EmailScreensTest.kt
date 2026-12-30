@@ -373,7 +373,7 @@ class EmailScreensTest {
         compose.onNodeWithText("Send as PDF").performClick()
         shown("INV-0004")
         shown("Subject")
-        compose.onAllNodesWithText("events@example.com").onFirst().assertExists()
+        compose.onAllNodesWithText("accounts@example.com").onFirst().assertExists()
         live.settle()
         compose.screenshot("email-invoice")
         assertEquals(DocumentStatus.DRAFT, live.load().invoice(4)!!.status)

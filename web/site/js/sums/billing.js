@@ -5,6 +5,7 @@
 import { asDuration, asKm, asLongDate, asMoney, asSentence, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
 import { NUMBER_PREFIX } from '../words.js';
 import { greeting } from '../data.js';
+import { nameAndBusiness } from './clients.js';
 import { bookingCount, drivenKmTenths, isActive, playingMinutes, runOf, startOf } from './planning.js';
 import { asDates, bookerOf, kindOfEvent } from './wording.js';
 
@@ -490,7 +491,7 @@ export function receivedByMonth(data, year) {
 /** Everything about a quote or invoice that someone might search for. */
 export function invoiceSearchText(data, summary) {
   const { invoice } = summary, total = asMoney(summary.totalCents);
-  return [data.client(invoice.clientId)?.name, invoice.number, data.bookingsFor(invoice).map(b => `${data.titleOf(b)} ${b.venue}`).join(' '), total, total.replaceAll(',', ''), STATES[summary.state]].join(' ');
+  return [nameAndBusiness(data.client(invoice.clientId)), invoice.number, data.bookingsFor(invoice).map(b => `${data.titleOf(b)} ${b.venue}`).join(' '), total, total.replaceAll(',', ''), STATES[summary.state]].join(' ');
 }
 export const matchesSearch = (data, summary, typed) => { const text = invoiceSearchText(data, summary).toLowerCase(); return typed.toLowerCase().split(' ').every(word => text.includes(word.trim())); };
 

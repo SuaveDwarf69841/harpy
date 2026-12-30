@@ -3,6 +3,7 @@ import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFe
 import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence } from '../words.js';
 import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
+import { emailFor, nameAndBusiness, worksFor } from '../sums/clients.js';
 import { contractFor } from '../sums/contracts.js';
 import { formPaper, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
 import { keptText } from '../sums/kept-fees.js';
@@ -19,7 +20,7 @@ const nounOf = invoice => (invoice.kind === 'QUOTE' ? 'quote' : 'invoice');
 /** The email, the PDF and the question of whether it went. */
 function SendInvoice({ invoice, onClose }) {
   const { data, today, act } = useHarpy(), draft = invoice.status === 'DRAFT';
-  return html`<${SendDialog} paper=${invoicePaper(data, invoice)} client=${data.client(invoice.clientId)} message=${invoiceMessage(data, invoice, today)} onClose=${onClose}
+  return html`<${SendDialog} paper=${invoicePaper(data, invoice)} client=${data.client(invoice.clientId)} to=${emailFor(data.client(invoice.clientId), invoice)} message=${invoiceMessage(data, invoice, today)} onClose=${onClose}
     sent=${draft && (() => { onClose(); act(s => s.put('invoices', { id: invoice.id, status: 'SENT' })); })} note=${invoice.kind === 'QUOTE' ? 'Harpy will track this quote until it’s accepted or it ends.' : 'Harpy will track this invoice until it’s paid.'} />`;
 }
 
@@ -58,7 +59,7 @@ export function Invoice({ id }) {
   ].filter(Boolean)} />
       <${CreditOffers} invoice=${invoice} />
       <${Rows}>${made && html`<${Row} title=${`Invoice ${made.number}`} detail="Made from this quote" href=${`#/invoice/${made.id}`} />`}${from && html`<${Row} title=${`Quote ${from.number}`} detail="This invoice was made from it" href=${`#/invoice/${from.id}`} />`}
-        ${client && html`<${Row} icon="people" title=${client.name} detail=${[client.phone, client.email].filter(t => t.trim()).join('\n')} href=${`#/client/${client.id}`} />`}<//>
+        ${client && html`<${Row} icon="people" title=${client.name} detail=${filled([worksFor(client), client.phone, emailFor(client, invoice)]).join('\n')} href=${`#/client/${client.id}`} />`}<//>
       ${data.booking(invoice.bookingId) && html`<${Rows}><${Covered} booking=${data.booking(invoice.bookingId)} /><//>`}
       <${FirstFew} items=${covered} more=${`Show all ${covered.length}`}>${b => html`<${Covered} key=${b.id} booking=${b} />`}<//>
       ${!isQuote && (payments.length > 0 || status === 'SENT') && html`<${SectionTitle}>Payments<//>${!payments.length && html`<${Quiet}>Nothing received yet.<//>`}
@@ -68,7 +69,7 @@ export function Invoice({ id }) {
     </div><div><a class="pages" href=${`#/invoice/${id}/paper`} aria-label="See every page"><${Pages} paper=${invoicePaper(data, invoice)} logo=${logo} /></a></div></div>
     ${asking === 'SEND' && html`<${SendInvoice} invoice=${invoice} onClose=${close} />`}
     ${(asking === 'PAY' || asking === 'REFUND') && html`<${PaymentDialog} summary=${summary} refund=${asking === 'REFUND'} onClose=${close} onSaved=${p => go(`receipt/${p}`)} />`}
-    ${asking === 'REMIND' && html`<${MessageDialog} title="Remind them" client=${client} subject=${`Payment reminder for ${invoice.number}`} message=${reminderMessage(data, summary, today)} onClose=${close} />`}
+    ${asking === 'REMIND' && html`<${MessageDialog} title="Remind them" client=${client} to=${emailFor(client, invoice)} subject=${`Payment reminder for ${invoice.number}`} message=${reminderMessage(data, summary, today)} onClose=${close} />`}
     ${asking === 'ACCEPT' && html`<${Confirm} title="Make an invoice from this quote?" yes="Make invoice" onClose=${close} onYes=${async () => { close(); const { done, result } = await act(s => acceptQuote(s, data, invoice, today)); if (done) go(`invoice/${result}`); }}>
       ${`The quote will be marked as accepted${going === 0 ? '' : going === 1 ? ' and its booking as confirmed' : ` and its ${going} bookings as confirmed`}. You can check the invoice before you send it.`}<//>`}
     ${asking === 'VOID' && html`<${Confirm} title=${`Void ${invoice.number}?`} yes="Void" onClose=${close} onYes=${() => { close(); setStatus('VOID'); }}>
@@ -91,7 +92,7 @@ export function Receipt({ id }) {
   if (!invoice) return html`<${Missing} />`;
   const paper = receiptPaper(data, payment), refund = payment.amountCents < 0, close = () => setAsking('');
   return html`<${PaperScreen} title=${paper.title} back=${`invoice/${invoice.id}`} paper=${paper} save=${{ label: 'Send receipt', run: () => setAsking('SEND') }} actions=${html`<${IconButton} icon="edit" label=${refund ? 'Edit refund' : 'Edit payment'} onClick=${() => setAsking('EDIT')} />`} />
-    ${asking === 'SEND' && html`<${SendDialog} paper=${paper} client=${data.client(invoice.clientId)} message=${receiptMessage(data, payment)} onClose=${close} />`}
+    ${asking === 'SEND' && html`<${SendDialog} paper=${paper} client=${data.client(invoice.clientId)} to=${emailFor(data.client(invoice.clientId), invoice)} message=${receiptMessage(data, payment)} onClose=${close} />`}
     ${asking === 'EDIT' && html`<${PaymentDialog} summary=${summarise(data, invoice, today)} payment=${payment} refund=${refund} onDeleted=${`invoice/${invoice.id}`} onClose=${close} />`}`;
 }
 
@@ -133,7 +134,7 @@ function ForWhom({ form, edit, newClient, setNewClient, error }) {
   const about = covered.length ? covered : [data.booking(invoice.bookingId)].filter(Boolean), another = goesToAnother(data, about, newClient ? null : invoice.clientId, noun, newClient?.name);
   return html`<${SectionTitle} action=${newClient && html`<${Button} kind="plain" onClick=${() => setPicking(true)}>Choose another<//>`}>Client<//>
     ${newClient ? html`<${ClientBasics} client=${newClient} onChange=${more => setNewClient({ ...newClient, ...more })} nameError=${error && 'Add a name so you can find them again.'} />`
-      : html`<${Rows}><${Row} icon="people" title=${chosen?.name ?? 'Choose a client'} detail=${chosen ? 'Change' : 'Or add a new one'} onClick=${() => setPicking(true)} /><//>${error && html`<p class="error">${error}</p>`}`}
+      : html`<${Rows}><${Row} icon="people" title=${chosen ? nameAndBusiness(chosen) : 'Choose a client'} detail=${chosen ? 'Change' : 'Or add a new one'} onClick=${() => setPicking(true)} /><//>${error && html`<p class="error">${error}</p>`}`}
     ${!data.booking(invoice.bookingId) && html`<${SeveralBookings} form=${form} edit=${edit} />`}
     ${!form.covers.length && bookings.length > 0 && html`<${Choice} label="Booking" value=${data.booking(invoice.bookingId)?.id ?? null} choices=${[[null, 'Not for a booking'], ...bookings.map(b => [b.id, `${data.titleOf(b)}, ${asShortDate(b.date, today)}`])]} onChange=${b => edit(withBooking(data, form, data.booking(b)))} />`}
     ${another && html`<${Quiet}>${another}<//>`}

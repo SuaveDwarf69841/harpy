@@ -4,10 +4,11 @@
  */
 import { asLongDate, asMoney, filled, gstIn } from '../formats.js';
 import { greeting, signOff } from '../data.js';
-import { CONTRACT_KINDS, KINDS, OTHER_METHOD, spacedAbn } from '../words.js';
+import { CONTRACT_KINDS, KINDS, OTHER_METHOD } from '../words.js';
 import { amountDue, creditLabel, documentNumber, savedInvoice, savedLines, summarise, totalOf } from './billing.js';
+import { abnLine, addressLines } from './clients.js';
 import { bookingsUnder, clausesOf, signedText } from './contracts.js';
-import { addressLines, forWhat, occasionFor } from './wording.js';
+import { forWhat, occasionFor } from './wording.js';
 
 const fact = (label, value, strong = false) => ({ label, value, strong });
 const section = (heading, text) => ({ heading, text });
@@ -15,7 +16,7 @@ const section = (heading, text) => ({ heading, text });
 function paperBrand({ settings, branding }) {
   return {
     name: settings.businessName.trim(), tagline: branding.tagline.trim(),
-    details: filled([settings.abn.trim() && `ABN ${spacedAbn(settings.abn)}`, settings.address, settings.phone, settings.email]), style: branding.style, colour: branding.colour,
+    details: filled([abnLine(settings.abn), settings.address, settings.phone, settings.email]), style: branding.style, colour: branding.colour,
   };
 }
 const paper = (data, parts) => ({ number: '', facts: [], client: [], occasion: '', rows: [], totals: [], sections: [], signatures: [], receiptFor: '', brand: paperBrand(data), ...parts });
@@ -39,7 +40,7 @@ export function invoicePaper(data, invoice) {
   return paper(data, {
     title: (isQuote ? 'Quote' : invoice.includesGst ? 'Tax invoice' : 'Invoice') + (isVoid ? ' (void)' : ''), number: invoice.number,
     facts: [fact('Date', asLongDate(invoice.issueDate)), isQuote ? fact('Valid until', asLongDate(invoice.dueDate)) : due && fact(due.isDeposit ? 'Balance due' : 'Due', asLongDate(invoice.dueDate))].filter(Boolean),
-    client: addressLines(data.client(invoice.clientId)), occasion: occasionFor(data, booking, invoice.clientId),
+    client: addressLines(data.client(invoice.clientId), !isQuote), occasion: occasionFor(data, booking, invoice.clientId),
     rows: data.linesOf(invoice.id).map(l => ({ description: l.description, quantity: String(l.quantity), each: asMoney(l.unitCents), amount: asMoney(l.quantity * l.unitCents) })),
     totals: [
       fact('Total', asMoney(summary.totalCents), true), invoice.includesGst && fact('Includes GST of', asMoney(summary.gstCents)),

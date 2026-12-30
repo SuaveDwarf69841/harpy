@@ -1,9 +1,11 @@
 /* Pieces that several screens share: clients to choose, messages to send, and rows for a booking or an invoice. */
 import { Button, Dialog, Field, Panel, QuickActions, Row, SearchBox, html, useCopy, useHarpy, useState } from '../ui.js';
-import { asMoney, asRelativeDate, asTime } from '../formats.js';
+import { asMoney, asRelativeDate, asTime, filled } from '../formats.js';
 import { BOOKING_STATUSES, KINDS } from '../words.js';
 import { STATES, summarise } from '../sums/billing.js';
+import { NO_DETAILS } from '../actions.js';
 import { readyMessages } from '../sums/followups.js';
+import { worksFor } from '../sums/clients.js';
 import { isActive, tellSummary, tellTitle } from '../sums/planning.js';
 
 export const DELETED_NOTE = 'You can undo it straight afterwards. A connected phone also keeps it under Recently deleted for 7 days.';
@@ -14,7 +16,7 @@ export function matching(clients, text, students = []) {
   const wanted = text.trim().toLowerCase(), has = t => t.toLowerCase().includes(wanted);
   if (!wanted) return clients;
   const digits = /\p{L}/u.test(wanted) ? '' : wanted.replace(/\D/g, '');
-  return clients.filter(c => has(c.name) || has(c.greetingName) || has(c.email) || students.some(s => s.clientId === c.id && has(s.name)) || (digits && c.phone.replace(/\D/g, '').includes(digits)));
+  return clients.filter(c => has(c.name) || has(c.greetingName) || has(c.businessName) || has(c.email) || has(c.invoiceEmail) || students.some(s => s.clientId === c.id && has(s.name)) || (digits && [c.phone, c.abn].some(n => n.replace(/\D/g, '').includes(digits))));
 }
 const mailto = (address, subject = '', body = '') => `mailto:${encodeURIComponent(address).replaceAll('%40', '@')}${subject || body ? `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : ''}`;
 export const mapOf = place => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
@@ -32,7 +34,7 @@ export function ClientBasics({ client, onChange, nameError }) {
     <${Field} label="Phone" type="tel" value=${client.phone} onChange=${phone => onChange({ phone })} />
     <${Field} label="Email" type="email" value=${client.email} onChange=${email => onChange({ email })} />`;
 }
-export const NEW_CLIENT = { name: '', greetingName: '', phone: '', email: '', address: '', notes: '' };
+export const NEW_CLIENT = { name: '', ...NO_DETAILS };
 /** Finds a client, or starts a new one. */
 export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No client' }) {
   const { data } = useHarpy(), [search, setSearch] = useState(''), typed = search.trim(), name = /\p{L}/u.test(typed) && !typed.includes('@') ? typed : '';
@@ -41,7 +43,7 @@ export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No
     <div class="rows">
       ${onNew && html`<${Row} icon="add" title=${name ? `Add “${name}” as a new client` : 'Add a new client'} onClick=${() => onNew(name)} />`}
       ${matching(data.clients, search, students).map(c => {
-        const theirs = students.filter(s => s.clientId === c.id && s.name !== c.name).map(s => s.name).join(', ');
+        const theirs = filled([worksFor(c), ...students.filter(s => s.clientId === c.id && s.name !== c.name).map(s => s.name)]).join(', ');
         return html`<${Row} key=${c.id} title=${c.name} detail=${theirs} onClick=${() => onPick(c)} />`;
       })}
       ${!typed && none && html`<${Row} title=${none} onClick=${() => onPick(null)} />`}
@@ -50,17 +52,17 @@ export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No
 
 // Messages
 
-/** Opens a message that is already written, for the harpist to change and send. */
-export function MessageButtons({ client, subject, message }) {
-  const copy = useCopy(), email = client?.email.trim(), phone = client?.phone.replace(/[^\d+]/g, '');
+/** Opens a message that is already written, for the harpist to change and send. [to] is for one that goes to another address than the client's own. */
+export function MessageButtons({ client, to = client?.email, subject, message }) {
+  const copy = useCopy(), email = to?.trim(), phone = client?.phone.replace(/[^\d+]/g, '');
   return html`<div class="buttons-row">
     ${email && html`<${Button} icon="mail" href=${mailto(email, subject, message)}>Email<//>`}
     ${phone && html`<${Button} icon="sms" href=${`sms:${phone}?&body=${encodeURIComponent(message)}`}>Text<//>`}
     <${Button} icon="copy" onClick=${() => copy(message, 'Message copied')}>Copy<//>
   </div>`;
 }
-export const MessageDialog = ({ title, client, subject, message, onClose }) => html`<${Dialog} title=${title} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Close<//>`}>
-  <p class="words-only">${message}</p><${MessageButtons} ...${{ client, subject, message }} /><//>`;
+export const MessageDialog = ({ title, client, to, subject, message, onClose }) => html`<${Dialog} title=${title} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Close<//>`}>
+  <p class="words-only">${message}</p><${MessageButtons} ...${{ client, to, subject, message }} /><//>`;
 /** Messages about a booking that are there whenever one is wanted, already written. */
 export function ReadyMessages({ booking }) {
   const { data, today, minute } = useHarpy(), [open, setOpen] = useState(null), messages = readyMessages(data, booking, today * 1440 + minute), chosen = messages.find(m => m.label === open);

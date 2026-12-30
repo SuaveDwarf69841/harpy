@@ -9,7 +9,7 @@ export function sample(today) {
   }]);
   add('clients', 'c', [
     { name: 'Priya Nair', phone: '0400 000 001', email: 'priya@example.com' }, { name: 'Tom Whitlam', phone: '0400 000 002', email: 'tom@example.com', notes: 'Lessons for his daughter Isla' },
-    { name: 'Harbour View Events', phone: '08 5550 0000', email: 'events@example.com', address: '2 Example Road, Perth WA 6000' },
+    { name: 'Harbour View Events', phone: '08 5550 0000', email: 'events@example.com', address: '2 Example Road, Perth WA 6000', businessName: 'Harbour View Events Pty Ltd', abn: '10 000 000 000', invoiceEmail: 'accounts@example.com' },
   ]);
   add('students', 'st', [{ clientId: 'c2', name: 'Isla', level: 'Grade 2', goals: 'Play at the school concert in June', lessonCents: 5500 }]);
   const lesson = (day, more) => ({ title: '', type: 'LESSON', status: 'CONFIRMED', clientId: 'c2', studentId: 'st1', date: today + day, startMinute: 960, endMinute: 1005, seriesId: 'run1', ...more });

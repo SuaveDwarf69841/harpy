@@ -74,6 +74,14 @@ class ConversationsTest {
         assertNull(HarpyData(clients = listOf(Client(1, "No address"))).clientAt(""))
     }
 
+    @Test fun anAccountsDepartmentBelongsToItsClient() {
+        val two = data.copy(clients = listOf(Client(1, "Mia", email = "mia@example.com", businessName = "Perth Events", invoiceEmail = "accounts@example.com"), Client(2, "Perth accounts", email = "accounts@example.com")))
+        assertEquals("somebody's own address counts first", 2L, two.clientAt("accounts@example.com")?.id)
+        val one = two.copy(clients = two.clients.take(1))
+        assertEquals(1L, one.clientAt("Accounts@example.com")?.id)
+        assertEquals("Perth Events" to "Mia", one.nameAt("accounts@example.com", emptyList()) to one.nameAt("mia@example.com", emptyList()))
+    }
+
     @Test fun anEnquiryFormIsFromThePersonWhoFilledItIn() {
         val form = from("forms@website.example", "New enquiry", "a@x").copy(replyTo = "tom@example.com")
         assertEquals(2L, data.clientIn(one(form), own)?.id)

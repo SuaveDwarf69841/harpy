@@ -1,7 +1,7 @@
 /* The business's details, the look of its paperwork, clients to write to, and a search over everything. */
 import { Button, Choice, Empty, Field, FirstFew, FormDialog, Icon, MoneyField, NumberIn, Pair, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Switch, TimeField, html, useDraft, useEffect, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
 import { asDuration, asShortDate, distinct, groupBy } from '../formats.js';
-import { BOOKING_STATUSES, PAPER_STYLES, isValidAbn } from '../words.js';
+import { BOOKING_STATUSES, PAPER_STYLES, abnProblem } from '../words.js';
 import { asColour, hex } from '../paper.js';
 import { searchIndex } from '../sums/attention.js';
 import { documentNumber, lowestNextNumber } from '../sums/billing.js';
@@ -34,7 +34,7 @@ export function Settings() {
     <${Rows}><${Row} icon="phone" title="Website and sync" detail="Connect your phone, or another computer" href="#/devices" /><//>
     <${SectionTitle}>Your business<//><${Quiet}>These details are printed on quotes and invoices.<//>
     ${text('Business or trading name', 'businessName', { capitals: 'words' })}
-    ${text('ABN', 'abn', { error: draft.abn.trim() && !isValidAbn(draft.abn) && 'Check this ABN. It should have 11 digits.' })}
+    ${text('ABN', 'abn', { error: abnProblem(draft.abn) })}
     <${Pair}>${text('Phone', 'phone', { type: 'tel' })}${text('Email', 'email', { type: 'email' })}<//>${text('Address', 'address', { lines: 2, capitals: 'words' })}
     <${Rows}><${Row} icon="palette" title="Look of your paperwork" detail="Logo, colour and layout for quotes, invoices and contracts" href="#/branding" /><//>
     <${SectionTitle}>Getting paid<//>

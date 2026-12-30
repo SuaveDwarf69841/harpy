@@ -250,14 +250,14 @@ fun ClauseText(clauses: List<Clause>) = Panel {
 
 @Composable
 private fun HarpyScope.contractSender(contract: Contract): () -> Unit {
-    val client = data.client(contract.clientId)
-    val email = paperEmailer(client)
-    if (canEmail(client)) return { email(data.paperFor(contract), data.coverMessage(contract)) }
+    val sendTo = data.client(contract.clientId)?.email.orEmpty()
+    val email = paperEmailer(sendTo)
+    if (canEmail(sendTo)) return { email(data.paperFor(contract), data.coverMessage(contract)) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
-            context.sendPaper(data.paperFor(contract), data.branding.logoFile, data.client(contract.clientId)?.email.orEmpty(), data.coverMessage(contract))
+            context.sendPaper(data.paperFor(contract), data.branding.logoFile, sendTo, data.coverMessage(contract))
         }
     }
 }

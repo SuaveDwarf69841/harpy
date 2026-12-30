@@ -39,7 +39,6 @@ export function forWhat(data, invoice) {
   if (covered.length < 2) return forBooking(data, covered[0] ?? data.booking(invoice.bookingId), invoice.clientId);
   return ` for ${covered.length} ${covered.every(b => b.type === 'LESSON') ? 'harp lessons' : 'bookings'}`;
 }
-export const addressLines = client => filled([client?.name, client?.address, client?.email]);
 
 /** "26 November, 3 and 10 December 2026". The year comes once, after its last month. */
 export function asDates(days) {

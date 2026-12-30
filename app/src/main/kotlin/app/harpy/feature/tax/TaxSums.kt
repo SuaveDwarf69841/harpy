@@ -18,6 +18,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.byCar
 import app.harpy.domain.deductibleCents
 import app.harpy.domain.gstIn
+import app.harpy.feature.clients.madeOutTo
 import app.harpy.feature.invoices.creditLabel
 import java.util.SortedMap
 
@@ -186,7 +187,7 @@ private fun HarpyData.incomeFrom(invoice: Invoice): List<IncomeEntry> {
         paid += payment.amountCents
         IncomeEntry(
             payment.date, payment.amountCents, if (invoice.includesGst) gstIn(paid) - gstIn(before) else 0,
-            invoice.incomeType.label, client(invoice.clientId)?.name.orEmpty(), payment, invoice, method = creditLabel(payment) ?: payment.method,
+            invoice.incomeType.label, client(invoice.clientId)?.madeOutTo.orEmpty(), payment, invoice, method = creditLabel(payment) ?: payment.method,
         )
     }
 }

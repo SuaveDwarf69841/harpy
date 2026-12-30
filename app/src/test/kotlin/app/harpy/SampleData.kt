@@ -15,7 +15,10 @@ object SampleData {
         clients = listOf(
             Client(1, "Priya Nair", "0400 000 001", "priya@example.com"),
             Client(2, "Tom Whitlam", "0400 000 002", "tom@example.com", notes = "Lessons for his daughter Isla"),
-            Client(3, "Harbour View Events", "08 5550 0000", "events@example.com", "2 Example Road, Perth WA 6000"),
+            Client(
+                3, "Harbour View Events", "08 5550 0000", "events@example.com", "2 Example Road, Perth WA 6000",
+                businessName = "Harbour View Events Pty Ltd", abn = "10 000 000 000", invoiceEmail = "accounts@example.com",
+            ),
         ),
         bookings = listOf(
             Booking(

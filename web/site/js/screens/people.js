@@ -1,9 +1,10 @@
 /* Clients, and the students who come with them, with their lesson notes. */
 import { Button, Chips, DateField, DeleteButton, Empty, Fact, Field, FirstFew, Labelled, MoneyField, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, html, useCopy, useDraft, useHarpy, useState } from '../ui.js';
-import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, sorted, upper } from '../formats.js';
-import { KINDS, typeInSentence, typeName } from '../words.js';
+import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, filled, sorted, upper } from '../formats.js';
+import { KINDS, abnProblem, spacedAbn, typeInSentence, typeName } from '../words.js';
 import { greeting } from '../data.js';
 import { creditsFor, invoicesOf, isOwedCredit, lessonsToBill, madeOutToOthers, owedBy, taughtAtOldPrice } from '../sums/billing.js';
+import { hasBusinessDetails, worksFor } from '../sums/clients.js';
 import { isActive, lessonCount, notOver, startOf, upcoming } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { deleteStudent, trimmed, trimmedClient } from '../actions.js';
@@ -24,7 +25,7 @@ export function Clients() {
       ${teaching ? (students.length ? html`<${Rows}>${students.map(s => html`<${StudentRow} key=${s.id} student=${s} />`)}<//>` : html`<${Empty} title="No match">No student has “${text.trim()}” in their name.<//>`)
         : shown.length ? html`<${Rows}>${shown.map(c => {
           const next = nextOf(data.bookings.filter(b => b.clientId === c.id), today, minute), owed = owedBy(data, c.id, today);
-          return html`<${Row} key=${c.id} title=${c.name} detail=${next ? `${asRelativeDate(next.date, today)}, ${typeInSentence(next)}` : c.phone.trim() || c.email} trailing=${owed > 0 && asMoney(owed)} under=${owed > 0 && 'Owing'} tone="warning" href=${`#/client/${c.id}`} />`;
+          return html`<${Row} key=${c.id} title=${c.name} detail=${filled([worksFor(c), next ? `${asRelativeDate(next.date, today)}, ${typeInSentence(next)}` : c.phone.trim() || c.email]).join('\n')} trailing=${owed > 0 && asMoney(owed)} under=${owed > 0 && 'Owing'} tone="warning" href=${`#/client/${c.id}`} />`;
         })}<//>` : html`<${Empty} title="No match">No client has “${text.trim()}” in their name, phone or email.<//>`}`}<//>`;
 }
 export function Client({ id }) {
@@ -49,6 +50,8 @@ export function Client({ id }) {
       <${Panel}>${[client.greetingName, client.phone, client.email, client.address, client.notes].every(t => !t.trim()) && html`<${Quiet}>No contact details yet.<//>`}
         <${Labelled} label="Called">${client.greetingName}<//><${Labelled} label="Phone">${client.phone}<//><${Labelled} label="Email">${client.email}<//><${Labelled} label="Address">${client.address}<//><${Labelled} label="Notes">${client.notes}<//>
         ${client.address.trim() && html`<div class="buttons-row"><${Button} icon="place" href=${mapOf(client.address)}>Directions<//></div>`}<//>
+      ${hasBusinessDetails(client) && html`<${SectionTitle}>Business details<//><${Panel}><${Labelled} label="Business name">${client.businessName}<//><${Labelled} label="ABN">${spacedAbn(client.abn)}<//>
+        <${Labelled} label="Email for invoices">${client.invoiceEmail}<//><${Labelled} label="Address for invoices">${client.invoiceAddress}<//><//>`}
       ${(students.length > 0 || !bookings.length || bookings.some(b => b.type === 'LESSON')) && html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/student/new?client=${id}`}>Add student<//>`}>Students<//>
         ${!students.length && html`<${Quiet}>Add one to keep notes on their lessons.<//>`}<${Rows}>${students.map(s => html`<${StudentRow} key=${s.id} student=${s} />`)}<//>`}
     </div></div><//>`;
@@ -63,8 +66,16 @@ export function CreditRows({ clientId }) {
   const { data } = useHarpy();
   return creditsFor(data, clientId).map(c => html`<${CreditRow} credit=${c} owed=${isOwedCredit(c)} />`);
 }
+/** Who the paperwork is made out to, when that isn't the client themselves. */
+function BusinessFields({ client, onChange }) {
+  return html`<${Field} label="Business name" capitals="words" value=${client.businessName} onChange=${businessName => onChange({ businessName })}
+      help=${`Invoices and contracts are made out to this${client.name.trim() && worksFor(client) ? `, for the attention of ${client.name.trim()}` : ''}`} />
+    <${Field} label="ABN" value=${client.abn} onChange=${abn => onChange({ abn })} error=${abnProblem(client.abn)} />
+    <${Field} label="Email for invoices" type="email" value=${client.invoiceEmail} onChange=${invoiceEmail => onChange({ invoiceEmail })} help="Invoices and receipts go here. Leave it empty to use the email above." />
+    <${Field} label="Address for invoices" lines=${2} capitals="words" value=${client.invoiceAddress} onChange=${invoiceAddress => onChange({ invoiceAddress })} help="Leave it empty to use the address above" />`;
+}
 export function EditClient({ id }) {
-  const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT, stored), [tried, setTried] = useState(false);
+  const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT, stored), [tried, setTried] = useState(false), [business, setBusiness] = useState(hasBusinessDetails(stored));
   if (id && !stored) return html`<${Missing} />`;
   const used = id && (data.bookings.some(b => b.clientId === id) || data.invoices.some(i => i.clientId === id) || data.contracts.some(c => c.clientId === id) || data.studentsOf(id).length > 0);
   const save = () => { setTried(true); if (draft.name.trim()) finish(s => s.put('clients', trimmedClient(draft)), id ? null : made => `client/${made}`, `client/${id}`); };
@@ -73,6 +84,8 @@ export function EditClient({ id }) {
     <${Field} label="What to call them" capitals="words" value=${draft.greetingName} onChange=${greetingName => edit({ greetingName })} help=${draft.name.trim() ? `Messages start with “${greeting(draft)}”` : 'Used in messages. Leave it empty to use their whole name.'} />
     <${Field} label="Address" lines=${2} capitals="words" value=${draft.address} onChange=${address => edit({ address })} help="Printed on their invoices" />
     <${Field} label="Notes" lines=${3} value=${draft.notes} onChange=${notes => edit({ notes })} />
+    <${SectionTitle} action=${!business && html`<${Button} kind="plain" onClick=${() => setBusiness(true)}>Add business<//>`}>Business details<//>
+    ${business ? html`<${BusinessFields} client=${draft} onChange=${edit} />` : html`<${Quiet}>For a venue, agency, school or company. Its name and ABN go on their invoices.<//>`}
     ${id && (used ? html`<${Quiet}>This client can’t be deleted while they have bookings, invoices, contracts or students.<//>`
       : html`<${DeleteButton} label="Delete client" title=${`Delete ${stored.name}?`} onDelete=${() => remove(`Client, ${stored.name}`, s => s.remove('clients', id), 'clients')}>Their contact details and notes will be removed. ${DELETED_NOTE}<//>`)}<//>`;
 }

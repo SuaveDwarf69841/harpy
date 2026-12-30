@@ -13,7 +13,9 @@ import { newId } from './crypt.js';
 
 const saveSettings = (step, changes) => step.put('settings', { id: 1, ...changes });
 export const trimmed = (row, ...columns) => ({ ...row, ...Object.fromEntries(columns.map(c => [c, row[c].trim()])) });
-export const trimmedClient = client => trimmed(client, 'name', 'greetingName', 'phone', 'email', 'address', 'notes');
+/** Everything about a client but their name, which is all that a new one has to have. */
+export const NO_DETAILS = { greetingName: '', phone: '', email: '', address: '', notes: '', businessName: '', abn: '', invoiceEmail: '', invoiceAddress: '' };
+export const trimmedClient = client => trimmed({ ...NO_DETAILS, ...client }, 'name', ...Object.keys(NO_DETAILS));
 
 // Bookings
 
@@ -34,7 +36,7 @@ function remember(step, before, after, today) {
 export function saveBooking(step, data, form, today, { wholeRun = false, follow = null } = {}) {
   follow?.invoices.forEach(i => step.put('invoices', i));
   if (follow) [...follow.dates, ...follow.travel].forEach(f => saveInvoice(step, data, f));
-  const clientId = form.newClient ? step.put('clients', trimmedClient({ greetingName: '', address: '', notes: '', phone: '', email: '', ...form.newClient })) : form.booking.clientId;
+  const clientId = form.newClient ? step.put('clients', trimmedClient(form.newClient)) : form.booking.clientId;
   follow?.contracts.forEach(c => step.put('contracts', c.clientId === UNSAVED_CLIENT ? { ...c, clientId } : c));
   follow?.madeOut.forEach(id => step.put('invoices', { id, clientId }));
   follow?.trips.forEach(t => step.put('trips', t));

@@ -170,7 +170,7 @@ private fun HarpyScope.Writing(draft: MailDraft, state: MailState, left: Boolean
             }
             Field("To", letter.sendTo, { letter = letter.copy(sendTo = it) }, keyboard = KeyboardType.Email, error = if (tried) toError else "")
             val typed = letter.sendTo.substringAfterLast(',').trim()
-            val matches = if (typed.isEmpty() || isAddress(typed) && data.clientAt(typed) != null) emptyList() else data.clients.filter { it.email.isNotBlank() && (it.name.contains(typed, ignoreCase = true) || it.email.contains(typed, ignoreCase = true)) }.take(4)
+            val matches = if (typed.isEmpty() || isAddress(typed) && data.clientAt(typed) != null) emptyList() else data.clients.filter { it.email.isNotBlank() && (it.name.contains(typed, ignoreCase = true) || it.businessName.contains(typed, ignoreCase = true) || it.email.contains(typed, ignoreCase = true)) }.take(4)
             if (matches.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 matches.forEach { match ->
                     AssistChip(onClick = { letter = letter.copy(sendTo = letter.sendTo.substringBeforeLast(',', "").let { if (it.isBlank()) "" else "$it, " } + match.email.addresses().first()) }, label = { Text(match.name) })

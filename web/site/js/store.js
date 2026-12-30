@@ -89,7 +89,8 @@ export class Store {
     if (!TABLES[t]) return this.strangers.set(syncId, { t, r });
     const id = TABLES[t].key ? this.idOf(t, r) : syncId;
     if (TABLES[t].key) this.names.set(`${t}/${id}`, syncId);
-    this.tables[t].set(id, { ...r, ...(TABLES[t].key?.includes('id') ? {} : { id }) });
+    // An older Harpy, or this page before it was updated, may have left out columns that are newer than it.
+    this.tables[t].set(id, { ...TABLES[t].columns, ...STARTS[t], ...r, ...(TABLES[t].key?.includes('id') ? {} : { id }) });
   }
 
   /** The id here of a row that is named by its columns. */

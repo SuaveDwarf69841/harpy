@@ -5,6 +5,7 @@ import { CONTRACT_KINDS, CONTRACT_STATUSES } from '../words.js';
 import { signContract } from '../actions.js';
 import { signaturePath } from '../paper.js';
 import { bookingsToChoose, goesToAnother } from '../sums/billing.js';
+import { nameAndBusiness } from '../sums/clients.js';
 import { BLANK, DETAILS, NOT_LEGAL_ADVICE, blanksIn, bookingsUnder, cancelledDates, clausesOf, contractMessage, draftClauses, kindFor, missesDate, newContract, signedText, storedClauses, wordingFor } from '../sums/contracts.js';
 import { contractPaper, encodeStrokes, strokesOf } from '../sums/documents.js';
 import { asDates } from '../sums/wording.js';
@@ -86,7 +87,7 @@ export function EditContract({ id, booking: bookingId, client: clientId }) {
   return html`<${Screen} title=${id ? 'Edit contract' : 'New contract'} back=${id ? `contract/${id}` : 'contracts'} save=${{ label: 'Save contract', run: save, problem: tried && problem }}>
     <${Chips} label="Kind of agreement" value=${contract.kind} choices=${CONTRACT_KINDS} onChange=${kind => choose({ kind })} />
     ${!data.clients.length ? html`<${Rows}><${Row} title="Add a client first" detail="A contract needs someone to sign it." string="warning" href="#/client/new" /><//>`
-      : html`<${Choice} label="Client" value=${contract.clientId} choices=${[...(contract.clientId ? [] : [[null, 'Choose a client']]), ...data.clients.map(c => [c.id, c.name])]} onChange=${c => choose({ clientId: c })} error=${tried && problem} />`}
+      : html`<${Choice} label="Client" value=${contract.clientId} choices=${[...(contract.clientId ? [] : [[null, 'Choose a client']]), ...data.clients.map(c => [c.id, nameAndBusiness(c)])]} onChange=${c => choose({ clientId: c })} error=${tried && problem} />`}
     ${bookings.length > 0 && html`<${Choice} label="Booking" value=${contract.bookingId} choices=${[[null, 'Not for a booking'], ...bookings.map(b => [b.id, `${data.titleOf(b)}, ${asShortDate(b.date, today)}`])]} onChange=${pickBooking} />`}
     ${another && html`<${Quiet}>${another}<//>`}
     <${SectionTitle} action=${contract.clauses !== filledIn && html`<${Button} kind="plain" onClick=${() => set({ clauses: filledIn })}>Start again<//>`}>Wording<//>

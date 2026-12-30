@@ -57,6 +57,8 @@ import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.feature.bookings.STILL_OWED
 import app.harpy.feature.contracts.contractFor
+import app.harpy.feature.clients.emailFor
+import app.harpy.feature.clients.worksFor
 import app.harpy.feature.email.MailDraft
 import app.harpy.feature.email.addresses
 import app.harpy.feature.email.canEmail
@@ -119,7 +121,8 @@ fun HarpyScope.InvoiceScreen(id: Long) {
     val outOfDate = isOutOfDate(invoice)
     val sharePdf = invoiceSender(invoice) { asking = Asking.SENT }
     val client = data.client(invoice.clientId)
-    val emailed = canEmail(client)
+    val sendTo = data.emailFor(invoice)
+    val emailed = canEmail(sendTo)
     val shareElsewhere = invoiceSharer(invoice) { asking = Asking.SENT }
     val writeEmail = emailWriter()
 
@@ -186,7 +189,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                     if (summary.nextDue == null) null else QuickAction("Remind", Icons.Outlined.Notifications) {
                         val subject = "Payment reminder for ${invoice.number}"
                         val message = data.reminderMessage(summary, today)
-                        if (emailed && writeEmail != null) writeEmail(MailDraft(sendTo = client!!.email.addresses().joinToString(", "), subject = subject, text = message), emptyList())
+                        if (emailed && writeEmail != null) writeEmail(MailDraft(sendTo = sendTo.addresses().joinToString(", "), subject = subject, text = message), emptyList())
                         else context.shareText(message, subject)
                     },
                     if (isQuote && invoice.status == DocumentStatus.SENT) QuickAction("Declined", Icons.Outlined.Close) { setStatus(DocumentStatus.DECLINED) } else null,
@@ -199,7 +202,7 @@ fun HarpyScope.InvoiceScreen(id: Long) {
             PaperSheet(remember(data, invoice) { data.paperFor(invoice) }, rememberLogo(data.branding.logoFile), onClickLabel = "See the PDF page") { go(Routes.invoicePaper(id)) }
 
             if (client != null) {
-                ListRow(client.name, detail = listOf(client.phone, client.email).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
+                ListRow(client.name, detail = listOf(client.worksFor, client.phone, sendTo).filter(String::isNotBlank).joinToString("\n"), onClick = { go(Routes.client(client.id)) })
             }
             data.booking(invoice.bookingId)?.let { Covered(it) }
             FirstFew(covered, "Show all ${covered.size}") { Covered(it) }
@@ -268,11 +271,11 @@ private fun HarpyScope.Covered(booking: Booking) = ListRow(
 /** Makes the PDF and opens an email with it in Harpy, or the person's choice of app when Harpy can't email this client. */
 @Composable
 private fun HarpyScope.invoiceSender(invoice: Invoice, onDraftShared: () -> Unit): () -> Unit {
-    val client = data.client(invoice.clientId)
-    val email = paperEmailer(client, invoice.id)
+    val sendTo = data.emailFor(invoice)
+    val email = paperEmailer(sendTo, invoice.id)
     val share = invoiceSharer(invoice, onDraftShared)
     val again = isOutOfDate(invoice)
-    return if (canEmail(client)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today, again)); sentAgain(invoice.id) }) else share
+    return if (canEmail(sendTo)) ({ email(data.paperFor(invoice), data.coverMessage(invoice, today, again)); sentAgain(invoice.id) }) else share
 }
 
 /** Makes the PDF and opens the person's choice of app to send it. Android doesn't say whether a draft was really sent, so [onDraftShared] asks. */
@@ -283,7 +286,7 @@ private fun HarpyScope.invoiceSharer(invoice: Invoice, onDraftShared: () -> Unit
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
-            context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.client(invoice.clientId)?.email.orEmpty(), data.coverMessage(invoice, today, again))
+            context.sendPaper(data.paperFor(invoice), data.branding.logoFile, data.emailFor(invoice), data.coverMessage(invoice, today, again))
             sentAgain(invoice.id)
             if (invoice.status == DocumentStatus.DRAFT) onDraftShared()
         }

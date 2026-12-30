@@ -123,6 +123,8 @@ class FollowOnTest {
         assertTrue("the fee is kept when the invoice stays", "The fee is $900.00." in unpaid.copy(payments = data.payments).change(toAda).text())
         val ownWords = unpaid.copy(contracts = unpaid.contracts.map { it.copy(clauses = listOf(Clause("", "Mia Hart, please note that Mia Harte isn't coming on 13 February 2027.")).stored()) })
         assertEquals("Ada Finch, please note that Mia Harte isn't coming on 13 February 2027.", ownWords.change(toAda).text())
+        val business = unpaid.copy(clients = listOf(Client(1, "Mia Hart", businessName = "Hart Weddings"), Client(2, "Ada Finch", businessName = "Finch and Co")))
+        assertTrue("written before Mia's business was added", "will play for Finch and Co" in business.change(toAda).text())
         val planner = unpaid.copy(clients = unpaid.clients + Client(3, "Planner")).withInvoice { copy(clientId = 3) }
         assertEquals("somebody else was paying all along", emptySet<Long>(), planner.change(toAda).madeOut)
     }

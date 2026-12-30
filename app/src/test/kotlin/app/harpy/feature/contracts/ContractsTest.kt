@@ -124,7 +124,7 @@ class ContractsTest {
         }
         val unsigned = all.paperFor(all.contracts[1])
         assertEquals(listOf("Date:", "Date:"), unsigned.signatures.map { it.note })
-        assertEquals("Performance agreement Harbour View Events Willow Harp.pdf", unsigned.fileName)
+        assertEquals("Performance agreement Harbour View Events Pty Ltd Willow Harp.pdf", unsigned.fileName)
         context.writePdf(unsigned, null, File.createTempFile("contract", ".pdf"))
         ShadowPdf.savePages("contract-unsigned")
         assertEquals("Signed on screen\n13 November 2026 at 2:05 pm", all.paperFor(all.contracts[0]).signatures[0].note)

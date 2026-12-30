@@ -88,7 +88,7 @@ function followUpAttention(data, today, ending) {
 export function searchIndex(data, today) {
   const index = (list, text) => list.map(item => ({ item, words: searchable(text(item)) })), money = cents => `${asMoney(cents)} ${asMoney(cents).replaceAll(',', '')}`, clientName = id => data.client(id)?.name ?? '';
   const ordered = sorted(data.bookings, startOf), lists = {
-    clients: index(data.clients, c => `${c.name} ${c.greetingName} ${c.phone} ${c.phone.replace(/\D/g, '')} ${c.email} ${c.address} ${c.notes}`),
+    clients: index(data.clients, c => `${c.name} ${c.greetingName} ${c.businessName} ${c.phone} ${c.phone.replace(/\D/g, '')} ${c.abn} ${c.abn.replace(/\D/g, '')} ${c.email} ${c.invoiceEmail} ${c.address} ${c.invoiceAddress} ${c.notes}`),
     students: index(data.students, s => `${s.name} ${clientName(s.clientId)} ${s.level}`),
     // What is coming up, soonest first, and then back through the past.
     bookings: index([...ordered.filter(b => b.date >= today), ...ordered.filter(b => b.date < today).reverse()],

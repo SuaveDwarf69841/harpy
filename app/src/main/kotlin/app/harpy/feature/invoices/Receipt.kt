@@ -23,6 +23,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
 import app.harpy.domain.summarise
 import app.harpy.domain.totalCents
+import app.harpy.feature.clients.emailFor
 import app.harpy.feature.email.canEmail
 import app.harpy.feature.email.paperEmailer
 import app.harpy.feature.paper.Paper
@@ -124,12 +125,12 @@ fun HarpyScope.ReceiptScreen(id: Long) {
     val paper = remember(data, payment) { data.receiptPaper(payment) } ?: return
     var editing by rememberSaveable { mutableStateOf(false) }
 
-    val client = data.client(invoice.clientId)
+    val sendTo = data.emailFor(invoice)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val email = paperEmailer(client)
-    val emailed = canEmail(client)
-    val share: () -> Unit = { scope.launch { context.sendPaper(paper, data.branding.logoFile, client?.email.orEmpty(), data.receiptMessage(payment)) } }
+    val email = paperEmailer(sendTo)
+    val emailed = canEmail(sendTo)
+    val share: () -> Unit = { scope.launch { context.sendPaper(paper, data.branding.logoFile, sendTo, data.receiptMessage(payment)) } }
     val refund = payment.amountCents < 0
 
     PaperScreen(

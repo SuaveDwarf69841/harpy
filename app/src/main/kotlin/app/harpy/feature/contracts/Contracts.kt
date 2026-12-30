@@ -20,6 +20,7 @@ import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.addressLines
+import app.harpy.feature.clients.madeOutTo
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.forWhat
@@ -76,7 +77,7 @@ fun HarpyData.fillIn(wording: List<Clause>, clientId: Long, booking: Booking?): 
     val values = Detail.entries.associate { detail ->
         detail.token to when (detail) {
             Detail.BUSINESS -> settings.businessName.trim()
-            Detail.CLIENT -> client(clientId)?.name?.trim().orEmpty()
+            Detail.CLIENT -> client(clientId)?.madeOutTo.orEmpty()
             Detail.EVENT -> booking?.kindOfEvent().orEmpty()
             Detail.DATE -> together.map { it.date }.asDates()
             Detail.START -> same { it.startMinute.asTime() }
@@ -156,9 +157,10 @@ fun HarpyData.refilled(contract: Contract, before: HarpyData, was: Long? = contr
     // The fee stays if whoever had the booking before is still the one paying it.
     val changes = before.fill(contract.clientId, was).zip(fill(to, contract.bookingId)).filter { (old, new) -> old.isNotBlank() && (to == contract.clientId || BLANK !in new) }.toMap()
     val date = before.booking(was)?.date?.asLongDate()?.let { it to booking(contract.bookingId)!!.date.asLongDate() }
-    // A client who is only called May would be mistaken for the month.
-    val name = before.client(contract.clientId)?.name?.trim()?.takeIf { to != contract.clientId && it.isNotEmpty() && it !in MONTHS }?.let { it to client(to)!!.name.trim() }
-    val words = listOfNotNull(date, name).toMap()
+    // A client who is only called May would be mistaken for the month. A business can have been added since this was written, so their own name counts too.
+    val names = before.client(contract.clientId)?.takeIf { to != contract.clientId }?.run { listOf(madeOutTo, name.trim()) }.orEmpty().filter { it.isNotEmpty() && it !in MONTHS }
+        .sortedByDescending { it.length }.map { it to client(to)!!.madeOutTo }
+    val words = (listOfNotNull(date) + names).toMap()
     if ((changes + words).all { (old, new) -> old == new }) return contract.copy(clientId = to).takeIf { it != contract }
     // A whole line is tried before the words inside it, so a payment date that isn't moving is left alone.
     val either = Regex((changes.keys.map { "^${Regex.escape(it)}$" } + words.keys.map { "(?<!\\w)${Regex.escape(it)}(?!\\w)" }).joinToString("|"), RegexOption.MULTILINE)

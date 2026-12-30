@@ -5,6 +5,7 @@
 import { MONTHS, asLongDate, asMoney, asTime, dayOf, distinct, distinctBy, filled, sorted } from '../formats.js';
 import { signOff, greeting } from '../data.js';
 import { summarise } from './billing.js';
+import { madeOutTo } from './clients.js';
 import { blockTime, bookingCount, isActive, startOf, timeBlock } from './planning.js';
 import { STARTING_WORDING } from './starting-wording.js';
 import { asDates, forBooking, kindOfEvent } from './wording.js';
@@ -29,7 +30,7 @@ export function fillIn(data, wording, clientId, booking) {
   // Left blank when the days differ, because one time can't be right for all of them.
   const same = detail => { const found = distinct(together.map(detail)); return found.length === 1 ? found[0] : ''; };
   const values = {
-    'your business': data.settings.businessName.trim(), client: data.client(clientId)?.name.trim() ?? '', event: booking ? kindOfEvent(booking) : '',
+    'your business': data.settings.businessName.trim(), client: madeOutTo(data.client(clientId)), event: booking ? kindOfEvent(booking) : '',
     date: asDates(together.map(b => b.date)), 'start time': same(b => asTime(b.startMinute)), 'finish time': same(b => asTime(b.endMinute)),
     'arrival time': same(b => blockTime(timeBlock(b).arrive)), venue: same(b => filled([b.venue, b.address]).join(', ')),
     'fee and payment': paymentText(data, booking ? priceFor(data, booking, clientId) : null, together.length),
@@ -91,9 +92,9 @@ export function refilled(data, contract, before, was = contract.bookingId, to = 
   const old = fill(before, contract.clientId, was), now = fill(data, to, contract.bookingId),
     // The fee stays if whoever had the booking before is still the one paying it.
     changes = new Map(old.flatMap((text, i) => (text.trim() && (to === contract.clientId || !now[i].includes(BLANK)) ? [[text, now[i]]] : [])));
-  const day = before.booking(was)?.date, name = before.client(contract.clientId)?.name.trim(), words = new Map(day === undefined ? [] : [[asLongDate(day), asLongDate(data.booking(contract.bookingId).date)]]);
-  // A client who is only called May would be mistaken for the month.
-  if (to !== contract.clientId && name && !MONTHS.includes(name)) words.set(name, data.client(to).name.trim());
+  const day = before.booking(was)?.date, client = before.client(contract.clientId), words = new Map(day === undefined ? [] : [[asLongDate(day), asLongDate(data.booking(contract.bookingId).date)]]);
+  // A client who is only called May would be mistaken for the month. A business can have been added since this was written, so their own name counts too.
+  if (to !== contract.clientId && client) for (const name of sorted([madeOutTo(client), client.name.trim()], n => -n.length)) if (name && !MONTHS.includes(name)) words.set(name, madeOutTo(data.client(to)));
   if ([...changes, ...words].every(([a, b]) => a === b)) return to === contract.clientId ? null : { ...contract, clientId: to };
   // A whole line is tried before the words inside it, so a payment date that isn't moving is left alone.
   const either = new RegExp([...[...changes.keys()].map(t => `^${escaped(t)}$`), ...[...words.keys()].map(t => `(?<![\\p{L}\\p{N}_])${escaped(t)}(?![\\p{L}\\p{N}_])`)].join('|'), 'gmu');

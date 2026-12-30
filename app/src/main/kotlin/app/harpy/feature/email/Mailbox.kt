@@ -332,7 +332,7 @@ class Mailbox(
         followChanges(link)
         settleUnsure(link)
         // After everything else, so that slow downloads don't hold up the list.
-        val theirs = records().clients().all().flatMap { it.email.addresses() }.map { it.lowercase() }.toSet()
+        val theirs = records().clients().all().flatMap { it.addresses() }.map { it.lowercase() }.toSet()
         db.mail().messages().filter { email -> !email.downloaded && (email.writer in theirs || email.fromAddress in theirs || email.mine && email.recipients.any { it in theirs }) }.take(MOST_TEXTS).forEach { download(link, it) }
     }
 

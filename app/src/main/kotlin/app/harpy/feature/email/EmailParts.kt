@@ -114,7 +114,7 @@ fun HarpyScope.emailAttention(): List<EmailAttention> {
 fun HarpyScope.emailStarter(): (Client) -> Unit {
     val context = LocalContext.current
     val write = emailWriter() ?: return { context.email(it.email) }
-    return { client -> write(MailDraft(sendTo = client.email.addresses().joinToString(", "), text = "\n\n" + data.signOff()), emptyList()) }
+    return { client -> write(MailDraft(sendTo = client.email.ifBlank { client.invoiceEmail }.addresses().joinToString(", "), text = "\n\n" + data.signOff()), emptyList()) }
 }
 
 /** Opens a new email with everything in [MailDraft] filled in. Null when no account is connected. */
@@ -127,20 +127,20 @@ fun HarpyScope.emailWriter(): ((MailDraft, List<OutgoingFile>) -> Unit)? {
     return { draft, files -> scope.launch { go(Routes.writeEmail(mail.startDraft(draft, files))) } }
 }
 
-/** Whether a client can be written to from Harpy. */
+/** Whether Harpy can write to whatever a client has as their [address]. */
 @Composable
-fun canEmail(client: Client?): Boolean = mailbox().state.collectAsState().value.connected && client?.email.orEmpty().isNotBlank()
+fun canEmail(address: String): Boolean = mailbox().state.collectAsState().value.connected && address.isNotBlank()
 
-/** Opens a new email to [client] with a PDF of [paper] in it. Only used when [canEmail]. */
+/** Opens a new email to [address] with a PDF of the paper in it. Only used when [canEmail]. */
 @Composable
-fun HarpyScope.paperEmailer(client: Client?, invoiceId: Long? = null): (Paper, String) -> Unit {
+fun HarpyScope.paperEmailer(address: String, invoiceId: Long? = null): (Paper, String) -> Unit {
     val mail = mailbox()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     return { paper, message ->
         scope.launch {
             val file = OutgoingFile(paper.fileName, "application/pdf", context.printPaper(paper, data.branding.logoFile))
-            val draft = MailDraft(sendTo = client?.email.orEmpty().addresses().joinToString(", "), subject = paper.subject, text = message, invoiceId = invoiceId)
+            val draft = MailDraft(sendTo = address.addresses().joinToString(", "), subject = paper.subject, text = message, invoiceId = invoiceId)
             go(Routes.writeEmail(mail.startDraft(draft, listOf(file))))
         }
     }
@@ -192,7 +192,7 @@ fun HarpyScope.bookingLabel(booking: Booking): String = "${booking.title.ifBlank
 @Composable
 fun HarpyScope.EmailSection(client: Client, booking: Booking? = null) {
     val state by mailbox().state.collectAsState()
-    if (!state.connected || client.email.isBlank()) return
+    if (!state.connected || client.addresses().isEmpty()) return
     val theirs = state.conversations.filter { if (booking == null) data.clientIn(it, state.own)?.id == client.id else data.bookingFor(it, state.own, state.choices)?.id == booking.id }
     val start = emailStarter()
     var all by rememberSaveable { mutableStateOf(false) }
@@ -216,7 +216,7 @@ private fun OlderEmails(client: Client) {
             onClick = {
                 looking = true
                 scope.launch {
-                    val found = mail.findOlder(client.email.addresses())
+                    val found = mail.findOlder(client.addresses())
                     looking = false
                     result = found.fold({ if (it == 0) "Everything from this client is here." else if (it == 1) "Found 1 older email." else "Found $it older emails." }, { (it as MailTrouble).problem.text })
                 }

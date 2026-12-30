@@ -39,6 +39,7 @@ import app.harpy.data.ContractKind
 import app.harpy.data.ContractStatus
 import app.harpy.data.ContractWording
 import app.harpy.domain.asShortDate
+import app.harpy.feature.clients.nameAndBusiness
 import app.harpy.feature.invoices.bookingsToChoose
 import app.harpy.feature.invoices.goesToAnother
 import app.harpy.ui.ChoiceChips
@@ -95,7 +96,7 @@ fun HarpyScope.EditContractScreen(id: Long, bookingId: Long?, clientId: Long?) {
                 ListRow("Add a client first", detail = "A contract needs someone to sign it.", string = MaterialTheme.strings.warning, onClick = { go(Routes.editClient()) })
             } else {
                 ChoiceField(
-                    "Client", draft.clientId, data.clients.map { it.id }, { data.client(it)?.name.orEmpty() },
+                    "Client", draft.clientId, data.clients.map { it.id }, { data.client(it)?.nameAndBusiness.orEmpty() },
                     { chosen -> choose(draft.copy(clientId = chosen)) },
                     error = if (tried && draft.clientId == 0L) "Choose a client" else "",
                 )

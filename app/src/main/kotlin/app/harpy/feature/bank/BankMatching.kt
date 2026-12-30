@@ -137,10 +137,13 @@ fun HarpyData.newLines(read: List<FileLine>, loadedAt: Long): List<BankLine> {
     }
 }
 
-/** Whether a statement line has the client or the invoice in it. */
+/** Words in so many businesses' names that they say nothing about whose it is. */
+private val IN_ANY_NAME = setOf("pty", "ltd", "limited", "the", "and")
+
+/** Whether a statement line has the client, their business or the invoice in it. */
 private fun HarpyData.names(line: BankLine, summary: InvoiceSummary): Boolean {
     val text = line.description.lowercase()
-    val names = client(summary.invoice.clientId)?.name.orEmpty().lowercase().split(' ').filter { it.length > 2 }
+    val names = client(summary.invoice.clientId)?.run { "$name $businessName" }.orEmpty().lowercase().split(' ').filter { it.length > 2 && it !in IN_ANY_NAME }
     // A number from another system can be as short as "14", which is also in dates and amounts.
     return names.any { it in text } || Regex("(?<![\\w/.-])${Regex.escape(summary.invoice.number.lowercase())}(?![\\w/.-])").containsMatchIn(text)
 }

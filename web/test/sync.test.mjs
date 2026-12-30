@@ -120,3 +120,13 @@ test('a booking whose client has not come yet waits out of sight', async () => {
   await two.sync.now();
   assert.equal(two.store.all('bookings')[0].clientId, clientId);
 });
+
+test('a client from an older Harpy has its newer boxes, and they are empty', async () => {
+  const one = await browser(), two = await browser(), columns = ['businessName', 'abn', 'invoiceEmail', 'invoiceAddress'];
+  await fill(one.store);
+  for (const column of columns) delete one.store.all('clients')[0][column];
+  await one.sync.start(newCode());
+  await two.sync.start(one.sync.code, { join: true });
+  assert.deepEqual(columns.map(c => two.store.all('clients')[0][c]), ['', '', '', '']);
+  assert.deepEqual(two.store.unsent(), []);
+});

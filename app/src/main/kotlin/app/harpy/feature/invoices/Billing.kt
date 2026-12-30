@@ -24,6 +24,7 @@ import app.harpy.domain.drivenKmTenths
 import app.harpy.domain.isActive
 import app.harpy.domain.toDate
 import app.harpy.domain.totalCents
+import app.harpy.feature.clients.nameAndBusiness
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
 
@@ -487,7 +488,7 @@ fun HarpyData.matches(summary: InvoiceSummary, search: String): Boolean {
 internal fun HarpyData.searchText(summary: InvoiceSummary): String {
     val invoice = summary.invoice
     return listOf(
-        client(invoice.clientId)?.name, invoice.number, bookingsFor(invoice).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
+        client(invoice.clientId)?.nameAndBusiness, invoice.number, bookingsFor(invoice).joinToString(" ") { "${titleOf(it)} ${it.venue}" },
         summary.totalCents.asMoney(), summary.totalCents.asMoney().replace(",", ""), summary.state.label,
     ).joinToString(" ")
 }

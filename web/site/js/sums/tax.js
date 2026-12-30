@@ -5,6 +5,7 @@
 import { MONTHS, asDuration, asKm, asLongDate, asMoney, count, dateOf, dayOf, gstIn, groupBy, inYear, percentOf, plusMonths, sorted, sum, tenthsText, yearEnd, yearLabel, yearOf, yearStart } from '../formats.js';
 import { CATEGORIES, INCOME_TYPES, OTHER_INCOME_KINDS, categoryName, equipmentKindName, incomeName, placeIn } from '../words.js';
 import { creditLabel, lessonsToBill, lessonsWithoutClient, needsInvoice, summarise, unpaidInvoices } from './billing.js';
+import { madeOutTo } from './clients.js';
 import { bookingsWithoutTrip, businessCents, deductibleCents, extraDrives, gapRoute, lessonsToCount, purchases, purchasesWith } from './expenses.js';
 import { keptFrom } from './kept-fees.js';
 import { isActive, playingMinutes } from './planning.js';
@@ -58,7 +59,7 @@ export function incomeEntries(data) {
       const gstCents = invoice.includesGst ? gstIn(paid) - gstIn(before) : 0;
       return {
         date: payment.date, amountCents: payment.amountCents, gstCents, netCents: payment.amountCents - gstCents, source: INCOME_TYPES[invoice.incomeType],
-        payer: data.client(invoice.clientId)?.name ?? '', payment, invoice, other: null, method: creditLabel(data, payment) ?? payment.method,
+        payer: madeOutTo(data.client(invoice.clientId)), payment, invoice, other: null, method: creditLabel(data, payment) ?? payment.method,
       };
     });
   });

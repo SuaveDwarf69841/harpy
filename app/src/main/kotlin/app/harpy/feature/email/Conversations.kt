@@ -3,6 +3,7 @@ package app.harpy.feature.email
 import app.harpy.data.Booking
 import app.harpy.data.Client
 import app.harpy.data.HarpyData
+import app.harpy.feature.clients.madeOutTo
 import app.harpy.domain.isActive
 import java.time.Instant
 import java.time.ZoneId
@@ -72,9 +73,15 @@ private val BETWEEN_ADDRESSES = Regex("[\\s,;]+")
 /** The addresses in what someone typed, which may be more than one. */
 fun String.addresses(): List<String> = split(BETWEEN_ADDRESSES).map { it.trim('<', '>', '"') }.filter { it.isNotEmpty() }
 
-fun Client.hasAddress(address: String): Boolean = email.addresses().any { it.equals(address, ignoreCase = true) }
+/** Everywhere a client writes from, which for a business can include its accounts department. */
+fun Client.addresses(): List<String> = email.addresses() + invoiceEmail.addresses()
 
-fun HarpyData.clientAt(address: String): Client? = if (address.isBlank()) null else clients.firstOrNull { it.hasAddress(address) }
+private fun String.has(address: String): Boolean = addresses().any { it.equals(address, ignoreCase = true) }
+
+fun Client.hasAddress(address: String): Boolean = email.has(address) || invoiceEmail.has(address)
+
+/** Two clients from one business can share where their invoices go, so an address of somebody's own counts first. */
+fun HarpyData.clientAt(address: String): Client? = if (address.isBlank()) null else clients.firstOrNull { it.email.has(address) } ?: clients.firstOrNull { it.invoiceEmail.has(address) }
 
 fun HarpyData.clientIn(conversation: Conversation, own: String): Client? = conversation.others(own).firstNotNullOfOrNull(::clientAt)
 
@@ -95,6 +102,6 @@ fun HarpyData.bookingFor(conversation: Conversation, own: String, choices: List<
     return theirs.firstOrNull { it.date >= day } ?: theirs.lastOrNull()
 }
 
-/** How to name whoever is at [address]: the client's name, the name they write under, or the address itself. */
+/** How to name whoever is at [address]: the client's name, the name they write under, or the address itself. Someone in accounts isn't the client, so that is the business. */
 fun HarpyData.nameAt(address: String, messages: List<MailMessage>): String =
-    clientAt(address)?.name?.ifBlank { null } ?: messages.firstOrNull { it.fromAddress == address && it.fromName.isNotBlank() }?.fromName ?: address
+    clientAt(address)?.run { if (email.has(address)) name else madeOutTo }?.ifBlank { null } ?: messages.firstOrNull { it.fromAddress == address && it.fromName.isNotBlank() }?.fromName ?: address

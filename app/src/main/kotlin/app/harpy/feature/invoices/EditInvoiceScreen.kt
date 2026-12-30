@@ -53,6 +53,7 @@ import app.harpy.domain.asTime
 import app.harpy.domain.drivenKmTenths
 import app.harpy.domain.gstIn
 import app.harpy.domain.timeBlock
+import app.harpy.feature.clients.nameAndBusiness
 import app.harpy.feature.paper.PaperScreen
 import app.harpy.ui.ChoiceChips
 import app.harpy.ui.ChoiceField
@@ -189,7 +190,7 @@ private fun HarpyScope.ClientAndBooking(form: InvoiceForm, error: String, onChan
 
     if (data.clients.isNotEmpty()) {
         ChoiceField(
-            "Client", invoice.clientId, data.clients.map { it.id }, { data.client(it)?.name.orEmpty() },
+            "Client", invoice.clientId, data.clients.map { it.id }, { data.client(it)?.nameAndBusiness.orEmpty() },
             { onChange(data.withClient(form, it)) },
             error = error,
         )

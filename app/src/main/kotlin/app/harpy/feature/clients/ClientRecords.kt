@@ -9,15 +9,16 @@ import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.notOver
 import app.harpy.domain.upcoming
 
-/** Clients whose name, email, phone or student contains [text]. Spaces and brackets in phone numbers don't matter. */
+/** Clients whose name, business, email, phone, ABN or student contains [text]. Spaces and brackets in numbers don't matter. */
 fun List<Client>.matching(text: String, students: List<Student> = emptyList()): List<Client> {
     val wanted = text.trim()
     if (wanted.isEmpty()) return this
     val digits = if (wanted.any { it.isLetter() }) "" else wanted.filter { it.isDigit() }
     return filter { client ->
-        client.name.contains(wanted, ignoreCase = true) || client.greetingName.contains(wanted, ignoreCase = true) || client.email.contains(wanted, ignoreCase = true) ||
+        client.name.contains(wanted, ignoreCase = true) || client.greetingName.contains(wanted, ignoreCase = true) || client.businessName.contains(wanted, ignoreCase = true) ||
+            client.email.contains(wanted, ignoreCase = true) || client.invoiceEmail.contains(wanted, ignoreCase = true) ||
             students.any { it.clientId == client.id && it.name.contains(wanted, ignoreCase = true) } ||
-            (digits.isNotEmpty() && client.phone.filter { it.isDigit() }.contains(digits))
+            (digits.isNotEmpty() && listOf(client.phone, client.abn).any { number -> digits in number.filter { it.isDigit() } })
     }
 }
 
@@ -45,4 +46,7 @@ fun HarpyData.canDeleteClient(clientId: Long): Boolean =
 fun HarpyData.sameName(client: Client): Client? =
     clients.firstOrNull { it.id != client.id && client.name.isNotBlank() && it.name.trim().equals(client.name.trim(), ignoreCase = true) }
 
-fun Client.trimmed() = copy(name = name.trim(), greetingName = greetingName.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim())
+fun Client.trimmed() = copy(
+    name = name.trim(), greetingName = greetingName.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim(),
+    businessName = businessName.trim(), abn = abn.trim(), invoiceEmail = invoiceEmail.trim(), invoiceAddress = invoiceAddress.trim(),
+)

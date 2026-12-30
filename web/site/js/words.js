@@ -73,6 +73,8 @@ export function isValidAbn(text) {
   const weights = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19];
   return [...digits].reduce((total, c, i) => total + (Number(c) - (i === 0 ? 1 : 0)) * weights[i], 0) % 89 === 0;
 }
+/** What to say under a field for an ABN, which can be left empty. */
+export const abnProblem = text => (text.trim() && !isValidAbn(text) ? 'Check this ABN. It should have 11 digits.' : '');
 /** An ABN is written as 51 824 753 556, however it was typed. */
 export function spacedAbn(abn) {
   const digits = abn.replace(/\s/g, '');

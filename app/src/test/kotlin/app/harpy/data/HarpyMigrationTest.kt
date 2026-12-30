@@ -92,6 +92,7 @@ class HarpyMigrationTest {
     @Test fun version5KeepsEveryColumn() = keepsEveryColumn(version = 5, tables = 32)
     @Test fun version6KeepsEveryColumn() = keepsEveryColumn(version = 6, tables = 32)
     @Test fun version7KeepsEveryColumn() = keepsEveryColumn(version = 7, tables = 32)
+    @Test fun version8KeepsEveryColumn() = keepsEveryColumn(version = 8, tables = 40)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {

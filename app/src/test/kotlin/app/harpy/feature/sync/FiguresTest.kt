@@ -18,6 +18,7 @@ import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.usualMinutes
 import app.harpy.feature.homehours.usualWork
 import app.harpy.feature.invoices.*
+import app.harpy.feature.maps.*
 import app.harpy.feature.music.*
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.reminders.*
@@ -189,6 +190,14 @@ class FiguresTest {
         made["terms"] = clients.map { c -> line(c.id, billable(c.id, today).byTerm().map { it.size }, newInvoiceForm(false, null, c.id, today, toBill = true).let { form -> alsoLastTime(form).map { "${it.description} ${it.cents}" } }) }
         made["trips"] = listOf(line(usualStart(), knownCars()), line(bookingsWithoutTrip(today).map { it.id }), line(startsLike("")), line(endsLike("", null)), line(pastTrips("").map { it.id })) +
             bookings.map { b -> tripFrom(b).run { line(b.id, date, purpose, fromPlace, toPlace, kmTenths, car, returnTrip) } } + trips.map { line(it.id, it.legTenths) }
+        made["drives"] = listOf(line(driveStart())) + bookings.map { b ->
+            val n = b.id.toInt()
+            // The made-up ones hardly ever have an address.
+            val typed = PlaceForm(b.copy(address = b.address.ifBlank { "$n Example Road,\nFremantle WA" }), Lookup(ownMinutes = n % 5 == 0, ownKm = n % 6 == 0, lastTime = if (n % 9 == 0) 180 else 0)).typedAddress()
+            val asked = typed.question(driveStart().ifEmpty { "Example Hall" }, needsDate = n % 4 == 0)
+            val done = asked?.let { typed.answered(DriveAnswer(it, if (n % 7 == 0) null else Drive(211 * n, 2_273 * n, traffic = n % 3 > 0, startUnsure = n % 11 == 0, endUnsure = n % 8 == 1))) }
+            line(b.id, asked?.run { listOf(from, to, arrive) }, done?.run { listOf(booking.travelMinutes, booking.returnKmTenths, differs, lookup.words()) }, asked?.arrive?.let { leavingAt(it, 45, now) })
+        }
         made["hours"] = listOf(line(usualWork(), HomeWork.entries.map { usualMinutes(it) }))
         made["harps"] = harps().map { h -> line(h.name, careJobs(h.id, today).map { "${it.job.title} ${it.text(today)} ${everyText(it.job.everyMonths)}" }) } + line(harpsSummary(today)) + careEntries.map { line(it.id, it.date.ago(today)) }
         made["set lists"] = bookings.map { line(it.id, setListSummary(it.id), setListText(it)) } + listOf(line(bookingsNeedingMusic(today).map { it.id }), line(earlierSetLists(today).map { it.id })) + songs.map { line(it.id, bookingsWith(it.id).map { b -> b.id }) }

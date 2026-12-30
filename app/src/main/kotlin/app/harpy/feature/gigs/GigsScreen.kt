@@ -41,10 +41,10 @@ private fun HarpyData.gigsWithBookings(): List<Pair<Gig, Booking>> = gigs.mapNot
 fun HarpyData.gigsAhead(today: Long): List<Pair<Gig, Booking>> =
     gigsWithBookings().filter { (_, booking) -> booking.isActive && booking.date >= today }.sortedWith(compareBy({ it.second.date }, { it.second.startMinute }))
 
-/** What to do next for a gig, such as "Next: Book the sound guy, by Fri 2 Jan". */
+/** What to do next for a gig, such as "Next: Book the sound guy, due Fri 2 Jan". */
 fun HarpyData.nextTaskText(gig: Gig, booking: Booking, today: Long): String {
     val next = tasksDue(gig, booking.date).firstOrNull() ?: return ""
-    return "Next: ${next.title}, by ${(booking.date - next.daysBefore).asRelativeDate(today).replaceFirstChar { if (it == 'T' || it == 'Y') it.lowercaseChar() else it }}"
+    return "Next: ${next.title}, ${dueText(booking.date - next.daysBefore, today)}"
 }
 
 /** On Home: the gig coming up, or an invitation to plan one. */

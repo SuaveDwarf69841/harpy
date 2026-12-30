@@ -207,14 +207,8 @@ private fun HarpyScope.TaskRow(gig: Gig, task: GigTask, time: String = "", lengt
 private fun HarpyScope.OnTheDay(gig: Gig, booking: Booking, onOpen: (Long) -> Unit) {
     val ready = data.readyMinute(gig)
     val plan = data.dayPlan(gig)
-    val spare = data.tasksFor(gig.id).filter { it.daysBefore == 0 && it.state == GigTaskState.NOT_NEEDED }
-    // Only the ones that go wherever they fit can change places.
-    val movable = plan.map { it.task }.filter { it.atMinute == null }.sortedBy { it.position }
-    fun swap(task: GigTask, step: Int) {
-        val other = movable.getOrNull(movable.indexOfFirst { it.id == task.id } + step) ?: return
-        val ids = data.tasksFor(gig.id).map { if (it.id == task.id) other.id else if (it.id == other.id) task.id else it.id }
-        write<Unit> { gigs().reorder(ids) }
-    }
+    val jobs = data.tasksFor(gig.id).filter { it.daysBefore == 0 }
+    fun move(task: GigTask, step: Int): (() -> Unit)? = jobs.moved(task, step)?.let { order -> { write<Unit> { gigs().reorder(order.map { it.id }) } } }
 
     if (plan.isEmpty()) Text("Nothing planned for the day yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else Text(
@@ -226,16 +220,16 @@ private fun HarpyScope.OnTheDay(gig: Gig, booking: Booking, onOpen: (Long) -> Un
     }
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         plan.forEach { job ->
-            val place = movable.indexOfFirst { it.id == job.task.id }
+            val (earlier, later) = move(job.task, -1) to move(job.task, 1)
             TaskRow(
                 gig, job.task, time = job.start.dayTime(), timeColor = MaterialTheme.colorScheme.primary,
                 length = if (job.task.minutes == 0) "How long does it take?" else job.task.minutes.asDuration() + (if (job.task.atMinute != null) ", at a set time" else "") + if (job.task.alongside) ", while you get on with the rest" else "",
                 menu = {
-                    if (place >= 0 && movable.size > 1) MoveMenu(job.task.title, if (place > 0) ({ swap(job.task, -1) }) else null, if (place < movable.lastIndex) ({ swap(job.task, 1) }) else null)
+                    if (earlier != null || later != null) MoveMenu(job.task.title, earlier, later)
                 },
             ) { onOpen(job.task.id) }
         }
-        spare.forEach { TaskRow(gig, it) { onOpen(it.id) } }
+        jobs.filter { it.state == GigTaskState.NOT_NEEDED }.forEach { TaskRow(gig, it) { onOpen(it.id) } }
         if (plan.isNotEmpty()) {
             if (gig.doorsMinute != null) Moment(gig.doorsMinute, "Doors open")
             Moment(booking.startMinute, "Music starts")

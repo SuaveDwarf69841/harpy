@@ -90,7 +90,7 @@ private fun HarpyScope.Website(gig: Gig, source: CountSource, onLink: () -> Unit
                 val now = counts.firstNotNullOf { measure.get(it) }
                 val change = counts.change(measure) { it.asShortDate(today) }
                 val room = if (source == CountSource.HUMANITIX && measure == source.measures.first() && gig.tickets > 0) " of ${gig.tickets}" else ""
-                Figure(listOf(measure.label, change).filter { it.isNotEmpty() }.joinToString("\n"), "$now$room")
+                Figure(listOf(measure.label, change).filter { it.isNotEmpty() }.joinToString("\n"), "${now.asNumber()}$room")
             }
             counts.firstNotNullOfOrNull { it.takenCents }?.let { Figure("Ticket sales", it.asMoney()) }
         }
@@ -119,7 +119,7 @@ private fun HarpyScope.Trend(counts: List<GigCount>, measure: Measure) {
     val (first, last) = points.first() to points.last()
     val most = points.maxOf { it.second }.coerceAtLeast(1)
     Column(Modifier.padding(top = 8.dp).clearAndSetSemantics {
-        contentDescription = "${measure.label} went from ${first.second} on ${first.first.asShortDate(today)} to ${last.second} on ${last.first.asShortDate(today)}"
+        contentDescription = "${measure.label} went from ${first.second.asNumber()} on ${first.first.asShortDate(today)} to ${last.second.asNumber()} on ${last.first.asShortDate(today)}"
     }) {
         Text("${measure.label} over time", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(Modifier.fillMaxWidth().height(72.dp).padding(top = 8.dp)) {
@@ -159,7 +159,7 @@ private fun HarpyScope.CountDialog(gig: Gig, source: CountSource, day: Long, onC
             val last = before.firstOrNull { measure.get(it) != null }
             Field(
                 measure.label, measure.get(draft)?.toString().orEmpty(), { typed -> draft = with(measure) { set(draft, typed.asCount()) } }, keyboard = KeyboardType.Number,
-                help = if (last != null) "${measure.get(last)} on ${last.day.asShortDate(today)}" else "",
+                help = if (last != null) "${measure.get(last)!!.asNumber()} on ${last.day.asShortDate(today)}" else "",
             )
         }
         if (source == CountSource.HUMANITIX) MoneyField("Ticket sales", draft.takenCents ?: 0, { draft = draft.copy(takenCents = it.takeIf { cents -> cents > 0 }) })

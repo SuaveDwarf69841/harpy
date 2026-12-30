@@ -165,7 +165,7 @@ fun HarpyScope.EditMusicianScreen(id: Long, gigId: Long?) {
             Field("What they play", musician.instruments, { edit(musician.copy(instruments = it)) }, help = "Such as fiddle and vocals")
             Field("Phone", musician.phone, { edit(musician.copy(phone = it)) }, keyboard = KeyboardType.Phone)
             Field("Email", musician.email, { edit(musician.copy(email = it)) }, keyboard = KeyboardType.Email)
-            GearSection("Sound gear they need from you", "Harpy adds this to the list for each gig they play at.", form.gear, brings = false) { form = form.copy(gear = it) }
+            GearSection("Sound gear they need from you", "Harpy checks this against your list for each gig they play at.", form.gear, brings = false) { form = form.copy(gear = it) }
             GearSection("Sound gear they bring", "", form.gear, brings = true) { form = form.copy(gear = it) }
             SectionTitle("Notes")
             Field("Notes", musician.notes, { edit(musician.copy(notes = it)) }, lines = 3)

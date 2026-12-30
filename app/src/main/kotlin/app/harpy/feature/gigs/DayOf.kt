@@ -34,6 +34,17 @@ fun dayPlan(jobs: List<GigTask>, ready: Int): List<DayJob> {
     return (fitted.reversed() + fixed).sortedWith(compareBy({ it.start }, { it.end }))
 }
 
+/**
+ * The jobs in their new order when [job] is done one [step] earlier (-1) or later (1), or null when it can't be.
+ * One that goes on alongside takes up no time, so the harpist's own jobs change places past it.
+ */
+fun List<GigTask>.moved(job: GigTask, step: Int): List<GigTask>? {
+    if (job.atMinute != null) return null
+    val others = filter { it.id == job.id || it.atMinute == null && it.state != GigTaskState.NOT_NEEDED && (job.alongside || !it.alongside) }
+    val other = others.getOrNull(others.indexOfFirst { it.id == job.id } + step) ?: return null
+    return map { if (it.id == job.id) other else if (it.id == other.id) job else it }
+}
+
 /** When everything has to be ready: as the doors open, or when the music starts if nobody has said. */
 fun HarpyData.readyMinute(gig: Gig): Int = gig.doorsMinute ?: booking(gig.bookingId)?.startMinute ?: 0
 

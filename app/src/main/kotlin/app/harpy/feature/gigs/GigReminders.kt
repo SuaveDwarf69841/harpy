@@ -3,7 +3,6 @@ package app.harpy.feature.gigs
 import app.harpy.data.Booking
 import app.harpy.data.GigTaskState
 import app.harpy.data.HarpyData
-import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
 import app.harpy.domain.toDate
 import app.harpy.feature.reminders.Attention
@@ -25,10 +24,9 @@ fun HarpyData.gigAttention(today: Long): List<Attention> = gigsAhead(today).flat
     listOfNotNull(
         jobs.firstOrNull()?.let { Attention(if (jobs.size == 1) "1 job left today for ${titleOf(booking)}" else "${jobs.size} jobs left today for ${titleOf(booking)}", "${it.task.title} at ${it.start.asTime()}", Routes.gig(gig.id), urgent = true) },
         first?.let {
-            val on = booking.date - it.daysBefore
-            val whenDue = if (on < today) "was due ${on.asShortDate(today)}" else if (on == today) "is due today" else if (on == today + 1) "is due tomorrow" else "is due ${on.asShortDate(today)}"
+            val whenDue = dueText(booking.date - it.daysBefore, today)
             val more = if (due.size == 1) "" else if (late in 2 until due.size) ". $late are late." else if (late > 1) ". All of them are late." else ""
-            Attention(if (due.size == 1) "${it.title} for ${titleOf(booking)}" else "${due.size} things to do for ${titleOf(booking)}", if (due.size == 1) whenDue.replaceFirstChar { c -> c.uppercaseChar() } else "“${it.title}” $whenDue$more", Routes.gig(gig.id), urgent = late > 0)
+            Attention(if (due.size == 1) "${it.title} for ${titleOf(booking)}" else "${due.size} things to do for ${titleOf(booking)}", if (due.size == 1) whenDue.replaceFirstChar { c -> c.uppercaseChar() } else "${it.title}, $whenDue$more", Routes.gig(gig.id), urgent = late > 0)
         },
     )
 }

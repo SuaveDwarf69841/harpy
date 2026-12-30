@@ -7,6 +7,7 @@ import app.harpy.data.GigTask
 import app.harpy.data.GigTaskState
 import app.harpy.data.HarpyData
 import app.harpy.data.kindName
+import app.harpy.domain.asShortDate
 
 /*
  * What has to be done for a gig that the harpist puts on, and when. Every task is a number of days
@@ -43,9 +44,10 @@ private val FOLK_IN_THE_YARD = ANY_GIG + listOf(
     task(1, "Buy plates, cups and cutlery"),
     lastDays(3, "Buy tea and coffee"),
     lastDays(1, "Do the food shopping"),
-    onTheDay("Cook the food", 180, alongside = true),
     onTheDay("Set out the carpets", 30),
     onTheDay("Set out the rugs and pillows", 30),
+    // It is ready as the table is.
+    onTheDay("Cook the food", 180, alongside = true),
     onTheDay("Set up the food table", 30),
     onTheDay("Time of prayer", 15),
 )
@@ -62,10 +64,18 @@ fun HarpyData.gigToFollow(kind: GigKind, otherKind: String): Gig? {
     return gigs.filter { it.kind == kind && it.kindName.equals(name, ignoreCase = true) && tasksFor(it.id).isNotEmpty() }.maxByOrNull { booking(it.bookingId)?.date ?: 0 }
 }
 
-/** The list to start with: what was done for the last one, all of it still to do, or else the usual one. */
+/**
+ * The list to start with: what was done for the last one, all of it still to do, or else the usual one.
+ * If the last one was planned at short notice, its dates were closed up to fit, so they are opened out again.
+ */
 fun HarpyData.startingTasks(kind: GigKind, otherKind: String): List<GigTask> {
-    val last = gigToFollow(kind, otherKind) ?: return usualTasks(kind)
-    return tasksFor(last.id).map { it.copy(id = 0, gigId = 0, state = if (it.state == GigTaskState.NOT_NEEDED) it.state else GigTaskState.TO_DO, who = "") }.numbered()
+    val usual = usualTasks(kind)
+    val last = tasksFor(gigToFollow(kind, otherKind)?.id ?: return usual)
+    val hurried = last.maxOf { it.daysBefore } < usual.maxOf { it.daysBefore }
+    return last.map { task ->
+        val days = if (hurried && task.daysBefore > 0) usual.firstOrNull { it.title == task.title }?.daysBefore else null
+        task.copy(id = 0, gigId = 0, state = if (task.state == GigTaskState.NOT_NEEDED) task.state else GigTaskState.TO_DO, who = "", daysBefore = maxOf(task.daysBefore, days ?: 0))
+    }.sortedByDescending { it.daysBefore }.numbered()
 }
 
 /** The last week goes at its own pace however late the planning starts: food can't be bought a month ahead. */
@@ -104,6 +114,13 @@ fun leadText(daysBefore: Int): String = when {
     daysBefore == 7 -> "1 week before"
     daysBefore % 7 == 0 -> "${daysBefore / 7} weeks before"
     else -> "$daysBefore days before"
+}
+
+/** "due tomorrow" or "was due Thu 10 Dec", for the middle of a sentence. */
+internal fun dueText(day: Long, today: Long): String = when (day - today) {
+    0L -> "due today"
+    1L -> "due tomorrow"
+    else -> "${if (day < today) "was due" else "due"} ${day.asShortDate(today)}"
 }
 
 /** Everything to be done by the same day. */

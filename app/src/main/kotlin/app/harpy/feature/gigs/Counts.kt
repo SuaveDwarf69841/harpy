@@ -5,6 +5,7 @@ import app.harpy.data.Gig
 import app.harpy.data.GigCount
 import app.harpy.data.HarpyData
 import app.harpy.domain.asMoney
+import java.util.Locale
 
 /*
  * How a gig is going on Humanitix, Facebook and Instagram, one row a day, so that Harpy can say
@@ -64,14 +65,17 @@ fun List<GigCount>.change(measure: Measure, dayText: (Long) -> String): String {
     val before = known.getOrNull(1) ?: return ""
     val more = measure.get(now)!! - measure.get(before)!!
     val since = dayText(before.day)
-    return if (more > 0) "Up $more since $since" else if (more < 0) "Down ${-more} since $since" else "The same as $since"
+    return if (more > 0) "Up ${more.asNumber()} since $since" else if (more < 0) "Down ${(-more).asNumber()} since $since" else "The same as $since"
 }
 
 /** Whether anything was filled in. */
 val GigCount.isEmpty: Boolean get() = takenCents == null && source.measures.all { it.get(this) == null }
 
 /** One day's numbers, each on its own line, such as "Tickets sold: 42". */
-val GigCount.inWords: String get() = (source.measures.mapNotNull { measure -> measure.get(this)?.let { "${measure.label}: $it" } } + listOfNotNull(takenCents?.let { "Ticket sales: ${it.asMoney()}" })).joinToString("\n")
+val GigCount.inWords: String get() = (source.measures.mapNotNull { measure -> measure.get(this)?.let { "${measure.label}: ${it.asNumber()}" } } + listOfNotNull(takenCents?.let { "Ticket sales: ${it.asMoney()}" })).joinToString("\n")
+
+/** With a comma in the thousands, like money. */
+internal fun Int.asNumber(): String = "%,d".format(Locale.ENGLISH, this)
 
 /** What was typed for a number, or null when there isn't one. */
 fun String.asCount(): Int? = filter { it.isDigit() }.take(9).toIntOrNull()

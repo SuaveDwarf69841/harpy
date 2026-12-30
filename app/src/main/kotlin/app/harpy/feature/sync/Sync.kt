@@ -593,9 +593,15 @@ private fun HarpyData.nameOf(gone: List<Pair<Record, Long>>): String {
         "care_entries" -> "Harp care"
         "set_list_items" -> "From a set list, ${record["title"]}"
         "sheets" -> "Sheet music"
+        "gigs" -> "Gig plan"
+        "gig_tasks" -> "To do, ${record["title"]}"
+        "musicians" -> "Musician, ${record["name"]}"
+        "gig_gear", "musician_gear" -> "Sound gear, ${record["item"]}"
+        "demos" -> "Demo, ${record["title"]}"
+        "gig_counts" -> "Gig numbers"
         else -> null
     }
-    val order = listOf("clients", "students", "bookings", "invoices", "contracts", "songs", "equipment", "expenses", "trips")
+    val order = listOf("clients", "students", "bookings", "invoices", "contracts", "songs", "equipment", "expenses", "trips", "gigs", "musicians", "demos")
     val names = gone.sortedBy { (record, _) -> order.indexOf(record.t).let { if (it < 0) order.size else it } }.mapNotNull { (record, id) -> name(record, id) }
     return "${names.firstOrNull() ?: "Changes"}${if (names.size > 1) " and ${names.size - 1} more" else ""}, on the website"
 }

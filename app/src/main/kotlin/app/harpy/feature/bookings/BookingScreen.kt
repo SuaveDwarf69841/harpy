@@ -30,6 +30,7 @@ import app.harpy.feature.contracts.BookingContractRow
 import app.harpy.feature.email.EmailSection
 import app.harpy.feature.followups.ReadyMessages
 import app.harpy.feature.followups.TellPanel
+import app.harpy.feature.gigs.GigPlanRow
 import app.harpy.feature.invoices.isUnbilled
 import app.harpy.feature.music.setListSummary
 import app.harpy.feature.phonecalendar.PhoneEventRow
@@ -74,6 +75,7 @@ fun HarpyScope.BookingScreen(id: Long) {
                 phoneEvents(Math.floorDiv(block.leave, DAY.toLong()), Math.floorDiv(block.home, DAY.toLong())).clashingWith(block).forEach { PhoneEventRow(it, booking.date, clash = true) }
             }
             EventFacts(booking)
+            GigPlanRow(booking)
             ReadyMessages(booking)
             Lesson(booking)
 

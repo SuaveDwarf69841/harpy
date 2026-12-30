@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.harpy.HarpyApp
+import app.harpy.feature.gigs.withGigs
 import app.harpy.R
 import app.harpy.SampleData
 import app.harpy.data.*
@@ -63,7 +64,7 @@ class BackupsTest {
     private fun failure() = settled(RestoreStep.Failed::class.java).text
 
     private fun fill() = runBlocking {
-        app.db.insert(SampleData.create())
+        app.db.insert(SampleData.create().withGigs(20_800))
         // The app may have put in blank settings by itself first.
         app.db.settings().update(SampleData.create().settings.copy(calendarKey = "a1b2c3d4"))
         app.db.expenses().save(app.db.load().expenses.first { it.id == 1L }.copy(receiptFile = "strings.jpg"))
@@ -87,6 +88,7 @@ class BackupsTest {
         attach("receipts/parking.jpg", "parking")
         attach("receipts/strings.jpg", "receipt")
         attach("sheets/clair.pdf", "music")
+        attach("demos/demo-1.mp3", "a recording")
         attach("sheets/clair.pdf.0.3.marks", "slower here")
         attach("brand/logo.png", "logo")
         load()

@@ -190,7 +190,7 @@ dialog::backdrop { background: rgb(5 20 16 / .5); }
 .menu [role=menuitem] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px; white-space: nowrap; }
 .menu [role=menuitem]:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .menu [role=menuitem] .icon { color: var(--quiet); } .menu .bad, .menu .bad .icon { color: var(--error) !important; }
-.toast { position: fixed; left: 50%; bottom: 28px; translate: -50% 0; z-index: 20; display: flex; align-items: center; gap: 12px; max-width: min(560px, calc(100vw - 32px)); padding: 12px 20px; border-radius: 12px; background: var(--ink); color: var(--ground); box-shadow: var(--shade); }
+.toast { position: fixed; left: 50%; bottom: 28px; translate: -50% 0; z-index: 20; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 12px 20px; border-radius: 12px; background: var(--ink); color: var(--ground); box-shadow: var(--shade); }
 /* Clear of the button that the screen is for. */
 body:has(.savebar) .toast { bottom: 84px; }
 .toast button { font-weight: 700; color: var(--gilt); padding: 6px 8px; margin: -6px -8px -6px 0; white-space: nowrap; }
@@ -353,6 +353,16 @@ iframe.sheet { height: min(80dvh, 1000px); }
 .thumb { max-width: 100%; max-height: 420px; border-radius: 8px; display: block; }
 .drop { border: 2px dashed var(--rule); border-radius: 12px; padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .drop.over { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); }
+
+/* Gigs */
+.gighead h2 { font: 500 34px/38px var(--serif); }
+.section > .good, .section > .error { font-size: 16px; line-height: 22px; }
+.row .when { color: var(--primary); font-weight: 500; }
+.moment { min-height: 44px; padding-left: 38px; border: 0; } .moment + .moment { margin-top: -8px; }
+.player { width: 100%; margin: 8px 0 12px; }
+.trend { margin-top: 8px; color: var(--quiet); } .trend > div { display: flex; justify-content: space-between; }
+.trend svg { display: block; width: calc(100% - 14px); height: 72px; margin: 6px 7px; overflow: visible; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; }
+.trend .floor { stroke: var(--rule); stroke-width: 1; } .trend circle { fill: var(--primary); stroke: var(--card); } .trend .touch { fill: transparent; stroke: none; }
 
 .connect { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; } .connect ol { flex: 1 1 220px; margin: 0; padding-left: 22px; display: grid; gap: 8px; }
 .code { font: 700 25px/36px var(--sans); letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }

@@ -12,6 +12,7 @@ import app.harpy.feature.clients.owedBy
 import app.harpy.feature.contracts.*
 import app.harpy.feature.expenses.*
 import app.harpy.feature.followups.*
+import app.harpy.feature.gigs.*
 import app.harpy.feature.harps.*
 import app.harpy.feature.homehours.lessonsToCount
 import app.harpy.feature.homehours.usualMinutes
@@ -54,6 +55,8 @@ class FiguresTest {
             business("registered for GST", LocalDate.of(2027, 2, 10).toEpochDay(), 14 * 60 + 20, madeUp(2, day + 48, Settings(abn = "51824753556", gstRegistered = true, depreciation = DepreciationRules.PRIME_COST, paymentTermDays = 7))),
             business("diminishing value", LocalDate.of(2026, 7, 3).toEpochDay(), 20 * 60, madeUp(3, day - 174, Settings(depreciation = DepreciationRules.DIMINISHING, travelFeeCentsPerKm = 150, paymentTermDays = 0))),
             business("school term", LocalDate.of(2027, 2, 8).toEpochDay(), 14 * 60, schoolTerm(LocalDate.of(2027, 2, 8).toEpochDay())),
+            business("planning a gig", day, 9 * 60, SampleData.create(day).withGigs(day)),
+            business("the day of a gig", day, 11 * 60, SampleData.create(day - 29).withGigs(day - 29).run { copy(gigTasks = gigTasks.filter { it.title != "Book the venue" }.mapIndexed { i, task -> if (i % 9 == 4) task.copy(state = GigTaskState.NOT_NEEDED) else task }) }),
         ).joinToString(",\n", "[\n", "\n]\n")
         val file = File("../web/test/figures.json")
         if (file.exists() && file.readText() == made) return@runBlocking
@@ -186,6 +189,26 @@ class FiguresTest {
         made["hours"] = listOf(line(usualWork(), HomeWork.entries.map { usualMinutes(it) }))
         made["harps"] = harps().map { h -> line(h.name, careJobs(h.id, today).map { "${it.job.title} ${it.text(today)} ${everyText(it.job.everyMonths)}" }) } + line(harpsSummary(today)) + careEntries.map { line(it.id, it.date.ago(today)) }
         made["set lists"] = bookings.map { line(it.id, setListSummary(it.id), setListText(it)) } + listOf(line(bookingsNeedingMusic(today).map { it.id }), line(earlierSetLists(today).map { it.id })) + songs.map { line(it.id, bookingsWith(it.id).map { b -> b.id }) }
+        made["gigs"] = gigs.flatMap { gig ->
+            val booking = booking(gig.bookingId)!!
+            val jobs = tasksFor(gig.id).filter { it.daysBefore == 0 }
+            fun needs(list: List<GearNeed>) = list.map { "${it.quantity} ${it.item} ${it.whose.joinToString(" and ")}" }
+            listOf(
+                line(gig.id, gig.kindName, gigProgress(gig.id).text, nextTaskText(gig, booking, today), tasksDue(gig, today + 3).map { it.id }, playersSummary(gig.id), soundSummary(gig.id), demosSummary(gig), countsSummary(gig)),
+                line(timeline(gig).map { "${it.daysBefore} ${it.day} ${leadText(it.daysBefore)} ${dueText(it.day, today)} ${it.tasks.joinToString { task -> "${task.id}" }}" }, fittingIn(gig, today).map { "${it.key} ${it.value}" }),
+                line(readyMinute(gig), dayPlan(gig).map { "${it.task.id} ${it.start} ${it.end}" }, dayPlan(gig).tooLate(readyMinute(gig)).map { it.task.id }, dayPlan(jobs, booking.startMinute - 90).map { "${it.task.id} ${it.start} ${it.end}" }),
+                line(jobs.flatMap { job -> listOf(-1, 1).map { step -> jobs.moved(job, step)?.joinToString { "${it.id}" } ?: "no" } }),
+                line(needs(gearNeeded(gig.id)), needs(gearMissing(gig.id)), techSpecs(gig, booking)),
+                line(demosAt(gig).ready.map { it.id }, demosAt(gig).toMake, demoMessage(demos, gig), demoMessage(demosAt(gig).ready, null)),
+            ) + CountSource.entries.map { source -> countsFrom(gig.id, source).let { days -> line(source, days.map { it.inWords }, source.measures.map { days.change(it) { day -> day.asShortDate(today) } }) } }
+        }
+        fun shown(tasks: List<GigTask>) = tasks.map { "${it.title} ${it.daysBefore} ${it.minutes} ${it.atMinute} ${it.alongside} ${it.state} ${it.part} ${it.position}" }
+        made["new gigs"] = GigKind.entries.map { line(shown(usualTasks(it))) } + line(ownGear()) +
+            listOf(GigKind.FOLK_IN_THE_YARD to "", GigKind.OTHER to "", GigKind.OTHER to "album launch").map { (kind, own) ->
+                val form = newGig(kind, own, today)
+                line(shown(startingTasks(kind, own)), form.gig.doorsMinute, form.gig.tickets, form.booking.run { listOf(title, startMinute, endMinute, venue, address, noCharge) })
+            } + listOf(-3, 0, 1, 5, 7, 8, 30, 83, 84, 200).map { left -> line(left, fitted(usualTasks(GigKind.FOLK_IN_THE_YARD), left).map { it.daysBefore }) }
+        made["links"] = listOf(line(listOf("", " facebook.com/events/1 ", "HTTPS://humanitix.com", "humanitix", "my gig.com", "https://a@b.com/x", "instagram.com/p/x?y=1#z", "http://x.y").map { webLink(it) ?: "no" }))
         made
     }
 

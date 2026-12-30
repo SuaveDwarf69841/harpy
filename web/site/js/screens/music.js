@@ -5,6 +5,7 @@ import { nextPlace, reorder, saveSong } from '../actions.js';
 import { playingMinutes, timeBlock } from '../sums/planning.js';
 import { MOMENTS, TAG_GROUPS, asTitle, bookingsNeedingMusic, bookingsWith, cleanTags, earlierSetLists, matchSong, searchSongs, setListSummary, setListText, setListTotals, setListsToCopy, songCount, tagList, tagsInUse, titled } from '../sums/music.js';
 import { Moves } from './booking.js';
+import { SongDemos } from './demos.js';
 import { PickFile, ShowFile, isPdf, shrink, tooBig } from './files.js';
 import { Missing } from './missing.js';
 import { DELETED_NOTE, MessageDialog } from './parts.js';
@@ -51,7 +52,7 @@ export function Song({ id }) {
     ${song.composer && html`<p class="lead-in">${song.composer}</p>`}
     ${tags.length > 0 && html`<${Quiet}>${tags.join(', ')}<//>`}
     ${(song.minutes > 0 || song.notes.trim()) && html`<${Panel}>${song.minutes > 0 && html`<${Fact} label="Length" value=${asDuration(song.minutes)} />`}<${Labelled} label="Playing notes">${song.notes}<//><//>`}
-    <${Sheets} song=${song} />
+    <${Sheets} song=${song} /><${SongDemos} song=${song} />
     ${lists.length > 0 && html`<${SectionTitle}>On these set lists<//><${Rows}>${lists.map(b => html`<${Row} key=${b.id} title=${data.titleOf(b)} detail=${filled(data.setListFor(b.id).filter(i => i.songId === id).map(i => i.moment)).join(', ')} trailing=${asRelativeDate(b.date, today)}
       string=${b.type.toLowerCase()} href=${`#/set-list/${b.id}`} />`)}<//>`}<//>`;
 }

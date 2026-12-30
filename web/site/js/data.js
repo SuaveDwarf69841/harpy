@@ -38,6 +38,14 @@ const LISTS = {
   invoiceBookings: ['invoice_bookings', by(l => l.invoiceId, l => l.bookingId)],
   timeOff: ['time_off', by(t => t.firstDay, t => t.id)],
   untoldChanges: ['untold_changes', by(c => c.bookingId)],
+  gigs: ['gigs', by(g => g.id)],
+  gigTasks: ['gig_tasks', by(t => t.position, t => t.id)],
+  musicians: ['musicians', by(name)],
+  musicianGear: ['musician_gear', by(g => g.position, g => g.id)],
+  gigMusicians: ['gig_musicians', by(p => p.gigId, p => p.musicianId)],
+  gigGear: ['gig_gear', by(g => g.position, g => g.id)],
+  demos: ['demos', by(d => d.title.toLowerCase(), d => d.id)],
+  gigCounts: ['gig_counts', by(c => c.day)],
 };
 function backwards(order) { return (a, b) => order(b, a); }
 
@@ -85,6 +93,16 @@ export class Data {
   notesFor(studentId) { return this.#groups('lessonNotes', 'studentId').get(studentId) ?? []; }
   sheetsFor(songId) { return this.#groups('sheets', 'songId').get(songId) ?? []; }
   contractsFor(bookingId) { return this.#groups('contracts', 'bookingId').get(bookingId) ?? []; }
+
+  gig(id) { return this.#byId('gigs').get(id) ?? null; }
+  gigOf(bookingId) { return this.#groups('gigs', 'bookingId').get(bookingId)?.[0] ?? null; }
+  tasksFor(gigId) { return this.#groups('gigTasks', 'gigId').get(gigId) ?? []; }
+  musician(id) { return this.#byId('musicians').get(id) ?? null; }
+  gearOf(musicianId) { return this.#groups('musicianGear', 'musicianId').get(musicianId) ?? []; }
+  playersAt(gigId) { return this.#groups('gigMusicians', 'gigId').get(gigId) ?? []; }
+  gearFor(gigId) { return this.#groups('gigGear', 'gigId').get(gigId) ?? []; }
+  demosOf(songId) { return this.#groups('demos', 'songId').get(songId) ?? []; }
+  countsFor(gigId) { return this.#groups('gigCounts', 'gigId').get(gigId) ?? []; }
 
   /** Every invoice or quote that charges for this booking, alone or among others. */
   invoicesCovering(bookingId) {

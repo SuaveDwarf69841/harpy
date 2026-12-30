@@ -1,5 +1,6 @@
 /* A made-up harpist's business around [today], the same one as SampleData.kt in the app's tests and a little more. [[table, row]], parents first. */
 import { yearOf } from '../site/js/formats.js';
+import { fitted, usualTasks } from '../site/js/sums/gigs.js';
 
 export function sample(today) {
   const rows = [], add = (table, prefix, list) => list.forEach((row, i) => rows.push([table, { id: `${prefix}${i + 1}`, ...row }])), year = yearOf(today);
@@ -73,5 +74,39 @@ export function sample(today) {
   add('home_hours', 'h', [{ date: today - 4, minutes: 45, work: 'TEACHING', bookingId: 'b6' }, { date: today - 2, minutes: 90, work: 'PRACTICE' }, { date: today - 1, minutes: 60, work: 'ADMIN', notes: 'Invoices and email' }]);
   add('contracts', 'k', [{ clientId: 'c1', bookingId: 'b1', kind: 'PERFORMANCE', status: 'SIGNED', date: today - 30, clauses: JSON.stringify([{ heading: 'The performance', text: 'Willow Harp will play for Priya Nair at Sandalford Estate, from 3 pm to 5:30 pm.' }, { heading: 'Payment', text: 'A deposit of $300.00 holds the date. The balance is due on the day.' }]),
     signerName: 'Priya Nair', signature: '100,250 180,120 240,280 320,140 400,260|430,200 520,190 600,240', signedDate: today - 28, signedMinute: 610, harpistName: 'Willow Harp', harpistSignature: '80,220 200,90 260,300 420,160 560,240' }]);
+  return rows;
+}
+
+/** Gigs for the business above, the same ones as SampleGigs.kt in the app's tests: a Folk in the Yard under way (g1), one that is over (g2), and an album launch (g3). */
+export function gigs(today) {
+  const rows = [], add = (table, prefix, list) => list.forEach((row, i) => rows.push([table, { id: `${prefix}${i + 1}`, ...row }]));
+  const yard = { type: 'EVENT', status: 'CONFIRMED', clientId: null, startMinute: 1110, endMinute: 1260, venue: 'The Yard', address: '3 Example Lane, Fremantle WA', noCharge: 1 };
+  add('bookings', 'gb', [{ ...yard, title: 'Folk in the Yard, summer', date: today + 29 }, { ...yard, title: 'Folk in the Yard', status: 'COMPLETED', date: today - 120 }, { ...yard, title: 'Album launch', date: today + 50, startMinute: 1140, endMinute: 1320, venue: '', address: '' }]);
+  add('gigs', 'g', [
+    { bookingId: 'gb1', kind: 'FOLK_IN_THE_YARD', doorsMinute: 1080, tickets: 80, humanitixLink: 'https://events.humanitix.com/example', facebookLink: 'https://www.facebook.com/events/1', instagramLink: 'https://www.instagram.com/p/example/' },
+    { bookingId: 'gb2', kind: 'FOLK_IN_THE_YARD', doorsMinute: 1080, tickets: 60 }, { bookingId: 'gb3', kind: 'OTHER', otherKind: 'Album launch' },
+  ]);
+  const done = { 'Book the musicians': '', 'Book the sound guy': 'Kit Marlow', 'Make the demos': '', 'Design the graphics': '' };
+  add('gig_tasks', 'gt', [
+    ...usualTasks('FOLK_IN_THE_YARD').map(t => ({ ...t, gigId: 'g1', state: t.title in done || t.daysBefore >= 84 ? 'DONE' : t.title === 'Format graphics for posters' ? 'NOT_NEEDED' : 'TO_DO', who: done[t.title] ?? '', atMinute: t.title === 'Time of prayer' ? 1040 : null })),
+    ...usualTasks('FOLK_IN_THE_YARD').map(t => ({ ...t, gigId: 'g2', state: 'DONE' })), ...fitted(usualTasks('OTHER'), 50).map(t => ({ ...t, gigId: 'g3' })),
+  ]);
+  add('musicians', 'm', [
+    { name: 'Asha Verma', instruments: 'Fiddle and vocals', phone: '0400 000 011', email: 'asha@example.com', notes: 'Can’t start before 5 pm on a Friday' }, { name: 'Ben Okoro', instruments: 'Cajon and shakers', phone: '0400 000 012', email: 'ben@example.com' },
+    { name: 'Noor Haddad', instruments: 'Oud', email: 'noor@example.com' }, { name: 'Wren Doyle' },
+  ]);
+  const gear = (musicianId, item, quantity, brings = 0) => ({ musicianId, item, quantity, brings, position: brings });
+  add('musician_gear', 'mg', [gear('m1', 'Vocal microphone', 1), gear('m1', 'Clip-on microphone', 1, 1), gear('m2', 'Instrument microphone', 2), gear('m2', 'Stool', 1, 1), gear('m3', 'DI box', 1), gear('m3', 'Oud stand', 1, 1)]);
+  for (const [gigId, musicianId, booked, demosSentOn] of [['g1', 'm1', 1, today - 3], ['g1', 'm2', 1, null], ['g1', 'm3', 0, null], ['g2', 'm1', 1, null]]) rows.push(['gig_musicians', { gigId, musicianId, booked, demosSentOn }]);
+  add('gig_gear', 'gg', [
+    { gigId: 'g1', item: 'PA speaker', quantity: 2, source: 'Kit, the sound guy', ready: 1, position: 0 }, { gigId: 'g1', item: 'Mixing desk', quantity: 1, source: 'Kit, the sound guy', position: 1 },
+    { gigId: 'g1', item: 'Vocal microphone', quantity: 1, source: 'Mine', position: 2 }, { gigId: 'g1', item: 'Fairy lights', quantity: 3, position: 3 },
+  ]);
+  add('set_list_items', 'gs', [{ bookingId: 'gb1', songId: 's3', title: 'She Moved Through the Fair', moment: 'Opener', position: 0 }, { bookingId: 'gb1', songId: 's4', title: 'A Thousand Years', position: 1 }]);
+  add('demos', 'd', [{ songId: 's3', title: 'She Moved Through the Fair', file: 'demo-1.mp3', notes: 'In D, slower than the recording everyone knows' }, { songId: null, title: 'Yard Song', link: 'https://soundcloud.com/example/yard-song' }]);
+  for (const [source, day, more] of [
+    ['HUMANITIX', -9, { sold: 4, takenCents: 10_000 }], ['HUMANITIX', -5, { sold: 11, takenCents: 27_500 }], ['HUMANITIX', -2, { sold: 26, takenCents: 65_000 }], ['HUMANITIX', 0, { sold: 31, takenCents: 77_500 }],
+    ['FACEBOOK', -5, { going: 12, interested: 48, reach: 910 }], ['FACEBOOK', -1, { going: 19, interested: 73, reach: 1640 }], ['INSTAGRAM', -1, { likes: 86, comments: 9, shares: 14, reach: 1205 }],
+  ]) rows.push(['gig_counts', { gigId: 'g1', source, day: today + day, ...more }]);
   return rows;
 }

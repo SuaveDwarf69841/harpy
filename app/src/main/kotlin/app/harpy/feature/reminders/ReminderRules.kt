@@ -26,6 +26,9 @@ import app.harpy.feature.bookings.summary
 import app.harpy.feature.followups.title
 import app.harpy.feature.followups.toFollowUp
 import app.harpy.feature.followups.toTellAbout
+import app.harpy.feature.gigs.firstJobText
+import app.harpy.feature.gigs.gigAttention
+import app.harpy.feature.gigs.gigNotices
 import app.harpy.feature.harps.CARE_NOTICE_DAYS
 import app.harpy.feature.harps.CareState
 import app.harpy.feature.harps.careJobs
@@ -131,7 +134,8 @@ fun HarpyData.needsAttention(today: Long, minute: Int): List<Attention> {
             urgent = rest.any { it.state == InvoiceState.OVERDUE },
         ),
     )
-    return packToday + late + packTomorrow + dueSoon + more + notInvoiced(today) + listOfNotNull(lessonAttention(today)) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today), followUpAttention(today))
+    val (gigsLate, gigsSoon) = gigAttention(today).partition { it.urgent }
+    return packToday + gigsLate + late + packTomorrow + gigsSoon + dueSoon + more + notInvoiced(today) + listOfNotNull(lessonAttention(today)) + endingQuotes(today) + careAttention(today) + listOfNotNull(basAttention(today), gstAttention(today), followUpAttention(today))
 }
 
 /** One line however many there are, because none of them is urgent. A quote about to expire is already listed. */
@@ -198,7 +202,7 @@ fun HarpyData.dailyNotices(today: Long, minute: Int): List<Notice> {
     // A teaching day is one notification, however many students there are.
     val (teaching, away) = leavingSoon(today, minute).partition { it.type == BookingType.LESSON && it.travelMinutes == 0 }
     val lessons = teaching.groupBy { it.date }.values.map { if (it.size == 1) bookingNotice(it.single(), today) else lessonsNotice(it, today) }
-    return away.map { bookingNotice(it, today) } + lessons + listOfNotNull(latePaymentsNotice(today)) + careNotices(today)
+    return away.map { bookingNotice(it, today) } + lessons + gigNotices(today) + listOfNotNull(latePaymentsNotice(today)) + careNotices(today)
 }
 
 /** Gives the date as well as "Tomorrow", because it might not be read until the next morning. */
@@ -231,6 +235,7 @@ private fun HarpyData.bookingNotice(booking: Booking, today: Long): Notice {
         listOfNotNull(
             "${fullDay(booking.date, today)}. $times.",
             booking.venue.ifBlank { null },
+            firstJobText(booking),
             "Still an enquiry, not confirmed.".takeIf { booking.status == BookingStatus.ENQUIRY },
             "${packingProgress(booking.id).text}.".takeIf { pack },
             "${owing.asMoney()} still to be paid.".takeIf { owing > 0 },

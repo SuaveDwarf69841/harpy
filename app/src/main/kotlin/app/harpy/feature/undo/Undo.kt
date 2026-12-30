@@ -195,7 +195,7 @@ suspend fun HarpyDb.forgetDeleted(context: Context, also: List<DeletedRecord> = 
     val gone = (old + also).distinctBy { it.id }
     if (gone.isEmpty()) return
     undo().forget(gone)
-    val inUse = load().run { (expenses.map { it.receiptFile } + equipment.map { it.receiptFile } + sheets.map { it.file }).filterNotNull().toSet() }
+    val inUse = load().run { (expenses.map { it.receiptFile } + equipment.map { it.receiptFile } + sheets.map { it.file } + demos.map { it.file }).filterNotNull().toSet() }
     val files = gone.flatMap { it.files.split('\n') }.filter { it.isNotBlank() && File(it).name !in inUse }
     withContext(Dispatchers.IO) { files.forEach { deleteWithNotes(File(context.filesDir, it)) } }
 }

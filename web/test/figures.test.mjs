@@ -16,11 +16,13 @@ import * as contracts from '../site/js/sums/contracts.js';
 import * as documents from '../site/js/sums/documents.js';
 import * as expenses from '../site/js/sums/expenses.js';
 import * as followups from '../site/js/sums/followups.js';
+import * as gigs from '../site/js/sums/gigs.js';
 import * as fees from '../site/js/sums/kept-fees.js';
 import * as music from '../site/js/sums/music.js';
 import * as planning from '../site/js/sums/planning.js';
 import * as settling from '../site/js/sums/settling.js';
 import * as tax from '../site/js/sums/tax.js';
+import { COUNT_SOURCES, GIG_KINDS, gigKindName } from '../site/js/words.js';
 import { forWhat, occasion } from '../site/js/sums/wording.js';
 
 const DAY = 1440, words = value => value ?? '-', ids = list => list.map(item => item.id), yes = value => Boolean(value);
@@ -182,6 +184,28 @@ function figures(data, today, minute) {
     ...bookings.map(b => line(b.id, music.setListSummary(data, b.id), music.setListText(data, b))), line(ids(music.bookingsNeedingMusic(data, today))), line(ids(music.earlierSetLists(data, today))),
     ...data.songs.map(s => line(s.id, ids(music.bookingsWith(data, s.id)))),
   ];
+  made.gigs = data.gigs.flatMap(gig => {
+    const booking = data.booking(gig.bookingId), jobs = gigs.jobsOnTheDay(data, gig), needs = list => list.map(n => `${n.quantity} ${n.item} ${n.whose.join(' and ')}`), slots = plan => plan.map(j => `${j.task.id} ${j.start} ${j.end}`), ready = gigs.readyMinute(data, gig), plan = gigs.gigDayPlan(data, gig);
+    return [
+      line(gig.id, gigKindName(gig), gigs.gigProgress(data, gig.id).text, gigs.nextTaskText(data, gig, booking, today), ids(gigs.tasksDue(data, gig, today + 3)), gigs.playersSummary(data, gig.id), gigs.soundSummary(data, gig.id), gigs.demosSummary(data, gig), gigs.countsSummary(data, gig)),
+      line(gigs.timeline(data, gig).map(d => `${d.daysBefore} ${d.day} ${gigs.leadText(d.daysBefore)} ${gigs.dueText(d.day, today)} ${ids(d.tasks).join(', ')}`), gigs.fittingIn(data, gig, today).map(t => `${t.id} ${t.daysBefore}`)),
+      line(ready, slots(plan), gigs.tooLate(plan, ready).map(j => j.task.id), slots(gigs.planFor(jobs, booking.startMinute - 90))),
+      line(jobs.flatMap(job => [-1, 1].map(step => ids(gigs.moved(jobs, job, step) ?? []).join(', ') || 'no'))),
+      line(needs(gigs.gearNeeded(data, gig.id)), needs(gigs.gearMissing(data, gig.id)), gigs.techSpecs(data, gig, booking)),
+      line(ids(gigs.demosAt(data, gig).ready), gigs.demosAt(data, gig).toMake, gigs.demoMessage(data, data.demos, gig), gigs.demoMessage(data, gigs.demosAt(data, gig).ready, null)),
+      ...Object.keys(COUNT_SOURCES).map(source => { const days = gigs.countsFrom(data, gig.id, source); return line(source, days.map(gigs.countInWords), gigs.MEASURES[source].map(m => gigs.change(days, m.column, today))); }),
+    ];
+  });
+  const tasks = list => list.map(t => `${t.title} ${t.daysBefore} ${t.minutes} ${t.atMinute} ${yes(t.alongside)} ${t.state} ${t.part} ${t.position}`);
+  made['new gigs'] = [
+    ...Object.keys(GIG_KINDS).map(kind => line(tasks(gigs.usualTasks(kind)))), line(gigs.ownGear(data)),
+    ...[['FOLK_IN_THE_YARD', ''], ['OTHER', ''], ['OTHER', 'album launch']].map(([kind, own]) => {
+      const { gig, booking: b } = gigs.newGig(data, kind, own, today);
+      return line(tasks(gigs.startingTasks(data, kind, own)), gig.doorsMinute, gig.tickets, [b.title, b.startMinute, b.endMinute, b.venue, b.address, yes(b.noCharge)]);
+    }),
+    ...[-3, 0, 1, 5, 7, 8, 30, 83, 84, 200].map(left => line(left, gigs.fitted(gigs.usualTasks('FOLK_IN_THE_YARD'), left).map(t => t.daysBefore))),
+  ];
+  made.links = [line(['', ' facebook.com/events/1 ', 'HTTPS://humanitix.com', 'humanitix', 'my gig.com', 'https://a@b.com/x', 'instagram.com/p/x?y=1#z', 'http://x.y'].map(link => gigs.webLink(link) ?? 'no'))];
   return made;
 }
 

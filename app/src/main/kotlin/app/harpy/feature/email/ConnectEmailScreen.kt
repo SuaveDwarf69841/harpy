@@ -186,8 +186,9 @@ private fun Trouble(trouble: MailTrouble, provider: MailProvider) = Panel {
     if (trouble.detail.isNotBlank()) Quiet("${if (provider == MailProvider.MICROSOFT) "Microsoft" else "The provider"} said: ${trouble.detail}")
 }
 
+/** One step of getting a key from a website, with the page to do it on. */
 @Composable
-private fun Step(number: Int, text: String, link: String? = null, linkText: String = "") {
+internal fun Step(number: Int, text: String, link: String? = null, linkText: String = "") {
     val context = LocalContext.current
     Column {
         Text("$number. $text", style = MaterialTheme.typography.bodyLarge)
@@ -241,7 +242,7 @@ private fun NotYet() = Panel {
 }
 
 @Composable
-private fun PasswordField(label: String, value: String, onChange: (String) -> Unit, error: String) {
+internal fun PasswordField(label: String, value: String, onChange: (String) -> Unit, error: String, what: String = "password") {
     var visible by remember { mutableStateOf(false) }
     val step = step()
     TextField(
@@ -249,7 +250,7 @@ private fun PasswordField(label: String, value: String, onChange: (String) -> Un
         supportingText = if (error.isEmpty()) null else ({ Text(error) }),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None, imeAction = step.button), keyboardActions = step.actions,
-        trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide password" else "Show password") } },
+        trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "Hide $what" else "Show $what") } },
     )
 }
 

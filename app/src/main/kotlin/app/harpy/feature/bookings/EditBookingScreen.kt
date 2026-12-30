@@ -33,6 +33,7 @@ import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
+import app.harpy.feature.gigs.GIGS_TITLE
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.phonecalendar.clashingWith
 import app.harpy.feature.phonecalendar.phoneEvents
@@ -209,7 +210,8 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     }
     if (deleting) {
         val later = data.bookings.laterInRun(original.booking)
-        val kept = "Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. $DELETED_NOTE"
+        val gig = if (data.gigOf(id) != null) "Its gig in $GIGS_TITLE goes with it, with the to-do list and sound gear. " else ""
+        val kept = "${gig}Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. $DELETED_NOTE"
         fun remove(gone: List<Booking>) {
             deleting = false
             val title = if (gone.size == 1) "Booking, ${data.titleOf(original.booking)}, ${original.booking.date.asShortDate(today)}" else "${gone.size} bookings, ${data.titleOf(original.booking)}"

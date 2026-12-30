@@ -4,6 +4,7 @@ import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate
 import { BOOKING_STATUSES, BOOKING_TYPES, KINDS, pastBookingTypes, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
+import { GIGS_TITLE } from '../sums/gigs.js';
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
 import { setListSummary } from '../sums/music.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
@@ -13,6 +14,7 @@ import { bookingLabel, deleteInvoice, nextPlace, reorder, saveBooking, saveInvoi
 import { Missing } from './missing.js';
 import { TimeOffDialog } from './calendar.js';
 import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
+import { GigPlanRow } from './gigs.js';
 import { PaymentDialog } from './payment.js';
 import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel } from './parts.js';
 import { NoteCard } from './people.js';
@@ -35,7 +37,7 @@ export function Booking({ id }) {
       <${Rows}>${clashes.map(o => { const steps = daySteps(o); return html`<${Row} key=${o.id} title=${`Overlaps with ${data.titleOf(o)}`} detail=${`Counting travel and setup, ${clock(o, steps[0].at)} to ${clock(o, steps.at(-1).at)}`} string="error" href=${`#/booking/${o.id}`} />`; })}<//>
       <${Panel}><${EventFacts} booking=${booking} /><//>
     </div><div>
-      <${Rows}><${ReadyMessages} booking=${booking} /><//>
+      <${Rows}><${GigPlanRow} booking=${booking} /><${ReadyMessages} booking=${booking} /><//>
       <${Lesson} booking=${booking} />
       <${SectionTitle}>Get ready<//><${Rows}>
         <${Row} title=${booking.type === 'LESSON' ? 'Music' : 'Set list'} detail=${filled([setListSummary(data, id), names(filled(data.setListFor(id).map(i => i.title)))]).join('\n')} href=${`#/set-list/${id}`} />
@@ -156,7 +158,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   const venues = pastVenues(data.bookings.filter(b => b.id !== id), booking.venue).filter(b => b.venue.trim() !== booking.venue || (!booking.address.trim() && b.address.trim()));
   const { newClient, newStudent } = form, called = (lesson && newStudent?.trim()) || newClient?.name.trim(), title = called ? `${typeName(booking)}, ${called}` : data.titleOf({ ...booking, title: '', studentId: lesson ? booking.studentId : null });
   const deleteThese = gone => { setDeleting(false); remove(gone.length === 1 ? `Booking, ${bookingLabel(data, stored, today)}` : `${gone.length} bookings, ${data.titleOf(stored)}`, s => gone.forEach(b => s.remove('bookings', b.id)), 'calendar'); };
-  const later = id ? laterInRun(data.bookings, stored) : [], kept = `Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
+  const later = id ? laterInRun(data.bookings, stored) : [], kept = `${data.gigOf(id) ? `Its gig in ${GIGS_TITLE} goes with it, with the to-do list and sound gear. ` : ''}Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
   return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && problem }}>
     <${Chips} label="Kind of booking" value=${booking.type} choices=${BOOKING_TYPES} onChange=${type => put(id ? { ...booking, type } : withType(booking, type, data.settings))} />
     ${booking.type === 'OTHER' && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${otherType => set({ otherType })} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}

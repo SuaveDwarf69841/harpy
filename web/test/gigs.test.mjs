@@ -70,7 +70,7 @@ test('a song that is deleted leaves its demo, and Home says what is late', async
   assert.deepEqual(demosAt(data, data.gig('g1')).toMake, ['A Thousand Years']);
   await act(s => s.remove('songs', 's3'));
   assert.equal(data.demos.find(d => d.id === 'd1').songId, null);
-  assert.deepEqual(gigAttention(data, today).map(a => [a.title, a.urgent]), [['9 things to do for Folk in the Yard, summer', true], ['2 things to do for Album launch', false]]);
+  assert.deepEqual(gigAttention(data, today).map(a => [a.title, a.urgent]), [['4 things to do for Folk in the Yard, summer', true], ['2 things to do for Album launch', false]]);
   assert.equal(countsSummary(data, data.gig('g3')), 'Link your Humanitix, Facebook and Instagram pages');
 });
 

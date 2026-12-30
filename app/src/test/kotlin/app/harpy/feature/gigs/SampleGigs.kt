@@ -4,9 +4,13 @@ import app.harpy.data.*
 
 /** A Folk in the Yard under way (1), one that is over (2), and an album launch that has only just been thought of (3). Everyone in them is made up. */
 fun HarpyData.withGigs(today: Long): HarpyData {
-    val done = mapOf("Book the musicians" to "", "Book the sound guy" to "Kit Marlow", "Make the demos" to "", "Design the graphics" to "")
+    val done = mapOf("Book the musicians" to "", "Design the graphics" to "", "Send out the promo" to "", "Book the sound guy" to "Kit Marlow", "Make the demos" to "")
     val under = usualTasks(GigKind.FOLK_IN_THE_YARD).mapIndexed { i, task ->
-        val state = if (task.title in done || task.daysBefore >= 84) GigTaskState.DONE else if (task.title == "Format graphics for posters") GigTaskState.NOT_NEEDED else GigTaskState.TO_DO
+        val state = when {
+            task.title == "Format graphics for posters" -> GigTaskState.NOT_NEEDED
+            task.title in done || task.daysBefore >= 84 || task.title.startsWith("Format") -> GigTaskState.DONE
+            else -> GigTaskState.TO_DO
+        }
         task.copy(id = i + 1L, gigId = 1, state = state, who = done[task.title].orEmpty(), atMinute = if (task.title == "Time of prayer") 17 * 60 + 20 else null)
     }
     val over = usualTasks(GigKind.FOLK_IN_THE_YARD).mapIndexed { i, task -> task.copy(id = 101L + i, gigId = 2, state = GigTaskState.DONE) }

@@ -44,10 +44,14 @@ class GigPlanTest {
         val tasks = usualTasks(GigKind.FOLK_IN_THE_YARD)
         assertEquals(tasks.sortedByDescending { it.daysBefore }, tasks)
         assertEquals(tasks.indices.toList(), tasks.map { it.position })
+        val titles = tasks.map { it.title }
         fun days(title: String) = tasks.first { it.title == title }.daysBefore
         assertTrue(days("Make the demos") > days("Send out the demos"))
-        assertTrue(days("Design the graphics") > days("Format graphics for Facebook"))
-        assertTrue(days("Format graphics for Facebook") > days("Send out the promo"))
+        assertEquals("8 weeks before", leadText(days("Send out the promo")))
+        val formats = tasks.filter { it.title.startsWith("Format graphics") }
+        assertEquals(5, formats.size)
+        assertTrue(formats.all { it.daysBefore in days("Send out the promo") + 1..<days("Design the graphics") })
+        assertTrue("the graphics can say who is playing", titles.indexOf("Book the musicians") < titles.indexOf("Design the graphics"))
         assertTrue(days("Book the musicians") > days("Do the tech specs"))
     }
 
@@ -115,7 +119,7 @@ class GigPlanTest {
 
     @Test fun progressLeavesOutWhatIsntNeeded() {
         val all = usualTasks(GigKind.FOLK_IN_THE_YARD).size
-        assertEquals(GigProgress(6, all - 1), sample.gigProgress(1))
+        assertEquals(GigProgress(11, all - 1), sample.gigProgress(1))
         assertEquals("Everything is done", sample.gigProgress(2).text)
         assertEquals("Nothing to do yet", none.gigProgress(1).text)
     }
@@ -245,7 +249,7 @@ class GigPlanTest {
         assertTrue("Sunday", one.gigNotices(FRIDAY + 2).isEmpty())
         assertEquals("Monday", listOf("Book the door person, late"), one.gigNotices(FRIDAY + 3).single().lines)
         assertTrue("done", one.copy(gigTasks = one.gigTasks.map { it.copy(state = GigTaskState.DONE) }).gigNotices(FRIDAY).isEmpty())
-        val many = sample.gigNotices(FRIDAY + 3).first { it.route == Routes.gig(1) }
+        val many = sample.copy(gigTasks = sample.gigTasks.map { it.copy(state = GigTaskState.TO_DO) }).gigNotices(FRIDAY + 3).first { it.route == Routes.gig(1) }
         assertEquals(4, many.lines.size)
         assertTrue(many.lines.last(), many.lines.last().startsWith("And "))
     }

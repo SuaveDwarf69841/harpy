@@ -6,6 +6,7 @@ import app.harpy.data.Settings
 import app.harpy.feature.backup.Backups
 import app.harpy.feature.email.KeystoreLock
 import app.harpy.feature.email.Mailbox
+import app.harpy.feature.gigs.GigLinks
 import app.harpy.feature.lock.AppLock
 import app.harpy.feature.phonecalendar.CalendarCopy
 import app.harpy.feature.phonecalendar.newCalendarKey
@@ -25,10 +26,12 @@ open class HarpyApp : Application() {
     val mail: Mailbox by lazy { makeMailbox() }
     val lock: AppLock by lazy { AppLock(this) }
     val sync: Sync by lazy { makeSync() }
+    val gigLinks: GigLinks by lazy { makeGigLinks() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     protected open fun makeMailbox() = Mailbox(this, KeystoreLock(), { db })
     protected open fun makeSync() = Sync(this, KeystoreLock())
+    protected open fun makeGigLinks() = GigLinks(this, KeystoreLock(), { db })
 
     override fun onCreate() {
         super.onCreate()
@@ -44,5 +47,6 @@ open class HarpyApp : Application() {
         }
         scope.launch { mail.start() }
         scope.launch { sync.start() }
+        scope.launch { gigLinks.start() }
     }
 }

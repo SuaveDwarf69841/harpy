@@ -74,6 +74,7 @@ import app.harpy.feature.gigs.DemosScreen
 import app.harpy.feature.gigs.EditGigScreen
 import app.harpy.feature.gigs.EditMusicianScreen
 import app.harpy.feature.gigs.GigCountsScreen
+import app.harpy.feature.gigs.GigLinksScreen
 import app.harpy.feature.gigs.GigMusiciansScreen
 import app.harpy.feature.gigs.GigScreen
 import app.harpy.feature.gigs.GigsScreen
@@ -216,6 +217,7 @@ fun HarpyRoot(
 
             screen("packing/{id}") { latest.PackingScreen(it.id) }
 
+            screen(Routes.GIG_LINKS) { latest.GigLinksScreen() }
             screen(Routes.GIGS) { latest.GigsScreen() }
             screen("gig/{id}") { latest.GigScreen(it.id) }
             screen("editGig/{id}?booking={booking}") { latest.EditGigScreen(it.id, it["booking"]) }

@@ -12,9 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +37,7 @@ import app.harpy.data.GigCount
 import app.harpy.domain.asMoney
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
+import app.harpy.feature.backup.asMoment
 import app.harpy.feature.email.openWebLink
 import app.harpy.ui.Field
 import app.harpy.ui.Figure
@@ -49,6 +53,7 @@ import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
 import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDraft
+import kotlinx.coroutines.launch
 
 /** How ticket sales and interest in a gig are going, website by website. */
 @Composable
@@ -59,12 +64,17 @@ fun HarpyScope.GigCountsScreen(gigId: Long) {
     var counting by rememberSaveable { mutableStateOf<CountSource?>(null) }
     var day by rememberSaveable { mutableLongStateOf(0) }
     var linking by rememberSaveable { mutableStateOf<CountSource?>(null) }
+    var choosing by rememberSaveable { mutableStateOf<CountSource?>(null) }
+    val links = gigLinks()
+    val scope = rememberCoroutineScope()
+    val online by links.state.collectAsState()
+    LaunchedEffect(online.ready) { if (online.ready && System.currentTimeMillis() - online.checked > GigLinks.FRESH) links.check(gigId) }
 
     Screen("Tickets and engagement", ::back) { padding ->
         ScrollBody(padding) {
             Text("${data.titleOf(booking)}, ${booking.date.asShortDate(today)}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             CountSource.entries.forEach { source ->
-                Website(gig, source, onLink = { linking = source }) { counting = source; day = it }
+                Website(gig, source, online, onLink = { linking = source }, onChoose = { choosing = source }) { counting = source; day = it }
             }
             val taken = data.countsFrom(gigId, CountSource.HUMANITIX).firstNotNullOfOrNull { it.takenCents }
             if (taken != null && booking.date <= today) {
@@ -75,11 +85,17 @@ fun HarpyScope.GigCountsScreen(gigId: Long) {
     }
     counting?.let { CountDialog(gig, it, day) { counting = null } }
     linking?.let { LinkDialog(gig, it) { linking = null } }
+    choosing?.let { ChooseDialog(gig, it, onClose = { choosing = null }) { choosing = null; scope.launch { links.check(gigId) } } }
 }
 
 @Composable
-private fun HarpyScope.Website(gig: Gig, source: CountSource, onLink: () -> Unit, onCount: (Long) -> Unit) {
+private fun HarpyScope.Website(gig: Gig, source: CountSource, online: GigLinksState, onLink: () -> Unit, onChoose: () -> Unit, onCount: (Long) -> Unit) {
     val context = LocalContext.current
+    val links = gigLinks()
+    val scope = rememberCoroutineScope()
+    /** Whether Harpy fills these in by itself. */
+    val reads = online.has(source) && if (source == CountSource.HUMANITIX) gig.humanitixEvent.isNotEmpty() else postName(gig.instagramLink) != null
+    val trouble = online.trouble[source].takeIf { online.has(source) && (reads || it?.problem?.needsKey == true) }
     val link = gig.linkTo(source)
     val counts = data.countsFrom(gig.id, source)
     SectionTitle(source.label) { TextButton(onClick = onLink) { Text(if (link.isBlank()) "Add its link" else "Change link") } }
@@ -97,8 +113,17 @@ private fun HarpyScope.Website(gig: Gig, source: CountSource, onLink: () -> Unit
         known.firstOrNull()?.let { Trend(counts, it) }
     }
     val doneToday = counts.any { it.day == today }
+    if (trouble != null) TroubleText(source, trouble)
+    else if (reads) Text(
+        if (online.checking) "Checking ${source.label}" else if (online.checked > 0) "Checked ${online.checked.asMoment()}" else "Harpy checks this twice a day",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { onCount(today) }) { Text(if (doneToday) "Change today's numbers" else "Add today's numbers") }
+        if (trouble?.problem?.needsKey == true) TextButton(onClick = { go(Routes.GIG_LINKS) }) { Text("Use another key") }
+        if (reads) TextButton(onClick = { scope.launch { links.check(gig.id) } }, enabled = !online.checking) { Text("Check now") }
+        else TextButton(onClick = { onCount(today) }) { Text(if (doneToday) "Change today's numbers" else "Add today's numbers") }
+        if (online.has(source)) TextButton(onClick = onChoose) { Text((if (reads) "Choose another " else "Choose the ") + if (source == CountSource.HUMANITIX) "event" else "post") }
+        else if (online.ready && source != CountSource.FACEBOOK) TextButton(onClick = { go(Routes.GIG_LINKS) }) { Text("Connect ${source.label}") }
         if (link.isNotBlank()) TextButton(onClick = { context.openWebLink(link) }) { Text("Open ${source.label}") }
     }
     if (counts.size > 1 || counts.isNotEmpty() && !doneToday) FirstFew(counts, "Show all ${counts.size} days") { count ->

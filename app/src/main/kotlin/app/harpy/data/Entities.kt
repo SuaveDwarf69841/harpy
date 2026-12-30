@@ -659,7 +659,7 @@ data class Gig(
     val humanitixLink: String = "",
     val facebookLink: String = "",
     val instagramLink: String = "",
-    /** The name Humanitix has for the event, once Harpy is connected to it. */
+    /** Humanitix's own id for the event, once it has been chosen. */
     val humanitixEvent: String = "",
 )
 

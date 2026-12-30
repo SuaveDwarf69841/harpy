@@ -14,6 +14,7 @@ import app.harpy.data.typeName
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
+import app.harpy.feature.clients.addressLines
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.PaperFact
 import app.harpy.feature.paper.PaperRow
@@ -61,8 +62,6 @@ fun HarpyData.isForOthers(booking: Booking): Boolean = booking.type == BookingTy
 /** "your" to go before the event, or "the" for a reader who didn't book it, or who books for other people. */
 fun HarpyData.whose(booking: Booking, readerId: Long?): String = if (booking.clientId != null && booking.clientId != readerId || isForOthers(booking)) "the" else booking.yourOrThe
 
-fun Client?.addressLines(): List<String> = listOf(this?.name.orEmpty(), this?.address.orEmpty(), this?.email.orEmpty()).filled()
-
 /**
  * A tax invoice needs those words, the seller and ABN, the date, each item with its quantity and
  * price, and the GST; from $1,000 it names the buyer too. Without GST registration it must not be
@@ -88,7 +87,7 @@ fun HarpyData.paperFor(invoice: Invoice): Paper {
             if (isQuote) PaperFact("Valid until", invoice.dueDate.asLongDate())
             else due?.let { PaperFact(if (it.isDeposit) "Balance due" else "Due", invoice.dueDate.asLongDate()) },
         ),
-        client = client(invoice.clientId).addressLines(),
+        client = client(invoice.clientId).addressLines(forInvoice = !isQuote),
         occasion = occasionFor(booking(invoice.bookingId), invoice.clientId),
         rows = linesOf(invoice.id).map { PaperRow(it.description, it.quantity.toString(), it.unitCents.asMoney(), (it.quantity * it.unitCents).asMoney()) },
         totals = buildList {

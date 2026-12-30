@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.domain.byCar
+import app.harpy.feature.clients.addressLines
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -88,6 +89,7 @@ class HarpyMigrationTest {
     @Test fun version3KeepsEveryColumn() = keepsEveryColumn(version = 3, tables = 30)
     @Test fun version4KeepsEveryColumn() = keepsEveryColumn(version = 4, tables = 32)
     @Test fun version5KeepsEveryColumn() = keepsEveryColumn(version = 5, tables = 32)
+    @Test fun version6KeepsEveryColumn() = keepsEveryColumn(version = 6, tables = 32)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -200,5 +202,15 @@ class HarpyMigrationTest {
         db.close()
         assertEquals(Trip(1, 20_800, "Rehearsal", "Home", "Fremantle", 215, "Outback", null, returnTrip = null), data.trips.single())
         assertEquals(215L, data.trips.byCar().single().tenths)
+    }
+
+    /** Harpy 1.20 and earlier had nowhere to put a client's business. */
+    @Test fun version6ClientsHaveNoBusiness() = runBlocking {
+        oldDatabase(6) { execSQL("INSERT INTO clients VALUES (1, 'Priya', '04', 'p@example.com', '1 Example Street', 'likes Debussy', 'Pri')") }
+        val db = HarpyDb.open(context, OLD)
+        val data = db.load()
+        db.close()
+        assertEquals(Client(1, "Priya", "04", "p@example.com", "1 Example Street", "likes Debussy", "Pri"), data.clients.single())
+        assertEquals(listOf("Priya", "1 Example Street", "p@example.com"), data.client(1).addressLines(forInvoice = true))
     }
 }

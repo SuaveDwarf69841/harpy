@@ -37,9 +37,12 @@ data class PaperSignature(val role: String, val name: String, val signature: Sig
 
 fun HarpyData.paperBrand(): PaperBrand = PaperBrand(
     settings.businessName.trim(), branding.tagline.trim(),
-    listOf(settings.abn.let { if (it.isBlank()) "" else "ABN ${spacedAbn(it)}" }, settings.address, settings.phone, settings.email).filled(),
+    listOf(abnLine(settings.abn), settings.address, settings.phone, settings.email).filled(),
     branding.style, branding.colour,
 )
+
+/** "ABN 51 824 753 556", or nothing without one. */
+fun abnLine(abn: String): String = if (abn.isBlank()) "" else "ABN ${spacedAbn(abn)}"
 
 /** An ABN is written as 51 824 753 556, however it was typed. */
 fun spacedAbn(abn: String): String {

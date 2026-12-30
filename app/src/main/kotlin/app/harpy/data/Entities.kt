@@ -28,6 +28,13 @@ data class Client(
     val notes: String = "",
     /** What to call them in messages, such as Mia for Mia Hart. Empty means their whole name. */
     @ColumnInfo(defaultValue = "") val greetingName: String = "",
+    /** The business they are, or work for. Paper is made out to it, and [name] is who to ask for. See ClientBusiness.kt. */
+    @ColumnInfo(defaultValue = "") val businessName: String = "",
+    @ColumnInfo(defaultValue = "") val abn: String = "",
+    /** Where invoices and receipts go when that isn't [email], such as an accounts department. */
+    @ColumnInfo(defaultValue = "") val invoiceEmail: String = "",
+    /** The address on invoices and receipts when that isn't [address]. */
+    @ColumnInfo(defaultValue = "") val invoiceAddress: String = "",
 )
 
 enum class BookingType(val label: String) {

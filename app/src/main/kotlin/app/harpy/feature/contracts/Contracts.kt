@@ -19,7 +19,7 @@ import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
-import app.harpy.feature.invoices.addressLines
+import app.harpy.feature.clients.addressLines
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.forWhat

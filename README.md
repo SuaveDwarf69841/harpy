@@ -54,7 +54,7 @@ Forms use `rememberDraft { ... }` for state, `rememberDiscardGuard(dirty, ::back
 - Use the components in `ui` before making new ones, and `MaterialTheme.colorScheme` or `MaterialTheme.strings` for colour, so dark mode works.
 - A choice of "Other" always asks what it is, with `OtherField` under the menu, and the words go in a column of their own. Never show a stored choice by its `label`: take its name from `data/OwnWords.kt`, such as `booking.typeName` or `expense.categoryName`, which gives the harpist's words when there are any. A new menu with "Other" in it needs both.
 - Wording: plain Australian English, sentence case, buttons that say what they do.
-- Database versions 1 to 5 are on people's phones and never change. Version 6 is new in Harpy 1.12 and is frozen once that is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
+- Database versions 1 to 6 are on people's phones and never change. Version 7 is new in Harpy 1.21 and is frozen once that is released. A new column must be nullable or have `@ColumnInfo(defaultValue)`, and `HarpyMigrationTest` must keep passing. Never add a destructive fallback.
 - Never set `fontFeatureSettings` to change figures in a PDF: the digits then can't be copied. The font files already have the right ones (`scripts/bake-figures.py`).
 - Put a dialog with a text field in `FormDialog`: a plain `AlertDialog` never settles in tests. Give the icon of an `ExtendedFloatingActionButton` the button's name, because screen readers skip its text.
 

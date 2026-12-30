@@ -44,7 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.harpy.data.HarpyData
 import app.harpy.data.Settings
 import app.harpy.feature.reminders.Reminders
-import app.harpy.feature.settings.isValidAbn
+import app.harpy.feature.settings.abnProblem
 import app.harpy.feature.sync.sync
 import app.harpy.ui.Field
 import app.harpy.ui.Harp
@@ -115,7 +115,7 @@ fun HarpyScope.WelcomeScreen() {
             Field("Business or trading name", draft.businessName, { draft = draft.copy(businessName = it) }, capitals = KeyboardCapitalization.Words)
             Field(
                 "ABN", draft.abn, { draft = draft.copy(abn = it) }, keyboard = KeyboardType.Number,
-                error = if (draft.abn.isBlank() || isValidAbn(draft.abn)) "" else "Check this ABN. It should have 11 digits.",
+                error = abnProblem(draft.abn),
             )
             Field("Phone", draft.phone, { draft = draft.copy(phone = it) }, keyboard = KeyboardType.Phone)
             Field("Email", draft.email, { draft = draft.copy(email = it) }, keyboard = KeyboardType.Email)

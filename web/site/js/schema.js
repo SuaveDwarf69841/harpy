@@ -1,8 +1,8 @@
-// Written by scripts/web-schema.mjs from version 6 of the phone's database. Don't edit it here.
-export const VERSION = 6;
+// Written by scripts/web-schema.mjs from version 7 of the phone's database. Don't edit it here.
+export const VERSION = 7;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
-  clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":""}},
+  clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":"","businessName":"","abn":"","invoiceEmail":"","invoiceAddress":""}},
   songs: {"key":null,"links":{},"columns":{"title":"","composer":"","tags":"","minutes":0,"notes":""}},
   packages: {"key":null,"links":{},"columns":{"name":"","description":"","priceCents":0}},
   expenses: {"key":null,"links":{},"columns":{"date":0,"supplier":"","category":"","amountCents":0,"gstCents":0,"businessPercent":0,"receiptFile":null,"notes":"","supplierAbn":"","otherCategory":""}},

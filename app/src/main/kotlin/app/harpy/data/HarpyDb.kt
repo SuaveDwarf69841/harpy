@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /**
- * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6, version 4 in 1.7 and
- * version 5 in 1.11. Version 6 is for 1.12. Raising the version needs a migration, because
+ * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6, version 4 in 1.7,
+ * version 5 in 1.11 and version 6 in 1.12. Version 7 is for 1.21. Raising the version needs a migration, because
  * people's tax records live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */
@@ -29,10 +29,11 @@ import java.time.LocalDate
         OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
         InvoiceBooking::class, TimeOff::class, UntoldChange::class,
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class),
         AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class HarpyDb : RoomDatabase() {

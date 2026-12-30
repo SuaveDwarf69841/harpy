@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.harpy.domain.asMoney
 import app.harpy.domain.gstIn
 import app.harpy.domain.percentOf
-import app.harpy.feature.settings.isValidAbn
+import app.harpy.feature.settings.abnProblem
 import app.harpy.platform.Receipts
 import app.harpy.platform.TextReader
 import app.harpy.ui.ChoiceChips
@@ -155,7 +155,7 @@ internal fun GstSection(gst: GstDraft, amountCents: Long, percent: Int, onChange
 @Composable
 internal fun SupplierAbnField(abn: String, amountCents: Long, claimsGst: Boolean, onChange: (String) -> Unit) = Field(
     "Supplier's ABN", abn, onChange, keyboard = KeyboardType.Number,
-    error = if (abn.isBlank() || isValidAbn(abn)) "" else "Check this ABN. It should have 11 digits.",
+    error = abnProblem(abn),
     help = if (claimsGst && amountCents > TAX_INVOICE_OVER_CENTS) "Needed to claim the GST. It's on the tax invoice." else "On their receipt or invoice",
 )
 

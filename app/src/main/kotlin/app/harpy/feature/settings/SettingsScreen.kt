@@ -46,7 +46,7 @@ fun HarpyScope.SettingsScreen() {
     val context = LocalContext.current.applicationContext
     val original by rememberDraft { data.settings }
     var draft by rememberDraft { data.settings }
-    val abnError = if (draft.abn.isBlank() || isValidAbn(draft.abn)) "" else "Check this ABN. It should have 11 digits."
+    val abnError = abnProblem(draft.abn)
 
     val quoteProblem = if (draft.nextQuoteNumber == original.nextQuoteNumber) "" else data.numberProblem(DocumentKind.QUOTE, draft.nextQuoteNumber)
     val invoiceProblem = if (draft.nextInvoiceNumber == original.nextInvoiceNumber) "" else data.numberProblem(DocumentKind.INVOICE, draft.nextInvoiceNumber)
@@ -125,6 +125,9 @@ fun HarpyScope.SettingsScreen() {
 @Composable
 private fun NextNumber(label: String, kind: DocumentKind, next: Int, problem: String, modifier: Modifier, onChange: (Int) -> Unit) =
     IntField(label, next, onChange, modifier, range = 1..999_999, help = "It will be ${kind.number(next)}", error = problem)
+
+/** What to say under a field for an ABN, which can be left empty. */
+fun abnProblem(text: String): String = if (text.isBlank() || isValidAbn(text)) "" else "Check this ABN. It should have 11 digits."
 
 /** The ATO's check: take 1 from the first digit, weight every digit, and the sum divides by 89. */
 fun isValidAbn(text: String): Boolean {

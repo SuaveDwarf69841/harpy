@@ -96,7 +96,7 @@ export function PlayersToBook({ gigId }) {
       <${Quiet}>They start as requested. Change them to confirmed once they say yes.<//>
       <${Rows}>${others.map(m => html`<label class="row" key=${m.id}><input class="tick" type="checkbox" checked=${chosen.includes(m.id)} onChange=${e => setChosen(e.target.checked ? [...chosen, m.id] : chosen.filter(c => c !== m.id))} />
         <span class="words"><b>${m.name}</b><span>${m.instruments}</span></span></label>`)}<//>
-      <${Button} kind="plain" icon="add" onClick=${() => { setChosen(null); go(newOne); }}>New musician<//><//>`}</div>`;
+      <div><${Button} kind="plain" icon="add" onClick=${() => { setChosen(null); go(newOne); }}>New musician<//></div><//>`}</div>`;
 }
 const notPlaying = (data, players) => { const on = new Set(players.map(p => p.musician.id)); return data.musicians.filter(m => !on.has(m.id)); };
 

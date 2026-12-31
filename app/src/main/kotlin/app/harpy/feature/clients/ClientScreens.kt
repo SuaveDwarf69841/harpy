@@ -250,11 +250,11 @@ fun HarpyScope.EditClientScreen(id: Long) {
     ) { padding ->
         ScrollBody(padding) {
             ClientBasics(draft, { draft = it }, nameError = if (tried && draft.name.isBlank()) "Add a name so you can find them again." else "")
-            ContactFields(draft, contacts) { contacts = it }
             Field(
                 "What to call them", draft.greetingName, { draft = draft.copy(greetingName = it) }, capitals = KeyboardCapitalization.Words,
                 help = if (draft.name.isBlank()) "Used in messages. Leave it empty to use their whole name." else "Messages start with “${greeting(draft)}”",
             )
+            ContactFields(draft, contacts) { contacts = it }
             Field("Address", draft.address, { draft = draft.copy(address = it) }, lines = 2, capitals = KeyboardCapitalization.Words, help = "Printed on their invoices")
             Field("Notes", draft.notes, { draft = draft.copy(notes = it) }, lines = 3)
             SectionTitle("Business details") { if (!business) TextButton(onClick = { business = true }) { Text("Add business") } }

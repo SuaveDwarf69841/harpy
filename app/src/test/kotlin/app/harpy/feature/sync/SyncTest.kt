@@ -11,6 +11,7 @@ import app.harpy.feature.backup.RestoreStep
 import app.harpy.feature.bookings.adding
 import app.harpy.feature.bookings.changeOwnTypes
 import app.harpy.feature.bookings.renaming
+import app.harpy.feature.clients.title
 import app.harpy.feature.email.FakeProvider
 import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.feature.tax.detailsFor
@@ -169,6 +170,34 @@ class SyncTest {
         assertEquals("0400 999 999", now.phone)
         assertEquals("Likes Satie", now.notes)
         assertNull(state.trouble)
+        assertAllAgree()
+    }
+
+    @Test fun aClientsContactsAreTheSameInBothPlaces() {
+        fun names() = load().contactsOf(1).map { it.title }
+        fill()
+        connect()
+        browser.sync()
+        assertEquals(listOf("Sam Lee", "Work", "Jo Marsh"), names())
+        val (sam, there) = browser.find("client_contacts").first { it.second["name"] == "Sam Lee" }
+        browser.put(Record("client_contacts", mapOf("clientId" to JsonPrimitive(there["clientId"]), "name" to JsonPrimitive("Ana Nair"), "role" to JsonPrimitive("Mum"), "position" to JsonPrimitive(3))))
+        browser.edit(sam, "phone", "0400 000 099")
+        browser.sync()
+        phone { load().run { clients().save(client(1)!!, contactsOf(1).map { if (it.name == "Sam Lee") it.copy(role = "Husband") else it }) } }
+        both()
+        assertEquals(listOf("Sam Lee", "Work", "Jo Marsh", "Ana Nair"), names())
+        assertEquals("0400 000 099" to "Husband", load().contactsOf(1).first().let { it.phone to it.role })
+        assertAllAgree()
+
+        assertTrue(browser.remove(sam))
+        browser.sync()
+        round()
+        assertEquals(listOf("Work", "Jo Marsh", "Ana Nair"), names())
+        val gone = load().deleted.first { "on the website" in it.title }
+        assertEquals("Contact, Sam Lee, on the website", gone.title)
+        phone { putBack(gone) }
+        both()
+        assertEquals("Husband", load().contactsOf(1).first().role)
         assertAllAgree()
     }
 

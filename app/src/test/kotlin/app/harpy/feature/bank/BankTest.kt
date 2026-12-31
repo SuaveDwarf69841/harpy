@@ -203,6 +203,9 @@ class BankTest {
         val business = data.copy(clients = listOf(Client(1, "Ana Reyes", businessName = "Wattle Weddings Pty Ltd"), Client(2, "Priya Nair")))
         assertEquals("the business paid", 1L, business.invoicesPaidBy(line(1, today, 50_000, "WATTLE WEDDINGS"), today).first().invoice.id)
         assertEquals("another business did", data.invoicesPaidBy(line(1, today, 50_000), today).map { it.invoice.id }, business.invoicesPaidBy(line(1, today, 50_000, "GUM TREE PTY LTD"), today).map { it.invoice.id })
+        val groom = data.copy(clientContacts = listOf(ClientContact(1, 1, "Sam Lee", "Groom"), ClientContact(2, 2, role = "Work", phone = "08 5550 0001")))
+        assertEquals("the groom paid", 1L, groom.invoicesPaidBy(line(1, today, 50_000, "TRANSFER S LEE"), today).first().invoice.id)
+        assertEquals("what a number is for isn't a name", data.invoicesPaidBy(line(1, today, 50_000), today).map { it.invoice.id }, groom.invoicesPaidBy(line(1, today, 50_000, "WORK DO"), today).map { it.invoice.id })
         assertTrue(data.invoicesPaidBy(line(1, today, -50_000), today).isEmpty())
         val (first, last) = data.invoicesPaidBy(line(1, today, 50_000), today).map { it.invoice.id }
         val short = data.copy(invoices = data.invoices.map { if (it.id == last) it.copy(number = "14") else it })

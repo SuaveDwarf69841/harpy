@@ -7,6 +7,7 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.ClientContact
 import app.harpy.data.HarpyData
 import app.harpy.data.SetListItem
 import app.harpy.data.Settings
@@ -284,6 +285,19 @@ class CalendarCopyTest {
         assertEquals(1L, sourceIn(all, "k1"))
         assertNull(sourceIn(all, "k"))
         assertNull(sourceIn(all, ""))
+    }
+
+    @Test fun everybodyThereIsToReachIsCopied() {
+        val data = business(wedding).copy(
+            clientContacts = listOf(
+                ClientContact(1, 1, "Sam Lee", "Groom", "0400 000 010", "sam@example.com"), ClientContact(2, 1, role = "Work", phone = "08 5550 0001"), ClientContact(3, 1, "Jo Marsh", email = "jo@example.com"),
+            ),
+        )
+        fun reach(link: CalendarLink) = data.eventFor(wedding, link.copy(wholeBlock = false)).description.substringAfter("5:45 pm  Home\n\n").substringBefore("\n\nAdded by Harpy")
+        assertEquals("Priya Nair: 0400 000 001\n08 5550 0001 (Work)\n\nSam Lee, Groom: 0400 000 010\nsam@example.com\n\nJo Marsh: jo@example.com", reach(CalendarLink(phone = true, email = true)))
+        assertEquals("no line for someone without a number", "Priya Nair: 0400 000 001\n08 5550 0001 (Work)\n\nSam Lee, Groom: 0400 000 010", reach(CalendarLink(phone = true)))
+        assertEquals("Client: 0400 000 001\n08 5550 0001 (Work)\n\nOther contact: 0400 000 010", reach(CalendarLink(phone = true, names = false)))
+        listOf("Sam", "0400", "Jo").forEach { assertFalse(it, it in data.eventFor(wedding, CalendarLink()).description) }
     }
 
     @Test fun copiesHaveTheColoursTheyHaveInHarpy() {

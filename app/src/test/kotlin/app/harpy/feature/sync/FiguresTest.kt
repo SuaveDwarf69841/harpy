@@ -6,9 +6,20 @@ import app.harpy.TestHarpyApp
 import app.harpy.data.*
 import app.harpy.domain.*
 import app.harpy.feature.bookings.*
+import app.harpy.feature.clients.emailsOf
+import app.harpy.feature.clients.foundBy
+import app.harpy.feature.clients.greeted
+import app.harpy.feature.clients.inOneLine
 import app.harpy.feature.clients.invoicesOf
 import app.harpy.feature.clients.madeOutToOthers
+import app.harpy.feature.clients.matching
 import app.harpy.feature.clients.owedBy
+import app.harpy.feature.clients.ownLines
+import app.harpy.feature.clients.peopleFor
+import app.harpy.feature.clients.phonesOf
+import app.harpy.feature.clients.title
+import app.harpy.feature.clients.together
+import app.harpy.feature.clients.withContacts
 import app.harpy.feature.contracts.*
 import app.harpy.feature.expenses.*
 import app.harpy.feature.followups.*
@@ -51,7 +62,7 @@ class FiguresTest {
     @Test fun theWebsiteIsCheckedAgainstTheseFigures() = runBlocking {
         val day = LocalDate.of(2026, 12, 24).toEpochDay()
         val made = listOf(
-            business("sample", day, 9 * 60, SampleData.create(day).withContracts(day)),
+            business("sample", day, 9 * 60, SampleData.create(day).withContracts(day).withContacts()),
             business("small business", day, 9 * 60, madeUp(1, day, Settings(paymentDetails = "BSB 000-000", travelFeeCentsPerKm = 95, defaultCar = "Outback", reviewLink = "https://example.com/review"))),
             business("registered for GST", LocalDate.of(2027, 2, 10).toEpochDay(), 14 * 60 + 20, madeUp(2, day + 48, Settings(abn = "51824753556", gstRegistered = true, depreciation = DepreciationRules.PRIME_COST, paymentTermDays = 7))),
             business("diminishing value", LocalDate.of(2026, 7, 3).toEpochDay(), 20 * 60, madeUp(3, day - 174, Settings(depreciation = DepreciationRules.DIMINISHING, travelFeeCentsPerKm = 150, paymentTermDays = 0))),
@@ -111,6 +122,13 @@ class FiguresTest {
         made["clients"] = clients.map { c ->
             line(c.id, invoicesOf(c.id, today).map { it.number }, owedBy(c.id, today), usualIncome(c.id), quotable(c.id, today).map { it.id }, billable(c.id, today).map { it.id }, toBillNow(c.id, today).map { it.id })
         }
+        made["contacts"] = clients.map { c ->
+            val (phones, emails) = phonesOf(c) to emailsOf(c)
+            line(
+                c.id, (phones + emails).map { "${it.who} ${it.at} ${it.isOther}" }, listOf(phones.ownLines(), emails.ownLines()).map { it.replace("\n", " and ") }, emails.together().at,
+                emails.map { it.greeted("${greeting(c)}\n\nSee you soon.", c).replace("\n\n", " ") }, peopleFor(c.id).map { it.title }, contactsOf(c.id).map { it.inOneLine },
+            )
+        } + listOf("", "sam", "GROOM", "lee tom", "5550", "(08) 5550 0003", "client4@", "work", "isla").map { text -> line(text, clients.matching(text, students, clientContacts).map { "${it.id} ${foundBy(it, text)?.id ?: "-"}" }) }
         made["months"] = years.map { y -> line(y.label, receivedByMonth(y).map { "${it.month.monthValue}/${it.month.year} ${it.cents}" }) }
 
         for (year in years) {
@@ -280,6 +298,13 @@ private fun Invoice.withCalls(booking: Booking?): Invoice {
 private fun HarpyData.fees(): List<Expense> = payments.filter { it.amountCents > 5_000 && it.creditInvoiceId == null }.filterIndexed { i, _ -> i % 4 == 0 }
     .mapIndexed { i, p -> keptExpense(p, p.amountCents / 10, KeptFee.entries[i % 2], if (i % 3 == 0) "" else "Harp Agency") }
 
+/** Whoever else there is to reach, and more numbers and emails of the clients' own. Some are only half filled in. */
+private fun madeUpContacts() = listOf(
+    ClientContact(1, 1, "Sam Lee", "Groom", "0400 000 010", "sam@example.com"), ClientContact(2, 1, role = "Work", phone = "08 5550 0001", position = 1),
+    ClientContact(3, 2, role = "Work", phone = "08 5550 0003", email = "tom@work.example"), ClientContact(4, 2, "Ana Whitlam", phone = "0400 000 011", position = 2), ClientContact(5, 2, email = "tom@home.example", position = 1),
+    ClientContact(6, 3, role = "The celebrant"), ClientContact(7, 4, "Lee Aziz", "Planner", email = "lee@example.com, office@example.com"), ClientContact(8, 6, phone = "0400 000 012"), ClientContact(9, 8, "Sam", "Mum"),
+)
+
 /** Two and a half years of a business that has a bit of everything in it, some of it odd. */
 private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with(Random(seed)) {
     fun <T> some(vararg from: T): T = from.random(this)
@@ -371,7 +396,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
     val wordings = ContractKind.entries.map { kind -> ContractWording(kind, listOf(Clause("What", Detail.entries.joinToString("\n") { "${it.label}: [${it.label}]" }), Clause("", "Thank you [client]. [nobody knows]")).stored()) }
     HarpyData(
         settings = settings.copy(businessName = "Willow Harp", email = "hello@example.com", packingTemplate = "Harp and cover\nTuning key\n\nStool "), branding = Branding(tagline = "Music for the day "),
-        clients = clients, students = students, bookings = bookings, invoices = invoices.map { i -> i.withCalls(bookings.firstOrNull { it.id == i.bookingId }) }, invoiceLines = lines, payments = payments, invoiceBookings = covers, expenses = expenses,
+        clients = clients, clientContacts = madeUpContacts(), students = students, bookings = bookings, invoices = invoices.map { i -> i.withCalls(bookings.firstOrNull { it.id == i.bookingId }) }, invoiceLines = lines, payments = payments, invoiceBookings = covers, expenses = expenses,
         lessonNotes = List(20) { LessonNote(it + 1L, it % 4 + 1L, null, today - it * 5, "Scales $it", if (maybe(3)) "" else "Bars $it to ${it + 8}") },
         packing = bookings.filter { it.date >= today && maybe(3) }.flatMap { b -> List(3) { b.id to it } }.mapIndexed { i, (b, at) -> PackingItem(i + 1L, b, listOf("Harp and cover", "tuning key", "Lights")[at], maybe(2), at) },
         songs = List(9) { Song(it + 1L, "Piece ${it + 1}", if (it % 2 == 0) "Debussy" else "", "Calm, Classical", it % 4 * 2) },

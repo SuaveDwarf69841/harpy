@@ -270,6 +270,20 @@ class HarpyMigrationTest {
         after.packages.single().let { assertEquals(listOf(65_000L, 65_000L, 50_000L), listOf(it.priceCents, it.pedalCents, it.leverCents)) }
     }
 
+    /** Harpy 1.24 and earlier had one name, one number and one email for a client. */
+    @Test fun version10ClientsHaveNoOtherContacts() = runBlocking {
+        oldDatabase(10) { execSQL("INSERT INTO clients VALUES (1, 'Priya', '04', 'p@example.com', '1 Example Street', 'likes Debussy', 'Pri', '', '', '', '')") }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load()
+        db.clients().save(before.client(1)!!, listOf(ClientContact(name = "Sam", role = "Groom", phone = "05"), ClientContact(role = "Work", email = "work@example.com")))
+        val after = db.load()
+        db.close()
+        assertEquals(Client(1, "Priya", "04", "p@example.com", "1 Example Street", "likes Debussy", "Pri"), before.clients.single())
+        assertEquals(emptyList<ClientContact>(), before.clientContacts)
+        assertEquals(before.clients, after.clients)
+        assertEquals(listOf(ClientContact(1, 1, "Sam", "Groom", "05", "", 0), ClientContact(2, 1, "", "Work", "", "work@example.com", 1)), after.contactsOf(1))
+    }
+
     /** Harpy 1.20 and earlier had no fee on a booking. */
     @Test fun version6BookingsHaveNoFee() = runBlocking {
         oldDatabase(6) {

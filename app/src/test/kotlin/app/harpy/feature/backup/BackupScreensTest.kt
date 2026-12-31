@@ -340,9 +340,9 @@ class BackupStateTest {
 
     @Test fun newTablesAreNamedAfterThemselves() {
         val lines = listOf(
-            TableComparison("harp_strings", 3, 2, 1, 0), TableComparison("invoices", 1, 1, 0, 0), TableComparison("settings", 1, 1, 1, 1),
+            TableComparison("harp_strings", 3, 2, 1, 0), TableComparison("invoices", 1, 1, 0, 0), TableComparison("client_contacts", 2, 0, 2, 0), TableComparison("settings", 1, 1, 1, 1),
         ).lines()
-        assertEquals(listOf("Harp strings", "Quotes and invoices", "Lists, invoice lines and settings"), lines.map { it.label })
-        assertEquals(listOf(1, 0, 1), lines.map { it.onlyHere })
+        assertEquals(listOf("Client contacts", "Harp strings", "Quotes and invoices", "Lists, invoice lines and settings"), lines.map { it.label })
+        assertEquals(listOf(2, 1, 0, 1), lines.map { it.onlyHere })
     }
 }

@@ -3,6 +3,7 @@ package app.harpy.feature.email
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.Client
+import app.harpy.data.ClientContact
 import app.harpy.data.HarpyData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,6 +81,39 @@ class ConversationsTest {
         val one = two.copy(clients = two.clients.take(1))
         assertEquals(1L, one.clientAt("Accounts@example.com")?.id)
         assertEquals("Perth Events" to "Mia", one.nameAt("accounts@example.com", emptyList()) to one.nameAt("mia@example.com", emptyList()))
+    }
+
+    private val together = data.copy(
+        clientContacts = listOf(
+            ClientContact(1, 1, "Sam Lee", "Groom", email = "sam@example.com"), ClientContact(2, 1, role = "Home", email = "home@example.com"),
+            ClientContact(3, 1, "Jo Marsh", "Planner", email = "jo@example.com"), ClientContact(4, 2, "Jo Marsh", "Planner", email = "jo@example.com, tom@example.com"),
+        ),
+    )
+
+    @Test fun everybodyThereIsToReachBelongsToTheirClient() {
+        assertEquals(1L, together.clientIn(one(from("Sam@example.com", "Hi", "a@x")), own)?.id)
+        assertEquals(2L, together.bookingFor(one(from("sam@example.com", "Hi", "a@x")), own, emptyList())?.id)
+        assertEquals("an address of the client's own counts first", 2L, together.clientAt("tom@example.com")?.id)
+        assertEquals(listOf("Sam Lee", "Priya Nair", "Tom"), listOf("sam@example.com", "home@example.com", "tom@example.com").map { together.nameAt(it, emptyList()) })
+        assertEquals(listOf("Priya@Example.com", "p.nair@work.example", "sam@example.com", "home@example.com", "jo@example.com"), together.addressesOf(together.client(1)!!))
+        val accounts = together.copy(clients = together.clients.map { it.copy(businessName = "Nair Events", invoiceEmail = "sam@example.com") })
+        assertEquals("their own name, and not the business", "Sam Lee", accounts.nameAt("sam@example.com", emptyList()))
+    }
+
+    @Test fun whoElseItCanGoToIsOfferedWhileWriting() {
+        fun offered(sendTo: String) = together.suggestedFor(sendTo).map { it.who }
+        assertEquals("the others about the same client", listOf("Priya Nair, Home", "Sam Lee, Groom", "Jo Marsh, Planner"), offered("priya@example.com"))
+        assertEquals(listOf("Priya Nair", "Priya Nair, Home", "Jo Marsh, Planner"), offered("sam@example.com, "))
+        assertEquals("by the name of the client", listOf("Priya Nair", "Priya Nair, Home"), offered("nair"))
+        assertEquals(listOf("Sam Lee, Groom"), offered("tom@example.com, groo"))
+        assertEquals("and by the address", listOf("Sam Lee, Groom"), offered("sam@"))
+        assertEquals(emptyList<String>(), offered(""))
+        assertEquals("nobody known", emptyList<String>(), offered("new@example.com"))
+        fun chosen(sendTo: String) = together.withSuggestion(sendTo, together.suggestedFor(sendTo).last())
+        assertEquals("priya@example.com, jo@example.com", chosen("priya@example.com"))
+        assertEquals("tom@example.com, sam@example.com", chosen("tom@example.com,groo"))
+        assertEquals("sam@example.com", chosen(" sam "))
+        assertEquals("the first of two", "Priya@Example.com", together.withSuggestion("pri", together.suggestedFor("pri").first()))
     }
 
     @Test fun anEnquiryFormIsFromThePersonWhoFilledItIn() {

@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import app.harpy.SampleData
 import app.harpy.TestHarpyApp
+import app.harpy.data.ClientContact
 import app.harpy.data.DocumentStatus
 import app.harpy.feature.backup.attachments
 import app.harpy.insert
@@ -121,6 +122,17 @@ class MailboxTest {
         assertTrue(state.messages.first { it.messageId == "p3" }.seen)
         assertEquals(MailFolder.ARCHIVE, state.messages.first { it.messageId == "h1" }.folder)
         assertEquals(setOf("p2", "p3", "h1", "n1"), state.messages.map { it.messageId }.toSet())
+    }
+
+    @Test fun everybodyThereIsToReachCountsAsTheirClient() = run {
+        app.db.insert(SampleData.create().copy(clientContacts = listOf(ClientContact(1, 1, "Marcus Bell", "Father", email = "Marcus@example.com"))))
+        SampleMail.fill(provider)
+        assertNull(connect())
+        // The text of his email comes in by itself, and it stays here once it is archived elsewhere.
+        until { state -> state.checkedAt > 0 && !state.checking && state.messages.any { it.messageId == "m1" && it.downloaded } }
+        provider.take("m1")
+        mail.checkNow()
+        assertEquals(MailFolder.ARCHIVE, until { state -> state.messages.none { it.messageId == "m1" && it.folder == MailFolder.INBOX } }.messages.first { it.messageId == "m1" }.folder)
     }
 
     @Test fun aRenumberedMailboxGivesNoDoubles() = run {

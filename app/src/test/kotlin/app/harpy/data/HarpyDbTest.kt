@@ -80,6 +80,19 @@ class HarpyDbTest {
         assertTrue(db.load().invoiceBookings.isEmpty())
     }
 
+    @Test fun aClientsContactsAreSavedInOrderAndGoWithThem() = runBlocking {
+        val priya = db.clients().save(Client(name = "Priya"), listOf(ClientContact(name = "Sam"), ClientContact(name = "Jo")))
+        val tom = db.clients().save(Client(name = "Tom"), listOf(ClientContact(name = "Ana")))
+        val (sam, jo) = db.load().contactsOf(priya)
+        db.clients().save(db.load().client(priya)!!, listOf(jo, ClientContact(name = "Lee"), sam.copy(role = "Groom")))
+        assertEquals(listOf(jo.id to "Jo", 4L to "Lee", sam.id to "Sam"), db.load().contactsOf(priya).map { it.id to it.name })
+        assertEquals("Groom", db.load().contactsOf(priya).last().role)
+        db.clients().save(db.load().client(priya)!!.copy(phone = "04"))
+        assertEquals("changing only the client leaves them there", 3, db.load().contactsOf(priya).size)
+        db.clients().delete(db.load().client(priya)!!)
+        assertEquals(listOf(tom to "Ana"), db.load().clientContacts.map { it.clientId to it.name })
+    }
+
     @Test fun aPurchaseIsNeverInBothPlaces() = runBlocking {
         val id = db.expenses().save(Expense(date = 9, supplier = "Shop", category = ExpenseCategory.EQUIPMENT, amountCents = 500, receiptFile = "a.jpg"))
         db.expenses().moveToEquipment(db.load().expenses.single { it.id == id }, EquipmentKind.SOUND, "Amp")

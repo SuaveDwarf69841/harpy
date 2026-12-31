@@ -40,8 +40,8 @@ class UndoTest {
     }
 
     @Test fun everythingADeletionReachesComesBack() {
-        runBlocking { db.clients().save(Client(9, "New")) }
-        thereAndBack("A client with nothing else") { clients().delete(it.client(9)!!) }
+        runBlocking { db.clients().save(Client(9, "New"), listOf(ClientContact(name = "Sam", role = "Groom"), ClientContact(role = "Work", phone = "08 5550 0001"))) }
+        thereAndBack("A client with nothing but their contacts") { clients().delete(it.client(9)!!) }
         thereAndBack("A booking, with its list and links") { bookings().delete(it.booking(1)!!) }
         thereAndBack("A booking that was billed") { bookings().delete(it.booking(5)!!) }
         thereAndBack("A student, with their notes and lessons") { students().delete(it.student(1)!!) }

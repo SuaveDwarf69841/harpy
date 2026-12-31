@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
@@ -22,7 +23,9 @@ import androidx.test.espresso.IdlingPolicies
 import app.harpy.SampleData
 import app.harpy.TestHarpyApp
 import app.harpy.UnregisteredHarpyApp
+import app.harpy.data.ClientContact
 import app.harpy.data.DocumentStatus
+import app.harpy.feature.clients.withContacts
 import app.harpy.feature.music.LiveApp
 import app.harpy.insert
 import app.harpy.ui.Routes
@@ -267,6 +270,22 @@ class EmailScreensTest {
         assertEquals("marcus@example.com", client.email)
     }
 
+    /** Not everybody who writes is a new client. Some are with one the harpist has already. */
+    @Test fun aStrangerIsAddedToAClient() {
+        connect(stored = false)
+        val live = LiveApp(compose, Routes.conversation(email("m1").id))
+        shown("my mother loved the harp")
+        compose.onNodeWithText("Add to a client you have").performClick()
+        popup("email-stranger-client")
+        compose.onNodeWithText("Priya Nair").performClick()
+        val data = live.until { it.contactsOf(1).isNotEmpty() }
+        assertEquals(ClientContact(1, 1, "Marcus Bell", email = "marcus@example.com"), data.contactsOf(1).single())
+        assertEquals("she keeps her own", sample.client(1), data.client(1))
+        shown("Wedding, ")
+        compose.onNodeWithText("Marcus Bell isn't in your clients").assertDoesNotExist()
+        compose.screenshot("email-contact")
+    }
+
     @Test fun theBookingCanBeChanged() {
         connect()
         val twice = sample.copy(bookings = sample.bookings + sample.bookings[0].copy(id = 20, title = "Rehearsal", date = sample.bookings[0].date - 1))
@@ -434,6 +453,24 @@ class EmailScreensTest {
         compose.onNodeWithText("Find older emails").performScrollTo().performClick()
         shown("Everything from this client is here.")
         compose.screenshot("client-email")
+    }
+
+    @Test fun writingToAnotherContact() {
+        connect(stored = false)
+        LiveApp(compose, Routes.client(1), sample.withContacts())
+        compose.onNodeWithText("Write email").performScrollTo().performClick()
+        compose.onNodeWithText("Sam Lee, Groom").performClick()
+        shown("Subject")
+        field("To").assertTextContains("sam@example.com")
+        compose.onNodeWithText("Jo Marsh, Planner").performClick()
+        field("To").assertTextContains("sam@example.com, jo@example.com")
+        compose.screenshot("email-contacts-to")
+        field("Subject").performTextInput("The day")
+        field("Message").performTextInput("Hello both")
+        compose.onNodeWithText("Send").performClick()
+        until { it.drafts.isEmpty() }
+        assertEquals(listOf("sam@example.com", "jo@example.com"), provider.sent.single().to)
+        shown("You: Hello both")
     }
 
     @Test fun nothingAboutEmailShowsUntilItIsConnected() {

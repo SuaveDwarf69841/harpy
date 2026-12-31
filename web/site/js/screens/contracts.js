@@ -82,7 +82,7 @@ export function EditContract({ id, booking: bookingId, client: clientId }) {
   if (id && stored?.status !== 'DRAFT') return html`<${Missing} />`;
   const set = change => edit({ contract: { ...contract, ...change } }), clauses = clausesOf(contract.clauses), blanks = blanksIn(clauses), problem = !contract.clientId && 'Choose a client';
   const choose = change => { const changed = { ...contract, ...change }, fresh = draftClauses(data, changed); edit({ contract: contract.clauses === filledIn ? { ...changed, clauses: fresh } : changed, filledIn: fresh }); };
-  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: contract.clientId ?? (booking && contactOf(booking)), kind: booking ? kindFor(booking) : contract.kind }); };
+  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: contract.clientId ?? (booking ? contactOf(booking) : null), kind: booking ? kindFor(booking) : contract.kind }); };
   const bookings = bookingsToChoose(data, contract.clientId, contract.bookingId), another = goesToAnother(data, [data.booking(contract.bookingId)].filter(Boolean), contract.clientId, 'contract');
   const save = () => { setTried(true); if (!problem) finish(s => s.put('contracts', { ...contract, clauses: storedClauses(clauses) }), id ? null : c => `contract/${c}`, id ? `contract/${id}` : 'contracts'); };
   return html`<${Screen} title=${id ? 'Edit contract' : 'New contract'} back=${id ? `contract/${id}` : 'contracts'} save=${{ label: 'Save contract', run: save, problem: tried && problem }}>

@@ -40,6 +40,9 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.HarpyData
+import app.harpy.data.harpName
+import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asTime
 import app.harpy.domain.blockTime
 import app.harpy.domain.isActive
@@ -50,6 +53,7 @@ import app.harpy.feature.bookings.asFullDate
 import app.harpy.feature.expenses.sameDrive
 import app.harpy.feature.followups.ReadyMessageDialog
 import app.harpy.feature.followups.onMyWay
+import app.harpy.feature.reminders.dayInSentence
 import app.harpy.feature.reminders.minuteNow
 import app.harpy.platform.directionsTo
 import app.harpy.ui.Harp
@@ -66,65 +70,83 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 private const val WEEK = 7
+/** How many of the next bookings are named at the top of Home. The list under it starts after them. */
+internal const val NAMED = 3
+/** From this width, for text of the usual size, they go side by side. */
+private val SIDE_BY_SIDE = 760.dp
 
-/** The green top of Home: what is next and when to leave, beside the harp, then the week ahead. */
+/** The green top of Home: what is next, beside the harp, then when to leave for the first of them and the week ahead. */
 @Composable
 fun HarpyScope.Cover(upcoming: List<Booking>) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.strings.hero)) {
         val wide = maxWidth >= WIDE
-        val harp = when { wide -> 270.dp; maxWidth < 360.dp -> 150.dp; else -> 196.dp }
-        val next = upcoming.firstOrNull()
+        val harp = when { wide -> 270.dp; maxWidth < 380.dp -> 150.dp; else -> 196.dp }
+        val next = upcoming.take(NAMED)
         val side = if (wide) 24.dp else 16.dp
+        val textSize = LocalDensity.current.fontScale
+        val sideBySide = maxWidth >= SIDE_BY_SIDE * textSize
         Column(Modifier.padding(start = side, end = side, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 40.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Next(next)
-                    if (wide) { if (next != null) Shortcuts(next); WeekAhead(upcoming) }
+                    if (next.isEmpty()) NothingBooked() else NextUp(next, sideBySide)
+                    if (wide) { if (next.isNotEmpty()) GetGoing(next.first()); WeekAhead(upcoming) }
                 }
                 // Large text needs the whole width.
-                if (LocalDensity.current.fontScale <= LARGE_TEXT) Harp(Modifier.height(harp))
+                if (textSize <= LARGE_TEXT) Harp(Modifier.height(harp))
             }
-            if (!wide) { if (next != null) Shortcuts(next); WeekAhead(upcoming) }
+            if (!wide) { if (next.isNotEmpty()) GetGoing(next.first()); WeekAhead(upcoming) }
         }
     }
 }
 
 @Composable
-private fun HarpyScope.Next(booking: Booking?) {
+private fun HarpyScope.NothingBooked() = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val ink = MaterialTheme.strings.onHero
-    val quiet = MaterialTheme.strings.onHeroQuiet
-    if (booking == null) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("No bookings coming up", style = MaterialTheme.typography.headlineLarge, color = ink)
-            Text("Add a wedding, event or lesson and it will show here.", style = MaterialTheme.typography.bodyLarge, color = quiet)
-            Button(
-                onClick = { go(Routes.editBooking()) }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = MaterialTheme.strings.hero),
-            ) { Text("Add booking") }
-        }
-        return
-    }
+    Text("No bookings coming up", style = MaterialTheme.typography.headlineLarge, color = ink)
+    Text("Add a wedding, event or lesson and it will show here.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.strings.onHeroQuiet)
+    Button(
+        onClick = { go(Routes.editBooking()) }, Modifier.padding(top = 4.dp).heightIn(min = 48.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = MaterialTheme.strings.hero),
+    ) { Text("Add booking") }
+}
+
+@Composable
+private fun HarpyScope.NextUp(bookings: List<Booking>, sideBySide: Boolean) {
+    if (sideBySide) Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) { bookings.forEach { Named(it, Modifier.weight(1f)) } }
+    else Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { bookings.forEach { Named(it, Modifier.fillMaxWidth()) } }
+}
+
+/** What a booking is called, with the details that matter most under it. Where it is stays on its own page. */
+@Composable
+private fun HarpyScope.Named(booking: Booking, modifier: Modifier) = Column(
+    modifier.clip(MaterialTheme.shapes.medium).clickable { go(Routes.booking(booking.id)) }.semantics(mergeDescendants = true) {},
+) {
+    Text(data.titleOf(booking), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.strings.onHero)
+    Text("${booking.date.asRelativeDate(today)}, ${booking.startMinute.asTime()}", style = MaterialTheme.typography.tempo, color = MaterialTheme.strings.gilt)
+    // "Pedal harp, not confirmed yet". The harp is there once one has been chosen for the booking.
+    val under = listOfNotNull(booking.harpName, "not confirmed yet".takeIf { booking.status == BookingStatus.ENQUIRY }).joinToString(", ")
+    if (under.isNotEmpty()) Text(under.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.strings.onHeroQuiet)
+}
+
+/** When to leave for the next booking, over what the harpist needs for it. */
+@Composable
+private fun HarpyScope.GetGoing(booking: Booking) = Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(data.firstMove(booking, today), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.strings.onHero)
+    Shortcuts(booking)
+}
+
+/** "Leave tomorrow at 1:30 pm", or whatever else comes first: the one time that can't be missed. */
+internal fun HarpyData.firstMove(booking: Booking, today: Long): String {
     val block = booking.timeBlock()
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { go(Routes.booking(booking.id)) }.semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(booking.date.asFullDate(today), style = MaterialTheme.typography.tempo, color = MaterialTheme.strings.gilt)
-        Text(data.titleOf(booking), style = MaterialTheme.typography.headlineLarge, color = ink)
-        val under = listOf(booking.venue, if (booking.status == BookingStatus.ENQUIRY) "Not confirmed yet" else "").filter { it.isNotBlank() }
-        if (under.isNotEmpty()) Text(under.joinToString(", "), style = MaterialTheme.typography.bodyLarge, color = quiet)
-        // After the first of a day of lessons at one place, the harpist is already there.
-        val there = data.sameDrive(booking).any { it.timeBlock().start < block.start }
-        // The one time that can't be missed comes first and largest.
-        val (first, then) = when {
-            there -> "Start ${block.start.blockTime()}" to "Finish ${block.end.blockTime()}"
-            booking.travelMinutes > 0 -> "Leave ${block.leave.blockTime()}" to "Play ${block.start.blockTime()} to ${block.end.blockTime()}"
-            booking.setupMinutes > 0 -> "Set up ${block.arrive.blockTime()}" to "Play ${block.start.blockTime()} to ${block.end.blockTime()}"
-            else -> "Start ${block.start.blockTime()}" to "Finish ${block.end.blockTime()}"
-        }
-        Text(first, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineMedium, color = ink)
-        Text(then, style = MaterialTheme.typography.bodyLarge, color = quiet)
+    // After the first of a day of lessons at one place, the harpist is already there.
+    val there = sameDrive(booking).any { it.timeBlock().start < block.start }
+    val (move, at) = when {
+        there -> "Starts" to block.start
+        booking.travelMinutes > 0 -> "Leave" to block.leave
+        booking.setupMinutes > 0 -> "Set up" to block.arrive
+        else -> "Starts" to block.start
     }
+    return "$move ${dayInSentence(Math.floorDiv(at, DAY), today)} at ${at.blockTime()}"
 }
 
 /** What the harpist reaches for on the day, without opening the booking first. */

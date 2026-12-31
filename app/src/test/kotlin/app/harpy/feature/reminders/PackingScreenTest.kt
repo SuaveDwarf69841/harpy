@@ -124,7 +124,7 @@ class PackingScreenTest {
         compose.openHarpy()
         compose.onNodeWithText("Harbour View Events owes $480.00").performScrollTo().assertIsDisplayed()
         compose.screenshot("home-attention")
-        compose.onNodeWithText("Pack for Wedding, Priya Nair").performClick()
+        compose.onNodeWithText("Pack for Wedding, Priya Nair").performScrollTo().performClick()
         compose.onNodeWithText("Packing list").assertIsDisplayed()
     }
 

@@ -15,6 +15,8 @@ import app.harpy.feature.bookings.colourOf
 import app.harpy.feature.bookings.daySteps
 import app.harpy.feature.bookings.feeFrom
 import app.harpy.feature.bookings.name
+import app.harpy.feature.invoices.agreedCents
+import app.harpy.feature.invoices.whatItTakes
 
 /** A booking or time off as it will look in the phone's calendar. Times are minutes since the epoch, local time. */
 data class EventText(
@@ -54,6 +56,7 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
     val startsLater = link.wholeBlock && block.leave != block.start
     val details = listOfNotNull(
         steps.takeIf { it.size > 2 }?.joinToString("\n") { "${booking.clock(it.at)}  ${it.label}" },
+        booking.whatItTakes().labelled("Bring", link.notes),
         listOfNotNull(client?.phone?.takeIf { link.phone }, client?.email?.takeIf { link.email }).filter { it.isNotBlank() }.ifEmpty { null }
             ?.joinToString("\n", prefix = "${if (link.names) client!!.name else "Client"}: ") { it.trim() },
         booking.runningOrder.labelled("Details", link.notes),
@@ -61,7 +64,7 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
         booking.accessNotes.labelled("Getting the harp in", link.notes),
         booking.notes.labelled("Notes", link.notes),
         setListFor(booking.id).filter { it.title.isNotBlank() }.joinToString("\n") { "- " + listOf(it.moment.trim(), it.title.trim()).filter { part -> part.isNotEmpty() }.joinToString(": ") }.takeIf { link.music && it.isNotEmpty() }?.let { "Set list:\n$it" },
-        booking.feeCents?.takeIf { link.fee }?.let { fee -> listOf("Fee: ${fee.asMoney()}", booking.feeFrom()).filter { it.isNotEmpty() }.joinToString(", ") },
+        booking.agreedCents?.takeIf { link.fee }?.let { fee -> listOf("Fee: ${fee.asMoney()}", booking.feeFrom()).filter { it.isNotEmpty() }.joinToString(", ") },
         "Added by Harpy. Make changes in Harpy, not here.\n${eventMark(settings.calendarKey, booking.id)}",
     )
     return EventText(

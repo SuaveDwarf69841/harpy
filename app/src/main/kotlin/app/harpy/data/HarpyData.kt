@@ -97,6 +97,9 @@ data class HarpyData(
     /** What an invoice or quote is for, whether that is one booking or several. */
     fun bookingsFor(invoice: Invoice): List<Booking> = (listOfNotNull(booking(invoice.bookingId)) + bookingsOn(invoice.id)).distinct()
 
+    /** What this booking was priced from on the price list. */
+    fun packageOf(booking: Booking): ServicePackage? = packages.firstOrNull { it.id == booking.packageId }
+
     fun packingFor(bookingId: Long): List<PackingItem> = packingByBooking[bookingId].orEmpty()
     fun setListFor(bookingId: Long): List<SetListItem> = setListByBooking[bookingId].orEmpty()
 

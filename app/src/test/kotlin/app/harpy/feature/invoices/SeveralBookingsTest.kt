@@ -164,16 +164,16 @@ class SeveralBookingsTest {
     }
 
     @Test fun aPriceListItemPricesTheEvenings() {
-        val priced = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours of background music", "Harp and amplifier", 40_000))
+        val priced = evenings.quote(booking = 22).add(Price(ServicePackage(1, "Two hours of background music", "Harp and amplifier", 40_000), null, 40_000))
         val line = priced.lines.single()
         assertEquals("Lobby music, 2 hr\n8, 15, 22 and 29 January 2027\nTwo hours of background music\nHarp and amplifier" to 160_000L, line.description to line.totalCents)
         val fewer = evenings.withBookings(priced, listOf(21L, 22L).map { evenings.booking(it)!! })
         assertEquals("Lobby music, 2 hr\n8 and 15 January 2027\nTwo hours of background music\nHarp and amplifier" to 80_000L, fewer.lines.single().let { it.description to it.totalCents })
-        assertEquals("the next item gets a line of its own", 2, priced.add(ServicePackage(2, "Extra hour", "", 15_000)).lines.size)
+        assertEquals("the next item gets a line of its own", 2, priced.add(Price(ServicePackage(2, "Extra hour", "", 15_000), null, 15_000)).lines.size)
     }
 
     @Test fun aQuoteForSeveralIsFollowedUpAndCounted() {
-        val form = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours", "", 40_000)).edit { copy(issueDate = today - 8) }
+        val form = evenings.quote(booking = 22).add(Price(ServicePackage(1, "Two hours", "", 40_000), null, 40_000)).edit { copy(issueDate = today - 8) }
         val sent = evenings.with(form)
         val item = sent.toFollowUp(today).single()
         assertEquals("instead of asking about the enquiry", FollowUpKind.QUOTE to 90L, item.kind to item.recordId)
@@ -190,7 +190,7 @@ class SeveralBookingsTest {
     }
 
     @Test fun aDepositForSeveralHoldsThemUntilTheFirst() {
-        val quote = evenings.quote(booking = 22).add(ServicePackage(1, "Two hours", "", 40_000)).copy(asksDeposit = true).edit { copy(depositCents = 50_000) }
+        val quote = evenings.quote(booking = 22).add(Price(ServicePackage(1, "Two hours", "", 40_000), null, 40_000)).copy(asksDeposit = true).edit { copy(depositCents = 50_000) }
         val sent = evenings.with(quote)
         fun HarpyData.dates() = invoiceFromQuote(invoice(90)!!, today).invoice.let { it.depositDueDate to it.dueDate }
         assertEquals("deposit in two weeks, and the rest on the first evening", today + 14 to today + 18, sent.dates())

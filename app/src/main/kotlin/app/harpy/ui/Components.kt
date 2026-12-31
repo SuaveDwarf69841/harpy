@@ -320,10 +320,10 @@ fun ListRow(
         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (stacked) Trailing(trailing, trailingDetail, trailingDetailColor)
+            if (stacked) Trailing(trailing, trailingDetail, trailingDetailColor, TextAlign.Start)
         }
         if (hasTrailing && !stacked) {
-            Column(horizontalAlignment = Alignment.End) { Trailing(trailing, trailingDetail, trailingDetailColor) }
+            Column(horizontalAlignment = Alignment.End) { Trailing(trailing, trailingDetail, trailingDetailColor, TextAlign.End) }
         } else if (!hasTrailing && onClick != null) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
         }
@@ -331,10 +331,10 @@ fun ListRow(
 }
 
 @Composable
-private fun Trailing(text: String, detail: String, detailColor: Color) {
-    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.titleSmall)
+private fun Trailing(text: String, detail: String, detailColor: Color, align: TextAlign) {
+    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.titleSmall, textAlign = align)
     if (detail.isNotBlank()) {
-        Text(detail, style = MaterialTheme.typography.labelMedium, color = detailColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant })
+        Text(detail, style = MaterialTheme.typography.labelMedium, color = detailColor.takeOrElse { MaterialTheme.colorScheme.onSurfaceVariant }, textAlign = align)
     }
 }
 

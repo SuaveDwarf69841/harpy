@@ -187,7 +187,7 @@ fun List<Long>.asDates(): String {
 
 /**
  * The price kept with the student, or what the harpist charged this client for the same thing last
- * time, or their only price for a lesson. 0 when there is nothing to go by.
+ * time, or their only price for a lesson on this harp. 0 when there is nothing to go by.
  */
 private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): Long {
     val lesson = like.type == BookingType.LESSON
@@ -200,7 +200,7 @@ private fun HarpyData.usualPrice(clientId: Long, name: String, like: Booking): L
     val each = theirs.filter { it.incomeType == IncomeType.LESSONS && !isBesidesLessons(it) }.firstNotNullOfOrNull { invoice ->
         linesOf(invoice.id).singleOrNull { it.unitCents > 0 }?.takeIf { it.quantity > 1 || booking(invoice.bookingId)?.type == BookingType.LESSON }
     }
-    return each?.unitCents ?: packages.filter { "lesson" in it.name.lowercase() }.singleOrNull()?.priceCents ?: 0
+    return each?.unitCents ?: packages.filter { "lesson" in it.name.lowercase() && !it.isPa }.singleOrNull()?.priceOn(like.harp) ?: 0
 }
 
 /** What to charge for each of [bookings], which share a line. Fees typed on them come first, and when those differ the price is left for the harpist. */
@@ -211,7 +211,7 @@ internal fun String.firstLine(): String = lineSequence().first().trim()
 
 /**
  * Makes the form charge for exactly these bookings, in place of any it had. A line that stays keeps
- * its price, and the travel fee follows unless the harpist has changed it.
+ * its price, and the PA and the travel fee follow unless the harpist has changed them.
  */
 fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceForm {
     val before = form.covers.mapNotNull(::booking)
@@ -243,6 +243,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
         val theirs = group.filter { it.id !in form.covers }
         if (theirs.isNotEmpty()) changed = changed.add(LineForm(0, description = name, cents = priceFor(theirs, changed.invoice.clientId, name), group = name).now(theirs))
     }
+    changed = changed.withPaLines(paLinesFor(before), paLinesFor(chosen)) ?: changed
     // If it had a distance and no travel, the harpist took that off.
     if (way != null || before.none { it.returnKmTenths > 0 }) travelLineFor((way ?: WAYS_TO_COUNT_KM.first())(chosen))?.takeIf { changed.lines.none { it.kind == LineKind.TRAVEL } }?.let { changed = changed.add(it) }
     if (chosen.isEmpty()) return if (changed.lines.isEmpty() && packages.isEmpty()) changed.add(LineForm(0)) else changed
@@ -256,7 +257,8 @@ fun HarpyData.alsoLastTime(form: InvoiceForm): List<LineForm> {
     if (form.invoice.id != 0L || form.isQuote || form.covers.isEmpty()) return emptyList()
     val last = invoices.filter { it.clientId == form.invoice.clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID && bookingsOn(it.id).isNotEmpty() }
         .maxWithOrNull(compareBy({ it.issueDate }, { it.id })) ?: return emptyList()
-    val not = form.lines.map { it.description.firstLine() } + bookingsOn(last.id).map(::lineName)
+    // A PA goes by the bookings, so it's there already when these need one.
+    val not = (form.lines + paLinesFor(bookingsOn(last.id))).map { it.description.firstLine() } + bookingsOn(last.id).map(::lineName)
     return invoiceFormFor(last).lines.filter { it.kind == LineKind.ITEM && it.group.isEmpty() && it.cents > 0 && it.description.firstLine() !in not && !it.description.contains("lesson", ignoreCase = true) }
 }
 
@@ -268,8 +270,10 @@ fun HarpyData.withoutLine(form: InvoiceForm, line: LineForm): InvoiceForm = form
 
 /** Finds the lines of a stored invoice that were made from its bookings, so that they can be changed together. */
 internal fun HarpyData.markCovered(form: InvoiceForm): InvoiceForm {
-    val names = form.covers.mapNotNull(::booking).map(::lineName).distinct()
-    val items = form.lines.filter { it.kind == LineKind.ITEM }
+    val covered = form.covers.mapNotNull(::booking)
+    val names = covered.map(::lineName).distinct()
+    val pa = paLinesFor(covered)
+    val items = form.lines.filter { it.kind == LineKind.ITEM && it.copy(key = 0) !in pa }
     return form.copy(
         lines = form.lines.map { line ->
             // With one line for one kind of booking, they belong together whatever the harpist has called it.
@@ -277,6 +281,26 @@ internal fun HarpyData.markCovered(form: InvoiceForm): InvoiceForm {
             if (line.kind == LineKind.ITEM && name != null) line.copy(group = name) else line
         },
     )
+}
+
+/**
+ * The form once the bookings that it charges for have changed [from] what they were [to] what they are,
+ * with both in the same order. What they cost follows, unless the harpist has changed it. Null when that makes no difference.
+ */
+internal fun HarpyData.withPrices(form: InvoiceForm, from: List<Booking>, to: List<Booking>): InvoiceForm? {
+    var changed = form
+    if (form.covers.isEmpty()) {
+        val (old, new) = feeLineFor(from.singleOrNull()) to feeLineFor(to.singleOrNull())
+        val line = form.lines.firstOrNull { it.copy(key = 0) == old }
+        if (line != null && new != null && new != old) changed = changed.rewriteLine(line.key) { new }
+    } else for ((name, pairs) in from.zip(to).groupBy { (old, _) -> lineName(old) }) {
+        // They share a line, so it can only follow when they still cost the same as each other.
+        val (old, new) = pairs.map { it.first.feeCents }.distinct().singleOrNull() to pairs.map { it.second.feeCents }.distinct().singleOrNull()
+        val line = form.lines.firstOrNull { it.group == name && it.cents == old }
+        if (line != null && new != null && new != old) changed = changed.rewriteLine(line.key) { copy(cents = new) }
+    }
+    changed = changed.withPaLines(paLinesFor(from), paLinesFor(to)) ?: changed
+    return changed.withDepositShare().takeIf { it.lines.isNotEmpty() && it.savedLines() != form.savedLines() }
 }
 
 /** " for 4 harp lessons", " for your wedding on 3 January 2027 at Sandalford Estate", or nothing without a booking. */

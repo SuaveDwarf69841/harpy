@@ -318,10 +318,10 @@ private fun HarpyScope.AddLineButtons(form: InvoiceForm, onChange: (InvoiceForm)
         Box {
             AddButton("From price list") { choosing = true }
             DropdownMenu(choosing, onDismissRequest = { choosing = false }, Modifier.heightIn(max = 420.dp)) {
-                data.packages.forEach { item ->
+                data.pricesFor(form).forEach { price ->
                     DropdownMenuItem(
-                        text = { Text(item.name, style = MaterialTheme.typography.bodyLarge) }, trailingIcon = { Text(item.priceCents.asMoney()) },
-                        onClick = { onChange(form.add(item)); choosing = false },
+                        text = { Text(price.name, style = MaterialTheme.typography.bodyLarge) }, trailingIcon = { Text(price.cents.asMoney()) },
+                        onClick = { onChange(form.add(price)); choosing = false },
                     )
                 }
                 if (data.packages.isNotEmpty()) HorizontalDivider()

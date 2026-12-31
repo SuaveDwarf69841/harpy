@@ -21,7 +21,7 @@ fun Booking.withSameChange(before: Booking, after: Booking): Booking {
     fun <T> same(field: (Booking) -> T): T = if (field(this) == field(before)) field(after) else field(this)
     val times = same { it.startMinute to it.endMinute }
     val (type, words) = same { it.type to it.otherType }
-    val (fee, proposed) = same { it.feeCents to it.feeProposed }
+    val (item, fee, proposed) = same { Triple(it.packageId, it.feeCents, it.feeProposed) }
     val sameWeekday = Math.floorMod(date - before.date, 7L) == 0L
     return copy(
         title = same { it.title }, type = type, otherType = words,
@@ -31,6 +31,7 @@ fun Booking.withSameChange(before: Booking, after: Booking): Booking {
         travelMinutes = same { it.travelMinutes }, setupMinutes = same { it.setupMinutes },
         venue = same { it.venue }, address = same { it.address }, returnKmTenths = same { it.returnKmTenths },
         runningOrder = same { it.runningOrder }, dressCode = same { it.dressCode }, accessNotes = same { it.accessNotes }, notes = same { it.notes }, feeCents = fee, feeProposed = proposed,
+        harp = same { it.harp }, packageId = item, paCents = same { it.paCents },
     )
 }
 

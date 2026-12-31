@@ -76,12 +76,12 @@ data class InvoiceForm(
 
     fun edit(change: Invoice.() -> Invoice): InvoiceForm = copy(invoice = invoice.change())
 
-    /** Puts a price list item on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
-    fun add(item: ServicePackage): InvoiceForm {
-        val line = packageLine(item)
+    /** Puts something from the price list on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
+    fun add(price: Price): InvoiceForm {
+        val line = packageLine(price)
         // An untouched first line is only a starting point, so this takes its place.
-        val unpriced = lines.singleOrNull { it.group.isNotEmpty() && it.cents == 0L } ?: return copy(lines = lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line)
-        return copy(lines = lines - unpriced).add(unpriced.copy(description = unpriced.description + "\n" + line.description, cents = line.cents))
+        val unpriced = lines.singleOrNull { it.group.isNotEmpty() && it.cents == 0L && !price.item.isPa } ?: return copy(lines = lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }).add(line)
+        return rewriteLine(unpriced.key) { copy(description = description + "\n" + line.description, cents = line.cents) }
     }
 
     fun editLine(key: Long, change: LineForm.() -> LineForm): InvoiceForm = copy(lines = lines.map { if (it.key == key) it.change() else it })
@@ -225,8 +225,8 @@ fun InvoiceForm.withTravel(from: Long, to: Long): InvoiceForm? {
     return if (to > 0) editLine(line.key) { travelLine(to, rateOf(line)).copy(key = key) } else copy(lines = lines - line).takeIf { it.lines.isNotEmpty() }
 }
 
-fun packageLine(item: ServicePackage): LineForm =
-    LineForm(0, description = listOf(item.name, item.description).filter { it.isNotBlank() }.joinToString("\n"), cents = item.priceCents)
+fun packageLine(price: Price): LineForm =
+    LineForm(0, description = listOf(price.name, price.item.description).filter { it.isNotBlank() }.joinToString("\n"), cents = price.cents)
 
 /** The shares of the total to offer as a deposit. */
 internal val DEPOSIT_PERCENTS = listOf(20, 25, 30, 50)
@@ -321,19 +321,45 @@ fun HarpyData.invoiceFormFor(invoice: Invoice): InvoiceForm {
     return markCovered(form.copy(depositPercent = share ?: 0))
 }
 
-/** The fee that was typed on the booking, for playing. */
-private fun HarpyData.feeLineFor(booking: Booking?): LineForm? = booking?.feeCents?.let { LineForm(0, description = lineName(booking), cents = it) }
+/** The fee on the booking, for the package that it was priced from or for playing. */
+internal fun HarpyData.feeLineFor(booking: Booking?): LineForm? = booking?.feeCents?.let { fee ->
+    packageOf(booking)?.let { packageLine(Price(it, booking.harp.takeIf { _ -> it.isByHarp }, fee)) } ?: LineForm(0, description = lineName(booking), cents = fee)
+}
 
-/** Links the form to [booking], swapping its fee and the travel unless the harpist has changed them. */
+/** A line for the PA at these bookings, or one for each price it has. When it's part of the fee, clients still see that it's coming. */
+internal fun HarpyData.paLinesFor(bookings: List<Booking>): List<LineForm> = bookings.mapNotNull { it.paCents }.groupingBy { it }.eachCount().map { (cents, times) ->
+    val pa = pa() ?: ServicePackage(name = PA_NAME)
+    packageLine(Price(if (cents > 0) pa else pa.copy(name = "${pa.name.trim()}, included"), null, cents)).copy(quantity = times)
+}
+
+/** What the price list has for this quote or invoice. Prices are for the harp that its bookings are on, when they are all on the same one. */
+fun HarpyData.pricesFor(form: InvoiceForm): List<Price> =
+    packages.pricesOn((listOf(form.invoice.bookingId) + form.covers).mapNotNull(::booking).map { it.harp }.distinct().singleOrNull())
+
+/** The harpist's own words for a PA, wherever they are on an invoice. */
+private val OWN_PA = Regex("\\bPA\\b")
+
+/** Has the lines for the PA that go with some bookings now, in place of the ones [from] before. Null when that changes nothing, or the harpist has written them in their own way. */
+internal fun InvoiceForm.withPaLines(from: List<LineForm>, to: List<LineForm>): InvoiceForm? {
+    val ours = from.mapNotNull { line -> lines.firstOrNull { it.copy(key = 0) == line } }
+    val isOwn = if (from.isEmpty()) lines.any { OWN_PA in it.description } else ours.size < from.size
+    return when {
+        from == to || isOwn -> null
+        from.size == 1 && to.size == 1 -> rewriteLine(ours.single().key) { to.single() }
+        else -> to.fold(copy(lines = lines - ours.toSet())) { form, line -> form.add(line) }
+    }
+}
+
+/** Links the form to [booking], swapping its fee, the PA and the travel unless the harpist has changed them. */
 fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
     val before = booking(form.invoice.bookingId)
-    val ours = listOfNotNull(travelLineFor(before), feeLineFor(before))
-    val fee = feeLineFor(booking)
+    val ours = listOfNotNull(travelLineFor(before), feeLineFor(before)) + paLinesFor(listOfNotNull(before))
+    val played = listOfNotNull(feeLineFor(booking)) + paLinesFor(listOfNotNull(booking))
     val kept = form.lines.filterNot { it.copy(key = 0) in ours }.let { lines ->
         // An untouched first line is only a starting point.
-        if (fee == null) lines else lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }
+        if (played.isEmpty()) lines else lines.filterNot { it.kind == LineKind.ITEM && it.isBlank }
     }
-    val linked = form.copy(lines = kept).let { if (fee == null || kept.any { line -> line.kind == LineKind.ITEM }) it else it.add(fee) }.edit {
+    val linked = form.copy(lines = kept).let { if (kept.any { line -> line.kind == LineKind.ITEM }) it else played.fold(it) { all, line -> all.add(line) } }.edit {
         copy(
             bookingId = booking?.id,
             clientId = if (clientId == 0L) booking?.clientId ?: 0 else clientId,

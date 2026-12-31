@@ -24,10 +24,10 @@ object SampleData {
             Booking(
                 1, "", BookingType.WEDDING, BookingStatus.CONFIRMED, 1, today + 1, 15 * 60, 17 * 60 + 30, 45, 45, "Sandalford Estate",
                 "3210 West Swan Road, Caversham WA", 620, "3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks",
-                "Black formal", "Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.", "Ask for Jo at the gate.",
+                "Black formal", "Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.", "Ask for Jo at the gate.", harp = HarpType.PEDAL,
             ),
-            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005, studentId = 1),
-            Booking(3, "Christmas in the atrium", BookingType.EVENT, clientId = 3, date = today + 9, startMinute = 1110, endMinute = 1260, travelMinutes = 25, setupMinutes = 40, venue = "Harbour View Hotel", returnKmTenths = 384),
+            Booking(2, "Isla's lesson", BookingType.LESSON, clientId = 2, date = today + 3, startMinute = 960, endMinute = 1005, studentId = 1, harp = HarpType.LEVER),
+            Booking(3, "Christmas in the atrium", BookingType.EVENT, clientId = 3, date = today + 9, startMinute = 1110, endMinute = 1260, travelMinutes = 25, setupMinutes = 40, venue = "Harbour View Hotel", returnKmTenths = 384, harp = HarpType.PEDAL, paCents = 15_000),
             Booking(4, "", BookingType.FUNERAL, BookingStatus.ENQUIRY, null, today + 9, 660, 720, 30, 30, "Karrakatta Chapel"),
             Booking(5, "", BookingType.EVENT, BookingStatus.COMPLETED, 3, today - 12, 1080, 1260, 25, 40, "Harbour View Hotel", returnKmTenths = 384),
         ),
@@ -51,6 +51,8 @@ object SampleData {
         packages = listOf(
             ServicePackage(1, "Ceremony", "Prelude, ceremony and signing, up to 1 hour", 65_000),
             ServicePackage(2, "Ceremony and drinks", "Up to 3 hours", 110_000),
+            ServicePackage(3, "Cocktail hour", "", 48_000, pedalCents = 48_000, leverCents = 38_000),
+            ServicePackage(4, "PA system", "Speaker, stand and microphone", 15_000, isPa = true),
         ),
         invoices = listOf(
             Invoice(1, DocumentKind.INVOICE, "INV-0001", DocumentStatus.SENT, IncomeType.EVENTS, 1, 1, today - 30, today + 1, 30_000, today - 16),

@@ -9,6 +9,7 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.HomeHours
 import app.harpy.data.Invoice
+import app.harpy.data.InvoiceLine
 import app.harpy.data.Trip
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asDuration
@@ -26,10 +27,13 @@ import app.harpy.feature.invoices.InvoiceForm
 import app.harpy.feature.invoices.LineForm
 import app.harpy.feature.invoices.LineKind
 import app.harpy.feature.invoices.WAYS_TO_COUNT_KM
+import app.harpy.feature.invoices.asSentence
+import app.harpy.feature.invoices.firstLine
 import app.harpy.feature.invoices.following
 import app.harpy.feature.invoices.invoiceFormFor
 import app.harpy.feature.invoices.timesInSentence
 import app.harpy.feature.invoices.withBookings
+import app.harpy.feature.invoices.withPrices
 import app.harpy.feature.invoices.withTravel
 import app.harpy.feature.tax.isLocked
 
@@ -39,17 +43,19 @@ const val UNSAVED_CLIENT = -1L
 /**
  * What was written for a booking and has to change with it, each as it would be saved: balances due
  * around the day and the times on the day, contracts nobody has signed, invoices for several bookings
- * with [dates] on them, and [travel] fees for another distance. Those are saved last, as they have the
- * other changes in them too.
+ * with [dates] on them, [travel] fees for another distance, and [prices] for another harp, package or PA.
+ * Those are saved last, in that order, as each has the changes before it in it too.
  * [trips] and [hours] were logged for a booking that has happened, before it was put right.
  * [madeOut] are quotes and invoices, by id, that go to the booking's new client, who is called [client].
  */
 data class FollowOn(
     val invoices: List<Invoice> = emptyList(), val contracts: List<Contract> = emptyList(), val dates: List<InvoiceForm> = emptyList(),
     val travel: List<InvoiceForm> = emptyList(), val trips: List<Trip> = emptyList(), val hours: List<HomeHours> = emptyList(),
-    val madeOut: Set<Long> = emptySet(), val client: String = "",
+    val madeOut: Set<Long> = emptySet(), val client: String = "", val prices: List<InvoiceForm> = emptyList(),
 ) {
-    val size: Int get() = (invoices.map { it.id } + (dates + travel).map { it.invoice.id } + madeOut).distinct().size + contracts.size + trips.size + hours.size
+    /** The quotes and invoices with other lines on them, in the order to save them. */
+    val forms: List<InvoiceForm> get() = dates + travel + prices
+    val size: Int get() = (invoices.map { it.id } + forms.map { it.invoice.id } + madeOut).distinct().size + contracts.size + trips.size + hours.size
     val isEmpty: Boolean get() = size == 0
 }
 
@@ -63,19 +69,21 @@ fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long, newCl
     val madeOut = changes.flatMap { (before, after) -> toNewClient(before, changes).map { it to after.clientId!! } }.toMap()
     val dates = movedDates(changes)
     val travel = movedTravel(changes, balances, dates, today)
+    val prices = movedPrices(changes, balances, dates + travel, today)
+    // A contract gives the whole price, and any deposit.
+    val priced = (travel + prices).associateBy { it.invoice.id }
     val changed = copy(
         clients = clients + listOfNotNull(newClient?.copy(id = UNSAVED_CLIENT)),
         bookings = bookings.map { old -> ahead.firstOrNull { it.first.id == old.id }?.second ?: old },
-        invoices = invoices.map { old -> (balances.firstOrNull { it.id == old.id } ?: old).let { it.copy(clientId = madeOut[it.id] ?: it.clientId) } },
-        // A contract gives the fee, and that includes travel.
-        invoiceLines = invoiceLines.filter { line -> travel.none { it.invoice.id == line.invoiceId } } + travel.flatMap { form -> form.savedLines().map { it.copy(invoiceId = form.invoice.id) } },
+        invoices = invoices.map { old -> (priced[old.id]?.savedInvoice() ?: balances.firstOrNull { it.id == old.id } ?: old).let { it.copy(clientId = madeOut[it.id] ?: it.clientId) } },
+        invoiceLines = invoiceLines.filter { it.invoiceId !in priced } + priced.flatMap { (id, form) -> form.savedLines().map { it.copy(invoiceId = id) } },
     )
     val contracts = ahead.flatMap { (before, _) -> contractsCovering(before.id) }.distinct().mapNotNull { contract ->
         val under = bookingsUnder(contract)
         val to = under.map { changed.booking(it.id)?.clientId }.distinct().singleOrNull().takeIf { under.all { it.clientId == contract.clientId } }
         changed.refilled(contract, this, to = to ?: contract.clientId)
     }
-    return FollowOn(balances, contracts, dates, travel, movedTrips(changes, today), movedHours(changes, today), madeOut.keys, changed.client(madeOut.values.firstOrNull())?.name.orEmpty())
+    return FollowOn(balances, contracts, dates, travel, movedTrips(changes, today), movedHours(changes, today), madeOut.keys, changed.client(madeOut.values.firstOrNull())?.name.orEmpty(), prices)
 }
 
 /** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
@@ -116,15 +124,37 @@ private fun HarpyData.movedDates(changes: List<Pair<Booking, Booking>>): List<In
  */
 private fun HarpyData.movedTravel(changes: List<Pair<Booking, Booking>>, balances: List<Invoice>, dates: List<InvoiceForm>, today: Long): List<InvoiceForm> {
     val after = changes.filter { (before, after) -> before.returnKmTenths != after.returnKmTenths && after.status != BookingStatus.CANCELLED }.associate { (before, after) -> before.id to after }
-    return after.keys.flatMap(::invoicesCovering).distinct()
-        .filter { it.status == DocumentStatus.DRAFT || it.status == DocumentStatus.SENT }
-        .filter { it.kind == DocumentKind.QUOTE || summarise(it, today).owingCents > 0 }
-        .mapNotNull { invoice ->
-            val covered = bookingsFor(invoice)
-            val form = dates.firstOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice)
-            WAYS_TO_COUNT_KM.firstNotNullOfOrNull { way -> form.withTravel(way(covered), way(covered.map { after[it.id] ?: it })) }
-        }
+    return openFor(after.keys, today).mapNotNull { invoice ->
+        val covered = bookingsFor(invoice)
+        val form = dates.firstOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice)
+        WAYS_TO_COUNT_KM.firstNotNullOfOrNull { way -> form.withTravel(way(covered), way(covered.map { after[it.id] ?: it })) }
+    }
 }
+
+/** Quotes and invoices for these bookings that can still change what they charge. */
+private fun HarpyData.openFor(bookings: Set<Long>, today: Long): List<Invoice> = bookings.flatMap(::invoicesCovering).distinct()
+    .filter { it.status == DocumentStatus.DRAFT || it.status == DocumentStatus.SENT }
+    .filter { it.kind == DocumentKind.QUOTE || summarise(it, today).owingCents > 0 }
+
+/**
+ * Open quotes and invoices that charge for the harp, the package or the PA that a booking had. A fee that was
+ * only typed on the booking changes nothing here: they start with it, and go by their own lines from then on.
+ */
+private fun HarpyData.movedPrices(changes: List<Pair<Booking, Booking>>, balances: List<Invoice>, soFar: List<InvoiceForm>, today: Long): List<InvoiceForm> {
+    fun Booking.costs() = listOf(harp, packageId, paCents)
+    val after = changes.filter { (before, after) -> before.costs() != after.costs() && after.status != BookingStatus.CANCELLED }.associate { (before, after) -> before.id to after }
+    return openFor(after.keys, today).mapNotNull { invoice ->
+        val covered = bookingsFor(invoice)
+        val form = soFar.lastOrNull { it.invoice.id == invoice.id } ?: invoiceFormFor(balances.firstOrNull { it.id == invoice.id } ?: invoice)
+        withPrices(form, covered, covered.map { after[it.id] ?: it })
+    }
+}
+
+/** "Ceremony, lever harp ($500.00) and PA system ($150.00)" */
+private fun List<InvoiceLine>.named(): String = map { line ->
+    val price = (if (line.quantity > 1) "${line.quantity} × " else "") + line.unitCents.asMoney()
+    line.description.firstLine() + if (line.unitCents == 0L) "" else " ($price)"
+}.asSentence()
 
 /**
  * Invoices whose balance keeps its place beside the day of the booking, such as on the day or a week
@@ -190,7 +220,19 @@ fun HarpyData.describe(change: FollowOn): String {
         form.invoice.id to (if (fee == 0L) "The ${was.asMoney()} for travel would come off ${form.invoice.number}" else "Travel on ${form.invoice.number} would be ${fee.asMoney()} instead of ${was.asMoney()}") +
             ", which makes it ${form.totalCents.asMoney()} altogether."
     }
-    val documents = madeOut + balances + times + dates + travel
+    val prices = change.prices.map { form ->
+        val (id, number) = form.invoice.id to form.invoice.number
+        val before = (change.dates + change.travel).lastOrNull { it.invoice.id == id } ?: invoiceFormFor(invoice(id)!!)
+        val (gone, new) = before.savedLines() - form.savedLines().toSet() to form.savedLines() - before.savedLines().toSet()
+        val lines = when {
+            gone.isEmpty() -> "$number would have ${new.named()} as well"
+            new.isEmpty() -> "$number would no longer have ${gone.named()}"
+            else -> "$number would have ${new.named()} instead of ${gone.named()}"
+        }
+        val deposit = form.savedInvoice().depositCents
+        id to "$lines, which makes it ${form.totalCents.asMoney()} altogether." + if (deposit != before.savedInvoice().depositCents) " The deposit would be ${deposit.asMoney()}." else ""
+    }
+    val documents = madeOut + balances + times + dates + travel + prices
     // Once for each, however much of it changes.
     val again = documents.withIndex().associate { (at, it) -> it.first to at }.filterKeys { invoice(it)?.status == DocumentStatus.SENT }.values
     val contracts = when (change.contracts.size) {

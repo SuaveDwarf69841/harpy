@@ -113,7 +113,7 @@ class BillingTest {
     @Test fun aDepositTappedAsAShareFollowsTheTotal() {
         val travelOnly = data.newInvoiceForm(true, 7, null, today).copy(asksDeposit = true).withDepositShare(25)
         assertEquals(2_340L, travelOnly.invoice.depositCents)
-        val whole = travelOnly.add(data.packages.single()).withDepositShare()
+        val whole = travelOnly.add(data.packages.pricesOn(null).single()).withDepositShare()
         assertEquals("a quarter of $743.60", 18_590L, whole.invoice.depositCents)
 
         val typed = whole.copy(depositPercent = 0).edit { copy(depositCents = 20_000) }
@@ -144,7 +144,7 @@ class BillingTest {
     }
 
     @Test fun linesKeepTheirOrderAndUniqueKeys() {
-        val form = data.newInvoiceForm(false, 7, null, today).add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 1_000)).add(packageLine(data.packages[0]))
+        val form = data.newInvoiceForm(false, 7, null, today).add(LineForm(0, LineKind.DISCOUNT, "Discount", cents = 1_000)).add(packageLine(data.packages.pricesOn(null).single()))
         assertEquals(listOf(LineKind.ITEM, LineKind.TRAVEL, LineKind.DISCOUNT), form.lines.map { it.kind })
         assertEquals(3, form.lines.map { it.key }.toSet().size)
         assertEquals("Ceremony\nUp to 1 hour", form.lines[0].description)
@@ -199,7 +199,7 @@ class BillingTest {
     }
 
     @Test fun problemsAreFoundBeforeSaving() {
-        val good = data.withDeposit(data.newInvoiceForm(false, 7, null, today).add(packageLine(data.packages[0])), true).edit { copy(depositCents = 20_000) }
+        val good = data.withDeposit(data.newInvoiceForm(false, 7, null, today).add(packageLine(data.packages.pricesOn(null).single())), true).edit { copy(depositCents = 20_000) }
         assertNull(good.problems().first)
         assertEquals("Choose a client", good.edit { copy(clientId = 0) }.problems().first)
         assertEquals("Add at least one item", good.copy(lines = listOf(LineForm(1))).problems().first)

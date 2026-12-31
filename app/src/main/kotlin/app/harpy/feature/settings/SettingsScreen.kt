@@ -91,7 +91,7 @@ fun HarpyScope.SettingsScreen() {
                 { NextNumber("Next quote", DocumentKind.QUOTE, draft.nextQuoteNumber, quoteProblem, it) { next -> draft = draft.copy(nextQuoteNumber = next) } },
             )
             ListRow("Invoice email", detail = "The message that goes with an invoice", onClick = { go(Routes.INVOICE_EMAIL) })
-            ListRow("Packages and prices", detail = "What you offer, ready to add to a quote", onClick = { go(Routes.PACKAGES) })
+            ListRow("Packages and prices", detail = "What you offer on each harp, and your PA", onClick = { go(Routes.PACKAGES) })
 
             SectionTitle("New bookings start with")
             FieldPair(

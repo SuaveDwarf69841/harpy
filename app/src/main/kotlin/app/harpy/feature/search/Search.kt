@@ -7,6 +7,7 @@ import app.harpy.data.HarpyData
 import app.harpy.data.Song
 import app.harpy.data.Student
 import app.harpy.data.categoryName
+import app.harpy.data.harpName
 import app.harpy.data.typeName
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asLongDate
@@ -41,7 +42,7 @@ class SearchIndex(data: HarpyData, today: Long) {
     private val students = data.students.index { "${it.name} ${data.client(it.clientId)?.name.orEmpty()} ${it.level}" }
     // What is coming up, soonest first, and then back through the past.
     private val bookings = data.bookings.sortedBy { it.timeBlock().start }.partition { it.date >= today }.let { (ahead, past) -> ahead + past.reversed() }
-        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label}" }
+        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label} ${it.harpName.orEmpty()} ${data.packageOf(it)?.name.orEmpty()}" }
     private val invoices = data.invoices.sortedByDescending { it.issueDate }.map { data.summarise(it, today) }.index { "${data.searchText(it)} ${it.invoice.issueDate.asLongDate()}" }
     private val songs = data.songs.index { "${it.title} ${it.composer} ${it.tags} ${it.notes}" }
     private val expenses = data.expenses.sortedByDescending { it.date }

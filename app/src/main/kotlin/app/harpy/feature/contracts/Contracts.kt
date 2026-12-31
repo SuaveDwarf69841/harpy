@@ -21,6 +21,7 @@ import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.addressLines
 import app.harpy.feature.clients.madeOutTo
+import app.harpy.feature.invoices.agreedCents
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.invoices.bookingCount
 import app.harpy.feature.invoices.forWhat
@@ -83,7 +84,7 @@ fun HarpyData.fillIn(wording: List<Clause>, clientId: Long, booking: Booking?): 
             Detail.FINISH -> same { it.endMinute.asTime() }
             Detail.ARRIVAL -> same { it.timeBlock().arrive.blockTime() }
             Detail.VENUE -> same { listOf(it.venue, it.address).filter(String::isNotBlank).joinToString(", ") { part -> part.trim() } }
-            Detail.PAYMENT -> paymentText(booking?.let { priceFor(it, clientId) }, booking?.feeCents, together.size)
+            Detail.PAYMENT -> paymentText(booking?.let { priceFor(it, clientId) }, booking?.agreedCents, together.size)
         }.ifEmpty { BLANK }
     }
     val token = Regex("\\[[^\\[\\]]+]")
@@ -116,7 +117,7 @@ fun HarpyData.bookingsUnder(contract: Contract): List<Booking> {
     return agreedWith(booking).filter { it.id == booking.id || it.date in dates }
 }
 
-/** Goes by the quote or invoice, or by the [agreed] fee on the booking until there is one. */
+/** Goes by the quote or invoice, or by what is [agreed] on the booking until there is one. */
 private fun HarpyData.paymentText(price: Invoice?, agreed: Long?, days: Int): String {
     if (price == null) return "The fee is ${agreed?.asMoney() ?: BLANK}, due by $BLANK."
     val total = summarise(price, price.issueDate).totalCents

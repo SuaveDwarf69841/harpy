@@ -15,7 +15,10 @@ import app.harpy.feature.contracts.newContract
 import app.harpy.feature.contracts.stored
 import app.harpy.feature.invoices.InvoiceForm
 import app.harpy.feature.invoices.SetTime
+import app.harpy.feature.invoices.byHarp
+import app.harpy.feature.invoices.newInvoiceForm
 import app.harpy.feature.invoices.timesInSentence
+import app.harpy.feature.invoices.withBookings
 import app.harpy.feature.invoices.withSets
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
@@ -170,6 +173,111 @@ class FollowOnTest {
         assertEquals("void", none, away.withInvoice { copy(status = DocumentStatus.VOID) }.change(further).travel)
         assertEquals("called off", none, away.change { further().copy(status = BookingStatus.CANCELLED) }.travel)
         assertEquals("a quote they haven't answered", 1, away.copy(payments = emptyList()).withInvoice { copy(kind = DocumentKind.QUOTE) }.change(further).travel.size)
+    }
+
+    private val priceList = listOf(ServicePackage(1, "Ceremony", "Up to 1 hour").byHarp(65_000, 50_000), ServicePackage(2, "Drinks", "", 40_000), ServicePackage(3, "PA system", "", 15_000, isPa = true))
+
+    /** The wedding on a pedal harp, with a quote sent and a contract to go with it. */
+    private fun quoted(change: Booking.() -> Booking = { this }): HarpyData {
+        val booked = data.copy(
+            packages = priceList, invoices = emptyList(), invoiceLines = emptyList(), payments = emptyList(), contracts = emptyList(),
+            bookings = data.bookings.map { it.copy(harp = HarpType.PEDAL, packageId = 1, feeCents = 65_000).change() },
+        )
+        return booked.sent(booked.newInvoiceForm(true, 7, null, today)).withContract()
+    }
+
+    private fun HarpyData.withContract() = copy(contracts = emptyList()).let { it.copy(contracts = listOf(it.newContract(7, null, today).copy(id = 3))) }
+
+    private fun HarpyData.sent(form: InvoiceForm) = copy(
+        invoices = listOf(form.savedInvoice().copy(id = 1, number = "Q-0003", status = DocumentStatus.SENT)), invoiceBookings = form.covers.map { InvoiceBooking(1, it) },
+        invoiceLines = form.savedLines().mapIndexed { i, line -> line.copy(id = i + 1L, invoiceId = 1, position = i) },
+    )
+
+    private fun List<InvoiceForm>.charged() = map { form -> form.savedLines().map { it.description to it.unitCents } }
+    private val onLever: Booking.() -> Booking = { copy(harp = HarpType.LEVER, feeCents = 50_000) }
+
+    @Test fun aQuoteFollowsTheHarp() {
+        val quoted = quoted()
+        val change = quoted.change(onLever)
+        assertEquals(listOf(listOf("Ceremony, lever harp\nUp to 1 hour" to 50_000L)), change.prices.charged())
+        assertEquals("the quote and the contract", 2, change.size)
+        assertTrue(change.text(), "The fee is $500.00, due" in change.text())
+        assertEquals(
+            "Q-0003 would have Ceremony, lever harp ($500.00) instead of Ceremony, pedal harp ($650.00), which makes it $500.00 altogether. You've already sent it, so send it again afterwards.\n\n" +
+                "The contract isn't signed yet, so it can still get the new details.",
+            quoted.describe(change),
+        )
+        val drinks = quoted.change { copy(packageId = 2, feeCents = 40_000) }
+        assertEquals("another package", listOf(listOf("Drinks" to 40_000L)), drinks.prices.charged())
+        assertEquals("their own fee, without a package", listOf(listOf("Wedding, 2 hr" to 55_000L)), quoted.change { copy(packageId = null, feeCents = 55_000) }.prices.charged())
+    }
+
+    @Test fun aQuoteFollowsThePa() {
+        val quoted = quoted()
+        val withPa = quoted.change { copy(paCents = 15_000) }
+        assertEquals(listOf(listOf("Ceremony, pedal harp\nUp to 1 hour" to 65_000L, "PA system" to 15_000L)), withPa.prices.charged())
+        assertTrue(quoted.describe(withPa), quoted.describe(withPa).startsWith("Q-0003 would have PA system ($150.00) as well, which makes it $800.00 altogether. You've already sent it"))
+        assertTrue(withPa.text(), "The fee is $800.00, due" in withPa.text())
+        val amplified = quoted { copy(paCents = 15_000) }
+        val without = amplified.change { copy(paCents = null) }
+        assertEquals(listOf(listOf("Ceremony, pedal harp\nUp to 1 hour" to 65_000L)), without.prices.charged())
+        assertTrue(amplified.describe(without), "Q-0003 would no longer have PA system ($150.00), which makes it $650.00 altogether." in amplified.describe(without))
+        val included = amplified.change { copy(paCents = 0) }
+        assertTrue(amplified.describe(included), "Q-0003 would have PA system, included instead of PA system ($150.00), which makes it $650.00 altogether." in amplified.describe(included))
+        val both = amplified.change { onLever().copy(paCents = 12_000) }
+        assertEquals(listOf(listOf("Ceremony, lever harp\nUp to 1 hour" to 50_000L, "PA system" to 12_000L)), both.prices.charged())
+        assertTrue(amplified.describe(both), "Q-0003 would have Ceremony, lever harp ($500.00) and PA system ($120.00) instead of Ceremony, pedal harp ($650.00) and PA system ($150.00)" in amplified.describe(both))
+    }
+
+    @Test fun pricesTheHarpistSettledStay() {
+        val quoted = quoted()
+        val none = emptyList<InvoiceForm>()
+        assertEquals("only a fee that was typed", none, quoted.change { copy(feeCents = 60_000) }.prices)
+        assertEquals("the harp makes no difference to it", none, quoted { copy(packageId = 2, feeCents = 40_000) }.let { it.change { copy(harp = HarpType.LEVER) } }.prices)
+        fun lines(change: InvoiceLine.() -> InvoiceLine) = quoted.copy(invoiceLines = quoted.invoiceLines.map(change)).change(onLever).prices
+        assertEquals("their own words", none, lines { copy(description = "Ceremony by the lake") })
+        assertEquals("their own price", none, lines { copy(unitCents = 60_000) })
+        val ownPa = quoted.copy(invoiceLines = quoted.invoiceLines + InvoiceLine(2, 1, "Hire of a PA", 1, 9_000))
+        assertEquals("there's a PA on it already", none, ownPa.change { copy(paCents = 15_000) }.prices)
+        fun status(status: DocumentStatus) = quoted.withInvoice { copy(status = status) }.change(onLever).prices
+        assertEquals("accepted, declined or void", listOf(none, none, none), listOf(DocumentStatus.ACCEPTED, DocumentStatus.DECLINED, DocumentStatus.VOID).map(::status))
+        assertEquals("called off", none, quoted.change { onLever().copy(status = BookingStatus.CANCELLED) }.prices)
+        val invoice = quoted.withInvoice { copy(kind = DocumentKind.INVOICE) }
+        assertEquals("an invoice that's still owed", 1, invoice.change(onLever).prices.size)
+        assertEquals("all paid", none, invoice.copy(payments = listOf(Payment(1, 1, today, 65_000))).change(onLever).prices)
+        assertEquals("only the PA was on it", none, quoted { copy(packageId = null, feeCents = null, paCents = 15_000) }.change { copy(paCents = null) }.prices)
+    }
+
+    @Test fun thePriceChangesAlongWithEverythingElse() {
+        val away = data.copy(settings = data.settings.copy(travelFeeCentsPerKm = 100)).let { with -> quoted { copy(returnKmTenths = 400) }.copy(settings = with.settings) }
+        val form = away.newInvoiceForm(true, 7, null, today).copy(asksDeposit = true).withDepositShare(25)
+        assertEquals("a quarter of $690.00", 17_250L, form.invoice.depositCents)
+        val sent = away.sent(form).withContract()
+        val change = sent.change { onLever().copy(returnKmTenths = 1_000) }
+        assertEquals(listOf(listOf("Ceremony, lever harp\nUp to 1 hour" to 50_000L, "Travel, 100 km" to 10_000L)), change.prices.charged())
+        assertEquals("a quarter of $600.00", 15_000L, change.prices.single().savedInvoice().depositCents)
+        assertEquals("one quote and one contract", 2, change.size)
+        assertTrue(change.text(), "The fee is $600.00. A deposit of $150.00" in change.text())
+        assertEquals(
+            "Travel on Q-0003 would be $100.00 instead of $40.00, which makes it $750.00 altogether.\n\n" +
+                "Q-0003 would have Ceremony, lever harp ($500.00) instead of Ceremony, pedal harp ($650.00), which makes it $600.00 altogether. The deposit would be $150.00. You've already sent it, so send it again afterwards.\n\n" +
+                "The contract isn't signed yet, so it can still get the new details.",
+            sent.describe(change),
+        )
+    }
+
+    @Test fun severalBookingsOnOneQuoteFollowTogether() {
+        val gigs = (1L..3L).map { Booking(it, "Harp in the lounge", BookingType.EVENT, clientId = 1, date = old + it * 7, startMinute = 1080, endMinute = 1200, harp = HarpType.PEDAL, packageId = 1, feeCents = 65_000, paCents = 15_000) }
+        val blank = data.copy(packages = priceList, invoices = emptyList(), payments = emptyList(), contracts = emptyList(), bookings = gigs)
+        val lounge = blank.sent(blank.withBookings(blank.newInvoiceForm(true, null, 1, today), gigs))
+        fun change(of: List<Booking>, change: Booking.() -> Booking) = lounge.followOn(of.map { it to it.change() }, today)
+        fun FollowOn.counted() = prices.single().savedLines().map { Triple(it.description.lines().first(), it.quantity, it.unitCents) }
+        val all = change(gigs, onLever)
+        assertEquals(listOf(Triple("Harp in the lounge, 2 hr", 3, 50_000L), Triple("PA system", 3, 15_000L)), all.counted())
+        assertTrue(lounge.describe(all), "Q-0003 would have Harp in the lounge, 2 hr (3 × $500.00) instead of Harp in the lounge, 2 hr (3 × $650.00), which makes it $1,950.00 altogether." in lounge.describe(all))
+        assertEquals("they'd cost different amounts, and share a line", emptyList<InvoiceForm>(), change(gigs.take(1), onLever).prices)
+        val one = change(gigs.take(1)) { copy(paCents = null) }
+        assertEquals(listOf(Triple("Harp in the lounge, 2 hr", 3, 65_000L), Triple("PA system", 2, 15_000L)), one.counted())
     }
 
     @Test fun whatWasLoggedFollowsABookingThatIsPutRight() {

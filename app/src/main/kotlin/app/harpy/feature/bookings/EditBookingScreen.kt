@@ -52,7 +52,6 @@ import app.harpy.ui.HarpyScope
 import app.harpy.ui.IntField
 import app.harpy.ui.KmField
 import app.harpy.ui.ListRow
-import app.harpy.ui.MoneyField
 import app.harpy.ui.Panel
 import app.harpy.ui.Routes
 import app.harpy.ui.SaveBar
@@ -96,6 +95,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     // Number fields keep their own text, so filling them from elsewhere means starting them again.
     var refill by rememberSaveable { mutableIntStateOf(0) }
     var travelRefill by rememberSaveable { mutableIntStateOf(0) }
+    var feeRefill by rememberSaveable { mutableIntStateOf(0) }
     val places = rememberPlaceLookup({ form.booking }, { form.needsDate }, onFill = { travelRefill++ }) { form = form.copy(booking = it) }
     val problem = if (tried) form.problem().ifEmpty { places.saveProblem } else ""
 
@@ -153,7 +153,8 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
             )
             if (id == 0L) Definite(booking.status) { edit { copy(status = it) } }
             else ChoiceField("Status", booking.status, BookingStatus.entries, { it.label }, { edit { copy(status = it) } })
-            Fee(form) { edit(it) }
+            HarpAndPa(booking) { form = form.copy(booking = it); feeRefill++ }
+            Fee(form, feeRefill, onFill = { fill -> edit(fill); feeRefill++ }) { edit(it) }
 
             SectionTitle("When") {
                 if (!form.needsDate) Text(booking.date.weekday(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -273,23 +274,6 @@ private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange
             onDismiss = { picking = false }, students = data.students,
         )
     }
-}
-
-/** For an enquiry, whose fee it is as well as what it is. Once it's confirmed, there is only the one that was agreed. */
-@Composable
-private fun HarpyScope.Fee(form: BookingForm, edit: (Booking.() -> Booking) -> Unit) {
-    val booking = form.booking
-    val enquiry = booking.status == BookingStatus.ENQUIRY
-    SectionTitle("Fee")
-    if (enquiry) ChoiceChips(booking.feeProposed, listOf(false, true), { if (it) "Proposed by the client" else "Quoted by me" }, { edit { copy(feeProposed = it) } })
-    MoneyField(
-        when { !enquiry -> "Fee"; booking.feeProposed -> "Fee the client proposed"; else -> "Fee I quoted" }, booking.feeCents ?: 0, { edit { copy(feeCents = it.takeIf { cents -> cents > 0 }) } },
-        help = listOfNotNull(
-            "For each one.".takeIf { booking.id == 0L && form.everyWeeks > 0 },
-            if (enquiry && booking.feeCents == null) "Leave it empty if nobody has named a fee yet." else null,
-            "Travel is extra.".takeIf { data.settings.travelFeeCentsPerKm > 0 && booking.returnKmTenths > 0 },
-        ).joinToString(" "),
-    )
 }
 
 /** Asked outright for a new booking, because Harpy treats the two very differently. */

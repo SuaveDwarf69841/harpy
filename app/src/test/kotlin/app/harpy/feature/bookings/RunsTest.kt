@@ -3,6 +3,7 @@ package app.harpy.feature.bookings
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.HarpType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,6 +34,18 @@ class RunsTest {
         assertEquals("start and finish belong together", 960 to 1020, longer.withSameChange(run[1], after).let { it.startMinute to it.endMinute })
         assertEquals("Recital week", run[2].copy(notes = "Recital week").withSameChange(run[1], after).notes)
         assertEquals(BookingStatus.CANCELLED, run[2].copy(status = BookingStatus.CANCELLED).withSameChange(run[1], after).status)
+    }
+
+    @Test fun theHarpAndWhatItCostsCarryOver() {
+        val pedal = run.map { it.copy(harp = HarpType.PEDAL, packageId = 1, feeCents = 65_000) }
+        val after = pedal[1].copy(harp = HarpType.LEVER, feeCents = 50_000, paCents = 15_000)
+        assertEquals(pedal[2].copy(harp = HarpType.LEVER, feeCents = 50_000, paCents = 15_000), pedal[2].withSameChange(pedal[1], after))
+        val agreed = pedal[2].copy(feeCents = 60_000)
+        assertEquals("a price of its own stays", agreed.copy(harp = HarpType.LEVER, paCents = 15_000), agreed.withSameChange(pedal[1], after))
+        val other = pedal[2].copy(packageId = 2)
+        assertEquals("another package keeps its price", 2L to 65_000L, other.withSameChange(pedal[1], after).let { it.packageId to it.feeCents })
+        assertEquals("one that never had a PA stays without", pedal[2], pedal[2].withSameChange(pedal[1].copy(paCents = 9_000), pedal[1].copy(paCents = 15_000)))
+        assertEquals("the same again", listOf(HarpType.LEVER, 1L, 50_000L, 15_000L), listOf(after).again(after, monday).booking.let { listOf(it.harp, it.packageId, it.feeCents, it.paCents) })
     }
 
     @Test fun finishingOneDoesNotFinishTheRest() {

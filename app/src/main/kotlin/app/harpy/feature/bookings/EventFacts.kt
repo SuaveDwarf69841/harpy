@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Place
@@ -37,12 +38,16 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.harpName
 import app.harpy.data.ownWords
 import app.harpy.data.typeName
 import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
+import app.harpy.feature.invoices.agreedCents
+import app.harpy.feature.invoices.feeDetail
+import app.harpy.feature.invoices.whatItTakes
 import app.harpy.platform.directionsTo
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
@@ -80,6 +85,7 @@ internal fun HarpyScope.EventFacts(booking: Booking) = Panel {
     Fact(Icons.Outlined.Schedule, "Times") { DayPlan(booking) }
     Where(booking)
     Who(booking)
+    Playing(booking)
     Fee(booking)
     Description(booking)
 }
@@ -126,13 +132,23 @@ private fun HarpyScope.Who(booking: Booking) = Fact(Icons.Outlined.PersonOutline
     }
 }
 
+/** Which harp, and the PA. Until there is a harp it asks for one, as long as there is still time to load the right one. */
+@Composable
+private fun HarpyScope.Playing(booking: Booking) {
+    val playing = booking.whatItTakes()
+    val ahead = booking.status == BookingStatus.ENQUIRY || booking.status == BookingStatus.CONFIRMED
+    if (booking.harpName == null && ahead && booking.type != BookingType.LESSON) Fact(Icons.Outlined.MusicNote, "Harp") {
+        FactLink("No harp chosen", if (booking.paCents != null) "Bringing the PA" else "Say which one you're playing") { go(Routes.editBooking(booking.id)) }
+    } else if (playing.isNotEmpty()) Fact(Icons.Outlined.MusicNote, "Harp") { Text(playing, style = MaterialTheme.typography.titleSmall) }
+}
+
 @Composable
 private fun HarpyScope.Fee(booking: Booking) {
-    val fee = booking.feeCents
+    val fee = booking.agreedCents
     if (fee != null) Fact(Icons.Outlined.Payments, "Fee") {
         Column {
             Text(fee.asMoney(), style = MaterialTheme.typography.titleSmall)
-            Text(booking.feeFrom().ifEmpty { "Fee" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(data.feeDetail(booking), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else if (booking.wantsFee && data.invoicesCovering(booking.id).isEmpty()) Fact(Icons.Outlined.Payments, "Fee") {
         FactLink("No fee yet", if (booking.status == BookingStatus.ENQUIRY) "Add what you quoted, or what the client proposed" else "Add what you agreed on") { go(Routes.editBooking(booking.id)) }

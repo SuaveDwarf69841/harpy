@@ -1,9 +1,11 @@
 /* What is owed and what came in, all the quotes and invoices, the price list, and lessons to invoice. */
-import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, Figure, FirstFew, FormDialog, Labelled, MoneyField, Panel, QuickActions, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, html, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
+import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, Figure, FirstFew, FormDialog, Labelled, MoneyField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, html, useFilledIn, useHarpy, useMemo, useState } from '../ui.js';
 import { asMoney, asSentence, asShortDate, asTime, dateOf, groupBy, monthLabel, monthName, sum, yearLabel, yearOf } from '../formats.js';
 import { lessonsToBill, lessonsWithoutClient, matchesSearch, receivedByMonth, summarise, unpaidInvoices, whenDue } from '../sums/billing.js';
 import { lessonCount } from '../sums/planning.js';
+import { NEW_PA, NEW_PACKAGE, byHarp, isByHarp, priceOn, priceText } from '../sums/prices.js';
 import { asDates } from '../sums/wording.js';
+import { HARP_TYPES } from '../words.js';
 import { InvoiceRow, STATE_TONES } from './parts.js';
 
 const SHOW = { ALL: 'All', INVOICE: 'Invoices', QUOTE: 'Quotes', DRAFT: 'Drafts' };
@@ -72,23 +74,40 @@ export function LessonsToBill() {
 }
 
 const IDEAS = ['Ceremony', 'Ceremony and drinks', 'Reception', 'Funeral service', '45 minute lesson'];
+const PA_HELP = 'Goes on top of the fee when a booking includes your PA';
+/** The packages, each with a price for each harp or one for both, and what the PA costs on top. */
 export function Packages() {
-  const { data } = useHarpy(), [editing, setEditing] = useState(null), start = { name: '', description: '', priceCents: 0 };
-  return html`<${Screen} title="Price list" back="money" add=${data.packages.length && { label: 'Add package', run: () => setEditing(start) }}>
-    ${data.packages.length ? html`<${Rows}>${data.packages.map(p => html`<${Row} key=${p.id} title=${p.name} detail=${p.description} trailing=${asMoney(p.priceCents)} onClick=${() => setEditing(p)} />`)}<//>`
-      : html`<${Empty} title="Your price list is empty" action=${{ label: 'Add package', run: () => setEditing(start) }}>Add what you offer, such as a ceremony or a 45 minute lesson, then drop it into any quote or invoice.<//>`}
+  const { data } = useHarpy(), [editing, setEditing] = useState(null), add = { label: 'Add package', run: () => setEditing(NEW_PACKAGE) }, packages = data.packages.filter(p => !p.isPa), pa = data.packages.filter(p => p.isPa);
+  const row = p => html`<${Row} key=${p.id} title=${p.name} detail=${p.isPa ? p.description || PA_HELP : p.description} trailing=${priceText(p)} onClick=${() => setEditing(p)} />`;
+  return html`<${Screen} title="Price list" back="money" add=${packages.length && add}>
+    ${packages.length ? html`<${Rows}>${packages.map(row)}<//>`
+      : html`<${Empty} title=${pa.length ? 'No packages yet' : 'Your price list is empty'} action=${add}>Add what you offer, such as a ceremony or a 45 minute lesson, with a price for each harp. Then choose it for a booking, or drop it into any quote or invoice.<//>`}
+    <${SectionTitle}>PA<//><${Rows}>${pa.length ? pa.map(row) : html`<${Row} title="Add a price for your PA" detail=${PA_HELP} onClick=${() => setEditing(NEW_PA)} />`}<//>
     ${editing && html`<${PackageDialog} original=${editing} onClose=${() => setEditing(null)} />`}<//>`;
 }
-function PackageDialog({ original, onClose }) {
-  const { data, act, remove } = useHarpy(), now = data.packages.find(p => p.id === original.id), [draft, set] = useFilledIn(() => now ?? original, now), [tried, setTried] = useState(false);
+/** Changes something on the price list, or adds to it, starting with [original]. [onSaved] gets it as it was saved. */
+export function PackageDialog({ original, onSaved, onClose }) {
+  const { data, act, remove } = useHarpy(), now = data.packages.find(p => p.id === original.id), what = original.isPa ? 'PA' : 'package';
+  const [draft, set] = useFilledIn(() => { const p = now ?? original; return isByHarp(p) ? byHarp(p, priceOn(p, 'PEDAL'), priceOn(p, 'LEVER')) : p; }, now), [tried, setTried] = useState(false), [each, setEach] = useState(original.id ? isByHarp(now ?? original) : !original.isPa);
+  const priceError = tried && draft.priceCents <= 0 && 'Enter a price', gst = data.settings.gstRegistered ? 'Including GST' : '';
   const save = async () => {
     setTried(true);
-    if (draft.name.trim() && draft.priceCents > 0 && (await act(s => s.put('packages', { ...draft, name: draft.name.trim(), description: draft.description.trim() }))).done) onClose();
+    if (!draft.name.trim() || draft.priceCents <= 0) return;
+    const saved = { ...draft, name: draft.name.trim(), description: draft.description.trim() }, { done, result } = await act(s => s.put('packages', saved));
+    if (!done) return;
+    onClose();
+    onSaved?.({ ...saved, id: result });
   };
-  return html`<${FormDialog} title=${original.id ? 'Edit package' : 'Add package'} onSave=${save} onClose=${onClose} onDelete=${original.id && (() => { onClose(); remove(`Package, ${original.name}`, s => s.remove('packages', original.id)); })}>
-    <${Field} label="Name" value=${draft.name} onChange=${name => set({ name })} error=${tried && !draft.name.trim() && 'Give it a name'} />
-    ${!original.id && !draft.name.trim() && html`<${Suggestions} words=${IDEAS.filter(i => !data.packages.some(p => p.name.toLowerCase() === i.toLowerCase()))} onPick=${name => set({ name })} />`}
+  // Another price starts from the one that was there.
+  const separate = on => { setEach(Boolean(on)); set(p => (on ? byHarp(p, p.priceCents, p.priceCents) : { pedalCents: null, leverCents: null })); };
+  return html`<${FormDialog} title=${`${original.id ? 'Edit' : 'Add'} ${what}`} onSave=${save} onClose=${onClose} onDelete=${original.id && (() => { onClose(); remove(`Package, ${original.name}`, s => s.remove('packages', original.id)); })}>
+    <${Field} label="Name" value=${draft.name} onChange=${name => set({ name })} help=${original.isPa && 'Clients see this on quotes and invoices'} error=${tried && !draft.name.trim() && 'Give it a name'} />
+    ${!original.id && !original.isPa && !draft.name.trim() && html`<${Suggestions} words=${IDEAS.filter(i => !data.packages.some(p => p.name.toLowerCase() === i.toLowerCase()))} onPick=${name => set({ name })} />`}
     <${Field} label="What’s included" lines=${2} value=${draft.description} onChange=${description => set({ description })} />
-    <${MoneyField} label="Price" cents=${draft.priceCents} onChange=${priceCents => set({ priceCents })} help=${data.settings.gstRegistered && 'Including GST'} error=${tried && draft.priceCents <= 0 && 'Enter a price'} />
-    ${original.id && html`<${Quiet}>Quotes and invoices you’ve already made won’t change.<//>`}<//>`;
+    ${!original.isPa && html`<${Switch} label="Different price for each harp" on=${each} onChange=${separate} />`}
+    ${each ? html`<${Pair}><${MoneyField} label=${HARP_TYPES.PEDAL} cents=${draft.pedalCents ?? 0} onChange=${cents => set(p => byHarp(p, cents, p.leverCents))} error=${priceError} />
+        <${MoneyField} label=${HARP_TYPES.LEVER} cents=${draft.leverCents ?? 0} onChange=${cents => set(p => byHarp(p, p.pedalCents, cents))} /><//>
+      <${Quiet}>${gst && `${gst}. `}Leave one empty if you don’t offer it on that harp.<//>`
+      : html`<${MoneyField} label="Price" cents=${draft.priceCents} onChange=${priceCents => set({ priceCents })} help=${gst} error=${priceError} />`}
+    ${original.id && html`<${Quiet}>Bookings, quotes and invoices you’ve already made won’t change.<//>`}<//>`;
 }

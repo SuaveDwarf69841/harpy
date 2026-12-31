@@ -125,6 +125,9 @@ export class Data {
   /** What an invoice or quote is for, whether that is one booking or several. */
   bookingsFor(invoice) { return distinct([this.booking(invoice.bookingId), ...this.bookingsOn(invoice.id)].filter(Boolean)); }
 
+  /** What this booking was priced from on the price list. */
+  packageOf(booking) { return this.#byId('packages').get(booking.packageId) ?? null; }
+
   /** The harps still owned, by name. */
   harps() { return this.equipment.filter(e => e.kind === 'HARP' && e.soldDate === null); }
   /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */

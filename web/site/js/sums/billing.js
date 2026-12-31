@@ -7,6 +7,7 @@ import { NUMBER_PREFIX, ownWords } from '../words.js';
 import { greeting } from '../data.js';
 import { nameAndBusiness } from './clients.js';
 import { bookingCount, drivenKmTenths, isActive, playingMinutes, runOf, startOf } from './planning.js';
+import { NEW_PA, isByHarp, paOf, priceName, priceOn, pricesOn } from './prices.js';
 import { asDates, bookerOf, kindOfEvent } from './wording.js';
 
 export const documentNumber = (kind, n) => NUMBER_PREFIX[kind] + String(n).padStart(4, '0');
@@ -176,12 +177,12 @@ export function addLine(form, line) {
 /** An untouched first line is only a starting point, so whatever is chosen takes its place. */
 const withoutBlanks = form => ({ ...form, lines: form.lines.filter(l => !(l.kind === 'ITEM' && isBlankLine(l))) });
 export const addInstead = (form, line) => addLine(withoutBlanks(form), line);
-export const packageLine = item => newLine('ITEM', { description: [item.name, item.description].filter(t => t.trim()).join('\n'), cents: item.priceCents });
-/** Puts a price list item on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
-export function addPackage(form, item) {
-  const line = packageLine(item), unpriced = form.lines.filter(l => l.group && l.cents === 0);
-  if (unpriced.length !== 1) return addInstead(form, line);
-  return addLine({ ...form, lines: form.lines.filter(l => l !== unpriced[0]) }, { ...unpriced[0], description: `${unpriced[0].description}\n${line.description}`, cents: line.cents });
+export const packageLine = price => newLine('ITEM', { description: [priceName(price), price.item.description].filter(t => t.trim()).join('\n'), cents: price.cents });
+/** Puts something from the price list on. When Harpy has already made a line for the bookings and only the price is missing, it goes there. */
+export function addPrice(form, price) {
+  const line = packageLine(price), unpriced = form.lines.filter(l => l.group && l.cents === 0);
+  if (unpriced.length !== 1 || price.item.isPa) return addInstead(form, line);
+  return rewriteLine(form, unpriced[0].key, { description: `${unpriced[0].description}\n${line.description}`, cents: line.cents });
 }
 /** Writes a line again where it is, with a new key so that its fields show what it says now. */
 const rewriteLine = (form, key, change) => ({ ...editLine(form, key, { ...change, key: form.lastKey + 1 }), lastKey: form.lastKey + 1 });
@@ -273,7 +274,7 @@ export function lineName(data, booking) {
 }
 export const firstLine = text => text.split('\n')[0].trim();
 
-/** The price kept with the student, or what was charged for the same thing last time, or their only price for a lesson. */
+/** The price kept with the student, or what was charged for the same thing last time, or their only price for a lesson on this harp. */
 function usualPrice(data, clientId, name, like) {
   const lesson = like.type === 'LESSON', own = data.student(like.studentId)?.lessonCents;
   if (lesson && own > 0) return own;
@@ -286,8 +287,8 @@ function usualPrice(data, clientId, name, like) {
     const lines = data.linesOf(invoice.id).filter(l => l.unitCents > 0);
     if (lines.length === 1 && (lines[0].quantity > 1 || data.booking(invoice.bookingId)?.type === 'LESSON')) return lines[0].unitCents;
   }
-  const listed = data.packages.filter(p => p.name.toLowerCase().includes('lesson'));
-  return listed.length === 1 ? listed[0].priceCents : 0;
+  const listed = data.packages.filter(p => p.name.toLowerCase().includes('lesson') && !p.isPa);
+  return listed.length === 1 ? priceOn(listed[0], like.harp) ?? 0 : 0;
 }
 
 /** What to charge for each of [bookings], which share a line. Fees typed on them come first, and when those differ the price is left for the harpist. */
@@ -295,16 +296,41 @@ function priceEach(data, bookings, clientId, name) {
   const prices = distinct(bookings.map(b => b.feeCents ?? usualPrice(data, clientId, name, b)));
   return prices.length === 1 ? prices[0] : 0;
 }
-/** The fee that was typed on the booking, for playing. */
-const feeLineFor = (data, booking) => (booking && booking.feeCents !== null ? newLine('ITEM', { description: lineName(data, booking), cents: booking.feeCents }) : null);
+/** The fee on the booking, for the package that it was priced from or for playing. */
+function feeLineFor(data, booking) {
+  if (!booking || booking.feeCents === null) return null;
+  const item = data.packageOf(booking), cents = booking.feeCents;
+  return item ? packageLine({ item, harp: isByHarp(item) ? booking.harp : null, cents }) : newLine('ITEM', { description: lineName(data, booking), cents });
+}
+/** A line for the PA at these bookings, or one for each price it has. When it's part of the fee, clients still see that it's coming. */
+function paLinesFor(data, bookings) {
+  const pa = paOf(data) ?? NEW_PA, costs = groupBy(bookings.map(b => b.paCents).filter(c => c !== null), c => c);
+  return [...costs].map(([cents, all]) => ({ ...packageLine({ item: cents > 0 ? pa : { ...pa, name: `${pa.name.trim()}, included` }, harp: null, cents }), quantity: all.length }));
+}
+/** What the price list has for this quote or invoice. Prices are for the harp that its bookings are on, when they are all on the same one. */
+export function pricesFor(data, { invoice, covers }) {
+  const harps = distinct([invoice.bookingId, ...covers].map(id => data.booking(id)).filter(Boolean).map(b => b.harp));
+  return pricesOn(data.packages, harps.length === 1 ? harps[0] : null);
+}
+/** The harpist's own words for a PA, wherever they are on an invoice. */
+const OWN_PA = /\bPA\b/;
+/** Has the lines for the PA that go with some bookings now, in place of the ones [from] before. Null when that changes nothing, or the harpist has written them in their own way. */
+function withPaLines(form, from, to) {
+  const ours = from.map(line => form.lines.find(l => sameLine(l, line))).filter(Boolean);
+  const isOwn = from.length ? ours.length < from.length : form.lines.some(l => OWN_PA.test(l.description));
+  if (isOwn || (from.length === to.length && from.every((l, i) => sameLine(l, to[i])))) return null;
+  if (from.length === 1 && to.length === 1) return rewriteLine(form, ours[0].key, to[0]);
+  return to.reduce((next, line) => addLine(next, line), { ...form, lines: form.lines.filter(l => !ours.includes(l)) });
+}
 
-/** Links the form to one booking, swapping its fee and the travel unless the harpist has changed them. */
+/** Links the form to one booking, swapping its fee, the PA and the travel unless the harpist has changed them. */
 export function withBooking(data, form, booking) {
-  const before = data.booking(form.invoice.bookingId), ours = [travelLineFor(data, before?.returnKmTenths ?? 0), feeLineFor(data, before)].filter(Boolean), fee = feeLineFor(data, booking);
+  const before = data.booking(form.invoice.bookingId), playedAt = b => (b ? [feeLineFor(data, b), ...paLinesFor(data, [b])].filter(Boolean) : []);
+  const ours = [travelLineFor(data, before?.returnKmTenths ?? 0), ...playedAt(before)].filter(Boolean), played = playedAt(booking);
   // An untouched first line is only a starting point.
-  const kept = form.lines.filter(l => !ours.some(o => sameLine(l, o)) && !(fee && l.kind === 'ITEM' && isBlankLine(l)));
+  const kept = form.lines.filter(l => !ours.some(o => sameLine(l, o)) && !(played.length && l.kind === 'ITEM' && isBlankLine(l)));
   let next = { ...form, lines: kept };
-  if (fee && !kept.some(l => l.kind === 'ITEM')) next = addLine(next, fee);
+  if (!kept.some(l => l.kind === 'ITEM')) for (const line of played) next = addLine(next, line);
   next = editInvoice(next, {
     bookingId: booking?.id ?? null, clientId: form.invoice.clientId || (booking?.clientId ?? null),
     incomeType: booking ? (booking.type === 'LESSON' ? 'LESSONS' : 'EVENTS') : form.invoice.incomeType,
@@ -338,7 +364,7 @@ export function withIssueDate(data, form, day) {
 
 /**
  * Makes the form charge for exactly these bookings, in place of any it had. A line that stays keeps
- * its price, and the travel fee follows unless the harpist has changed it.
+ * its price, and the PA and the travel fee follow unless the harpist has changed them.
  */
 export function withBookings(data, form, chosen) {
   const isQuote = form.invoice.kind === 'QUOTE', before = form.covers.map(id => data.booking(id)).filter(Boolean);
@@ -365,6 +391,7 @@ export function withBookings(data, form, chosen) {
     const theirs = group.filter(b => !form.covers.includes(b.id));
     if (theirs.length) next = addLine(next, newLine('ITEM', { ...now({ description: name }, theirs), cents: priceEach(data, theirs, next.invoice.clientId, name), group: name }));
   }
+  next = withPaLines(next, paLinesFor(data, before), paLinesFor(data, chosen)) ?? next;
   // If it had a distance and no travel, the harpist took that off.
   const travel = (way || !before.some(b => b.returnKmTenths > 0)) && travelLineFor(data, (way ?? drivenKmTenths)(chosen));
   if (travel && !next.lines.some(l => l.kind === 'TRAVEL')) next = addLine(next, travel);
@@ -380,7 +407,8 @@ export function alsoLastTime(data, form) {
   const last = data.invoices.filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID' && data.bookingsOn(i.id).length)
     .reduce((latest, i) => (latest && (latest.issueDate - i.issueDate || (latest.id < i.id ? -1 : 1)) > 0 ? latest : i), null);
   if (!last) return [];
-  const not = [...form.lines.map(l => firstLine(l.description)), ...data.bookingsOn(last.id).map(b => lineName(data, b))];
+  // A PA goes by the bookings, so it's there already when these need one.
+  const not = [...[...form.lines, ...paLinesFor(data, data.bookingsOn(last.id))].map(l => firstLine(l.description)), ...data.bookingsOn(last.id).map(b => lineName(data, b))];
   return invoiceFormFor(data, last).lines.filter(l => l.kind === 'ITEM' && !l.group && l.cents > 0 && !not.includes(firstLine(l.description)) && !/lesson/i.test(l.description));
 }
 /** Taking a line off also lets go of the bookings it was for, so that they still count as not invoiced. */
@@ -426,7 +454,8 @@ export function newInvoiceForm(data, { quote = false, bookingId = null, clientId
 
 /** Finds the lines of a stored invoice that were made from its bookings, so that they can be changed together. */
 function markCovered(data, form) {
-  const names = distinct(form.covers.map(id => data.booking(id)).filter(Boolean).map(b => lineName(data, b))), items = form.lines.filter(l => l.kind === 'ITEM');
+  const covered = form.covers.map(id => data.booking(id)).filter(Boolean), names = distinct(covered.map(b => lineName(data, b))), pa = paLinesFor(data, covered);
+  const items = form.lines.filter(l => l.kind === 'ITEM' && !pa.some(p => sameLine(l, p)));
   return {
     ...form, lines: form.lines.map(line => {
       // With one line for one kind of booking, they belong together whatever the harpist has called it.
@@ -445,6 +474,25 @@ export function invoiceFormFor(data, invoice) {
   // A deposit that's been paid, or partly, stays as it was asked for.
   const share = invoice.depositCents > 0 && !data.paymentsOf(invoice.id).length ? DEPOSIT_PERCENTS.find(p => percentOf(sum(lines, lineTotal), p) === invoice.depositCents) ?? 0 : 0;
   return markCovered(data, one?.type === 'LESSON' ? formFor({ ...invoice, bookingId: null }, lines, [...covers, one.id], share) : formFor(invoice, lines, covers, share));
+}
+
+/**
+ * The form once the bookings that it charges for have changed [from] what they were [to] what they are, with both in the
+ * same order. What they cost follows, unless the harpist has changed it. Null when that makes no difference.
+ */
+export function withPrices(data, form, from, to) {
+  const only = list => (list.length === 1 ? list[0] : null);
+  let next = form;
+  if (!form.covers.length) {
+    const old = feeLineFor(data, only(from)), now = feeLineFor(data, only(to)), line = old && form.lines.find(l => sameLine(l, old));
+    if (line && now && !sameLine(now, old)) next = rewriteLine(next, line.key, now);
+  } else for (const [name, pairs] of groupBy(from.map((b, i) => [b, to[i]]), ([b]) => lineName(data, b))) {
+    // They share a line, so it can only follow when they still cost the same as each other.
+    const [old, now] = [0, 1].map(i => only(distinct(pairs.map(pair => pair[i].feeCents)))), line = form.lines.find(l => l.group === name && l.cents === old);
+    if (line && now !== null && now !== old) next = rewriteLine(next, line.key, { cents: now });
+  }
+  next = withDepositShare(withPaLines(next, paLinesFor(data, from), paLinesFor(data, to)) ?? next);
+  return next.lines.length && JSON.stringify(savedLines(next)) !== JSON.stringify(savedLines(form)) ? next : null;
 }
 
 /** An invoice or quote for several bookings, once it is only for some of them. A deposit that nobody has paid keeps its share of the total. */

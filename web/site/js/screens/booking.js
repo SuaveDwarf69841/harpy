@@ -1,7 +1,7 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, FormDialog, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, filled, yearOf } from '../formats.js';
-import { BOOKING_STATUSES, KINDS, called, choiceOf, pastBookingTypes, typeChoices, typeName } from '../words.js';
+import { BOOKING_STATUSES, HARP_TYPES, KINDS, called, choiceOf, pastBookingTypes, typeChoices, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
 import { GIGS_TITLE } from '../sums/gigs.js';
@@ -9,6 +9,7 @@ import { cancelledDates, contractFor, missesDate, signedText } from '../sums/con
 import { setListSummary } from '../sums/music.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
 import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
+import { HARPS, NEW_PA, NEW_PACKAGE, agreedCents, packagePrices, paOf, priceName, pricesOn, withHarp, withPa, withPrice } from '../sums/prices.js';
 import { asDates } from '../sums/wording.js';
 import { addBookingType, bookingLabel, deleteBookingType, deleteInvoice, nextPlace, renameBookingType, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
@@ -16,6 +17,7 @@ import { TimeOffDialog } from './calendar.js';
 import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
 import { GigPlanRow } from './gigs.js';
 import { PlaceFields, SaveWhenFound, TravelNote, WAITING_LABEL, usePlaces } from './maps.js';
+import { PackageDialog } from './money.js';
 import { PaymentDialog } from './payment.js';
 import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel } from './parts.js';
 import { NoteCard } from './people.js';
@@ -142,6 +144,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   }, stored);
   const places = usePlaces(form?.booking, form?.needsDate, change => edit(latest => ({ booking: change(latest.booking) })));
   if (id && !stored) return html`<${Missing} />`;
+  const fill = change => edit(({ booking: now }) => ({ booking: change(now) }));
   const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, booking) : { count: 0 };
   const follow = wholeRun => {
     if (!id) return { size: 0 };
@@ -172,7 +175,8 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
     ${id ? html`<${Choice} label="Status" value=${booking.status} choices=${BOOKING_STATUSES} onChange=${status => set({ status })} />` : html`<div class="lines"><b>Is it definite?</b>
       <${Chips} label="Is it definite?" value=${booking.status} choices=${{ ENQUIRY: 'Only an enquiry', CONFIRMED: 'Confirmed' }} onChange=${status => set({ status })} />
       <${Quiet}>${booking.status === 'ENQUIRY' ? 'Harpy keeps the time in your calendar, and reminds you if it goes quiet.' : 'Harpy helps you pack, get away on time and send the invoice.'}<//></div>`}
-    <${Fee} form=${form} set=${set} />
+    <${HarpAndPa} booking=${booking} fill=${fill} />
+    <${Fee} form=${form} set=${set} fill=${fill} />
     <${SectionTitle}>When<//>
     <${DateField} label="Date" day=${form.needsDate ? null : booking.date} help=${form.needsDate ? 'Not chosen yet' : undefined} onChange=${d => edit({ booking: { ...booking, date: d }, needsDate: false })} />
     <${Pair}><${TimeField} label="Start" minute=${booking.startMinute} onChange=${m => put(withStart(booking, m))} /><${TimeField} label="Finish" minute=${booking.endMinute} onChange=${endMinute => set({ endMinute })} /><//>
@@ -224,13 +228,43 @@ function TypeDialog({ old, start, choices, onSave, onDelete, onClose }) {
     <form onSubmit=${e => { e.preventDefault(); save(); }}><${Field} label="What kind of gig" value=${name} onChange=${setName} capitals="none" help=${old ? '' : 'Such as corporate event. It stays in the list for next time.'} error=${tried && problem} /></form>
     ${old ? html`<${Quiet}>Bookings you’ve already made won’t change.<//>` : html`<${Suggestions} words=${pastBookingTypes(data).filter(w => w.toLowerCase().includes(now) && w.toLowerCase() !== now).slice(0, 3)} onPick=${setName} />`}<//>`;
 }
-/** While it is only an enquiry, the fee is either what the harpist quoted or what the client proposed. After that it is just the fee. */
-function Fee({ form: { booking, everyWeeks }, set }) {
-  const { data } = useHarpy(), enquiry = booking.status === 'ENQUIRY';
-  const help = [!booking.id && everyWeeks > 0 && 'For each one.', enquiry && booking.feeCents === null && 'Leave it empty if nobody has named a fee yet.', data.settings.travelFeeCentsPerKm > 0 && booking.returnKmTenths > 0 && 'Travel is extra.'].filter(Boolean).join(' ');
+/** Which harp it's on and whether the PA comes too. They are above the fee because the price list can have a price for each. */
+function HarpAndPa({ booking, fill }) {
+  // Lessons rarely need a PA, but one that has it can still leave it at home.
+  const { data } = useHarpy(), asksPa = booking.type !== 'LESSON' || booking.paCents !== null, pa = paOf(data);
+  // Choosing the same one again takes it off.
+  return html`<${SectionTitle}>${asksPa ? 'Harp and PA' : 'Harp'}<//>
+    <${Chips} label="Harp" value=${booking.harp} choices=${HARPS.map(h => [h, HARP_TYPES[h]])} onChange=${harp => fill(b => withHarp(data, b, harp === b.harp ? null : harp))} />
+    ${asksPa && html`<${Switch} label="Include PA" help=${pa && `${asMoney(pa.priceCents)} on your price list`} on=${booking.paCents !== null} onChange=${on => fill(b => withPa(data, b, on))} />`}`;
+}
+/** The packages with what they cost on this harp, or on each until one is chosen. */
+function PackageChoice({ booking, onAdd, onChange }) {
+  const { data } = useHarpy(), item = data.packageOf(booking), prices = packagePrices(data, booking.harp), keyOf = p => `${p.item.id} ${p.harp}`;
+  const on = item ? pricesOn([item], booking.harp) : [], chosen = item && (on.length === 1 ? on[0] : { item, harp: null, cents: 0 }), all = !chosen || prices.some(p => keyOf(p) === keyOf(chosen)) ? prices : [chosen, ...prices];
+  return html`<${Choice} label="Package" value=${chosen && keyOf(chosen)} choices=${[[null, 'No package'], ...all.map(p => [keyOf(p), filled([priceName(p), p.cents > 0 && asMoney(p.cents)]).join(', ')]), ['ADD', 'Add a package']]}
+    onChange=${key => (key === 'ADD' ? onAdd() : onChange(all.find(p => keyOf(p) === key) ?? null))} />`;
+}
+/**
+ * What the client pays. A package fills it in for the harp, and it's the harpist's to change from there. While it is only an
+ * enquiry, the fee is either what the harpist quoted or what the client proposed. After that it is just the fee.
+ */
+function Fee({ form: { booking, everyWeeks }, set, fill }) {
+  const { data } = useHarpy(), [adding, setAdding] = useState(null), enquiry = booking.status === 'ENQUIRY', several = !booking.id && everyWeeks > 0, addPackage = () => setAdding(NEW_PACKAGE);
+  const help = [several && 'For each one.', enquiry && booking.feeCents === null && 'Leave it empty if nobody has named a fee yet.', data.settings.travelFeeCentsPerKm > 0 && booking.returnKmTenths > 0 && 'Travel is extra.'].filter(Boolean).join(' ');
   return html`<${SectionTitle}>Fee<//>
+    ${data.packages.some(p => !p.isPa) ? html`<${PackageChoice} booking=${booking} onAdd=${addPackage} onChange=${price => fill(b => withPrice(data, b, price))} />`
+      : html`<${Rows}><${Row} title="Add a package" detail="With a price for each harp, to fill in the fee" onClick=${addPackage} /><//>`}
     ${enquiry && html`<${Chips} label="Who named the fee" value=${booking.feeProposed} choices=${[[0, 'Quoted by me'], [1, 'Proposed by the client']]} onChange=${feeProposed => set({ feeProposed })} />`}
-    <${MoneyField} label=${!enquiry ? 'Fee' : booking.feeProposed ? 'Fee the client proposed' : 'Fee I quoted'} cents=${booking.feeCents ?? 0} onChange=${cents => set({ feeCents: cents > 0 ? cents : null })} help=${help} />`;
+    <${MoneyField} label=${!enquiry ? 'Fee' : booking.feeProposed ? 'Fee the client proposed' : 'Fee I quoted'} cents=${booking.feeCents ?? 0} onChange=${cents => set({ feeCents: cents > 0 ? cents : null })} help=${help} />
+    ${booking.paCents !== null && html`<${MoneyField} label="PA" cents=${booking.paCents} onChange=${paCents => set({ paCents })}
+      help=${!booking.paCents ? 'Leave it empty if it’s part of the fee.' : booking.feeCents === null ? 'On top of the fee.' : `Makes it ${asMoney(agreedCents(booking))} ${several ? 'for each one' : 'altogether'}.`} />`}
+    ${booking.paCents !== null && !paOf(data) && html`<div><${Button} kind="plain" onClick=${() => setAdding({ ...NEW_PA, priceCents: booking.paCents })}>Add the PA to your price list<//></div>`}
+    ${adding && html`<${PackageDialog} original=${adding} onClose=${() => setAdding(null)} onSaved=${added => fill(b => {
+      if (added.isPa) return { ...b, paCents: added.priceCents };
+      // With a price for each harp, it takes a harp to know which.
+      const prices = pricesOn([added], b.harp);
+      return prices.length === 1 ? withPrice(data, b, prices[0]) : b;
+    })} />`}`;
 }
 /** For invoices and contracts that were written for the old day or details. */
 function FollowOnDialog({ change, onAnswer, onClose }) {

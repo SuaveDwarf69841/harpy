@@ -3,8 +3,8 @@
  * it. The same as feature/bookings/{FollowOn,Cancelling}.kt on the phone. Nothing is voided, refunded
  * or closed by itself, because only the harpist knows what was agreed.
  */
-import { asDuration, asKm, asLongDate, asMoney, distinct, sorted, sum } from '../formats.js';
-import { WAYS_TO_COUNT_KM, formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withTravel } from './billing.js';
+import { asDuration, asKm, asLongDate, asMoney, asSentence, distinct, sorted, sum } from '../formats.js';
+import { WAYS_TO_COUNT_KM, firstLine, formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withPrices, withTravel } from './billing.js';
 import { followingTimes, timesInSentence } from './calls.js';
 import { bookingsUnder, contractsCovering, refilled } from './contracts.js';
 import { followingTrip } from './expenses.js';
@@ -20,20 +20,25 @@ export const UNSAVED_CLIENT = 'unsaved';
 
 /**
  * What should follow changes to bookings, given as [before, after] pairs: balances due around the day
- * and the times on the day, contracts nobody has signed, invoices for several bookings with dates on
- * them, and travel fees for another distance. Each is as it would be saved, the travel fees last, as they have the other changes
- * in them too. [trips] and [hours] were logged for a booking that has happened, before it was put
- * right. [madeOut] are quotes and invoices, by id, that go to the booking's new client, who
+ * and the times on the day, contracts nobody has signed, invoices for several bookings with [dates] on
+ * them, [travel] fees for another distance, and [prices] for another harp, package or PA. Each is as it
+ * would be saved. [forms] has the ones with other lines, in the order to save them, as each has the
+ * changes before it in it too. [trips] and [hours] were logged for a booking that has happened, before
+ * it was put right. [madeOut] are quotes and invoices, by id, that go to the booking's new client, who
  * is called [client]. With a [newClient], the bookings after have UNSAVED_CLIENT.
  */
 export function followOn(data, changes, today, newClient = null) {
   const ahead = changes.filter(([, after]) => after.date >= today && after.status !== 'CANCELLED'), moved = new Map(ahead.map(([before, after]) => [before.id, after]));
   const madeOut = new Map(changes.flatMap(([before, after]) => toNewClient(data, before, changes).map(id => [id, after.clientId])));
   const invoices = movedTimes(data, changes, ahead.flatMap(([before, after]) => movedBalances(data, before, after, today)), today), due = new Map(invoices.map(i => [i.id, i]));
-  const dates = movedDates(data, changes), travel = movedTravel(data, changes, due, dates, today), charged = new Set(travel.map(f => f.invoice.id));
-  const changed = data.with({ clients: newClient ? [...data.clients, { ...newClient, id: UNSAVED_CLIENT }] : data.clients, bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => { const now = due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }),
-    // A contract gives the fee, and that includes travel.
-    invoiceLines: [...data.invoiceLines.filter(l => !charged.has(l.invoiceId)), ...travel.flatMap(f => savedLines(f).map((l, position) => ({ ...l, id: `new ${position}`, invoiceId: f.invoice.id, position })))] });
+  const dates = movedDates(data, changes), travel = movedTravel(data, changes, due, dates, today), prices = movedPrices(data, changes, due, [...dates, ...travel], today), forms = [...dates, ...travel, ...prices];
+  // A contract gives the whole price, and any deposit.
+  const priced = new Map([...travel, ...prices].map(f => [f.invoice.id, f]));
+  const changed = data.with({
+    clients: newClient ? [...data.clients, { ...newClient, id: UNSAVED_CLIENT }] : data.clients, bookings: data.bookings.map(b => moved.get(b.id) ?? b),
+    invoices: data.invoices.map(i => { const form = priced.get(i.id), now = form ? savedInvoice(form) : due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }),
+    invoiceLines: [...data.invoiceLines.filter(l => !priced.has(l.invoiceId)), ...[...priced].flatMap(([invoiceId, form]) => savedLines(form).map((l, position) => ({ ...l, id: `new ${position}`, invoiceId, position })))],
+  });
   const contracts = distinct(ahead.flatMap(([before]) => contractsCovering(data, before.id))).map(c => {
     const under = bookingsUnder(data, c), to = distinct(under.map(b => changed.booking(b.id)?.clientId));
     return refilled(changed, c, data, undefined, to.length === 1 && to[0] && under.every(b => b.clientId === c.clientId) ? to[0] : undefined);
@@ -44,8 +49,8 @@ export function followOn(data, changes, today, newClient = null) {
   const hours = putRight.flatMap(([before, after]) => data.homeHours.filter(h => h.bookingId === before.id && h.minutes > 0 && !locked(h.date))
     .map(h => [h, { ...h, date: h.date === before.date ? after.date : h.date, minutes: h.minutes === playingMinutes(before) ? playingMinutes(after) : h.minutes }])).filter(isChanged).map(([, now]) => now);
   return {
-    invoices, contracts, dates, travel, trips, hours, madeOut: [...madeOut.keys()], client: changed.client([...madeOut.values()][0])?.name ?? '',
-    size: distinct([...invoices.map(i => i.id), ...[...dates, ...travel].map(f => f.invoice.id), ...madeOut.keys()]).length + contracts.length + trips.length + hours.length,
+    invoices, contracts, dates, travel, prices, forms, trips, hours, madeOut: [...madeOut.keys()], client: changed.client([...madeOut.values()][0])?.name ?? '',
+    size: distinct([...invoices.map(i => i.id), ...forms.map(f => f.invoice.id), ...madeOut.keys()]).length + contracts.length + trips.length + hours.length,
   };
 }
 /** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
@@ -87,13 +92,27 @@ function movedDates(data, changes) {
  */
 function movedTravel(data, changes, due, dates, today) {
   const after = new Map(changes.filter(([before, after]) => before.returnKmTenths !== after.returnKmTenths && after.status !== 'CANCELLED').map(([before, after]) => [before.id, after]));
-  return distinct([...after.keys()].flatMap(id => data.invoicesCovering(id)))
-    .filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && (i.kind === 'QUOTE' || summarise(data, i, today).owingCents > 0))
-    .map(invoice => {
-      const covered = data.bookingsFor(invoice), now = covered.map(b => after.get(b.id) ?? b), form = dates.find(f => f.invoice.id === invoice.id) ?? invoiceFormFor(data, due.get(invoice.id) ?? invoice);
-      return WAYS_TO_COUNT_KM.reduce((found, way) => found ?? withTravel(form, way(covered), way(now)), null);
-    }).filter(Boolean);
+  return openFor(data, after, today).map(invoice => {
+    const covered = data.bookingsFor(invoice), now = covered.map(b => after.get(b.id) ?? b), form = dates.find(f => f.invoice.id === invoice.id) ?? invoiceFormFor(data, due.get(invoice.id) ?? invoice);
+    return WAYS_TO_COUNT_KM.reduce((found, way) => found ?? withTravel(form, way(covered), way(now)), null);
+  }).filter(Boolean);
 }
+/** Quotes and invoices for these bookings that can still change what they charge. */
+const openFor = (data, bookings, today) => distinct([...bookings.keys()].flatMap(id => data.invoicesCovering(id)))
+  .filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && (i.kind === 'QUOTE' || summarise(data, i, today).owingCents > 0));
+/**
+ * Open quotes and invoices that charge for the harp, the package or the PA that a booking had. A fee that was
+ * only typed on the booking changes nothing here: they start with it, and go by their own lines from then on.
+ */
+function movedPrices(data, changes, due, soFar, today) {
+  const after = new Map(changes.filter(([before, after]) => ['harp', 'packageId', 'paCents'].some(c => before[c] !== after[c]) && after.status !== 'CANCELLED').map(([before, after]) => [before.id, after]));
+  return openFor(data, after, today).map(invoice => {
+    const covered = data.bookingsFor(invoice), form = soFar.findLast(f => f.invoice.id === invoice.id) ?? invoiceFormFor(data, due.get(invoice.id) ?? invoice);
+    return withPrices(data, form, covered, covered.map(b => after.get(b.id) ?? b));
+  }).filter(Boolean);
+}
+/** "Ceremony, lever harp ($500.00) and PA system ($150.00)" */
+const named = lines => asSentence(lines.map(l => firstLine(l.description) + (l.unitCents === 0 ? '' : ` (${l.quantity > 1 ? `${l.quantity} × ` : ''}${asMoney(l.unitCents)})`)));
 /**
  * Invoices whose balance keeps its place beside the day of the booking, such as on the day or a week
  * before. Payment counted from the invoice date has nothing to do with the booking, so it stays.
@@ -124,7 +143,14 @@ export function describeFollowOn(data, change) {
     const { id, number } = form.invoice, total = formTotal(form), fee = sum(form.lines.filter(l => l.kind === 'TRAVEL'), l => l.quantity * l.cents), was = fee + totalOf(data.linesOf(id)) - total;
     return [id, `${fee === 0 ? `The ${asMoney(was)} for travel would come off ${number}` : `Travel on ${number} would be ${asMoney(fee)} instead of ${asMoney(was)}`}, which makes it ${asMoney(total)} altogether.`];
   });
-  const documents = [...madeOut, ...balances, ...times, ...dates, ...travel], last = new Map(documents.map(([id], at) => [id, at]));
+  const prices = change.prices.map(form => {
+    const { id, number } = form.invoice, before = [...change.dates, ...change.travel].findLast(f => f.invoice.id === id) ?? invoiceFormFor(data, data.invoice(id));
+    const without = (lines, others) => { const known = new Set(others.map(l => JSON.stringify(l))); return lines.filter(l => !known.has(JSON.stringify(l))); };
+    const gone = without(savedLines(before), savedLines(form)), added = without(savedLines(form), savedLines(before)), deposit = savedInvoice(form).depositCents;
+    const lines = !gone.length ? `would have ${named(added)} as well` : !added.length ? `would no longer have ${named(gone)}` : `would have ${named(added)} instead of ${named(gone)}`;
+    return [id, `${number} ${lines}, which makes it ${asMoney(formTotal(form))} altogether.${deposit === savedInvoice(before).depositCents ? '' : ` The deposit would be ${asMoney(deposit)}.`}`];
+  });
+  const documents = [...madeOut, ...balances, ...times, ...dates, ...travel, ...prices], last = new Map(documents.map(([id], at) => [id, at]));
   const n = change.contracts.length, contracts = !n ? [] : [n === 1 ? 'The contract isn’t signed yet, so it can still get the new details.' : `${n} contracts aren’t signed yet, so they can still get the new details.`];
   const changes = (list, old, one, parts, many) => (!list.length ? [] : list.length > 1 ? [`${list.length} ${many} would change to match.`] : [`${one} would change to ${parts(list[0], old.find(o => o.id === list[0].id)).filter(Boolean).join(', ')}.`]);
   const trips = changes(change.trips, data.trips, 'The drive in your trip log', (now, old) => [now.date !== old.date && asLongDate(now.date), now.toPlace !== old.toPlace && now.toPlace, now.kmTenths !== old.kmTenths && asKm(now.kmTenths)], 'drives in your trip log');

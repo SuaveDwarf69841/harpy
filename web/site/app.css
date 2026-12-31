@@ -123,7 +123,7 @@ a.row:hover::before, button.row:hover::before { background: color-mix(in srgb, v
 .row b { font-weight: 500; line-height: 23px; overflow-wrap: anywhere; }
 .row .words > span { color: var(--quiet); font-size: 16px; line-height: 22px; white-space: pre-line; overflow-wrap: anywhere; }
 .row .trailing { display: flex; flex-direction: column; text-align: right; flex: none; max-width: 45%; }
-.row .trailing small { color: var(--quiet); font-weight: 500; }
+.row .trailing b { white-space: pre-line; } .row .trailing small { color: var(--quiet); font-weight: 500; }
 .row .go { color: var(--outline); }
 .row .lead { color: var(--primary); }
 .strung { border: 0; }
@@ -297,7 +297,7 @@ p.overlap, .overlap.said { padding: 6px 12px; border-radius: 8px; font-size: 16p
 .eventhead .dot { width: 18px; height: 18px; margin-top: 11px; border-radius: 5px; background: var(--fill); } .eventhead .dot.is-cancelled { background: none; box-shadow: inset 0 0 0 1.5px var(--fill); }
 .dialog .eventhead { padding: 24px 24px 12px; } .dialog .eventhead h2 { padding: 0; font: 700 25px/30px var(--serif); } .dialog .eventhead .dot { margin-top: 6px; }
 .eventfact { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 14px; padding: 6px 0; } .eventfact > .icon { width: 22px; height: 22px; color: var(--quiet); }
-.eventfact > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .eventfact > div > b + small, .eventfact > div > b + p { margin-top: -8px; } .eventfact b { font-weight: 500; } .eventfact small { color: var(--quiet); }
+.eventfact > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .eventfact > div > b + small, .eventfact > div > b + p { margin-top: -8px; } .eventfact b { font-weight: 500; } .eventfact small { color: var(--quiet); white-space: pre-line; }
 .eventfact .quick { background: var(--ground); }
 .detaillink { display: flex; align-items: center; gap: 12px; margin: -6px -8px; padding: 6px 8px; border-radius: 8px; } .detaillink > span { flex: 1; min-width: 0; } .detaillink b, .detaillink small { display: block; overflow-wrap: anywhere; } .detaillink small { white-space: pre-line; }
 .detaillink .icon { color: var(--outline); } .detaillink:hover { background: color-mix(in srgb, var(--primary) 7%, transparent); }

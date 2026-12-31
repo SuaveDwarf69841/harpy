@@ -7,6 +7,7 @@ import { greeting } from '../data.js';
 import { summarise } from './billing.js';
 import { madeOutTo } from './clients.js';
 import { blockTime, bookingCount, isActive, startOf, timeBlock } from './planning.js';
+import { agreedCents } from './prices.js';
 import { STARTING_WORDING } from './starting-wording.js';
 import { asDates, forBooking, kindOfEvent } from './wording.js';
 
@@ -33,7 +34,7 @@ export function fillIn(data, wording, clientId, booking) {
     'your business': data.settings.businessName.trim(), client: madeOutTo(data.client(clientId)), event: booking ? kindOfEvent(booking) : '',
     date: asDates(together.map(b => b.date)), 'start time': same(b => asTime(b.startMinute)), 'finish time': same(b => asTime(b.endMinute)),
     'arrival time': same(b => blockTime(timeBlock(b).arrive)), venue: same(b => filled([b.venue, b.address]).join(', ')),
-    'fee and payment': paymentText(data, booking ? priceFor(data, booking, clientId) : null, booking?.feeCents ?? null, together.length),
+    'fee and payment': paymentText(data, booking ? priceFor(data, booking, clientId) : null, booking ? agreedCents(booking) : null, together.length),
   };
   return wording.map(c => ({ ...c, text: c.text.replace(/\[([^[\]]+)]/g, (whole, name) => { const value = values[name.toLowerCase()]; return value === undefined ? whole : value || BLANK; }) }));
 }

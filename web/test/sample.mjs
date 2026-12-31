@@ -15,9 +15,9 @@ export function sample(today) {
   add('students', 'st', [{ clientId: 'c2', name: 'Isla', level: 'Grade 2', goals: 'Play at the school concert in June', lessonCents: 5500 }]);
   const lesson = (day, more) => ({ title: '', type: 'LESSON', status: 'CONFIRMED', clientId: 'c2', studentId: 'st1', date: today + day, startMinute: 960, endMinute: 1005, seriesId: 'run1', ...more });
   add('bookings', 'b', [
-    { type: 'WEDDING', status: 'CONFIRMED', clientId: 'c1', date: today + 1, startMinute: 900, endMinute: 1050, travelMinutes: 45, setupMinutes: 45, venue: 'Sandalford Estate', address: '3210 West Swan Road, Caversham WA', returnKmTenths: 620, feeCents: 110000,
+    { type: 'WEDDING', status: 'CONFIRMED', clientId: 'c1', date: today + 1, startMinute: 900, endMinute: 1050, travelMinutes: 45, setupMinutes: 45, venue: 'Sandalford Estate', address: '3210 West Swan Road, Caversham WA', returnKmTenths: 620, feeCents: 110000, harp: 'PEDAL',
       runningOrder: '3:00 pm prelude as guests arrive\n3:30 pm processional\n4:15 pm drinks', dressCode: 'Black formal', accessNotes: 'Gravel path from the car park, no stairs. Marquee gives shade until 5 pm.', notes: 'Ask for Jo at the gate.' },
-    lesson(3), { title: 'Christmas in the atrium', type: 'EVENT', status: 'CONFIRMED', clientId: 'c3', date: today + 9, startMinute: 1110, endMinute: 1260, travelMinutes: 25, setupMinutes: 40, venue: 'Harbour View Hotel', returnKmTenths: 384 },
+    lesson(3, { harp: 'LEVER' }), { title: 'Christmas in the atrium', type: 'EVENT', status: 'CONFIRMED', clientId: 'c3', date: today + 9, startMinute: 1110, endMinute: 1260, travelMinutes: 25, setupMinutes: 40, venue: 'Harbour View Hotel', returnKmTenths: 384, harp: 'PEDAL', paCents: 15000 },
     { type: 'FUNERAL', status: 'ENQUIRY', clientId: null, date: today + 9, startMinute: 660, endMinute: 720, travelMinutes: 30, setupMinutes: 30, venue: 'Karrakatta Chapel', feeCents: 35000, feeProposed: 1 },
     { type: 'EVENT', status: 'COMPLETED', clientId: 'c3', date: today - 12, startMinute: 1080, endMinute: 1260, travelMinutes: 25, setupMinutes: 40, venue: 'Harbour View Hotel', returnKmTenths: 384 },
     lesson(-4), lesson(-11), lesson(10), lesson(17), { title: '', type: 'OTHER', otherType: 'Recording session', status: 'CONFIRMED', clientId: 'c3', date: today + 9, startMinute: 780, endMinute: 900, travelMinutes: 20, setupMinutes: 20, venue: 'Studio on High' },
@@ -36,7 +36,10 @@ export function sample(today) {
     { bookingId: 'b1', songId: 's1', title: 'Canon in D', moment: 'Processional', requestedByClient: 1, position: 0 }, { bookingId: 'b1', songId: 's4', title: 'A Thousand Years', moment: 'Signing', requestedByClient: 1, position: 1 },
     { bookingId: 'b1', songId: null, title: 'Theme from their favourite film', moment: 'Recessional', requestedByClient: 1, position: 2 },
   ]);
-  add('packages', 'pk', [{ name: 'Ceremony', description: 'Prelude, ceremony and signing, up to 1 hour', priceCents: 65000 }, { name: 'Ceremony and drinks', description: 'Up to 3 hours', priceCents: 110000 }]);
+  add('packages', 'pk', [
+    { name: 'Ceremony', description: 'Prelude, ceremony and signing, up to 1 hour', priceCents: 65000 }, { name: 'Ceremony and drinks', description: 'Up to 3 hours', priceCents: 110000 },
+    { name: 'Cocktail hour', priceCents: 48000, pedalCents: 48000, leverCents: 38000 }, { name: 'PA system', description: 'Speaker, stand and microphone', priceCents: 15000, isPa: 1 },
+  ]);
   const invoice = (number, status, incomeType, clientId, bookingId, issued, due, more) => ({ kind: number.startsWith('Q') ? 'QUOTE' : 'INVOICE', number, status, incomeType, clientId, bookingId, issueDate: today + issued, dueDate: today + due, ...more });
   add('invoices', 'i', [
     invoice('INV-0001', 'SENT', 'EVENTS', 'c1', 'b1', -30, 1, { depositCents: 30000, depositDueDate: today - 16 }), invoice('INV-0002', 'SENT', 'EVENTS', 'c3', 'b5', -20, -6), invoice('INV-0003', 'SENT', 'LESSONS', 'c2', null, -13, 6),

@@ -79,7 +79,7 @@ const PA_HELP = 'Goes on top of the fee when a booking includes your PA';
 export function Packages() {
   const { data } = useHarpy(), [editing, setEditing] = useState(null), add = { label: 'Add package', run: () => setEditing(NEW_PACKAGE) }, packages = data.packages.filter(p => !p.isPa), pa = data.packages.filter(p => p.isPa);
   const row = p => html`<${Row} key=${p.id} title=${p.name} detail=${p.isPa ? p.description || PA_HELP : p.description} trailing=${priceText(p)} onClick=${() => setEditing(p)} />`;
-  return html`<${Screen} title="Price list" back="money" add=${packages.length && add}>
+  return html`<${Screen} title="Price list" back="money" add=${packages.length > 0 && add}>
     ${packages.length ? html`<${Rows}>${packages.map(row)}<//>`
       : html`<${Empty} title=${pa.length ? 'No packages yet' : 'Your price list is empty'} action=${add}>Add what you offer, such as a ceremony or a 45 minute lesson, with a price for each harp. Then choose it for a booking, or drop it into any quote or invoice.<//>`}
     <${SectionTitle}>PA<//><${Rows}>${pa.length ? pa.map(row) : html`<${Row} title="Add a price for your PA" detail=${PA_HELP} onClick=${() => setEditing(NEW_PA)} />`}<//>
@@ -101,7 +101,7 @@ export function PackageDialog({ original, onSaved, onClose }) {
   // Another price starts from the one that was there.
   const separate = on => { setEach(Boolean(on)); set(p => (on ? byHarp(p, p.priceCents, p.priceCents) : { pedalCents: null, leverCents: null })); };
   return html`<${FormDialog} title=${`${original.id ? 'Edit' : 'Add'} ${what}`} onSave=${save} onClose=${onClose} onDelete=${original.id && (() => { onClose(); remove(`Package, ${original.name}`, s => s.remove('packages', original.id)); })}>
-    <${Field} label="Name" value=${draft.name} onChange=${name => set({ name })} help=${original.isPa && 'Clients see this on quotes and invoices'} error=${tried && !draft.name.trim() && 'Give it a name'} />
+    <${Field} label="Name" value=${draft.name} onChange=${name => set({ name })} help=${original.isPa ? 'Clients see this on quotes and invoices' : ''} error=${tried && !draft.name.trim() && 'Give it a name'} />
     ${!original.id && !original.isPa && !draft.name.trim() && html`<${Suggestions} words=${IDEAS.filter(i => !data.packages.some(p => p.name.toLowerCase() === i.toLowerCase()))} onPick=${name => set({ name })} />`}
     <${Field} label="What’s included" lines=${2} value=${draft.description} onChange=${description => set({ description })} />
     ${!original.isPa && html`<${Switch} label="Different price for each harp" on=${each} onChange=${separate} />`}

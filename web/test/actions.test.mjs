@@ -4,10 +4,12 @@ import * as actions from '../site/js/actions.js';
 import { Data } from '../site/js/data.js';
 import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
+import { searchIndex } from '../site/js/sums/attention.js';
 import { editInvoice, invoiceFormFor, newInvoiceForm, summarise } from '../site/js/sums/billing.js';
 import { emailFor, nameAndBusiness, worksFor } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
 import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/planning.js';
+import { packagePrices, withHarp, withPa, withPrice } from '../site/js/sums/prices.js';
 import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
@@ -170,6 +172,30 @@ test('open paperwork goes to the new client of its booking', async () => {
   await act(s => s.put('payments', { invoiceId: invoice, date: today, amountCents: 30_000, method: 'Cash', creditInvoiceId: null }));
   const now = data.booking(id);
   assert.deepEqual(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut, []);
+});
+
+test('the harp, the package and the PA set the price, and an invoice that is out can follow another harp', async () => {
+  const priced = withPrice(data, newBooking(data.settings, today + 40, 'c1'), packagePrices(data, 'PEDAL').find(p => p.item.id === 'pk3')), id = await act(s => actions.saveBooking(s, data, bookingForm(priced), today)), before = data.booking(id);
+  assert.deepEqual([before.harp, before.packageId, before.feeCents, before.paCents], ['PEDAL', 'pk3', 48_000, null]);
+  const invoice = await act(s => actions.saveInvoice(s, data, newInvoiceForm(data, { bookingId: id }, today)));
+  assert.deepEqual(lines(invoice), [['Cocktail hour, pedal harp', 1, 48_000]]);
+  const after = withPa(data, withHarp(data, before, 'LEVER'), true), follow = followOn(data, [[before, after]], today);
+  assert.deepEqual([follow.size, describeFollowOn(data, follow)], [1, ['INV-0005 would have Cocktail hour, lever harp ($380.00) and PA system ($150.00) instead of Cocktail hour, pedal harp ($480.00), which makes it $530.00 altogether.']]);
+  await act(s => actions.saveBooking(s, data, bookingForm(after), today, { follow }));
+  assert.deepEqual([data.booking(id).feeCents, data.booking(id).paCents], [38_000, 15_000]);
+  assert.deepEqual(lines(invoice), [['Cocktail hour, lever harp', 1, 38_000], ['PA system\nSpeaker, stand and microphone', 1, 15_000]]);
+  // It can be found by them too.
+  assert.deepEqual(searchIndex(data, today)('lever cocktail').bookings.map(b => b.id), [id]);
+});
+
+test('bookings let go of a package that is deleted, and find it again when that is undone', async () => {
+  await act(s => ['b1', 'b3'].forEach(id => s.put('bookings', { id, packageId: 'pk3' })));
+  const before = data.bookings, gone = await store.change(s => s.remove('packages', 'pk3'));
+  look();
+  assert.ok(data.bookings.every(b => b.packageId === null) && data.booking('b1').feeCents === 110_000);
+  await store.undo(gone);
+  look();
+  assert.deepEqual(data.bookings, before);
 });
 
 test('a wedding that moves to another venue takes its travel fee with it', async () => {

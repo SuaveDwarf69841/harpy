@@ -18,7 +18,9 @@ import app.harpy.SampleData
 import app.harpy.data.Booking
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.HarpType
 import app.harpy.data.HarpyData
+import app.harpy.data.ServicePackage
 import app.harpy.data.Song
 import app.harpy.feature.music.LiveApp
 import app.harpy.ui.Routes
@@ -43,12 +45,14 @@ class SearchTest {
     @Test fun everyWordHasToMatchInAnyOrder() {
         val data = HarpyData(
             clients = listOf(Client(1, "Zoë D'Arcy", "0400 000 001", "zoe@example.com"), Client(2, "Tom Whitlam")),
-            bookings = listOf(night(1, 2024, 11), night(2, 2025, 11), night(3, 2027, 11), night(4, 2027, 3), night(5, 2025, 11, "Rose Hall")),
+            bookings = listOf(night(1, 2024, 11), night(2, 2025, 11), night(3, 2027, 11), night(4, 2027, 3).copy(harp = HarpType.LEVER, packageId = 1), night(5, 2025, 11, "Rose Hall")),
+            packages = listOf(ServicePackage(1, "Cocktail hour")),
             songs = listOf(Song(1, "Après un rêve", "Gabriel Fauré")),
         )
         val index = SearchIndex(data, today)
         assertEquals("what is ahead, then the latest first", listOf(3L, 2L, 1L), index.find("november HARBOUR").bookings.map { it.id })
         assertEquals(listOf(2L), index.find("harbour nov 2025").bookings.map { it.id })
+        assertEquals("the harp and the package", listOf(4L), index.find("lever cocktail").bookings.map { it.id })
         assertEquals("accents and apostrophes don't matter", listOf(1L), index.find("zoe darcy").clients.map { it.id })
         assertEquals(listOf(1L), index.find("0400000001").clients.map { it.id })
         assertEquals(listOf(1L), index.find("faure").songs.map { it.id })

@@ -177,7 +177,13 @@ export const SearchBox = ({ value, onChange, hint, autofocus }) => html`<div cla
 /** [buttons] sit at the end. Closing it any other way is onClose. [heading] is shown in place of the title. */
 export function Dialog({ title, heading, onClose, buttons, children, wide }) {
   const box = useRef();
-  useLayoutEffect(() => { const it = box.current, from = document.activeElement; it.showModal(); return () => { it.close(); from?.focus?.(); }; }, []);
+  useLayoutEffect(() => {
+    const it = box.current, from = document.activeElement;
+    it.showModal();
+    // Only now that they are on the screen is it known how tall the words in them are.
+    it.querySelectorAll('textarea').forEach(area => grow(area));
+    return () => { it.close(); from?.focus?.(); };
+  }, []);
   return html`<dialog ref=${box} class=${wide && 'wide'} aria-label=${title} onCancel=${e => { e.preventDefault(); onClose(); }} onMouseDown=${e => { if (e.target === box.current) onClose(); }}>
     <div class="dialog">${heading ?? html`<h2>${title}</h2>`}<div class="inside">${children}</div><div class="buttons">${buttons}</div></div>
   </dialog>`;

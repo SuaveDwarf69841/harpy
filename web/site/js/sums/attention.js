@@ -3,7 +3,7 @@
  * and feature/search/Search.kt on the phone. Each thing to look at is {title, detail, route, urgent}.
  */
 import { DAY, asLongDate, asMoney, asShortDate, inSentence, lower, sorted, sum } from '../formats.js';
-import { BOOKING_STATUSES, categoryName, searchable, typeName } from '../words.js';
+import { BOOKING_STATUSES, categoryName, harpName, searchable, typeName } from '../words.js';
 import { invoiceSearchText, lessonsWaiting, needsInvoice, summarise, unpaidInvoices } from './billing.js';
 import { jobsFor, statusText } from './care.js';
 import { toFollowUp } from './followups.js';
@@ -94,7 +94,7 @@ export function searchIndex(data, today) {
     students: index(data.students, s => `${s.name} ${clientName(s.clientId)} ${s.level}`),
     // What is coming up, soonest first, and then back through the past.
     bookings: index([...ordered.filter(b => b.date >= today), ...ordered.filter(b => b.date < today).reverse()],
-      b => `${data.titleOf(b)} ${typeName(b)} ${clientName(b.clientId)} ${b.venue} ${b.address} ${b.notes} ${asLongDate(b.date)} ${BOOKING_STATUSES[b.status]}`),
+      b => `${data.titleOf(b)} ${typeName(b)} ${clientName(b.clientId)} ${b.venue} ${b.address} ${b.notes} ${asLongDate(b.date)} ${BOOKING_STATUSES[b.status]} ${harpName(b) ?? ''} ${data.packageOf(b)?.name ?? ''}`),
     invoices: index(data.invoices.map(i => summarise(data, i, today)), s => `${invoiceSearchText(data, s)} ${asLongDate(s.invoice.issueDate)}`),
     songs: index(data.songs, s => `${s.title} ${s.composer} ${s.tags} ${s.notes}`),
     expenses: index(data.expenses, e => `${e.supplier} ${categoryName(e)} ${e.notes} ${money(e.amountCents)} ${asLongDate(e.date)}`),

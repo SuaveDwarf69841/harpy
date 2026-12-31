@@ -9,6 +9,7 @@ import { contractFor } from '../sums/contracts.js';
 import { EMAIL_DETAILS, INVOICE_EMAIL, formPaper, invoiceEmail, invoiceEmailExample, invoiceEmailProblem, invoiceEmailToSave, invoiceMessage, invoicePaper, receiptMessage, receiptPaper } from '../sums/documents.js';
 import { keptText } from '../sums/kept-fees.js';
 import { bookingCount, drivenKmTenths, isActive, startOf } from '../sums/planning.js';
+import { priceName } from '../sums/prices.js';
 import { setAsideFrom } from '../sums/tax.js';
 import { asDates } from '../sums/wording.js';
 import { acceptQuote, deleteInvoice, saveDocument, saveInvoice, trimmedClient } from '../actions.js';

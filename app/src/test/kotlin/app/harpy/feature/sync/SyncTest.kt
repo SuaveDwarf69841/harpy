@@ -12,6 +12,9 @@ import app.harpy.feature.bookings.adding
 import app.harpy.feature.bookings.changeOwnTypes
 import app.harpy.feature.bookings.renaming
 import app.harpy.feature.email.FakeProvider
+import app.harpy.feature.invoices.HARPS
+import app.harpy.feature.invoices.byHarp
+import app.harpy.feature.invoices.priceOn
 import app.harpy.feature.music.ShadowPdfRenderer
 import app.harpy.feature.tax.detailsFor
 import app.harpy.feature.undo.alreadyBack
@@ -660,6 +663,35 @@ class SyncTest {
         assertEquals("Mimi", load().clients.first().greetingName)
         assertEquals("Mimi", website.records().getValue(id)["greetingName"])
         assertTrue(load().clients.drop(1).all { it.greetingName.isEmpty() })
+    }
+
+    /** Before 1.25 a package had one price, so a phone that hasn't been updated knows nothing of the others. */
+    @Test fun anOlderPhoneThatChangesAPackageKeepsItsPriceForEachHarp() {
+        fill()
+        phone { invoices().save(ServicePackage(1, "Ceremony", priceCents = 65_000).byHarp(65_000, 50_000)); bookings().save(load().bookings.first().copy(harp = HarpType.LEVER, packageId = 1, feeCents = 50_000, paCents = 15_000)) }
+        connect()
+        browser.sync()
+        val newer = mapOf("packages" to setOf("pedalCents", "leverCents", "isPa"), "bookings" to setOf("harp", "packageId", "paCents"))
+        val older = Shape(shape.tables.mapValues { (table, its) -> TableShape(its.key, its.links.filterKeys { it !in newer[table].orEmpty() }, its.columns - newer[table].orEmpty()) })
+        phone { invoices().save(load().packages.single { it.id == 1L }.copy(name = "Ceremony, up to 1 hour", priceCents = 70_000)); bookings().save(load().bookings.first().copy(notes = "Ask for Jo")) }
+        // What it would send.
+        val sent = SyncStore(app).use { store -> live.read(older, store.records(), store.runs(), idFor = website.keys::idFor) }.local
+        val (id, item) = sent.entries.single { it.value["name"] == "Ceremony, up to 1 hour" }
+        assertEquals(listOf("70000", "65000", "50000"), listOf("priceCents", "pedalCents", "leverCents").map { item[it] })
+        assertEquals(listOf("Ask for Jo", "LEVER", id, "15000"), sent.values.single { it["notes"] == "Ask for Jo" }.let { booking -> listOf("notes", "harp", "packageId", "paCents").map { booking[it] } })
+
+        // Once it's updated, the prices that it didn't know about are waiting for it. Its new columns start out empty.
+        SyncStore(app).use { store -> store[SyncStore.COLUMNS] = kotlinx.serialization.json.Json.encodeToString(older.tables.mapValues { it.value.columns.keys }) }
+        live.execSQL("UPDATE packages SET pedalCents = NULL, leverCents = NULL, isPa = 0")
+        live.execSQL("UPDATE bookings SET harp = NULL, packageId = NULL, paCents = NULL")
+        round()
+        assertNull(state.trouble)
+        val now = load()
+        assertEquals(listOf(70_000L, 50_000L), HARPS.map { now.packages.single { it.id == 1L }.priceOn(it) })
+        assertEquals(listOf(HarpType.LEVER, 1L, 50_000L, 15_000L), now.bookings.first().run { listOf(harp, packageId, feeCents, paCents) })
+        assertEquals("50000", website.records().getValue(id)["leverCents"])
+        browser.sync()
+        assertAllAgree()
     }
 
     @Test fun aRecordThatHasToWaitDoesNotHoldUpTheRest() {

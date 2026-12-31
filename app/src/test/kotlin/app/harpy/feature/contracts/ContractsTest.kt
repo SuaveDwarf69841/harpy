@@ -71,6 +71,8 @@ class ContractsTest {
     @Test fun theFeeOnTheBookingFillsItInUntilThereIsAQuote() {
         val agreed = data.copy(bookings = data.bookings.map { if (it.id == 4L) it.copy(clientId = 1, feeCents = 48_000) else it })
         assertEquals("The fee is $480.00, due by $BLANK.", agreed.newContract(4, null, today).clause("Fee and payment"))
+        val withPa = agreed.copy(bookings = agreed.bookings.map { if (it.id == 4L) it.copy(paCents = 15_000) else it })
+        assertEquals("The fee is $630.00, due by $BLANK.", withPa.newContract(4, null, today).clause("Fee and payment"))
     }
 
     @Test fun aQuoteGivesTheFeeUntilThereIsAnInvoice() {

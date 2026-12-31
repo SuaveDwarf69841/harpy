@@ -52,6 +52,9 @@ class UndoTest {
         thereAndBack("An invoice for several lessons") { invoices().delete(it.invoice(4)!!) }
         thereAndBack("A song on a set list") { music().delete(it.songs.first { song -> song.id == 1L }) }
         thereAndBack("Everything on a packing list") { data -> data.packingFor(1).forEach { packing().delete(it) } }
+        runBlocking { load().bookings.filter { it.id in 1..3 }.forEach { db.bookings().save(it.copy(packageId = if (it.id == 2L) 1 else 3)) } }
+        thereAndBack("A package that bookings were priced from") { data -> invoices().delete(data.packages.single { it.id == 3L }) }
+        thereAndBack("What the PA costs") { data -> invoices().delete(data.packages.single { it.isPa }) }
     }
 
     @Test fun nothingDeletedKeepsNothing() = runBlocking {

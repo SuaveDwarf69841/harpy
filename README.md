@@ -96,6 +96,15 @@ The harpist asked for it to look like Google Calendar, with a confirmed booking 
 - `Booking.runningOrder` is called "Details" on the screen.
 - `Booking.feeCents` is what the harpist quoted or the client proposed (`feeProposed`) while it is an enquiry, and the fee after that. A new quote, invoice or contract starts with it, and from then on goes by its own lines. It never counts as income by itself.
 
+## Prices
+
+The harpist plays a pedal harp and a lever harp, charges differently for them, and can bring a PA.
+
+- A package on the price list has one price, or one for each harp. Read it with `priceOn(harp)` and set it with `byHarp`. `priceCents` is always the first of them, because that is the only one that Harpy 1.24 and older can show or change.
+- What the PA costs is on the price list too, marked `isPa`. It goes on top of the fee, so a booking keeps it apart in `paCents`: null without a PA, and 0 when it's part of the fee. What the client pays before travel is `agreedCents`.
+- Choosing a package copies its price to the booking, so changing the price list never changes a booking, a quote or an invoice. Choosing another harp, package or PA for a booking offers to change its open quotes and invoices (`FollowOn.kt`). A price or a line that the harpist wrote differently stays as it is.
+- `feature/invoices/Prices.kt` has the rules, and the website's copy is `web/site/js/sums/prices.js`. `FiguresTest` and `web/test/figures.test.mjs` check that both come to the same.
+
 ## Originals Gigs
 
 Gigs that the harpist puts on, such as Folk in the Yard, are planned under Projects on Home. `feature/gigs` has all of it, and the website's copy is `web/site/js/sums/gigs.js` with `screens/{gigs,musicians,demos,tickets}.js`. `FiguresTest` and `web/test/figures.test.mjs` check that both work out the same.

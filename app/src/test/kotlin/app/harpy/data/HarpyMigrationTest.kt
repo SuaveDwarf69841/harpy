@@ -252,6 +252,24 @@ class HarpyMigrationTest {
         assertEquals("Vow renewal", after.ownBookingTypes.typeChoices().choiceOf(after.booking(1)!!).name)
     }
 
+    /** Harpy 1.24 and earlier had one price for each package, and nowhere to say which harp a booking is on. */
+    @Test fun version10PackagesCostTheSameOnAnyHarp() = runBlocking {
+        oldDatabase(10) {
+            execSQL("INSERT INTO packages (id, name, description, priceCents) VALUES (1, 'Ceremony', 'Up to 1 hour', 65000)")
+            execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes, feeCents) VALUES (1, '', 'WEDDING', 'CONFIRMED', 20500, 900, 1020, 45, 45, '', '', 0, '', '', '', '', 65000)")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load()
+        db.bookings().save(before.booking(1)!!.copy(harp = HarpType.LEVER, packageId = 1, paCents = 15_000))
+        db.invoices().save(before.packages.single().copy(pedalCents = 65_000, leverCents = 50_000))
+        val after = db.load()
+        db.close()
+        assertEquals(ServicePackage(1, "Ceremony", "Up to 1 hour", 65_000), before.packages.single())
+        before.booking(1)!!.let { assertEquals(listOf(null, null, null, 65_000L), listOf(it.harp, it.packageId, it.paCents, it.feeCents)) }
+        after.booking(1)!!.let { assertEquals(listOf(HarpType.LEVER, 1L, 15_000L), listOf(it.harp, it.packageId, it.paCents)) }
+        after.packages.single().let { assertEquals(listOf(65_000L, 65_000L, 50_000L), listOf(it.priceCents, it.pedalCents, it.leverCents)) }
+    }
+
     /** Harpy 1.20 and earlier had no fee on a booking. */
     @Test fun version6BookingsHaveNoFee() = runBlocking {
         oldDatabase(6) {

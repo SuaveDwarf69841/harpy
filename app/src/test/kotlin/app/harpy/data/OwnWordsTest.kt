@@ -38,6 +38,10 @@ class OwnWordsTest {
         assertEquals("a brand keeps its own capitals", "eBay sales", OtherIncome(1, day, OtherIncomeKind.OTHER, otherKind = "eBay sales").kindName)
     }
 
+    @Test fun aBookingSaysWhichHarpItIsOn() {
+        assertEquals(listOf("Pedal harp", "Lever harp", null), listOf(HarpType.PEDAL, HarpType.LEVER, null).map { session.copy(harp = it).harpName })
+    }
+
     @Test fun withoutAnyItIsCalledWhatTheMenuCallsIt() {
         assertEquals("Other", Booking(1, type = BookingType.OTHER, date = day, otherType = "  ").typeName)
         assertEquals("Other", Expense(1, day, category = ExpenseCategory.OTHER).categoryName)

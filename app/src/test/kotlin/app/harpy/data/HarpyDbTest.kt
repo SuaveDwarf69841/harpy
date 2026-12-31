@@ -52,6 +52,19 @@ class HarpyDbTest {
         Unit
     }
 
+    @Test fun deletingAPackageKeepsWhatWasAgreed() = runBlocking {
+        val ceremony = db.invoices().save(ServicePackage(name = "Ceremony", pedalCents = 65_000, leverCents = 50_000))
+        val other = db.invoices().save(ServicePackage(name = "Reception", priceCents = 90_000))
+        assertEquals("changing one keeps its id", ceremony, db.invoices().save(db.load().packages.first { it.id == ceremony }.copy(leverCents = 52_000)))
+        val booking = db.bookings().save(Booking(date = 1, harp = HarpType.LEVER, packageId = ceremony, feeCents = 50_000, paCents = 0))
+        db.bookings().save(Booking(date = 2, packageId = other))
+        db.invoices().delete(db.load().packages.first { it.id == ceremony })
+        val left = db.load()
+        assertEquals(Booking(booking, date = 1, harp = HarpType.LEVER, feeCents = 50_000, paCents = 0), left.booking(booking)!!.copy(addedOn = null))
+        assertEquals(listOf(null, other), left.bookings.map { it.packageId })
+        assertEquals(listOf(other), left.packages.map { it.id })
+    }
+
     @Test fun anInvoiceCanCoverSeveralBookings() = runBlocking<Unit> {
         val client = db.clients().save(Client(name = "Rosa"))
         val lessons = List(3) { db.bookings().save(Booking(type = BookingType.LESSON, clientId = client, date = 20_000L + 7 * it)) }

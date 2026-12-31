@@ -87,10 +87,16 @@ data class Booking(
     val addedOn: Long? = null,
     /** What it is, when "Other" is chosen. Read it with OwnWords.kt. */
     @ColumnInfo(defaultValue = "") val otherType: String = "",
-    /** What the harpist is paid for playing, not counting travel. Null until someone names a fee. */
+    /** What the harpist is paid for playing, not counting travel or [paCents]. Null until someone names a fee. */
     val feeCents: Long? = null,
     /** The client named [feeCents], and the harpist hasn't agreed to it yet. Only means anything while it is an enquiry. */
     @ColumnInfo(defaultValue = "0") val feeProposed: Boolean = false,
+    /** The harp it's played on, or null until the harpist says which. Only the pedal and the lever harp are offered. */
+    val harp: HarpType? = null,
+    /** What it was priced from on the price list. Not a foreign key, for the same reason as [studentId]: InvoiceDao.delete clears it. */
+    val packageId: Long? = null,
+    /** What the harpist charges for bringing their PA, on top of [feeCents]. 0 when the fee covers it, and null when there is no PA. */
+    val paCents: Long? = null,
 )
 
 @Serializable
@@ -151,7 +157,13 @@ data class ServicePackage(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String = "",
     val description: String = "",
+    /** The price on any harp. With a price for each harp, this is the first of them, which is what Harpy 1.24 and earlier show. */
     val priceCents: Long = 0,
+    /** The price on each harp, where that differs. With only one of them, it isn't offered on the other harp. Read them with priceOn() in Prices.kt. */
+    val pedalCents: Long? = null,
+    val leverCents: Long? = null,
+    /** The harpist's PA, which goes on top of a booking's fee and isn't booked by itself. */
+    @ColumnInfo(defaultValue = "0") val isPa: Boolean = false,
 )
 
 enum class DocumentKind(val label: String, val numberPrefix: String) {

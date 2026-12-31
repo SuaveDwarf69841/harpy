@@ -46,6 +46,8 @@ export const categoryName = expense => named(CATEGORIES, expense.category, expen
 export const workName = hours => named(HOME_WORK, hours.work, hours.otherWork);
 export const equipmentKindName = item => named(EQUIPMENT_KINDS, item.kind, item.otherKind);
 export const harpTypeName = profile => named(HARP_TYPES, profile.type, profile.otherType);
+/** "Pedal harp" or "Lever harp", or null when nobody has said which. */
+export const harpName = booking => HARP_TYPES[booking.harp] ?? null;
 export const gigKindName = gig => named(GIG_KINDS, gig.kind, gig.otherKind);
 
 /*

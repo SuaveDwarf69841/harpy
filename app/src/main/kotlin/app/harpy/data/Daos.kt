@@ -226,8 +226,17 @@ abstract class InvoiceDao {
     @Upsert protected abstract suspend fun upsert(payment: Payment): Long
     suspend fun save(payment: Payment): Long = upsert(payment).let { if (payment.id == 0L) it else payment.id }
     @Delete abstract suspend fun delete(payment: Payment)
-    @Upsert abstract suspend fun save(servicePackage: ServicePackage)
-    @Delete abstract suspend fun delete(servicePackage: ServicePackage)
+    @Upsert protected abstract suspend fun upsert(servicePackage: ServicePackage): Long
+    suspend fun save(servicePackage: ServicePackage): Long = upsert(servicePackage).let { if (servicePackage.id == 0L) it else servicePackage.id }
+    @Delete protected abstract suspend fun remove(servicePackage: ServicePackage)
+    @Query("UPDATE bookings SET packageId = NULL WHERE packageId = :packageId") protected abstract suspend fun unlinkBookings(packageId: Long)
+
+    /** Bookings that were priced from it keep their fee. */
+    @Transaction
+    open suspend fun delete(servicePackage: ServicePackage) {
+        unlinkBookings(servicePackage.id)
+        remove(servicePackage)
+    }
 }
 
 @Dao

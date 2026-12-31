@@ -22,6 +22,8 @@ val HomeHours.workName: String get() = named(work.label, work == HomeWork.OTHER,
 val Equipment.kindName: String get() = named(kind.label, kind == EquipmentKind.OTHER, otherKind)
 val Gig.kindName: String get() = named(kind.label, kind == GigKind.OTHER, otherKind)
 val HarpProfile.typeName: String get() = named(type.label, type == HarpType.OTHER, otherType)
+/** "Pedal harp" or "Lever harp", or null when nobody has said which. */
+val Booking.harpName: String? get() = harp?.label
 
 /*
  * What a booking can be, for the chips at the top of its form: the types that Harpy has, then the

@@ -1,10 +1,10 @@
-// Written by scripts/web-schema.mjs from version 10 of the phone's database. Don't edit it here.
-export const VERSION = 10;
+// Written by scripts/web-schema.mjs from version 11 of the phone's database. Don't edit it here.
+export const VERSION = 11;
 /** key: the columns that name a row, or null when it has an id of its own. links: what a column points at, and what happens when that goes. columns: what each starts as. */
 export const TABLES = {
   clients: {"key":null,"links":{},"columns":{"name":"","phone":"","email":"","address":"","notes":"","greetingName":"","businessName":"","abn":"","invoiceEmail":"","invoiceAddress":""}},
   songs: {"key":null,"links":{},"columns":{"title":"","composer":"","tags":"","minutes":0,"notes":""}},
-  packages: {"key":null,"links":{},"columns":{"name":"","description":"","priceCents":0}},
+  packages: {"key":null,"links":{},"columns":{"name":"","description":"","priceCents":0,"pedalCents":null,"leverCents":null,"isPa":0}},
   expenses: {"key":null,"links":{},"columns":{"date":0,"supplier":"","category":"","amountCents":0,"gstCents":0,"businessPercent":0,"receiptFile":null,"notes":"","supplierAbn":"","otherCategory":""}},
   km_rates: {"key":["financialYear"],"links":{},"columns":{"financialYear":0,"cents":0}},
   settings: {"key":["id"],"links":{},"columns":{"id":0,"businessName":"","abn":"","phone":"","email":"","address":"","paymentDetails":"","gstRegistered":0,"paymentTermDays":0,"travelFeeCentsPerKm":0,"defaultTravelMinutes":0,"defaultSetupMinutes":0,"defaultCar":"","packingTemplate":"","remindersOn":0,"reminderMinute":0,"nextQuoteNumber":0,"nextInvoiceNumber":0,"calendarKey":"","leaveAlertMinutes":60,"depreciation":"SMALL_BUSINESS","followQuiet":1,"followThanks":1,"followAnniversaries":1,"followDetails":1,"reviewLink":"","invoiceEmail":"","emailSignature":"","startAddress":"","mapsKey":""}},
@@ -24,7 +24,7 @@ export const TABLES = {
   care_jobs: {"key":null,"links":{"equipmentId":{"to":"equipment","gone":"CASCADE"}},"columns":{"equipmentId":0,"title":"","kind":"","everyMonths":0,"countFrom":0,"bookedFor":null,"strings":""}},
   musician_gear: {"key":null,"links":{"musicianId":{"to":"musicians","gone":"CASCADE"}},"columns":{"musicianId":0,"item":"","quantity":0,"brings":0,"position":0}},
   demos: {"key":null,"links":{"songId":{"to":"songs","gone":"SET NULL"}},"columns":{"songId":null,"title":"","file":null,"link":"","notes":""}},
-  bookings: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"studentId":{"to":"students","gone":"SET NULL"}},"columns":{"title":"","type":"","status":"","clientId":null,"date":0,"startMinute":0,"endMinute":0,"travelMinutes":0,"setupMinutes":0,"venue":"","address":"","returnKmTenths":0,"runningOrder":"","dressCode":"","accessNotes":"","notes":"","seriesId":null,"studentId":null,"tripSkipped":0,"noCharge":0,"addedOn":null,"otherType":"","feeCents":null,"feeProposed":0}},
+  bookings: {"key":null,"links":{"clientId":{"to":"clients","gone":"RESTRICT"},"studentId":{"to":"students","gone":"SET NULL"},"packageId":{"to":"packages","gone":"SET NULL"}},"columns":{"title":"","type":"","status":"","clientId":null,"date":0,"startMinute":0,"endMinute":0,"travelMinutes":0,"setupMinutes":0,"venue":"","address":"","returnKmTenths":0,"runningOrder":"","dressCode":"","accessNotes":"","notes":"","seriesId":null,"studentId":null,"tripSkipped":0,"noCharge":0,"addedOn":null,"otherType":"","feeCents":null,"feeProposed":0,"harp":null,"packageId":null,"paCents":null}},
   care_entries: {"key":null,"links":{"equipmentId":{"to":"equipment","gone":"CASCADE"},"jobId":{"to":"care_jobs","gone":"SET NULL"}},"columns":{"equipmentId":0,"jobId":null,"date":0,"kind":"","title":"","strings":"","doneBy":"","notes":""}},
   packing_items: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"}},"columns":{"bookingId":0,"label":"","packed":0,"position":0}},
   set_list_items: {"key":null,"links":{"bookingId":{"to":"bookings","gone":"CASCADE"},"songId":{"to":"songs","gone":"SET NULL"}},"columns":{"bookingId":0,"songId":null,"title":"","moment":"","requestedByClient":0,"position":0}},

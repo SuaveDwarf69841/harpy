@@ -13,6 +13,7 @@ const { database } = JSON.parse(readFileSync(`${folder}${newest}.json`, 'utf8'))
 const NOT_SYNCED = ['deleted_records'];
 const SOFT_LINKS = {
   'bookings.studentId': 'students',
+  'bookings.packageId': 'packages',
   'invoices.quoteId': 'invoices',
   'payments.creditInvoiceId': 'invoices',
 };

@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 /**
  * Version 1 shipped in Harpy 1.0, version 2 in 1.1, version 3 in 1.6, version 4 in 1.7,
- * version 5 in 1.11, version 6 in 1.12, version 7 in 1.21, version 8 in 1.22 and version 9 in 1.23. Version 10 is for 1.24. Raising the version needs a migration, because
+ * version 5 in 1.11, version 6 in 1.12, version 7 in 1.21, version 8 in 1.22, version 9 in 1.23 and version 10 in 1.24. Version 11 is for 1.25. Raising the version needs a migration, because
  * people's tax records live here, and HarpyMigrationTest has to cover it. A version can still change until it ships.
  * Never use a destructive fallback.
  */
@@ -30,12 +30,13 @@ import java.time.LocalDate
         InvoiceBooking::class, TimeOff::class, UntoldChange::class, OwnBookingType::class,
         Gig::class, GigTask::class, Musician::class, MusicianGear::class, GigMusician::class, GigGear::class, Demo::class, GigCount::class,
     ],
-    version = 10,
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = To2::class), AutoMigration(from = 2, to = 3, spec = To3::class),
         AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class HarpyDb : RoomDatabase() {

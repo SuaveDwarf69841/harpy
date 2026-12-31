@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 internal val NOT_SYNCED = setOf("deleted_records")
 
 /** Columns that point at another record without the database knowing. */
-private val SOFT_LINKS = mapOf("bookings.studentId" to "students", "invoices.quoteId" to "invoices", "payments.creditInvoiceId" to "invoices")
+private val SOFT_LINKS = mapOf("bookings.studentId" to "students", "bookings.packageId" to "packages", "invoices.quoteId" to "invoices", "payments.creditInvoiceId" to "invoices")
 
 /** Columns with the name of a file, and the folder it is in. */
 internal val FILE_COLUMNS = mapOf("expenses.receiptFile" to "receipts", "equipment.receiptFile" to "receipts", "sheets.file" to "sheets", "branding.logoFile" to "brand", "demos.file" to "demos")

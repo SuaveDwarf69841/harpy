@@ -4,7 +4,7 @@
  */
 import { Button, Icon, Labelled, Quiet, cx, html, useHarpy } from '../ui.js';
 import { asFullDate, asMoney, asShortDate, filled } from '../formats.js';
-import { BOOKING_STATUSES, harpName, ownWords, typeName } from '../words.js';
+import { BOOKING_STATUSES, genreList, genreNames, harpName, ownWords, typeName } from '../words.js';
 import { clock, daySteps, playingTimes, runOf } from '../sums/planning.js';
 import { agreedCents, feeDetail, whatItTakes } from '../sums/prices.js';
 import { ContactButtons, mapOf } from './parts.js';
@@ -38,8 +38,9 @@ export function EventFacts({ booking: b }) {
       <div class="buttons-row"><${Button} icon="place" href=${mapOf(filled([venue, address]).join(', '))}>Directions<//></div><//>`}
     <${Detail} icon="person" what="Client">${client ? html`<${DetailLink} title=${client.name} detail=${filled([client.phone, client.email]).join('\n')} href=${`#/client/${client.id}`} /><${ContactButtons} client=${client} />`
       : html`<${DetailLink} title="No client yet" detail="Add one to send a quote or invoice" href=${edit} />`}<//>
-    ${!harpName(b) && isAhead(b) && b.type !== 'LESSON' ? html`<${Detail} icon="music" what="Harp"><${DetailLink} title="No harp chosen" detail=${b.paCents === null ? 'Say which one you’re playing' : 'Bringing the PA'} href=${edit} /><//>`
-      : whatItTakes(b) && html`<${Detail} icon="music" what="Harp"><b>${whatItTakes(b)}</b><//>`}
+    ${!harpName(b) && isAhead(b) && b.type !== 'LESSON' ? html`<${Detail} icon="harp" what="Harp"><${DetailLink} title="No harp chosen" detail=${b.paCents === null ? 'Say which one you’re playing' : 'Bringing the PA'} href=${edit} /><//>`
+      : whatItTakes(b) && html`<${Detail} icon="harp" what="Harp"><b>${whatItTakes(b)}</b><//>`}
+    ${genreNames(b) && html`<${Detail} icon="music" what="Music"><b>${genreNames(b)}</b><small>${genreList(b).length === 1 ? 'Genre requested' : 'Genres requested'}</small><//>`}
     ${b.feeCents !== null ? html`<${Detail} icon="money" what="Fee"><b>${asMoney(agreedCents(b))}</b><small>${feeDetail(data, b)}</small><//>`
       : wantsFee(b) && !data.invoicesCovering(b.id).length && html`<${Detail} icon="money" what="Fee"><${DetailLink} title="No fee yet" detail=${b.status === 'ENQUIRY' ? 'Add what you quoted, or what the client proposed' : 'Add what you agreed on'} href=${edit} /><//>`}
     <${Detail} icon="notes" what="Description">${written.length ? written.map(([label, text]) => html`<${Labelled} label=${label}>${text.trim()}<//>`)

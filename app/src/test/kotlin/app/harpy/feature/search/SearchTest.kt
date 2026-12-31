@@ -45,7 +45,7 @@ class SearchTest {
     @Test fun everyWordHasToMatchInAnyOrder() {
         val data = HarpyData(
             clients = listOf(Client(1, "Zoë D'Arcy", "0400 000 001", "zoe@example.com"), Client(2, "Tom Whitlam")),
-            bookings = listOf(night(1, 2024, 11), night(2, 2025, 11), night(3, 2027, 11), night(4, 2027, 3).copy(harp = HarpType.LEVER, packageId = 1), night(5, 2025, 11, "Rose Hall")),
+            bookings = listOf(night(1, 2024, 11), night(2, 2025, 11), night(3, 2027, 11), night(4, 2027, 3).copy(harp = HarpType.LEVER, packageId = 1, genres = "Classical\nBossa nova"), night(5, 2025, 11, "Rose Hall")),
             packages = listOf(ServicePackage(1, "Cocktail hour")),
             songs = listOf(Song(1, "Après un rêve", "Gabriel Fauré")),
         )
@@ -56,6 +56,7 @@ class SearchTest {
         assertEquals("accents and apostrophes don't matter", listOf(1L), index.find("zoe darcy").clients.map { it.id })
         assertEquals(listOf(1L), index.find("0400000001").clients.map { it.id })
         assertEquals(listOf(1L), index.find("faure").songs.map { it.id })
+        assertEquals("the genre that was asked for", listOf(4L), index.find("bossa").bookings.map { it.id })
         assertTrue(index.find("zither").isEmpty)
         assertTrue("one letter is in nearly everything", index.find(" o ").isEmpty)
     }

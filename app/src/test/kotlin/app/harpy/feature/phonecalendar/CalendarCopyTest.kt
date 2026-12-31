@@ -247,7 +247,7 @@ class CalendarCopyTest {
         listOf("Priya Nair: 0400 000 001", "Details: 3:30 pm processional", "Getting the harp in: Two steps").forEach { assertTrue(it, it in some) }
 
         val whole = data.copy(clients = data.clients.map { it.copy(email = "priya@example.com") }, setListItems = listOf(SetListItem(1, 1, null, "Canon in D", "Processional"), SetListItem(2, 1, null, "Clair de Lune", position = 1)))
-        val paid = wedding.copy(runningOrder = "3:00 pm guests\n3:30 pm processional", dressCode = "Black formal", notes = "Ask for Jo", feeCents = 80_000, harp = HarpType.PEDAL, paCents = 15_000)
+        val paid = wedding.copy(runningOrder = "3:00 pm guests\n3:30 pm processional", dressCode = "Black formal", notes = "Ask for Jo", feeCents = 80_000, harp = HarpType.PEDAL, paCents = 15_000, genres = "Classical\nBossa nova")
         val all = whole.eventFor(paid, CalendarLink().copyingAll()).description
         assertEquals(
             """
@@ -272,6 +272,8 @@ class CalendarCopyTest {
 
             Notes: Ask for Jo
 
+            Genre of music: Classical, Bossa nova
+
             Set list:
             - Processional: Canon in D
             - Clair de Lune
@@ -283,7 +285,7 @@ class CalendarCopyTest {
             """.trimIndent(), all,
         )
         assertTrue("Fee: $950.00, Proposed by the client" in whole.eventFor(paid.copy(status = BookingStatus.ENQUIRY, feeProposed = true), CalendarLink(fee = true)).description)
-        listOf("950", "priya@", "Canon").forEach { assertFalse(it, it in whole.eventFor(paid, CalendarLink(phone = true, notes = true)).description) }
+        listOf("950", "priya@", "Canon", "Bossa").forEach { assertFalse(it, it in whole.eventFor(paid, CalendarLink(phone = true, notes = true)).description) }
         assertFalse("Bring" in whole.eventFor(paid, CalendarLink(fee = true)).description)
         assertEquals(1L, sourceIn(all, "k1"))
         assertNull(sourceIn(all, "k"))

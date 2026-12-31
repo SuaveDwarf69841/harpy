@@ -14,11 +14,12 @@ private val year = FinancialYear.of(today).endYear
 internal fun dataForEveryScreen() = SampleData.create().withContracts(today).withGigs(today).let { base ->
     base.copy(
         // One booking that was called off, and lessons that nobody has been invoiced for.
-        bookings = base.bookings.map { if (it.id == 3L) it.copy(status = BookingStatus.CANCELLED) else it } +
+        bookings = base.bookings.map { if (it.id == 3L) it.copy(status = BookingStatus.CANCELLED) else if (it.id == 1L) it.copy(genres = "Classical\nBossa nova") else it } +
             listOf(4L, 5L).map { Booking(20 + it, type = BookingType.LESSON, clientId = 2, date = today - it, startMinute = 960, endMinute = 1005, studentId = 1) } +
             Booking(30, type = BookingType.OTHER, clientId = 3, date = today + 2, otherType = "recording session") +
-            Booking(31, type = BookingType.OTHER, clientId = 1, date = today + 4, otherType = "aged care concert"),
+            Booking(31, type = BookingType.OTHER, clientId = 1, date = today + 4, otherType = "aged care concert", genres = "Folk"),
         ownBookingTypes = listOf(OwnBookingType(1, "corporate event"), OwnBookingType(2, "aged care concert", 1)),
+        ownGenres = listOf(OwnGenre(1, "Bossa nova"), OwnGenre(2, "Musicals", 1)),
         expenses = base.expenses + Expense(4, today - 1, "Ute Hire Co", ExpenseCategory.OTHER, 8_500, otherCategory = "Harp transport"),
         equipment = base.equipment + Equipment(4, EquipmentKind.OTHER, "Clip-on", otherKind = "Tuner"),
         timeOff = listOf(TimeOff(1, today + 5, today + 25, "Summer holidays")),

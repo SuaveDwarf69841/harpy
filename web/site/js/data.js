@@ -40,6 +40,8 @@ const LISTS = {
   untoldChanges: ['untold_changes', by(c => c.bookingId)],
   // Read them with typeChoices() in words.js, which shows each once.
   ownBookingTypes: ['own_booking_types', by(t => t.position, name, t => t.id)],
+  // And these with genreChoices().
+  ownGenres: ['own_genres', by(g => g.position, name, g => g.id)],
   gigs: ['gigs', by(g => g.id)],
   gigTasks: ['gig_tasks', by(t => t.position, t => t.id)],
   musicians: ['musicians', by(name)],

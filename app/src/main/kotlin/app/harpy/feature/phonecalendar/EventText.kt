@@ -5,6 +5,7 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.HarpyData
 import app.harpy.data.TimeOff
+import app.harpy.data.genreNames
 import app.harpy.data.typeName
 import app.harpy.domain.asMoney
 import app.harpy.domain.blockTime
@@ -63,6 +64,7 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
         booking.dressCode.labelled("Dress code", link.notes),
         booking.accessNotes.labelled("Getting the harp in", link.notes),
         booking.notes.labelled("Notes", link.notes),
+        booking.genreNames.labelled("Genre of music", link.music),
         setListFor(booking.id).filter { it.title.isNotBlank() }.joinToString("\n") { "- " + listOf(it.moment.trim(), it.title.trim()).filter { part -> part.isNotEmpty() }.joinToString(": ") }.takeIf { link.music && it.isNotEmpty() }?.let { "Set list:\n$it" },
         booking.agreedCents?.takeIf { link.fee }?.let { fee -> listOf("Fee: ${fee.asMoney()}", booking.feeFrom()).filter { it.isNotEmpty() }.joinToString(", ") },
         "Added by Harpy. Make changes in Harpy, not here.\n${eventMark(settings.calendarKey, booking.id)}",

@@ -97,6 +97,8 @@ data class Booking(
     val packageId: Long? = null,
     /** What the harpist charges for bringing their PA, on top of [feeCents]. 0 when the fee covers it, and null when there is no PA. */
     val paCents: Long? = null,
+    /** The genres of music that the client asked for, one to a line. Read them with [genreList] in OwnWords.kt. */
+    @ColumnInfo(defaultValue = "") val genres: String = "",
 )
 
 @Serializable
@@ -440,6 +442,18 @@ data class TimeOff(
 @Serializable
 @Entity(tableName = "own_booking_types")
 data class OwnBookingType(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val position: Int = 0,
+)
+
+/**
+ * A genre of music that the harpist added to the list on New booking. A booking keeps the names of the
+ * genres that were asked for, so nothing points here, and removing one leaves its bookings alone.
+ */
+@Serializable
+@Entity(tableName = "own_genres")
+data class OwnGenre(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val position: Int = 0,

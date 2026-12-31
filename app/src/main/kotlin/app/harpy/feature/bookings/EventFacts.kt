@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonOutline
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.genreList
+import app.harpy.data.genreNames
 import app.harpy.data.harpName
 import app.harpy.data.ownWords
 import app.harpy.data.typeName
@@ -86,6 +89,7 @@ internal fun HarpyScope.EventFacts(booking: Booking) = Panel {
     Where(booking)
     Who(booking)
     Playing(booking)
+    Genre(booking)
     Fee(booking)
     Description(booking)
 }
@@ -137,9 +141,21 @@ private fun HarpyScope.Who(booking: Booking) = Fact(Icons.Outlined.PersonOutline
 private fun HarpyScope.Playing(booking: Booking) {
     val playing = booking.whatItTakes()
     val ahead = booking.status == BookingStatus.ENQUIRY || booking.status == BookingStatus.CONFIRMED
-    if (booking.harpName == null && ahead && booking.type != BookingType.LESSON) Fact(Icons.Outlined.MusicNote, "Harp") {
+    if (booking.harpName == null && ahead && booking.type != BookingType.LESSON) Fact(Icons.Outlined.GraphicEq, "Harp") {
         FactLink("No harp chosen", if (booking.paCents != null) "Bringing the PA" else "Say which one you're playing") { go(Routes.editBooking(booking.id)) }
-    } else if (playing.isNotEmpty()) Fact(Icons.Outlined.MusicNote, "Harp") { Text(playing, style = MaterialTheme.typography.titleSmall) }
+    } else if (playing.isNotEmpty()) Fact(Icons.Outlined.GraphicEq, "Harp") { Text(playing, style = MaterialTheme.typography.titleSmall) }
+}
+
+/** What music the client asked for, if they did. */
+@Composable
+private fun Genre(booking: Booking) {
+    val count = booking.genreList.size
+    if (count > 0) Fact(Icons.Outlined.MusicNote, "Music") {
+        Column {
+            Text(booking.genreNames, style = MaterialTheme.typography.titleSmall)
+            Text(if (count == 1) "Genre requested" else "Genres requested", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 @Composable

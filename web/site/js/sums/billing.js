@@ -4,8 +4,8 @@
  */
 import { asDuration, asKm, asLongDate, asMoney, asSentence, asShortDate, dateOf, distinct, filled, groupBy, gstIn, inYear, lower, percentOf, sorted, sum } from '../formats.js';
 import { NUMBER_PREFIX, ownWords } from '../words.js';
-import { greeting } from '../data.js';
-import { nameAndBusiness } from './clients.js';
+import { contactOf, greeting, isPaidByAnother, payerOf } from '../data.js';
+import { allBookingsOf, nameAndBusiness } from './clients.js';
 import { bookingCount, drivenKmTenths, isActive, playingMinutes, runOf, startOf } from './planning.js';
 import { asDates, bookerOf, kindOfEvent } from './wording.js';
 
@@ -82,7 +82,7 @@ export const needsInvoice = (data, booking) => booking.type !== 'LESSON' && isUn
 const between = (day, from, to) => day >= from && day <= to;
 
 /** What a quote to this client could be for, soonest first. */
-export const quotable = (data, clientId, today) => sorted(data.bookings.filter(b => b.clientId === clientId && between(b.date, today, today + LOOK_AHEAD_DAYS) && isOpen(data, b)), startOf);
+export const quotable = (data, clientId, today) => sorted(allBookingsOf(data, clientId).filter(b => between(b.date, today, today + LOOK_AHEAD_DAYS) && isOpen(data, b)), startOf);
 /** Which bookings a quote asked for on this one starts with. An enquiry about a run is about all of it. */
 export function toQuote(data, booking, today) {
   if (booking.type !== 'LESSON' && booking.seriesId === null) return [];
@@ -91,14 +91,14 @@ export function toQuote(data, booking, today) {
 }
 /** What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, whose own bookings can stay on it. */
 export const billable = (data, clientId, today, invoiceId = null) => sorted(
-  data.bookings.filter(b => b.clientId === clientId && between(b.date, today - LOOK_BACK_DAYS, today + LOOK_AHEAD_DAYS) && isUnbilled(data, b, invoiceId)), startOf);
+  data.bookingsBilledTo(clientId).filter(b => between(b.date, today - LOOK_BACK_DAYS, today + LOOK_AHEAD_DAYS) && isUnbilled(data, b, invoiceId)), startOf);
 /**
  * What an invoice or a contract for this client could be about, latest first. [chosen] is what it is about already.
  * A client with no bookings may be paying for somebody else's, so they are offered every one.
  */
 export function bookingsToChoose(data, clientId, chosen) {
-  const any = !clientId || !data.bookings.some(b => b.clientId === clientId && b.status !== 'CANCELLED');
-  return sorted(data.bookings.filter(b => b.id === chosen || (b.status !== 'CANCELLED' && (any || b.clientId === null || b.clientId === clientId))), b => -b.date);
+  const any = !clientId || !allBookingsOf(data, clientId).some(b => b.status !== 'CANCELLED');
+  return sorted(data.bookings.filter(b => b.id === chosen || (b.status !== 'CANCELLED' && (any || contactOf(b) === null || b.clientId === clientId || payerOf(b) === clientId))), b => -b.date);
 }
 /** Splits a run of bookings where it stops for a while, as lessons do for the school holidays. Fortnightly ones stay together. */
 export function byTerm(bookings) {
@@ -130,14 +130,15 @@ export function waitingToBill(now, ahead, open) {
   if (ahead.length) return notYet(ahead) + (ahead.length === 1 ? ', still to come' : ', all still to come');
   return `${bookingCount(open)} from before your last invoice`;
 }
-/** Lessons each client has had and not been invoiced for. The one whose lessons have waited longest comes first. */
+/** Lessons that each client pays for and hasn't been invoiced for. The one whose lessons have waited longest comes first. */
 export const lessonsToBill = (data, today) => sorted(data.clients
   .map(client => ({ client, lessons: toBillNow(data, client.id, today).filter(b => b.type === 'LESSON') }))
   .filter(w => w.lessons.length), w => w.lessons[0].date);
 /** For changing a student's price, which goes on every lesson that isn't on an invoice yet and has no fee of its own, even ones taught before it changed. Empty when there are none. */
 export function taughtAtOldPrice(data, changed, today) {
-  const lessons = !changed.lessonCents ? [] : toBillNow(data, changed.clientId, today)
-    .filter(b => b.type === 'LESSON' && b.studentId === changed.id && b.feeCents === null && ![0, changed.lessonCents].includes(usualPrice(data, changed.clientId, lineName(data, b), b)));
+  const payers = !changed.lessonCents ? [] : distinct(data.bookings.filter(b => b.type === 'LESSON' && b.studentId === changed.id).map(payerOf)).filter(p => p !== null);
+  const lessons = sorted(payers.flatMap(payer => toBillNow(data, payer, today)
+    .filter(b => b.type === 'LESSON' && b.studentId === changed.id && b.feeCents === null && ![0, changed.lessonCents].includes(usualPrice(data, payer, lineName(data, b), b)))), b => b.date);
   if (!lessons.length) return '';
   const day = asShortDate(lessons[0].date, today);
   return lessons.length === 1 ? `The lesson on ${day} isn’t on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one.`
@@ -145,10 +146,10 @@ export function taughtAtOldPrice(data, changed, today) {
 }
 /** Lessons that have happened with nobody down to pay for them, oldest first. */
 export const lessonsWithoutClient = (data, today) => sorted(
-  data.bookings.filter(b => b.type === 'LESSON' && b.clientId === null && b.date >= today - LOOK_BACK_DAYS && b.date < today && isUnbilled(data, b)), startOf);
+  data.bookings.filter(b => b.type === 'LESSON' && payerOf(b) === null && b.date >= today - LOOK_BACK_DAYS && b.date < today && isUnbilled(data, b)), startOf);
 /** The ones worth a reminder, because they have waited a month or no more are booked for now. */
 export const lessonsWaiting = (data, today) => lessonsToBill(data, today).filter(w => w.lessons[0].date <= today - LESSONS_WAIT_DAYS ||
-  !data.bookings.some(b => b.clientId === w.client.id && b.type === 'LESSON' && isActive(b) && b.status !== 'COMPLETED' && between(b.date, today, today + NEXT_LESSON_DAYS)));
+  !data.bookingsBilledTo(w.client.id).some(b => b.type === 'LESSON' && isActive(b) && b.status !== 'COMPLETED' && between(b.date, today, today + NEXT_LESSON_DAYS)));
 
 // Quotes and invoices while they are being edited. A form is {invoice, lines, asksDeposit, covers, depositPercent, lastKey},
 // and a line is {key, kind, description, quantity, cents, group}. Cents are what was typed, so a discount is positive.
@@ -261,15 +262,15 @@ export function withTravel(form, from, to) {
 /** What this client pays for when an invoice isn't for one booking, such as a month of lessons. */
 export function usualIncome(data, clientId) {
   if (!clientId) return 'EVENTS';
-  const theirs = data.bookings.filter(b => b.clientId === clientId && b.status !== 'CANCELLED');
+  const theirs = data.bookingsBilledTo(clientId).filter(b => b.status !== 'CANCELLED');
   return (theirs.length ? theirs.every(b => b.type === 'LESSON') : data.studentsOf(clientId).length > 0) ? 'LESSONS' : 'EVENTS';
 }
 
-/** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. */
+/** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. Somebody who only pays has to be told whose lesson it was. */
 export function lineName(data, booking) {
   const thing = booking.title.trim() || (booking.type === 'LESSON' ? 'Harp lesson' : kindOfEvent(booking));
   const student = data.student(booking.studentId)?.name.trim();
-  return filled([thing, student !== undefined && student !== data.client(booking.clientId)?.name.trim() && !thing.includes(student) ? student : '', asDuration(playingMinutes(booking))]).join(', ');
+  return filled([thing, student !== undefined && (isPaidByAnother(booking) || student !== data.client(booking.clientId)?.name.trim()) && !thing.includes(student) ? student : '', asDuration(playingMinutes(booking))]).join(', ');
 }
 export const firstLine = text => text.split('\n')[0].trim();
 
@@ -298,6 +299,13 @@ function priceEach(data, bookings, clientId, name) {
 /** The fee that was typed on the booking, for playing. */
 const feeLineFor = (data, booking) => (booking && booking.feeCents !== null ? newLine('ITEM', { description: lineName(data, booking), cents: booking.feeCents }) : null);
 
+/** Who it goes to once it is for [bookings]: whoever booked gets a quote, and whoever pays gets an invoice. Anyone chosen already stays, unless a new invoice was going to whoever booked them. */
+function clientFor({ invoice }, bookings) {
+  const isQuote = invoice.kind === 'QUOTE', theirs = distinct(bookings.map(isQuote ? contactOf : payerOf)).filter(c => c !== null);
+  if (!invoice.clientId) return theirs[0] ?? null;
+  return !isQuote && !invoice.id && theirs.length === 1 && bookings.every(b => b.clientId === invoice.clientId) ? theirs[0] : invoice.clientId;
+}
+
 /** Links the form to one booking, swapping its fee and the travel unless the harpist has changed them. */
 export function withBooking(data, form, booking) {
   const before = data.booking(form.invoice.bookingId), ours = [travelLineFor(data, before?.returnKmTenths ?? 0), feeLineFor(data, before)].filter(Boolean), fee = feeLineFor(data, booking);
@@ -306,7 +314,7 @@ export function withBooking(data, form, booking) {
   let next = { ...form, lines: kept };
   if (fee && !kept.some(l => l.kind === 'ITEM')) next = addLine(next, fee);
   next = editInvoice(next, {
-    bookingId: booking?.id ?? null, clientId: form.invoice.clientId || (booking?.clientId ?? null),
+    bookingId: booking?.id ?? null, clientId: booking && booking.id !== form.invoice.bookingId ? clientFor(form, [booking]) : form.invoice.clientId,
     incomeType: booking ? (booking.type === 'LESSON' ? 'LESSONS' : 'EVENTS') : form.invoice.incomeType,
   });
   const travel = travelLineFor(data, booking?.returnKmTenths ?? 0);
@@ -353,7 +361,7 @@ export function withBookings(data, form, chosen) {
   const kept = loose.lines.filter((line, at) => (line.group ? groups.has(line.group) && loose.lines.findIndex(l => l.group === line.group) === at : !isBlankLine(line) && !(oldTravel && sameLine(line, oldTravel))));
   let next = { ...loose, lines: kept, covers: chosen.map(b => b.id) };
   next = editInvoice(next, {
-    clientId: next.invoice.clientId || (chosen.find(b => b.clientId !== null)?.clientId ?? null),
+    clientId: !form.covers.length || !form.invoice.clientId ? clientFor(form, chosen) : form.invoice.clientId,
     // The dates of something already saved are the harpist's own choice.
     dueDate: isQuote && !next.invoice.id ? quoteEnds(next.invoice.issueDate, chosen.length ? Math.min(...chosen.map(b => b.date)) : null) : next.invoice.dueDate,
   });
@@ -397,20 +405,26 @@ export function withClient(data, form, clientId) {
   const { invoice, covers } = form, untouched = invoice.bookingId === null && !covers.length && invoice.incomeType === usualIncome(data, invoice.clientId);
   return editInvoice(form, { clientId, incomeType: untouched ? usualIncome(data, clientId) : invoice.incomeType });
 }
-/** Says so when what is being written, such as an "invoice", goes to someone who didn't book it, because that can also be a slip. [name] is a client who isn't saved yet. */
+/**
+ * Says so when what is being written, such as an "invoice", goes to someone who didn't book it, or an invoice goes to
+ * whoever did though the booking says that somebody else gets it, because either can also be a slip. [name] is a client who isn't saved yet.
+ */
 export function goesToAnother(data, bookings, clientId, what, name = data.client(clientId)?.name ?? '') {
-  const bookers = distinct(bookings.map(b => bookerOf(data, b, clientId)?.name.trim()).filter(Boolean));
-  return name.trim() && bookers.length ? `Booked by ${asSentence(bookers)}. The ${what} goes to ${name.trim()}.` : '';
+  const names = people => distinct(people.map(c => c?.name.trim()).filter(Boolean)), bookers = names(bookings.map(b => bookerOf(data, b, clientId)));
+  const payers = what === 'invoice' ? names(bookings.filter(b => isPaidByAnother(b) && payerOf(b) !== clientId).map(b => data.client(payerOf(b)))) : [];
+  if (!name.trim()) return '';
+  if (bookers.length) return `Booked by ${asSentence(bookers)}. The ${what} goes to ${name.trim()}.`;
+  return payers.length ? `On ${bookings.length === 1 ? 'this booking' : 'these bookings'}, you chose ${asSentence(payers)} to get the invoice.` : '';
 }
-/** Whose bookings this client has been invoiced for along with others, such as a plan manager who pays for a student's lessons. */
+/** Who else's bookings this client has been invoiced for, such as a plan manager who has paid for a student's lessons before. Bookings that say so themselves are the client's own to pay. */
 export const paysFor = (data, clientId) => distinct(data.invoices.filter(i => i.clientId === clientId && i.kind === 'INVOICE' && i.status !== 'VOID')
-  .flatMap(i => data.bookingsOn(i.id)).map(b => b.clientId)).filter(c => c !== null && c !== clientId);
+  .flatMap(i => data.bookingsOn(i.id)).map(payerOf)).filter(c => c !== null && c !== clientId);
 
 /** [toBill] starts it with whatever this client has had and not been invoiced for. */
 export function newInvoiceForm(data, { quote = false, bookingId = null, clientId = null, toBill = false }, today) {
   const booking = data.booking(bookingId), client = data.client(clientId);
   const blank = formFor({
-    kind: quote ? 'QUOTE' : 'INVOICE', number: '', status: 'DRAFT', incomeType: usualIncome(data, client?.id), clientId: booking?.clientId ?? client?.id ?? null, bookingId: null,
+    kind: quote ? 'QUOTE' : 'INVOICE', number: '', status: 'DRAFT', incomeType: usualIncome(data, client?.id), clientId: (booking && (quote ? contactOf : payerOf)(booking)) ?? client?.id ?? null, bookingId: null,
     issueDate: today, dueDate: quote ? quoteEnds(today, null) : dueDates(today, data.settings.paymentTermDays, null, false).balance,
     depositCents: 0, depositDueDate: null, includesGst: data.settings.gstRegistered, notes: '', quoteId: null,
     rehearsals: 0, shows: 0, otherCalls: 0, otherCallsName: '', callMinute: null, soundCheckMinute: null, setTimes: '',
@@ -465,11 +479,20 @@ function copyOf(data, source, today, bookingDate, lines) {
 }
 /** The invoice for an accepted quote, dated today. It can be for only [some] of the quote's bookings. */
 export function invoiceFromQuote(data, quote, today, some = null) {
-  const asInvoice = document => ({ ...document, kind: 'INVOICE', quoteId: quote.id });
+  const asInvoice = document => ({ ...document, kind: 'INVOICE', quoteId: quote.id, clientId: payerIdFor(quote, some ?? data.bookingsFor(quote)) });
   if (!some) return copyOf(data, asInvoice(quote), today, firstDay(data.bookingsFor(quote)), data.linesOf(quote.id));
   const form = onlyFor(data, quote, some);
   return copyOf(data, asInvoice(savedInvoice(form)), today, firstDay(some), savedLines(form));
 }
+/** Who gets the invoice for a quote: whoever pays for what it's for, when the quote went to whoever booked that. */
+function payerIdFor(quote, bookings) {
+  const payers = distinct(bookings.map(payerOf)).filter(p => p !== null);
+  return payers.length === 1 && bookings.every(b => b.clientId === quote.clientId) ? payers[0] : quote.clientId;
+}
+/** Who the invoice will be made out to once this quote is accepted. */
+export const payerFor = (data, quote) => { const on = stillOn(data, quote); return data.client(payerIdFor(quote, on.length ? on : data.bookingsFor(quote))); };
+/** The bookings that an accepted quote is still for. Since it went out, some may have been cancelled or put on an invoice of their own. */
+export function stillOn(data, quote) { const covered = data.bookingsOn(quote.id), open = covered.filter(b => isOpen(data, b)); return open.length ? open : covered; }
 /** The same client and items again, for a repeat performance or another month of lessons. */
 export const repeatOf = (data, invoice, today) => copyOf(data, { ...invoice, bookingId: null, quoteId: null }, today, null, data.linesOf(invoice.id));
 export const invoiceMadeFrom = (data, quote) => data.invoices.find(i => i.quoteId === quote.id) ?? null;

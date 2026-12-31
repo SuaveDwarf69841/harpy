@@ -199,7 +199,7 @@ fun HarpyScope.EmailSection(client: Client, booking: Booking? = null) {
     SectionTitle("Emails") { TextButton(onClick = { start(client) }) { Text("Write email") } }
     if (theirs.isEmpty()) Text(if (booking == null) "None in the last two months." else "None about this booking yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // A long planning conversation would push everything else off the screen.
-    (if (all) theirs else theirs.take(3)).forEach { ConversationRow(it, state, showBooking = booking == null, showName = false) }
+    (if (all) theirs else theirs.take(3)).forEach { ConversationRow(it, state, showBooking = booking == null, showName = booking?.isPaidByAnother == true) }
     if (!all && theirs.size > 3) TextButton(onClick = { all = true }) { Text("Show all ${theirs.size}") }
     if (booking == null) OlderEmails(client)
 }

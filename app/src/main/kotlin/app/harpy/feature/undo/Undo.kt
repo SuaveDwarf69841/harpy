@@ -131,6 +131,8 @@ suspend fun HarpyDb.putBack(record: DeletedRecord): Unit = try {
         val db = openHelper.writableDatabase
         val removal = Json.decodeFromString<Removal>(record.rows)
         db.parentsFirst().forEach { table -> removal.rows[table]?.forEach { if (!db.isBack(table, it)) db.insert(table, it) } }
+        // Whoever a booking's invoice went to may have been deleted since, and the database doesn't know about that link.
+        db.execSQL("UPDATE bookings SET invoiceClientId = NULL WHERE invoiceClientId NOT IN (SELECT id FROM clients)")
         val known = db.tables()
         removal.links.filter { link -> link.table in known && db.columnsOf(link.table).any { it.name == link.column } }.forEach { link ->
             // Left alone if it was changed again in the meantime.

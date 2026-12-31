@@ -95,7 +95,7 @@ export function newBooking(settings, date, clientId = null) {
   const { travel, setup } = usual('WEDDING', settings);
   return {
     title: '', type: 'WEDDING', status: 'CONFIRMED', clientId, date, startMinute: 15 * 60, endMinute: 17 * 60, travelMinutes: travel, setupMinutes: setup,
-    venue: '', address: '', returnKmTenths: 0, runningOrder: '', dressCode: '', accessNotes: '', notes: '', seriesId: null, studentId: null,
+    venue: '', address: '', returnKmTenths: 0, runningOrder: '', dressCode: '', accessNotes: '', notes: '', seriesId: null, studentId: null, invoiceClientId: null,
     tripSkipped: 0, noCharge: 0, addedOn: null, otherType: '', feeCents: null, feeProposed: 0,
   };
 }
@@ -154,7 +154,8 @@ export function withSameChange(booking, before, after) {
   together(['type', 'otherType']);
   together(['feeCents', 'feeProposed']);
   if (after.status !== 'COMPLETED') together(['status']);
-  for (const column of ['title', 'clientId', 'studentId', 'travelMinutes', 'setupMinutes', 'venue', 'address', 'returnKmTenths', 'runningOrder', 'dressCode', 'accessNotes', 'notes']) together([column]);
+  for (const column of ['title', 'clientId', 'invoiceClientId', 'studentId', 'travelMinutes', 'setupMinutes', 'venue', 'address', 'returnKmTenths', 'runningOrder', 'dressCode', 'accessNotes', 'notes']) together([column]);
+  if (changed.invoiceClientId === changed.clientId) changed.invoiceClientId = null;
   if (mod(booking.date - before.date, 7) === 0) changed.date = booking.date + after.date - before.date;
   return changed;
 }
@@ -166,11 +167,14 @@ export function runChange(bookings, before, after) {
   return { count: changed.length, newClashes: changed.filter(([old, now]) => isActive(now) && clashesWith(others, now).length && !clashesWith(others, old).length).length };
 }
 
+/** Stand for the clients of a booking who were typed on its form and aren't saved yet: whoever booked, and whoever gets the invoice. */
+export const UNSAVED_CLIENT = 'unsaved', UNSAVED_PAYER = 'unsaved payer';
 /**
- * Everything on the booking form. A new client or student is saved together with the booking.
+ * Everything on the booking form. A new client or student is saved together with the booking, and so is
+ * newPayer, who gets the invoice instead of whoever booked.
  * needsDate is true until someone has said which day it is, so that a guess is never saved.
  */
-export const bookingForm = (booking, more = {}) => ({ booking, newClient: null, newStudent: null, everyWeeks: 0, times: 8, needsDate: false, skipTimeOff: true, ...more });
+export const bookingForm = (booking, more = {}) => ({ booking, newClient: null, newStudent: null, everyWeeks: 0, times: 8, needsDate: false, skipTimeOff: true, newPayer: null, ...more });
 const isRun = form => !form.booking.id && form.everyWeeks > 0;
 /** One booking, or a run of them on the same weekday. Any that would fall in time off are left out, and the run goes on for longer instead. */
 export function bookingsFrom(form, timeOff) {
@@ -189,9 +193,10 @@ export function daysOff(form, timeOff) {
   return days;
 }
 /** What has to be fixed before saving, or blank. */
-export function bookingProblem({ booking, newClient, newStudent, needsDate }) {
+export function bookingProblem({ booking, newClient, newStudent, newPayer, needsDate }) {
   if (newClient && !newClient.name.trim()) return 'Add the new client’s name, or choose no client.';
   if (booking.type === 'LESSON' && newStudent !== null && !newStudent.trim()) return 'Add the student’s name, or choose no student.';
+  if (newPayer && !newPayer.name.trim()) return 'Add a name for who the invoice goes to, or choose the same client.';
   if (needsDate) return 'Choose the date.';
   if (booking.startMinute === booking.endMinute) return 'The start and finish times are the same.';
   return '';
@@ -201,6 +206,12 @@ export function withBookingClient(form, id, students) {
   const theirs = students.filter(s => s.clientId === id);
   return { ...form, booking: { ...form.booking, clientId: id, studentId: theirs.length === 1 ? theirs[0].id : null }, newClient: null, newStudent: null };
 }
+/** Null, or whoever booked, is for the invoice to go to the same client. */
+export const withBookingPayer = (form, id) => ({ ...form, booking: { ...form.booking, invoiceClientId: id === form.booking.clientId ? null : id }, newPayer: null });
+/** The booking on the form, with UNSAVED_CLIENT and UNSAVED_PAYER in place of anyone who isn't saved yet. */
+export const withUnsaved = ({ booking, newClient, newPayer }) => ({
+  ...booking, clientId: newClient ? UNSAVED_CLIENT : booking.clientId, invoiceClientId: newPayer ? UNSAVED_PAYER : booking.invoiceClientId ?? null,
+});
 /** A form for the same thing again: more of the run, starting where it leaves off, or one more booking on another day. */
 export function again(bookings, booking, today) {
   const run = runOf(bookings, booking), { id, ...rest } = booking, fresh = { ...rest, status: 'CONFIRMED', tripSkipped: 0, noCharge: 0, feeProposed: 0 };

@@ -46,6 +46,7 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
 import app.harpy.feature.email.emailStarter
 import app.harpy.feature.paper.filled
+import app.harpy.feature.settings.abnProblem
 import app.harpy.platform.dial
 import app.harpy.platform.textMessage
 import app.harpy.ui.Field
@@ -92,23 +93,38 @@ fun ActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
 /** Name, phone and email, shared by the client form and the "new client" part of a booking. */
 @Composable
 fun HarpyScope.ClientBasics(client: Client, onChange: (Client) -> Unit, nameError: String = "") {
-    Field(
-        "Name", client.name, { onChange(client.copy(name = it)) }, capitals = KeyboardCapitalization.Words, error = nameError,
-        help = data.sameName(client)?.let { "You already have a client called ${it.name}." }.orEmpty(),
-    )
+    NameField(client, onChange, nameError)
     Field("Phone", client.phone, { onChange(client.copy(phone = it)) }, keyboard = KeyboardType.Phone)
     Field("Email", client.email, { onChange(client.copy(email = it)) }, keyboard = KeyboardType.Email)
 }
 
-/** Finds a client, or starts a new one. */
+/** What an invoice needs, for someone new who only pays. [booker] is who booked, when they are new as well. */
 @Composable
-fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, onDismiss: () -> Unit, students: List<Student> = emptyList()) = AlertDialog(
+fun HarpyScope.PayerBasics(client: Client, onChange: (Client) -> Unit, booker: Client?, nameError: String = "") {
+    NameField(client, onChange, nameError, booker)
+    Field("Business name", client.businessName, { onChange(client.copy(businessName = it)) }, capitals = KeyboardCapitalization.Words, help = "The invoice is made out to this. Leave it empty for a person.")
+    Field("ABN", client.abn, { onChange(client.copy(abn = it)) }, keyboard = KeyboardType.Number, error = abnProblem(client.abn))
+    Field("Email", client.email, { onChange(client.copy(email = it)) }, keyboard = KeyboardType.Email, help = "Invoices and receipts go here")
+    Field("Address", client.address, { onChange(client.copy(address = it)) }, lines = 2, capitals = KeyboardCapitalization.Words, help = "Printed on their invoices")
+}
+
+@Composable
+private fun HarpyScope.NameField(client: Client, onChange: (Client) -> Unit, error: String, beside: Client? = null) = Field(
+    "Name", client.name, { onChange(client.copy(name = it)) }, capitals = KeyboardCapitalization.Words, error = error,
+    help = (data.sameName(client) ?: beside?.takeIf { it.isCalled(client.name) })?.let { "You already have a client called ${it.name.trim()}." }.orEmpty(),
+)
+
+/** Finds a client, or starts a new one. [same] is a first choice that needs no client of its own, in place of "No client". */
+@Composable
+fun ClientPicker(
+    clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, onDismiss: () -> Unit, students: List<Student> = emptyList(), title: String = "Choose a client", same: String = "",
+) = AlertDialog(
     onDismissRequest = onDismiss,
     // Its own width, for the reason given in FormDialog.
     modifier = Modifier.padding(horizontal = 24.dp),
     properties = DialogProperties(usePlatformDefaultWidth = false),
-    title = { Text("Choose a client") },
-    text = { ClientPickerList(clients, onPick, onNew, students) },
+    title = { Text(title) },
+    text = { ClientPickerList(clients, onPick, onNew, students, same) },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
 )
 
@@ -116,11 +132,12 @@ fun ClientPicker(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name:
 private const val SEARCH_FROM = 8
 
 @Composable
-internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, students: List<Student> = emptyList()) {
+internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, onNew: (name: String) -> Unit, students: List<Student> = emptyList(), same: String = "") {
     var search by rememberSaveable { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (clients.size >= SEARCH_FROM) Field("Search", search, { search = it }, capitals = KeyboardCapitalization.Words)
         LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            if (search.isBlank() && same.isNotEmpty()) item { PickerRow(same) { onPick(null) } }
             item {
                 // Someone who searched for a name and didn't find it has already typed it.
                 val name = search.trim().takeIf { text -> text.any { it.isLetter() } && '@' !in text }.orEmpty()
@@ -130,7 +147,7 @@ internal fun ClientPickerList(clients: List<Client>, onPick: (Client?) -> Unit, 
                 val theirs = (listOf(client.worksFor) + students.filter { it.clientId == client.id && it.name != client.name }.map { it.name }).filled().joinToString(", ")
                 PickerRow(if (theirs.isEmpty()) client.name else "${client.name} ($theirs)") { onPick(client) }
             }
-            if (search.isBlank()) item { PickerRow("No client", MaterialTheme.colorScheme.onSurfaceVariant) { onPick(null) } }
+            if (search.isBlank() && same.isEmpty()) item { PickerRow("No client", MaterialTheme.colorScheme.onSurfaceVariant) { onPick(null) } }
         }
     }
 }

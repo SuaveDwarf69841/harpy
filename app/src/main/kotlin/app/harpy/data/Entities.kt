@@ -56,6 +56,7 @@ data class Booking(
     val title: String = "",
     val type: BookingType = BookingType.WEDDING,
     val status: BookingStatus = BookingStatus.CONFIRMED,
+    /** Who booked the harpist, and who to talk to about the day. */
     val clientId: Long? = null,
     /** Day the harpist starts playing. */
     val date: Long,
@@ -79,6 +80,8 @@ data class Booking(
     val seriesId: Long? = null,
     /** Whose lesson it is. Not a foreign key, because SQLite can't add one to a table that already has records: StudentDao.delete clears it. */
     val studentId: Long? = null,
+    /** Who the invoice goes to when that isn't [clientId], such as the couple whose planner booked. Read it with [payerId]. Not a foreign key either: ClientDao.delete checks it. */
+    val invoiceClientId: Long? = null,
     /** There is no car trip to log, such as when someone else drove. Stops the trip log asking. */
     @ColumnInfo(defaultValue = "0") val tripSkipped: Boolean = false,
     /** Played as a gift or a favour, so nothing should ask for an invoice. */
@@ -97,7 +100,16 @@ data class Booking(
     val packageId: Long? = null,
     /** What the harpist charges for bringing their PA, on top of [feeCents]. 0 when the fee covers it, and null when there is no PA. */
     val paCents: Long? = null,
-)
+) {
+    /** Who the invoice goes to: whoever booked, unless somebody else was chosen. */
+    val payerId: Long? get() = invoiceClientId ?: clientId
+
+    /** Whoever booked, or else whoever gets the invoice, when nobody has said who booked. The quote and the contract go to them, and it goes by their name. */
+    val contactId: Long? get() = clientId ?: invoiceClientId
+
+    /** Somebody other than whoever booked gets the invoice. */
+    val isPaidByAnother: Boolean get() = payerId != clientId
+}
 
 @Serializable
 @Entity(

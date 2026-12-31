@@ -1,5 +1,6 @@
 /* Agreements: writing them, signing them on this screen or on paper, and the usual wording they start from. */
 import { Button, Chips, Choice, Confirm, DateField, Empty, Field, FirstFew, FormDialog, Icon, IconButton, Labelled, Menu, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, cx, html, useDraft, useHarpy, useRef, useState } from '../ui.js';
+import { contactOf } from '../data.js';
 import { asLongDate, asShortDate, filled, sorted } from '../formats.js';
 import { CONTRACT_KINDS, CONTRACT_STATUSES } from '../words.js';
 import { signContract } from '../actions.js';
@@ -81,7 +82,7 @@ export function EditContract({ id, booking: bookingId, client: clientId }) {
   if (id && stored?.status !== 'DRAFT') return html`<${Missing} />`;
   const set = change => edit({ contract: { ...contract, ...change } }), clauses = clausesOf(contract.clauses), blanks = blanksIn(clauses), problem = !contract.clientId && 'Choose a client';
   const choose = change => { const changed = { ...contract, ...change }, fresh = draftClauses(data, changed); edit({ contract: contract.clauses === filledIn ? { ...changed, clauses: fresh } : changed, filledIn: fresh }); };
-  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: contract.clientId ?? booking?.clientId ?? null, kind: booking ? kindFor(booking) : contract.kind }); };
+  const pickBooking = b => { const booking = data.booking(b); choose({ bookingId: b, clientId: contract.clientId ?? (booking && contactOf(booking)), kind: booking ? kindFor(booking) : contract.kind }); };
   const bookings = bookingsToChoose(data, contract.clientId, contract.bookingId), another = goesToAnother(data, [data.booking(contract.bookingId)].filter(Boolean), contract.clientId, 'contract');
   const save = () => { setTried(true); if (!problem) finish(s => s.put('contracts', { ...contract, clauses: storedClauses(clauses) }), id ? null : c => `contract/${c}`, id ? `contract/${id}` : 'contracts'); };
   return html`<${Screen} title=${id ? 'Edit contract' : 'New contract'} back=${id ? `contract/${id}` : 'contracts'} save=${{ label: 'Save contract', run: save, problem: tried && problem }}>

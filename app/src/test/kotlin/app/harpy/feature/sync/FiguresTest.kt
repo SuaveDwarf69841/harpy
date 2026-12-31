@@ -6,8 +6,12 @@ import app.harpy.TestHarpyApp
 import app.harpy.data.*
 import app.harpy.domain.*
 import app.harpy.feature.bookings.*
+import app.harpy.feature.clients.allBookingsOf
+import app.harpy.feature.clients.canDeleteClient
 import app.harpy.feature.clients.invoicesOf
 import app.harpy.feature.clients.madeOutToOthers
+import app.harpy.feature.clients.nextBookingFor
+import app.harpy.feature.clients.otherClient
 import app.harpy.feature.clients.owedBy
 import app.harpy.feature.contracts.*
 import app.harpy.feature.expenses.*
@@ -162,9 +166,22 @@ class FiguresTest {
             if (change.trips.isEmpty() && change.hours.isEmpty()) null
             else line(b.id, change.size, describe(change).replace("\n\n", " "), change.trips.map { "${it.id} ${it.date} ${it.toPlace} ${it.kmTenths}" }, change.hours.map { "${it.id} ${it.date} ${it.minutes}" })
         }
+        made["booked and paid by"] = bookings.map { b -> line(b.id, b.payerId, b.contactId, b.isPaidByAnother, isForOthers(b), briefTitle(b)) } +
+            clients.map { c -> line(c.id, allBookingsOf(c.id).map { "${it.id} ${otherClient(it, c.id)}" }, nextBookingFor(c.id, today, minute)?.id, canDeleteClient(c.id)) } +
+            invoices.filter { it.kind == DocumentKind.QUOTE }.map { line(it.number, payerFor(it)?.id) } +
+            bookings.filter { it.isPaidByAnother }.flatMap { b ->
+                listOf(true, false).flatMap { quote -> listOf(null, b.clientId).distinct().map { newInvoiceForm(quote, null, it, today) } }.map { line(b.id, withBooking(it, b).invoice.clientId, withBookings(it, listOf(b)).invoice.clientId) }
+            }
+        made["other clients"] = bookings.filter { it.date >= today && it.status != BookingStatus.CANCELLED }.flatMap { b ->
+            val other = clients[(b.id % clients.size).toInt()].id
+            listOf(b.copy(clientId = other), b.copy(invoiceClientId = other), b.copy(clientId = other, invoiceClientId = b.contactId), b.copy(clientId = b.payerId, invoiceClientId = null)).map { after ->
+                val run = listOf(b to after) + bookings.laterInRun(b).map { it to it.withSameChange(b, after) }
+                line(b.id, run.drop(1).map { (_, now) -> "${now.clientId} ${now.invoiceClientId}" }, shownClients(followOn(run.take(1), today)), shownClients(followOn(run, today)))
+            }
+        }
         made["old prices"] = students.map { line(it.id, taughtAtOldPrice(it.copy(lessonCents = 9_900), today), taughtAtOldPrice(it, today)) }
 
-        made["new invoices"] = bookings.filter { it.clientId != null }.flatMap { b -> listOf(true, false).map { quote -> line(b.id, shown(newInvoiceForm(quote, b.id, null, today))) } } +
+        made["new invoices"] = bookings.filter { it.contactId != null }.flatMap { b -> listOf(true, false).map { quote -> line(b.id, shown(newInvoiceForm(quote, b.id, null, today))) } } +
             clients.map { line(it.id, shown(newInvoiceForm(false, null, it.id, today, toBill = true))) }
         made["paid by others"] = invoices.flatMap { i -> clients.take(5).map { c -> line(i.number, c.id, shown(withClient(invoiceFormFor(i), c.id)), goesToAnother(bookingsFor(i), c.id, "invoice")) } } +
             clients.map { c -> line(c.id, paysFor(c.id), madeOutToOthers(c.id).map { it.id }, bookingsToChoose(c.id, bookings.first().id).map { it.id }) }
@@ -182,7 +199,7 @@ class FiguresTest {
         made["numbers"] = DocumentKind.entries.map { line(it, lowestNextNumber(it)) }
 
         made["contracts"] = contracts.map { c -> line(c.id, shown(paperFor(c)), coverMessage(c), bookingsUnder(c).map { it.id }, missesDate(c, today), cancelledDates(c, today)) } +
-            bookings.filter { it.clientId != null }.map { b -> newContract(b.id, null, today).let { line(b.id, it.kind, it.clauses) } }
+            bookings.filter { it.contactId != null }.map { b -> newContract(b.id, null, today).let { line(b.id, it.kind, it.clauses) } }
 
         made["bills"] = billsDue(today).map { line(it.last.id, it.howOften.label, it.due) }
         made["suppliers"] = suppliers().map { line(it.supplier, usualShare(it.supplier), abnOf(it.supplier)) }
@@ -224,6 +241,9 @@ class FiguresTest {
         made["links"] = listOf(line(listOf("", " facebook.com/events/1 ", "HTTPS://humanitix.com", "humanitix", "my gig.com", "https://a@b.com/x", "instagram.com/p/x?y=1#z", "http://x.y").map { webLink(it) ?: "no" }))
         made
     }
+
+    private fun HarpyData.shownClients(change: FollowOn) =
+        listOf(change.size, describe(change).replace("\n\n", " "), change.madeOut.map { (id, to) -> "$id ${to.id}" }.joinToString(), change.contracts.joinToString { "${it.clientId} ${it.clauses}" }).joinToString(" / ")
 
     private fun HarpyData.starts(form: InvoiceForm) = nextSet(form).let { listOf(likelyCall(form), likelySoundCheck(form), it.start, it.end) }
 
@@ -276,6 +296,14 @@ private fun Invoice.withCalls(booking: Booking?): Invoice {
     }
 }
 
+/** One student's lessons that somebody else pays for, bookings that one client made and another gets the invoice for, and a few where only the one who pays is known. */
+private fun Booking.withPayer(): Booking = when {
+    seriesId == 2L -> copy(invoiceClientId = 5)
+    id % 10 == 0L -> copy(clientId = null, invoiceClientId = clientId)
+    id % 3 == 0L -> copy(invoiceClientId = (id % 8 + 1).takeIf { it != clientId })
+    else -> this
+}
+
 /** What an agency or a card reader took out of a few of the payments. */
 private fun HarpyData.fees(): List<Expense> = payments.filter { it.amountCents > 5_000 && it.creditInvoiceId == null }.filterIndexed { i, _ -> i % 4 == 0 }
     .mapIndexed { i, p -> keptExpense(p, p.amountCents / 10, KeptFee.entries[i % 2], if (i % 3 == 0) "" else "Harp Agency") }
@@ -318,6 +346,8 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         )
     }
 
+    if (seed == 3) bookings.replaceAll { it.withPayer() }
+
     val invoices = mutableListOf<Invoice>()
     val lines = mutableListOf<InvoiceLine>()
     val payments = mutableListOf<Payment>()
@@ -329,11 +359,13 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         val covered = term?.let { t -> bookings.filter { it.seriesId == t.seriesId && it.clientId == t.clientId && it.date in t.date..t.date + 21 } }.orEmpty()
         val issued = if (booking != null && maybe(2)) booking.date - nextInt(90) else day(past = if (n < 30) 120 else 800)
         val total = 20_000L + cents(180_000)
+        // Now and then one goes to whoever booked after all.
+        val client = (term ?: booking)?.let { if (quote) it.contactId else if (n % 5 == 0) it.clientId else it.payerId }
         val id = n + 1L
         invoices += Invoice(
             id, if (quote) DocumentKind.QUOTE else DocumentKind.INVOICE, (if (quote) DocumentKind.QUOTE else DocumentKind.INVOICE).number(n + 1),
             if (quote) some(DocumentStatus.SENT, DocumentStatus.SENT, DocumentStatus.ACCEPTED, DocumentStatus.DECLINED, DocumentStatus.DRAFT) else some(DocumentStatus.SENT, DocumentStatus.SENT, DocumentStatus.SENT, DocumentStatus.SENT, DocumentStatus.DRAFT, DocumentStatus.VOID),
-            if (term != null || maybe(6)) IncomeType.LESSONS else IncomeType.EVENTS, term?.clientId ?: booking?.clientId ?: nextLong(1, 9), if (term == null) booking?.id else null, issued, issued + some(0, 7, 14, 30, 60),
+            if (term != null || maybe(6)) IncomeType.LESSONS else IncomeType.EVENTS, client ?: nextLong(1, 9), if (term == null) booking?.id else null, issued, issued + some(0, 7, 14, 30, 60),
             depositCents = if (maybe(3)) total / 4 else 0, depositDueDate = if (maybe(2)) issued + 7 else null, includesGst = settings.gstRegistered && !maybe(6), notes = if (maybe(5)) " Thank you for having me. " else "",
             quoteId = if (!quote && n > 6 && maybe(5)) invoices.last { it.kind == DocumentKind.QUOTE }.id else null,
         )
@@ -407,7 +439,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         contractWordings = wordings,
         contracts = bookings.filter { it.clientId != null && it.date > today - 60 && maybe(5) }.mapIndexed { i, b ->
             val signed = maybe(3)
-            Contract(i + 1L, b.clientId!!, b.id.takeUnless { maybe(6) }, if (b.type == BookingType.LESSON) ContractKind.LESSONS else ContractKind.PERFORMANCE, if (signed) some(ContractStatus.SIGNED, ContractStatus.CANCELLED) else ContractStatus.DRAFT, b.date - 30, signerName = if (signed) "Priya N" else "", signature = if (signed) "1,2 3,4|5,6 7,8" else "", signedDate = if (signed) b.date - 20 else null, signedMinute = 615, harpistName = "Willow")
+            Contract(i + 1L, if (i % 4 == 3) b.payerId!! else b.clientId!!, b.id.takeUnless { maybe(6) }, if (b.type == BookingType.LESSON) ContractKind.LESSONS else ContractKind.PERFORMANCE, if (signed) some(ContractStatus.SIGNED, ContractStatus.CANCELLED) else ContractStatus.DRAFT, b.date - 30, signerName = if (signed) "Priya N" else "", signature = if (signed) "1,2 3,4|5,6 7,8" else "", signedDate = if (signed) b.date - 20 else null, signedMinute = 615, harpistName = "Willow")
         }.let { drafts -> HarpyData(settings = settings, clients = clients, students = students, bookings = bookings, invoices = invoices, invoiceLines = lines, invoiceBookings = covers, contracts = drafts, contractWordings = wordings).run { drafts.map { it.copy(clauses = draftClauses(it)) } } },
     )
 }

@@ -33,38 +33,35 @@ import app.harpy.feature.invoices.withBookings
 import app.harpy.feature.invoices.withTravel
 import app.harpy.feature.tax.isLocked
 
-/** The client of a booking whose new client isn't saved yet. */
-const val UNSAVED_CLIENT = -1L
-
 /**
  * What was written for a booking and has to change with it, each as it would be saved: balances due
  * around the day and the times on the day, contracts nobody has signed, invoices for several bookings
  * with [dates] on them, and [travel] fees for another distance. Those are saved last, as they have the
  * other changes in them too.
  * [trips] and [hours] were logged for a booking that has happened, before it was put right.
- * [madeOut] are quotes and invoices, by id, that go to the booking's new client, who is called [client].
+ * [madeOut] is who a quote or an invoice, by id, goes to from now on.
  */
 data class FollowOn(
     val invoices: List<Invoice> = emptyList(), val contracts: List<Contract> = emptyList(), val dates: List<InvoiceForm> = emptyList(),
     val travel: List<InvoiceForm> = emptyList(), val trips: List<Trip> = emptyList(), val hours: List<HomeHours> = emptyList(),
-    val madeOut: Set<Long> = emptySet(), val client: String = "",
+    val madeOut: Map<Long, Client> = emptyMap(),
 ) {
-    val size: Int get() = (invoices.map { it.id } + (dates + travel).map { it.invoice.id } + madeOut).distinct().size + contracts.size + trips.size + hours.size
+    val size: Int get() = (invoices.map { it.id } + (dates + travel).map { it.invoice.id } + madeOut.keys).distinct().size + contracts.size + trips.size + hours.size
     val isEmpty: Boolean get() = size == 0
 }
 
 /**
  * What should follow [changes], which are bookings before and after. Ones in the past or called off have nothing left to plan.
- * With a [newClient], the bookings after have [UNSAVED_CLIENT].
+ * With a [newClient] or a [newPayer], the bookings after have [UNSAVED_CLIENT] or [UNSAVED_PAYER].
  */
-fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long, newClient: Client? = null): FollowOn {
+fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long, newClient: Client? = null, newPayer: Client? = null): FollowOn {
     val ahead = changes.filter { (_, after) -> after.date >= today && after.status != BookingStatus.CANCELLED }
     val balances = movedTimes(changes, ahead.flatMap { (before, after) -> movedBalances(before, after, today) }, today)
-    val madeOut = changes.flatMap { (before, after) -> toNewClient(before, changes).map { it to after.clientId!! } }.toMap()
+    val madeOut = changes.flatMap { (before, _) -> toNewClient(before, changes) }.toMap()
     val dates = movedDates(changes)
     val travel = movedTravel(changes, balances, dates, today)
     val changed = copy(
-        clients = clients + listOfNotNull(newClient?.copy(id = UNSAVED_CLIENT)),
+        clients = clients + listOfNotNull(newClient?.copy(id = UNSAVED_CLIENT), newPayer?.copy(id = UNSAVED_PAYER)),
         bookings = bookings.map { old -> ahead.firstOrNull { it.first.id == old.id }?.second ?: old },
         invoices = invoices.map { old -> (balances.firstOrNull { it.id == old.id } ?: old).let { it.copy(clientId = madeOut[it.id] ?: it.clientId) } },
         // A contract gives the fee, and that includes travel.
@@ -72,21 +69,31 @@ fun HarpyData.followOn(changes: List<Pair<Booking, Booking>>, today: Long, newCl
     )
     val contracts = ahead.flatMap { (before, _) -> contractsCovering(before.id) }.distinct().mapNotNull { contract ->
         val under = bookingsUnder(contract)
-        val to = under.map { changed.booking(it.id)?.clientId }.distinct().singleOrNull().takeIf { under.all { it.clientId == contract.clientId } }
+        val place = BOOKER_FIRST.firstOrNull { place -> under.all { place(it) == contract.clientId } }
+        val to = place?.let { under.map { booking -> changed.booking(booking.id)?.let(it) }.distinct().singleOrNull() }
         changed.refilled(contract, this, to = to ?: contract.clientId)
     }
-    return FollowOn(balances, contracts, dates, travel, movedTrips(changes, today), movedHours(changes, today), madeOut.keys, changed.client(madeOut.values.firstOrNull())?.name.orEmpty())
+    return FollowOn(
+        balances, contracts, dates, travel, movedTrips(changes, today), movedHours(changes, today), madeOut.mapNotNull { (id, to) -> changed.client(to)?.let { id to it } }.toMap(),
+    )
 }
 
-/** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
-private fun HarpyData.toNewClient(before: Booking, changes: List<Pair<Booking, Booking>>): List<Long> {
+/** The places that a client can have on a booking, in the order to look for whoever a quote or a contract is for. For an invoice it's the other way round. */
+private val BOOKER_FIRST = listOf(Booking::contactId, Booking::payerId)
+
+/**
+ * Open quotes and invoices, by id, that were made out to someone who had a place on a booking, and who has that
+ * place now: whoever booked, or whoever the invoice goes to. One that has been paid towards stays with whoever paid.
+ */
+private fun HarpyData.toNewClient(before: Booking, changes: List<Pair<Booking, Booking>>): List<Pair<Long, Long>> {
     val after = changes.associate { it.first.id to it.second }
-    val to = after.getValue(before.id)
-    if (before.clientId == null || to.clientId == null || before.clientId == to.clientId || to.status == BookingStatus.CANCELLED) return emptyList()
-    return invoicesCovering(before.id).filter { invoice ->
-        invoice.clientId == before.clientId && (invoice.status == DocumentStatus.DRAFT || invoice.status == DocumentStatus.SENT) && paymentsOf(invoice.id).isEmpty() &&
-            bookingsFor(invoice).all { (after[it.id] ?: it).clientId == to.clientId }
-    }.map { it.id }
+    val now = after.getValue(before.id)
+    if (now.status == BookingStatus.CANCELLED) return emptyList()
+    return invoicesCovering(before.id).filter { (it.status == DocumentStatus.DRAFT || it.status == DocumentStatus.SENT) && paymentsOf(it.id).isEmpty() }.mapNotNull { document ->
+        val place = (if (document.kind == DocumentKind.QUOTE) BOOKER_FIRST else BOOKER_FIRST.reversed()).firstOrNull { it(before) == document.clientId } ?: return@mapNotNull null
+        val to = place(now)?.takeIf { it != document.clientId } ?: return@mapNotNull null
+        (document.id to to).takeIf { bookingsFor(document).all { place(after[it.id] ?: it) == to } }
+    }
 }
 
 /** Invoices for several bookings, such as a term of lessons, that print the day of one that moved. */
@@ -176,7 +183,7 @@ private fun HarpyData.movedHours(changes: List<Pair<Booking, Booking>>, today: L
 
 /** Says what [change] would do, for asking first. */
 fun HarpyData.describe(change: FollowOn): String {
-    val madeOut = change.madeOut.mapNotNull(::invoice).map { it.id to "${it.number} would be made out to ${change.client} instead of ${client(it.clientId)?.name}." }
+    val madeOut = change.madeOut.mapNotNull { (id, to) -> invoice(id)?.let { id to "${it.number} would be made out to ${to.name.trim()} instead of ${client(it.clientId)?.name}." } }
     val balances = change.invoices.filter { it.dueDate != invoice(it.id)?.dueDate }.map { new ->
         val old = invoice(new.id) ?: new
         new.id to "The ${if (new.depositCents > 0) "balance of ${new.number}" else "payment for ${new.number}"} would be due on ${new.dueDate.asLongDate()} instead of ${old.dueDate.asLongDate()}." +

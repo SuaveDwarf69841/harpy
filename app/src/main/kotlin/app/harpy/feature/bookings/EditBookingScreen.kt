@@ -32,6 +32,8 @@ import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.ClientBasics
 import app.harpy.feature.clients.ClientPicker
+import app.harpy.feature.clients.PayerBasics
+import app.harpy.feature.clients.nameAndBusiness
 import app.harpy.feature.gigs.GIGS_TITLE
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.maps.PlaceFields
@@ -99,16 +101,16 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
     val places = rememberPlaceLookup({ form.booking }, { form.needsDate }, onFill = { travelRefill++ }) { form = form.copy(booking = it) }
     val problem = if (tried) form.problem().ifEmpty { places.saveProblem } else ""
 
-    val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.booking) }
+    val runChange = { if (id == 0L) RunChange(0, 0) else data.bookings.runChange(original.booking, form.withUnsaved()) }
 
     fun finished() = catchUp(original, form, data.booking(id)?.let { BookingForm(it) })
 
     fun followOn(wholeRun: Boolean): FollowOn {
         val before = data.booking(id) ?: return FollowOn()
         val finished = finished()
-        val after = if (finished.newClient == null) finished.booking else finished.booking.copy(clientId = UNSAVED_CLIENT)
+        val after = finished.withUnsaved()
         val later = if (wholeRun) data.bookings.laterInRun(before).map { it to it.withSameChange(before, after) } else emptyList()
-        return data.followOn(listOf(before to after) + later, today, finished.newClient)
+        return data.followOn(listOf(before to after) + later, today, finished.newClient, finished.newPayer)
     }
 
     fun save(wholeRun: Boolean? = null, match: Boolean? = null) {
@@ -145,8 +147,9 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
                 edit { (if (id == 0L) places.keepTravel(withType(type, data.settings)) else copy(type = type)).copy(otherType = words) }
                 if (type != booking.type) refill++
             }
-            ClientSection(form, tried) { form = it }
+            BookedBy(form, tried) { form = it }
             if (booking.type == BookingType.LESSON) StudentChoice(form, tried) { form = it }
+            InvoiceGoesTo(form, tried) { form = it }
             Field(
                 "Name for this booking (optional)", booking.title, { edit { copy(title = it) } },
                 help = if (booking.title.isBlank()) "Leave empty to call it “${defaultTitle(form)}”" else "",
@@ -230,7 +233,7 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
 
 private fun HarpyScope.defaultTitle(form: BookingForm): String {
     val lesson = form.booking.type == BookingType.LESSON
-    val new = form.newStudent.takeIf { lesson }?.trim()?.ifBlank { null } ?: form.newClient?.name?.trim()?.ifBlank { null }
+    val new = form.newStudent.takeIf { lesson }?.trim()?.ifBlank { null } ?: (form.newClient ?: form.newPayer.takeIf { form.booking.clientId == null })?.name?.trim()?.ifBlank { null }
     return if (new != null) "${form.booking.typeName}, $new" else data.titleOf(form.booking.copy(title = "", studentId = form.booking.studentId.takeIf { lesson }))
 }
 
@@ -253,26 +256,50 @@ private fun HarpyScope.StudentChoice(form: BookingForm, tried: Boolean, onChange
     )
 }
 
+/** Whoever arranged it, and who to talk to about the day. */
 @Composable
-private fun HarpyScope.ClientSection(form: BookingForm, tried: Boolean, onChange: (BookingForm) -> Unit) {
+private fun HarpyScope.BookedBy(form: BookingForm, tried: Boolean, onChange: (BookingForm) -> Unit) = ClientChoice(
+    "Booked by", data.client(form.booking.clientId), "Choose a client", "Or add a new one",
+    typing = form.newClient?.let { new ->
+        { ClientBasics(new, { onChange(form.copy(newClient = it)) }, nameError = if (tried && new.name.isBlank()) "Add a name so you can find them again." else "") }
+    },
+) { close ->
+    ClientPicker(
+        data.clients,
+        onPick = { onChange(form.withClient(it?.id, data.students)); close() },
+        onNew = { onChange(form.withClient(null, emptyList()).copy(newClient = Client(name = it))); close() },
+        onDismiss = close, students = data.students,
+    )
+}
+
+/** For when a planner, an agency or a parent books, and somebody else pays. */
+@Composable
+private fun HarpyScope.InvoiceGoesTo(form: BookingForm, tried: Boolean, onChange: (BookingForm) -> Unit) = ClientChoice(
+    "Invoice goes to", data.client(form.booking.invoiceClientId)?.takeIf { it.id != form.booking.clientId }, SAME_CLIENT, "Tap to send it to someone else",
+    typing = form.newPayer?.let { new ->
+        { PayerBasics(new, { onChange(form.copy(newPayer = it)) }, form.newClient, nameError = if (tried && new.name.isBlank()) "Add a name so you can find them again." else "") }
+    },
+) { close ->
+    ClientPicker(
+        data.clients,
+        onPick = { onChange(form.withPayer(it?.id)); close() },
+        onNew = { onChange(form.withPayer(null).copy(newPayer = Client(name = it))); close() },
+        onDismiss = close, title = "Who gets the invoice?", same = SAME_CLIENT,
+    )
+}
+
+private const val SAME_CLIENT = "The same client"
+
+/** One of a booking's clients: who is [chosen], or else what [otherwise] says. [typing] has the fields for someone new, while there is one. */
+@Composable
+private fun ClientChoice(title: String, chosen: Client?, otherwise: String, hint: String, typing: (@Composable () -> Unit)?, picker: @Composable (close: () -> Unit) -> Unit) {
     var picking by rememberSaveable { mutableStateOf(false) }
-    val chosen = data.client(form.booking.clientId)
-    SectionTitle("Client") {
-        if (form.newClient != null) TextButton(onClick = { picking = true }) { Text("Choose another") }
+    SectionTitle(title) {
+        if (typing != null) TextButton(onClick = { picking = true }) { Text("Choose another") }
     }
-    if (form.newClient != null) {
-        ClientBasics(form.newClient, { onChange(form.copy(newClient = it)) }, nameError = if (tried && form.newClient.name.isBlank()) "Add a name so you can find them again." else "")
-    } else {
-        ListRow(chosen?.name ?: "Choose a client", stop(), detail = if (chosen == null) "Or add a new one" else "Tap to change", onClick = { picking = true })
-    }
-    if (picking) {
-        ClientPicker(
-            data.clients,
-            onPick = { onChange(form.withClient(it?.id, data.students)); picking = false },
-            onNew = { onChange(form.withClient(null, emptyList()).copy(newClient = Client(name = it))); picking = false },
-            onDismiss = { picking = false }, students = data.students,
-        )
-    }
+    if (typing != null) typing()
+    else ListRow(chosen?.nameAndBusiness ?: otherwise, stop(), detail = if (chosen == null) hint else "Tap to change", onClick = { picking = true })
+    if (picking) picker { picking = false }
 }
 
 /** For an enquiry, whose fee it is as well as what it is. Once it's confirmed, there is only the one that was agreed. */

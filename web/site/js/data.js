@@ -87,7 +87,10 @@ export class Data {
   linesOf(invoiceId) { return this.#groups('invoiceLines', 'invoiceId').get(invoiceId) ?? []; }
   paymentsOf(invoiceId) { return this.#groups('payments', 'invoiceId').get(invoiceId) ?? []; }
   invoicesFor(bookingId) { return this.#groups('invoices', 'bookingId').get(bookingId) ?? []; }
+  /** What this client booked, whoever the invoice goes to. */
   bookingsOf(clientId) { return this.#groups('bookings', 'clientId').get(clientId) ?? []; }
+  /** What this client gets the invoice for, whoever booked it. */
+  bookingsBilledTo(clientId) { return this.#index('bookings/payer', () => groupBy(this.bookings, payerOf)).get(clientId) ?? []; }
   expensesOn(day) { return this.#groups('expenses', 'date').get(day) ?? []; }
   packingFor(bookingId) { return this.#groups('packing', 'bookingId').get(bookingId) ?? []; }
   setListFor(bookingId) { return this.#groups('setListItems', 'bookingId').get(bookingId) ?? []; }
@@ -130,8 +133,15 @@ export class Data {
   /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */
   titleOf(booking) { return booking.title.trim() ? booking.title : [typeName(booking), this.whoFor(booking)].filter(x => x !== undefined).join(', '); }
   /** The student's name, or else the client's. */
-  whoFor(booking) { return this.student(booking.studentId)?.name.trim() ? this.student(booking.studentId).name : this.client(booking.clientId)?.name; }
+  whoFor(booking) { return this.student(booking.studentId)?.name.trim() ? this.student(booking.studentId).name : this.client(contactOf(booking))?.name; }
 }
+
+/** Who a booking's invoice goes to: whoever booked, unless somebody else was chosen. */
+export const payerOf = booking => booking.invoiceClientId ?? booking.clientId;
+/** Whoever booked, or else whoever gets the invoice, when nobody has said who booked. The quote and the contract go to them, and it goes by their name. */
+export const contactOf = booking => booking.clientId ?? booking.invoiceClientId ?? null;
+/** Somebody other than whoever booked gets the invoice. */
+export const isPaidByAnother = booking => payerOf(booking) !== booking.clientId;
 
 /** The name the harpist calls them by, or their whole name if that was never filled in. */
 export const nameFor = client => (client?.greetingName.trim() || client?.name.trim() || '');

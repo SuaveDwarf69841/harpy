@@ -2,7 +2,7 @@
 import { Button, Dialog, Field, Panel, QuickActions, Row, SearchBox, html, useCopy, useHarpy, useState } from '../ui.js';
 import { asMoney, asRelativeDate, asTime, filled } from '../formats.js';
 import { signOff } from '../data.js';
-import { BOOKING_STATUSES, KINDS } from '../words.js';
+import { BOOKING_STATUSES, KINDS, abnProblem } from '../words.js';
 import { STATES, summarise } from '../sums/billing.js';
 import { NO_DETAILS } from '../actions.js';
 import { readyMessages } from '../sums/followups.js';
@@ -27,28 +27,35 @@ export function ContactButtons({ client }) {
   const phone = client.phone.replace(/[^\d+]/g, ''), ways = [phone && { label: 'Call', icon: 'call', href: `tel:${phone}` }, phone && { label: 'Text', icon: 'sms', href: `sms:${phone}` }, client.email.trim() && { label: 'Email', icon: 'mail', href: mailto(client.email.trim()) }].filter(Boolean);
   return ways.length > 0 && html`<${QuickActions} actions=${ways} />`;
 }
-/** Another client who already has this name, so the same person isn't added twice. */
-const sameName = (data, client) => client.name.trim() && data.clients.find(c => c.id !== client.id && c.name.trim().toLowerCase() === client.name.trim().toLowerCase());
-/** Name, phone and email, shared by the client form and the new client on a booking. */
-export function ClientBasics({ client, onChange, nameError }) {
-  const { data } = useHarpy(), same = sameName(data, client);
-  return html`<${Field} label="Name" capitals="words" value=${client.name} onChange=${name => onChange({ name })} error=${nameError} help=${same && `You already have a client called ${same.name}.`} />
-    <${Field} label="Phone" type="tel" value=${client.phone} onChange=${phone => onChange({ phone })} />
-    <${Field} label="Email" type="email" value=${client.email} onChange=${email => onChange({ email })} />`;
+/** Says so when another client already has this name, so the same person isn't added twice. [beside] is another new one on the same form. */
+function NameField({ client, onChange, error, beside }) {
+  const { data } = useHarpy(), name = client.name.trim().toLowerCase(), same = name && [...data.clients.filter(c => c.id !== client.id), beside].find(c => c?.name.trim().toLowerCase() === name);
+  return html`<${Field} label="Name" capitals="words" value=${client.name} onChange=${name => onChange({ name })} error=${error} help=${same && `You already have a client called ${same.name.trim()}.`} />`;
 }
+/** Name, phone and email, shared by the client form and the new client on a booking. */
+export const ClientBasics = ({ client, onChange, nameError }) => html`<${NameField} client=${client} onChange=${onChange} error=${nameError} />
+  <${Field} label="Phone" type="tel" value=${client.phone} onChange=${phone => onChange({ phone })} />
+  <${Field} label="Email" type="email" value=${client.email} onChange=${email => onChange({ email })} />`;
+/** What an invoice needs, for someone new who only pays. [booker] is who booked, when they are new as well. */
+export const PayerBasics = ({ client, onChange, nameError, booker }) => html`<${NameField} client=${client} onChange=${onChange} error=${nameError} beside=${booker} />
+  <${Field} label="Business name" capitals="words" value=${client.businessName} onChange=${businessName => onChange({ businessName })} help="The invoice is made out to this. Leave it empty for a person." />
+  <${Field} label="ABN" value=${client.abn} onChange=${abn => onChange({ abn })} error=${abnProblem(client.abn)} />
+  <${Field} label="Email" type="email" value=${client.email} onChange=${email => onChange({ email })} help="Invoices and receipts go here" />
+  <${Field} label="Address" lines=${2} capitals="words" value=${client.address} onChange=${address => onChange({ address })} help="Printed on their invoices" />`;
 export const NEW_CLIENT = { name: '', ...NO_DETAILS };
-/** Finds a client, or starts a new one. */
-export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No client' }) {
+/** Finds a client, or starts a new one. [same] is a first choice that needs no client of its own, in place of [none]. */
+export function ClientPicker({ onPick, onNew, onClose, students = [], none = 'No client', title = 'Choose a client', same = '' }) {
   const { data } = useHarpy(), [search, setSearch] = useState(''), typed = search.trim(), name = /\p{L}/u.test(typed) && !typed.includes('@') ? typed : '';
-  return html`<${Dialog} title="Choose a client" onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Cancel<//>`}>
+  return html`<${Dialog} title=${title} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${onClose}>Cancel<//>`}>
     <${SearchBox} hint="Name, phone or email" value=${search} onChange=${setSearch} autofocus />
     <div class="rows">
+      ${!typed && same && html`<${Row} title=${same} onClick=${() => onPick(null)} />`}
       ${onNew && html`<${Row} icon="add" title=${name ? `Add “${name}” as a new client` : 'Add a new client'} onClick=${() => onNew(name)} />`}
       ${matching(data.clients, search, students).map(c => {
         const theirs = filled([worksFor(c), ...students.filter(s => s.clientId === c.id && s.name !== c.name).map(s => s.name)]).join(', ');
         return html`<${Row} key=${c.id} title=${c.name} detail=${theirs} onClick=${() => onPick(c)} />`;
       })}
-      ${!typed && none && html`<${Row} title=${none} onClick=${() => onPick(null)} />`}
+      ${!typed && !same && none && html`<${Row} title=${none} onClick=${() => onPick(null)} />`}
     </div><//>`;
 }
 

@@ -3,40 +3,39 @@
  * it. The same as feature/bookings/{FollowOn,Cancelling}.kt on the phone. Nothing is voided, refunded
  * or closed by itself, because only the harpist knows what was agreed.
  */
+import { contactOf, payerOf } from '../data.js';
 import { asDuration, asKm, asLongDate, asMoney, distinct, sorted, sum } from '../formats.js';
 import { WAYS_TO_COUNT_KM, formTotal, invoiceFormFor, onlyFor, savedInvoice, savedLines, summarise, totalOf, withBookings, withTravel } from './billing.js';
 import { followingTimes, timesInSentence } from './calls.js';
 import { bookingsUnder, contractsCovering, refilled } from './contracts.js';
 import { followingTrip } from './expenses.js';
-import { isActive, playingMinutes } from './planning.js';
+import { UNSAVED_CLIENT, UNSAVED_PAYER, isActive, playingMinutes } from './planning.js';
 import { isLockedDay } from './tax.js';
 
 const sameLines = (a, b) => JSON.stringify(savedLines(a)) === JSON.stringify(savedLines(b));
 
 const isChanged = ([before, after]) => JSON.stringify(before) !== JSON.stringify(after);
 
-/** The client of a booking whose new client isn't saved yet. */
-export const UNSAVED_CLIENT = 'unsaved';
-
 /**
  * What should follow changes to bookings, given as [before, after] pairs: balances due around the day
  * and the times on the day, contracts nobody has signed, invoices for several bookings with dates on
  * them, and travel fees for another distance. Each is as it would be saved, the travel fees last, as they have the other changes
  * in them too. [trips] and [hours] were logged for a booking that has happened, before it was put
- * right. [madeOut] are quotes and invoices, by id, that go to the booking's new client, who
- * is called [client]. With a [newClient], the bookings after have UNSAVED_CLIENT.
+ * right. [madeOut] is who a quote or an invoice, by id, goes to from now on. With a [newClient] or a
+ * [newPayer], the bookings after have UNSAVED_CLIENT or UNSAVED_PAYER.
  */
-export function followOn(data, changes, today, newClient = null) {
+export function followOn(data, changes, today, newClient = null, newPayer = null) {
   const ahead = changes.filter(([, after]) => after.date >= today && after.status !== 'CANCELLED'), moved = new Map(ahead.map(([before, after]) => [before.id, after]));
-  const madeOut = new Map(changes.flatMap(([before, after]) => toNewClient(data, before, changes).map(id => [id, after.clientId])));
+  const madeOut = new Map(changes.flatMap(([before]) => toNewClient(data, before, changes)));
   const invoices = movedTimes(data, changes, ahead.flatMap(([before, after]) => movedBalances(data, before, after, today)), today), due = new Map(invoices.map(i => [i.id, i]));
   const dates = movedDates(data, changes), travel = movedTravel(data, changes, due, dates, today), charged = new Set(travel.map(f => f.invoice.id));
-  const changed = data.with({ clients: newClient ? [...data.clients, { ...newClient, id: UNSAVED_CLIENT }] : data.clients, bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => { const now = due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }),
+  const unsaved = [newClient && { ...newClient, id: UNSAVED_CLIENT }, newPayer && { ...newPayer, id: UNSAVED_PAYER }].filter(Boolean);
+  const changed = data.with({ clients: [...data.clients, ...unsaved], bookings: data.bookings.map(b => moved.get(b.id) ?? b), invoices: data.invoices.map(i => { const now = due.get(i.id) ?? i; return madeOut.has(i.id) ? { ...now, clientId: madeOut.get(i.id) } : now; }),
     // A contract gives the fee, and that includes travel.
     invoiceLines: [...data.invoiceLines.filter(l => !charged.has(l.invoiceId)), ...travel.flatMap(f => savedLines(f).map((l, position) => ({ ...l, id: `new ${position}`, invoiceId: f.invoice.id, position })))] });
   const contracts = distinct(ahead.flatMap(([before]) => contractsCovering(data, before.id))).map(c => {
-    const under = bookingsUnder(data, c), to = distinct(under.map(b => changed.booking(b.id)?.clientId));
-    return refilled(changed, c, data, undefined, to.length === 1 && to[0] && under.every(b => b.clientId === c.clientId) ? to[0] : undefined);
+    const under = bookingsUnder(data, c), place = BOOKER_FIRST.find(at => under.every(b => at(b) === c.clientId)), to = place ? distinct(under.map(b => place(changed.booking(b.id)))) : [];
+    return refilled(changed, c, data, undefined, to.length === 1 && to[0] ? to[0] : undefined);
   }).filter(Boolean);
   // Bookings that have happened, so a drive or some hours may have been logged for them. A locked year keeps what it was lodged with.
   const locked = day => isLockedDay(data, day), putRight = changes.filter(([before, after]) => after.status !== 'CANCELLED' && after.date <= today && !locked(before.date) && !locked(after.date));
@@ -44,16 +43,23 @@ export function followOn(data, changes, today, newClient = null) {
   const hours = putRight.flatMap(([before, after]) => data.homeHours.filter(h => h.bookingId === before.id && h.minutes > 0 && !locked(h.date))
     .map(h => [h, { ...h, date: h.date === before.date ? after.date : h.date, minutes: h.minutes === playingMinutes(before) ? playingMinutes(after) : h.minutes }])).filter(isChanged).map(([, now]) => now);
   return {
-    invoices, contracts, dates, travel, trips, hours, madeOut: [...madeOut.keys()], client: changed.client([...madeOut.values()][0])?.name ?? '',
+    invoices, contracts, dates, travel, trips, hours, madeOut: new Map([...madeOut].map(([id, to]) => [id, changed.client(to)]).filter(([, to]) => to)),
     size: distinct([...invoices.map(i => i.id), ...[...dates, ...travel].map(f => f.invoice.id), ...madeOut.keys()]).length + contracts.length + trips.length + hours.length,
   };
 }
-/** Open quotes and invoices that were made out to the client a booking had. One that has been paid towards stays with whoever paid. */
+/** The places that a client can have on a booking, in the order to look for whoever a quote or a contract is for. For an invoice it's the other way round. */
+const BOOKER_FIRST = [contactOf, payerOf], PAYER_FIRST = [payerOf, contactOf];
+/**
+ * Open quotes and invoices, by id, that were made out to someone who had a place on a booking, and who has that
+ * place now: whoever booked, or whoever the invoice goes to. One that has been paid towards stays with whoever paid.
+ */
 function toNewClient(data, before, changes) {
-  const after = new Map(changes.map(([old, now]) => [old.id, now])), to = after.get(before.id);
-  if (!before.clientId || !to.clientId || before.clientId === to.clientId || to.status === 'CANCELLED') return [];
-  return data.invoicesCovering(before.id).filter(i => i.clientId === before.clientId && (i.status === 'DRAFT' || i.status === 'SENT') && !data.paymentsOf(i.id).length &&
-    data.bookingsFor(i).every(b => (after.get(b.id) ?? b).clientId === to.clientId)).map(i => i.id);
+  const after = new Map(changes.map(([old, now]) => [old.id, now])), now = after.get(before.id);
+  if (now.status === 'CANCELLED') return [];
+  return data.invoicesCovering(before.id).filter(i => (i.status === 'DRAFT' || i.status === 'SENT') && !data.paymentsOf(i.id).length).flatMap(document => {
+    const place = (document.kind === 'QUOTE' ? BOOKER_FIRST : PAYER_FIRST).find(at => at(before) === document.clientId), to = place?.(now);
+    return to && to !== document.clientId && data.bookingsFor(document).every(b => place(after.get(b.id) ?? b) === to) ? [[document.id, to]] : [];
+  });
 }
 /** [balances], and open quotes and invoices with the call time, sound check or sets of a booking whose time changed. */
 function movedTimes(data, changes, balances, today) {
@@ -112,7 +118,7 @@ function movedBalances(data, before, after, today) {
 }
 /** Says what following on would do, for asking first. */
 export function describeFollowOn(data, change) {
-  const madeOut = change.madeOut.map(id => data.invoice(id)).filter(Boolean).map(i => [i.id, `${i.number} would be made out to ${change.client} instead of ${data.client(i.clientId)?.name}.`]);
+  const madeOut = [...change.madeOut].map(([id, to]) => [data.invoice(id), to]).filter(([i]) => i).map(([i, to]) => [i.id, `${i.number} would be made out to ${to.name.trim()} instead of ${data.client(i.clientId)?.name}.`]);
   const balances = change.invoices.filter(i => i.dueDate !== data.invoice(i.id)?.dueDate).map(now => {
     const old = data.invoice(now.id) ?? now;
     return [now.id, `The ${now.depositCents > 0 ? `balance of ${now.number}` : `payment for ${now.number}`} would be due on ${asLongDate(now.dueDate)} instead of ${asLongDate(old.dueDate)}.` +

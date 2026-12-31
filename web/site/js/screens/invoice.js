@@ -1,8 +1,9 @@
 /* One quote or invoice: what it says, sending it, its payments, and the form for it. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Fact, Field, FirstFew, FormDialog, IconButton, KmField, Labelled, Menu, MoneyField, NumberIn, OtherField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, TimeField, html, useDraft, useHarpy, useRef, useState } from '../ui.js';
+import { contactOf, payerOf } from '../data.js';
 import { asMoney, asSentence, asShortDate, asTime, distinct, filled, gstIn, sorted, sum } from '../formats.js';
 import { BOOKING_STATUSES, INCOME_TYPES, methodInSentence, pastCalls } from '../words.js';
-import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
+import { DEPOSIT_PERCENTS, STATES, addInstead, addLine, addPackage, alsoLastTime, billable, bookingsToChoose, byTerm, creditLabel, creditsFor, editInvoice, editLine, firstLine, formTotal, goesToAnother, invoiceFormFor, invoiceMadeFrom, invoiceProblems, isOwedCredit, lineName, missingDetails, newInvoiceForm, newLine, nextText, numberProblem, payerFor, paysFor, quotable, reminderMessage, repeatOf, summarise, toBillNow, travelCents, travelLine, waitingToBill, withBooking, withBookings, withClient, withDeposit, withDepositShare, withIssueDate, withoutLine } from '../sums/billing.js';
 import { likelyCall, likelySoundCheck, nextSet, setsOf, storedSets } from '../sums/calls.js';
 import { emailFor, nameAndBusiness, worksFor } from '../sums/clients.js';
 import { contractFor } from '../sums/contracts.js';
@@ -57,7 +58,7 @@ export function Invoice({ id }) {
   const open = about.find(b => isActive(b) && (b.type !== 'LESSON' || !covered.length)), main = isDraft ? { label: 'Send', run: () => setAsking('SEND') }
     : isQuote && (status === 'SENT' || (status === 'ACCEPTED' && !made)) ? { label: status === 'SENT' ? 'Accepted: make the invoice' : 'Make the invoice', run: () => setAsking('ACCEPT') } : summary.nextDue && { label: 'Record a payment', run: () => setAsking('PAY') };
   const next = summary.nextDue ? nextText(summary, today) : isQuote && status === 'SENT' ? `${invoice.dueDate < today ? 'Ended' : 'Open until'} ${asShortDate(invoice.dueDate, today)}` : summary.owingCents < 0 && status === 'SENT' ? `Paid ${asMoney(-summary.owingCents)} too much` : '';
-  const going = about.filter(isActive).length;
+  const going = about.filter(isActive).length, payer = isQuote && payerFor(data, invoice);
   return html`<${Screen} title=${invoice.number} back="money" wide save=${main || undefined} actions=${html`${(isDraft || status === 'SENT') && html`<${Button} icon="edit" href=${`#/invoice/${id}/edit`}>Edit<//>`}<${Menu} items=${[
     status === 'SENT' && !payments.length && { label: 'Mark as not sent', run: () => setStatus('DRAFT') },
     status === 'DECLINED' && { label: 'Reopen quote', run: () => setStatus('SENT') },
@@ -95,7 +96,7 @@ export function Invoice({ id }) {
     ${(asking === 'PAY' || asking === 'REFUND') && html`<${PaymentDialog} summary=${summary} refund=${asking === 'REFUND'} onClose=${close} onSaved=${p => go(`receipt/${p}`)} />`}
     ${asking === 'REMIND' && html`<${MessageDialog} title="Remind them" client=${client} to=${emailFor(client, invoice)} subject=${`Payment reminder for ${invoice.number}`} message=${reminderMessage(data, summary, today)} onClose=${close} />`}
     ${asking === 'ACCEPT' && html`<${Confirm} title="Make an invoice from this quote?" yes="Make invoice" onClose=${close} onYes=${async () => { close(); const { done, result } = await act(s => acceptQuote(s, data, invoice, today)); if (done) go(`invoice/${result}`); }}>
-      ${`The quote will be marked as accepted${going === 0 ? '' : going === 1 ? ' and its booking as confirmed' : ` and its ${going} bookings as confirmed`}. You can check the invoice before you send it.`}<//>`}
+      ${`The quote will be marked as accepted${going === 0 ? '' : going === 1 ? ' and its booking as confirmed' : ` and its ${going} bookings as confirmed`}. ${payer && payer.id !== invoice.clientId ? `The invoice goes to ${payer.name.trim()}. ` : ''}You can check the invoice before you send it.`}<//>`}
     ${asking === 'VOID' && html`<${Confirm} title=${`Void ${invoice.number}?`} yes="Void" onClose=${close} onYes=${() => { close(); setStatus('VOID'); }}>
       ${`It will stop counting as money owed, and stays in your records.${summary.paidCents > 0 ? ` The ${asMoney(summary.paidCents)} you received still counts as income. If you gave it back, record a refund.` : ''}`}<//>`}
     ${asking === 'DELETE' && html`<${Confirm} title=${`Delete ${invoice.number}?`} yes="Delete" danger onClose=${close} onYes=${() => { close(); remove(`${isQuote ? 'Quote' : 'Invoice'} ${invoice.number}, ${client?.name ?? ''}`, s => deleteInvoice(s, invoice), 'money'); }}>${DELETED_NOTE}<//>`}
@@ -169,8 +170,8 @@ function ForWhom({ form, edit, newClient, setNewClient, error }) {
 function SeveralBookings({ form, edit }) {
   const { data, today } = useHarpy(), [choosing, setChoosing] = useState(false), { invoice } = form, isQuote = invoice.kind === 'QUOTE', covered = form.covers.map(b => data.booking(b)).filter(Boolean);
   // Whoever they pay for as well as their own.
-  const theirs = distinct([invoice.clientId, ...covered.map(b => b.clientId), ...paysFor(data, invoice.clientId)]);
-  const open = sorted(theirs.flatMap(c => (isQuote ? quotable(data, c, today) : billable(data, c, today, invoice.id ?? null))), startOf), now = isQuote ? [] : theirs.flatMap(c => toBillNow(data, c, today));
+  const theirs = distinct([invoice.clientId, ...covered.map(isQuote ? contactOf : payerOf), ...paysFor(data, invoice.clientId)]);
+  const open = sorted(distinct(theirs.flatMap(c => (isQuote ? quotable(data, c, today) : billable(data, c, today, invoice.id ?? null)))), startOf), now = isQuote ? [] : theirs.flatMap(c => toBillNow(data, c, today));
   if (!covered.length && (!invoice.clientId || (open.length < 2 && (isQuote || !open.some(b => b.type === 'LESSON'))))) return null;
   const enquiries = open.filter(b => b.status === 'ENQUIRY');
   return html`<${Panel}>${covered.length ? html`<b>For ${bookingCount(covered)}</b><p>${asDates(covered.map(b => b.date))}</p>` : html`<b>${isQuote ? `${bookingCount(open)} coming up` : waitingToBill(now, open.filter(b => b.date >= today), open)}</b><p>Choose which ones this is for, and Harpy fills in the dates.</p>`}

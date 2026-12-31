@@ -106,7 +106,7 @@ class FollowOnTest {
         val unpaid = data.copy(clients = data.clients + Client(2, "Ada Finch"), payments = emptyList())
         val toAda: Booking.() -> Booking = { copy(clientId = 2) }
         val change = unpaid.change(toAda)
-        assertEquals(setOf(1L), change.madeOut)
+        assertEquals(mapOf(1L to "Ada Finch"), change.madeOut.mapValues { it.value.name })
         assertEquals(listOf(2L), change.contracts.map { it.clientId })
         assertTrue(change.text(), "will play for Ada Finch" in change.text())
         assertEquals(2, change.size)
@@ -115,13 +115,13 @@ class FollowOnTest {
             unpaid.describe(change),
         )
         assertEquals("one invoice, for two reasons", 2, unpaid.change { copy(clientId = 2, date = new) }.size)
-        assertEquals("Mia has paid some of it", emptySet<Long>(), unpaid.copy(payments = data.payments).change(toAda).madeOut)
-        assertEquals("void", emptySet<Long>(), unpaid.withInvoice { copy(status = DocumentStatus.VOID) }.change(toAda).madeOut)
-        assertEquals("called off", emptySet<Long>(), unpaid.change { copy(clientId = 2, status = BookingStatus.CANCELLED) }.madeOut)
-        assertEquals("no client any more", emptySet<Long>(), unpaid.change { copy(clientId = null) }.madeOut)
+        assertEquals("Mia has paid some of it", emptySet<Long>(), unpaid.copy(payments = data.payments).change(toAda).madeOut.keys)
+        assertEquals("void", emptySet<Long>(), unpaid.withInvoice { copy(status = DocumentStatus.VOID) }.change(toAda).madeOut.keys)
+        assertEquals("called off", emptySet<Long>(), unpaid.change { copy(clientId = 2, status = BookingStatus.CANCELLED) }.madeOut.keys)
+        assertEquals("no client any more", emptySet<Long>(), unpaid.change { copy(clientId = null) }.madeOut.keys)
         assertTrue(change.text(), "The fee is $900.00. A deposit of $300.00" in change.text())
         val new = unpaid.booking(7)!!.let { unpaid.followOn(listOf(it to it.copy(clientId = UNSAVED_CLIENT)), today, Client(name = "Bea Lark")) }
-        assertEquals(setOf(1L) to listOf(UNSAVED_CLIENT), new.madeOut to new.contracts.map { it.clientId })
+        assertEquals(mapOf(1L to UNSAVED_CLIENT) to listOf(UNSAVED_CLIENT), new.madeOut.mapValues { it.value.id } to new.contracts.map { it.clientId })
         assertTrue(new.text(), "will play for Bea Lark" in new.text() && "The fee is $900.00." in new.text())
         assertTrue("the fee is kept when the invoice stays", "The fee is $900.00." in unpaid.copy(payments = data.payments).change(toAda).text())
         val ownWords = unpaid.copy(contracts = unpaid.contracts.map { it.copy(clauses = listOf(Clause("", "Mia Hart, please note that Mia Harte isn't coming on 13 February 2027.")).stored()) })
@@ -129,7 +129,7 @@ class FollowOnTest {
         val business = unpaid.copy(clients = listOf(Client(1, "Mia Hart", businessName = "Hart Weddings"), Client(2, "Ada Finch", businessName = "Finch and Co")))
         assertTrue("written before Mia's business was added", "will play for Finch and Co" in business.change(toAda).text())
         val planner = unpaid.copy(clients = unpaid.clients + Client(3, "Planner")).withInvoice { copy(clientId = 3) }
-        assertEquals("somebody else was paying all along", emptySet<Long>(), planner.change(toAda).madeOut)
+        assertEquals("somebody else was paying all along", emptySet<Long>(), planner.change(toAda).madeOut.keys)
     }
 
     @Test fun anInvoiceForSeveralBookingsStaysUntilTheyAllMove() {
@@ -137,8 +137,8 @@ class FollowOnTest {
         val both = unpaid.copy(bookings = unpaid.bookings + unpaid.booking(7)!!.copy(id = 8, date = old + 7), invoiceBookings = listOf(InvoiceBooking(1, 7), InvoiceBooking(1, 8)))
             .withInvoice { copy(bookingId = null) }
         fun Booking.moved() = this to copy(clientId = 2)
-        assertEquals(emptySet<Long>(), both.followOn(listOf(both.booking(7)!!.moved()), today).madeOut)
-        assertEquals(setOf(1L), both.followOn(both.bookings.map { it.moved() }, today).madeOut)
+        assertEquals(emptySet<Long>(), both.followOn(listOf(both.booking(7)!!.moved()), today).madeOut.keys)
+        assertEquals(setOf(1L), both.followOn(both.bookings.map { it.moved() }, today).madeOut.keys)
     }
 
     @Test fun theTravelFeeFollowsTheVenue() {

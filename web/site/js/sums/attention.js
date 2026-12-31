@@ -94,7 +94,7 @@ export function searchIndex(data, today) {
     students: index(data.students, s => `${s.name} ${clientName(s.clientId)} ${s.level}`),
     // What is coming up, soonest first, and then back through the past.
     bookings: index([...ordered.filter(b => b.date >= today), ...ordered.filter(b => b.date < today).reverse()],
-      b => `${data.titleOf(b)} ${typeName(b)} ${clientName(b.clientId)} ${b.venue} ${b.address} ${b.notes} ${asLongDate(b.date)} ${BOOKING_STATUSES[b.status]}`),
+      b => `${data.titleOf(b)} ${typeName(b)} ${clientName(b.clientId)} ${clientName(b.invoiceClientId)} ${b.venue} ${b.address} ${b.notes} ${asLongDate(b.date)} ${BOOKING_STATUSES[b.status]}`),
     invoices: index(data.invoices.map(i => summarise(data, i, today)), s => `${invoiceSearchText(data, s)} ${asLongDate(s.invoice.issueDate)}`),
     songs: index(data.songs, s => `${s.title} ${s.composer} ${s.tags} ${s.notes}`),
     expenses: index(data.expenses, e => `${e.supplier} ${categoryName(e)} ${e.notes} ${money(e.amountCents)} ${asLongDate(e.date)}`),

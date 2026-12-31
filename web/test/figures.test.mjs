@@ -5,13 +5,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Data } from '../site/js/data.js';
-import { asLongDate, yearLabel } from '../site/js/formats.js';
+import { Data, contactOf, isPaidByAnother, payerOf } from '../site/js/data.js';
+import { asLongDate, distinct, yearLabel } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
 import * as attention from '../site/js/sums/attention.js';
 import * as billing from '../site/js/sums/billing.js';
+import { briefTitle } from '../site/js/sums/calendar.js';
 import * as calls from '../site/js/sums/calls.js';
 import * as care from '../site/js/sums/care.js';
+import * as people from '../site/js/sums/clients.js';
 import * as contracts from '../site/js/sums/contracts.js';
 import * as documents from '../site/js/sums/documents.js';
 import * as drives from '../site/js/sums/drives.js';
@@ -24,7 +26,7 @@ import * as planning from '../site/js/sums/planning.js';
 import * as settling from '../site/js/sums/settling.js';
 import * as tax from '../site/js/sums/tax.js';
 import { COUNT_SOURCES, GIG_KINDS, choiceOf, gigKindName, pastBookingTypes, typeChoices } from '../site/js/words.js';
-import { forWhat, occasion } from '../site/js/sums/wording.js';
+import { forWhat, isForOthers, occasion } from '../site/js/sums/wording.js';
 
 const DAY = 1440, words = value => value ?? '-', ids = list => list.map(item => item.id), yes = value => Boolean(value);
 /** As the phone writes a line. A record is named "bookings #0012" here, and is number 12 there. What the screens say has curly apostrophes here, and straight ones there. */
@@ -129,10 +131,30 @@ function figures(data, today, minute) {
     const change = settling.followOn(data, [[b, { ...b, date: b.date - 1, endMinute: b.endMinute + 15, venue: `${b.venue} Hall`, returnKmTenths: b.returnKmTenths + 20 }]], today);
     return !change.trips.length && !change.hours.length ? [] : [line(b.id, change.size, settling.describeFollowOn(data, change).join(' '), change.trips.map(t => `${t.id} ${t.date} ${t.toPlace} ${t.kmTenths}`), change.hours.map(h => `${h.id} ${h.date} ${h.minutes}`))];
   });
+  made['booked and paid by'] = [
+    ...bookings.map(b => line(b.id, payerOf(b), contactOf(b), isPaidByAnother(b), isForOthers(data, b), briefTitle(data, b))),
+    ...clients.map(c => {
+      const all = people.allBookingsOf(data, c.id);
+      return line(c.id, all.map(b => `${b.id} ${people.otherClient(data, b, c.id)}`), planning.notOver(planning.upcoming(all, today), today, minute)[0]?.id, people.canDeleteClient(data, c.id));
+    }),
+    ...invoices.filter(i => i.kind === 'QUOTE').map(i => line(i.number, billing.payerFor(data, i)?.id)),
+    ...bookings.filter(isPaidByAnother).flatMap(b => [true, false].flatMap(quote => distinct([null, b.clientId]).map(clientId => billing.newInvoiceForm(data, { quote, clientId }, today)))
+      .map(f => line(b.id, billing.withBooking(data, f, b).invoice.clientId, billing.withBookings(data, f, [b]).invoice.clientId))),
+  ];
+  const shownClients = change => [
+    change.size, settling.describeFollowOn(data, change).join(' '), [...change.madeOut].map(([id, to]) => `${id} ${to.id}`).join(', '), change.contracts.map(c => `${c.clientId} ${c.clauses}`).join(', '),
+  ].join(' / ');
+  made['other clients'] = bookings.filter(b => b.date >= today && b.status !== 'CANCELLED').flatMap(b => {
+    const other = clients[Number(b.id.split('#')[1]) % clients.length].id;
+    return [{ clientId: other }, { invoiceClientId: other }, { clientId: other, invoiceClientId: contactOf(b) }, { clientId: payerOf(b), invoiceClientId: null }].map(change => {
+      const after = { ...b, ...change }, run = [[b, after], ...planning.laterInRun(bookings, b).map(old => [old, planning.withSameChange(old, b, after)])];
+      return line(b.id, run.slice(1).map(([, now]) => `${now.clientId} ${now.invoiceClientId}`), shownClients(settling.followOn(data, run.slice(0, 1), today)), shownClients(settling.followOn(data, run, today)));
+    });
+  });
   made['old prices'] = data.students.map(s => line(s.id, billing.taughtAtOldPrice(data, { ...s, lessonCents: 9_900 }, today), billing.taughtAtOldPrice(data, s, today)));
 
   made['new invoices'] = [
-    ...bookings.filter(b => b.clientId !== null).flatMap(b => [true, false].map(quote => line(b.id, form(billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))))),
+    ...bookings.filter(b => contactOf(b) !== null).flatMap(b => [true, false].map(quote => line(b.id, form(billing.newInvoiceForm(data, { quote, bookingId: b.id }, today))))),
     ...clients.map(c => line(c.id, form(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
   ];
   made['paid by others'] = [
@@ -168,7 +190,7 @@ function figures(data, today, minute) {
 
   made.contracts = [
     ...data.contracts.map(c => line(c.id, paper(documents.contractPaper(data, c)), contracts.contractMessage(data, c), ids(contracts.bookingsUnder(data, c)), contracts.missesDate(data, c, today), contracts.cancelledDates(data, c, today))),
-    ...bookings.filter(b => b.clientId !== null).map(b => { const c = contracts.newContract(data, { bookingId: b.id }, today); return line(b.id, c.kind, c.clauses); }),
+    ...bookings.filter(b => contactOf(b) !== null).map(b => { const c = contracts.newContract(data, { bookingId: b.id }, today); return line(b.id, c.kind, c.clauses); }),
   ];
 
   made.bills = expenses.billsDue(data, today).map(b => line(b.last.id, b.howOften, b.due));

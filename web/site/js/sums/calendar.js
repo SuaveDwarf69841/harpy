@@ -2,6 +2,7 @@
  * What goes on which day of the calendar, and where on it. The same as feature/bookings/CalendarPlan.kt
  * on the phone, without the events that the phone shows from its other calendars.
  */
+import { contactOf } from '../data.js';
 import { DAY, asTime, by, dateOf, dayOf, monthName, shortMonth, sorted } from '../formats.js';
 import { typeName } from '../words.js';
 import { clashesWith, isActive, timeBlock } from './planning.js';
@@ -120,4 +121,4 @@ export function briefTimes(from, to) {
   return half(from) === half(to) && to - from < 12 * 60 ? `${briefTime(from).split(' ')[0]} to ${briefTime(to)}` : `${briefTime(from)} to ${briefTime(to)}`;
 }
 /** Who or what it is, without the kind of booking, for where one or two words are all that fits. */
-export const briefTitle = (data, b) => b.title.trim() || data.student(b.studentId)?.name.trim() || data.client(b.clientId)?.name.trim() || typeName(b);
+export const briefTitle = (data, b) => b.title.trim() || data.student(b.studentId)?.name.trim() || data.client(contactOf(b))?.name.trim() || typeName(b);

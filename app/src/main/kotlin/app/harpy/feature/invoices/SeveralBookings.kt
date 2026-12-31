@@ -16,6 +16,7 @@ import app.harpy.domain.isActive
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
 import app.harpy.feature.bookings.runOf
+import app.harpy.feature.clients.allBookingsOf
 import app.harpy.feature.homehours.minutes
 import app.harpy.feature.paper.filled
 import java.time.format.DateTimeFormatter
@@ -49,8 +50,8 @@ internal fun HarpyData.isOpen(booking: Booking, exceptInvoice: Long = 0): Boolea
     invoicesCovering(booking.id).none { it.id != exceptInvoice && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
 
 /** What a quote to this client could be for, soonest first: anything still to come without an invoice, confirmed or not. */
-fun HarpyData.quotable(clientId: Long, today: Long): List<Booking> = bookings
-    .filter { it.clientId == clientId && it.date in today..today + LOOK_AHEAD_DAYS && isOpen(it) }
+fun HarpyData.quotable(clientId: Long, today: Long): List<Booking> = allBookingsOf(clientId)
+    .filter { it.date in today..today + LOOK_AHEAD_DAYS && isOpen(it) }
     .sortedBy { it.timeBlock().start }
 
 /** Which bookings a quote asked for on [booking] starts with. An enquiry about a run is about all of it. Nothing for a single event, which has its own way of being on a quote. */
@@ -65,16 +66,17 @@ internal fun HarpyData.toQuote(booking: Booking, today: Long): List<Booking> = w
  * A client with no bookings may be paying for somebody else's, so they are offered every one.
  */
 fun HarpyData.bookingsToChoose(clientId: Long, chosen: Long?): List<Booking> {
-    val any = clientId == 0L || bookings.none { it.clientId == clientId && it.status != BookingStatus.CANCELLED }
-    return bookings.filter { it.id == chosen || it.status != BookingStatus.CANCELLED && (any || it.clientId == null || it.clientId == clientId) }.sortedByDescending { it.date }
+    val any = clientId == 0L || allBookingsOf(clientId).none { it.status != BookingStatus.CANCELLED }
+    return bookings.filter { it.id == chosen || it.status != BookingStatus.CANCELLED && (any || it.contactId == null || it.clientId == clientId || it.payerId == clientId) }
+        .sortedByDescending { it.date }
 }
 
 /**
  * What an invoice to this client could cover, oldest first. [invoiceId] is the one being edited, so
  * that its own bookings can stay on it.
  */
-fun HarpyData.billable(clientId: Long, today: Long, invoiceId: Long = 0): List<Booking> = bookings
-    .filter { it.clientId == clientId && it.date in today - LOOK_BACK_DAYS..today + LOOK_AHEAD_DAYS && isUnbilled(it, invoiceId) }
+fun HarpyData.billable(clientId: Long, today: Long, invoiceId: Long = 0): List<Booking> = bookingsBilledTo(clientId)
+    .filter { it.date in today - LOOK_BACK_DAYS..today + LOOK_AHEAD_DAYS && isUnbilled(it, invoiceId) }
     .sortedBy { it.timeBlock().start }
 
 /** Splits a run of bookings where it stops for a while, as lessons do for the school holidays. Fortnightly ones stay together. */
@@ -126,7 +128,7 @@ internal fun waitingToBill(now: List<Booking>, ahead: List<Booking>, open: List<
     }
 }
 
-/** Lessons one client has had and not been invoiced for, oldest first. */
+/** Lessons that one client pays for and hasn't been invoiced for, oldest first. */
 data class LessonsToBill(val client: Client, val lessons: List<Booking>) {
     val count: String get() = lessonCount(lessons.size)
 }
@@ -148,8 +150,10 @@ fun HarpyData.lessonsToBill(today: Long): List<LessonsToBill> = clients
 
 /** For changing a student's price, which goes on every lesson that isn't on an invoice yet and has no fee of its own, even ones taught before it changed. Empty when there are none. */
 fun HarpyData.taughtAtOldPrice(changed: Student, today: Long): String {
-    val lessons = if (changed.lessonCents == 0L) emptyList() else toBillNow(changed.clientId, today)
-        .filter { it.type == BookingType.LESSON && it.studentId == changed.id && it.feeCents == null && usualPrice(changed.clientId, lineName(it), it) !in setOf(0L, changed.lessonCents) }
+    val payers = if (changed.lessonCents == 0L) emptyList() else bookings.filter { it.type == BookingType.LESSON && it.studentId == changed.id }.mapNotNull { it.payerId }.distinct()
+    val lessons = payers.flatMap { payer ->
+        toBillNow(payer, today).filter { it.type == BookingType.LESSON && it.studentId == changed.id && it.feeCents == null && usualPrice(payer, lineName(it), it) !in setOf(0L, changed.lessonCents) }
+    }.sortedBy { it.date }
     return when (lessons.size) {
         0 -> ""
         1 -> "The lesson on ${lessons.single().date.asShortDate(today)} isn't on an invoice yet, so it would be charged at this price too. Invoice it first if it was at the old one."
@@ -159,20 +163,20 @@ fun HarpyData.taughtAtOldPrice(changed: Student, today: Long): String {
 
 /** Lessons that have happened with nobody down to pay for them, oldest first. They aren't on any client's page, so they are easy to miss. */
 fun HarpyData.lessonsWithoutClient(today: Long): List<Booking> = bookings
-    .filter { it.type == BookingType.LESSON && it.clientId == null && it.date in today - LOOK_BACK_DAYS..<today && isUnbilled(it) }
+    .filter { it.type == BookingType.LESSON && it.payerId == null && it.date in today - LOOK_BACK_DAYS..<today && isUnbilled(it) }
     .sortedBy { it.timeBlock().start }
 
 /** The ones worth a reminder, because they have waited a month or no more are booked for now. */
 fun HarpyData.lessonsWaiting(today: Long): List<LessonsToBill> = lessonsToBill(today).filter { waiting ->
     waiting.lessons.first().date <= today - LESSONS_WAIT_DAYS ||
-        bookings.none { it.clientId == waiting.client.id && it.type == BookingType.LESSON && it.isActive && it.status != BookingStatus.COMPLETED && it.date in today..today + NEXT_LESSON_DAYS }
+        bookingsBilledTo(waiting.client.id).none { it.type == BookingType.LESSON && it.isActive && it.status != BookingStatus.COMPLETED && it.date in today..today + NEXT_LESSON_DAYS }
 }
 
-/** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. */
+/** "Harp lesson, Mia, 45 min". Bookings with the same name share a line on the invoice, so this names one of them. Somebody who only pays has to be told whose lesson it was. */
 fun HarpyData.lineName(booking: Booking): String {
     val lesson = booking.type == BookingType.LESSON
     val what = booking.title.trim().ifEmpty { if (lesson) "Harp lesson" else booking.kindOfEvent() }
-    val student = student(booking.studentId)?.name?.trim()?.takeIf { it != client(booking.clientId)?.name?.trim() && it !in what }
+    val student = student(booking.studentId)?.name?.trim()?.takeIf { (booking.isPaidByAnother || it != client(booking.clientId)?.name?.trim()) && it !in what }
     return listOfNotNull(what, student, booking.minutes.asDuration()).filled().joinToString(", ")
 }
 
@@ -228,7 +232,7 @@ fun HarpyData.withBookings(form: InvoiceForm, chosen: List<Booking>): InvoiceFor
 
     var changed = loose.copy(lines = loose.lines.filter { it in kept }, covers = chosen.map { it.id }).edit {
         copy(
-            clientId = if (clientId == 0L) chosen.firstNotNullOfOrNull { it.clientId } ?: 0 else clientId,
+            clientId = if (form.covers.isEmpty() || clientId == 0L) form.clientFor(chosen) else clientId,
             // The dates of something already saved are the harpist's own choice.
             dueDate = if (form.isQuote && id == 0L) quoteEnds(issueDate, chosen.minOfOrNull { it.date }) else dueDate,
         )

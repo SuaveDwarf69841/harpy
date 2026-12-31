@@ -3,8 +3,10 @@
  * then an icon for each kind of detail. For its own page, and for the card that opens over the calendar.
  */
 import { Button, Icon, Labelled, Quiet, cx, html, useHarpy } from '../ui.js';
+import { isPaidByAnother, payerOf } from '../data.js';
 import { asFullDate, asMoney, asShortDate, filled } from '../formats.js';
 import { BOOKING_STATUSES, ownWords, typeName } from '../words.js';
+import { nameAndBusiness } from '../sums/clients.js';
 import { clock, daySteps, feeFrom, playingTimes, runOf } from '../sums/planning.js';
 import { ContactButtons, mapOf } from './parts.js';
 
@@ -29,13 +31,14 @@ const wantsFee = b => b.type !== 'LESSON' && !b.noCharge && (b.status === 'ENQUI
 
 /** Everything that is known about it, and somewhere to add what isn't. */
 export function EventFacts({ booking: b }) {
-  const { data } = useHarpy(), venue = b.venue.trim(), address = b.address.trim(), client = data.client(b.clientId), edit = `#/booking/${b.id}/edit`;
+  const { data } = useHarpy(), venue = b.venue.trim(), address = b.address.trim(), client = data.client(b.clientId), payer = isPaidByAnother(b) ? data.client(payerOf(b)) : null, edit = `#/booking/${b.id}/edit`;
   const written = [['Details', b.runningOrder], ['Dress code', b.dressCode], ['Getting the harp in', b.accessNotes], ['Notes', b.notes]].filter(([, text]) => text.trim());
   return html`<${Detail} icon="clock" what="Times"><${DayPlan} booking=${b} /><//>
     ${(venue || address) && html`<${Detail} icon="place" what="Where">${venue && html`<b>${venue}</b>`}${address && html`<p class="words-only">${address}</p>`}
       <div class="buttons-row"><${Button} icon="place" href=${mapOf(filled([venue, address]).join(', '))}>Directions<//></div><//>`}
-    <${Detail} icon="person" what="Client">${client ? html`<${DetailLink} title=${client.name} detail=${filled([client.phone, client.email]).join('\n')} href=${`#/client/${client.id}`} /><${ContactButtons} client=${client} />`
-      : html`<${DetailLink} title="No client yet" detail="Add one to send a quote or invoice" href=${edit} />`}<//>
+    <${Detail} icon="person" what=${payer ? 'Booked by' : 'Client'}>${client ? html`<${DetailLink} title=${client.name} detail=${filled([payer && 'Booked you', client.phone, client.email]).join('\n')} href=${`#/client/${client.id}`} /><${ContactButtons} client=${client} />`
+      : payer ? html`<${DetailLink} title="Who booked you?" detail="Nobody chosen yet" href=${edit} />` : html`<${DetailLink} title="No client yet" detail="Add one to send a quote or invoice" href=${edit} />`}<//>
+    ${payer && html`<${Detail} icon="newExpense" what="Invoice goes to"><${DetailLink} title=${nameAndBusiness(payer)} detail=${filled(['Gets the invoice', payer.invoiceEmail.trim() || payer.email]).join('\n')} href=${`#/client/${payer.id}`} /><//>`}
     ${b.feeCents !== null ? html`<${Detail} icon="money" what="Fee"><b>${asMoney(b.feeCents)}</b><small>${feeFrom(b) || 'Fee'}</small><//>`
       : wantsFee(b) && !data.invoicesCovering(b.id).length && html`<${Detail} icon="money" what="Fee"><${DetailLink} title="No fee yet" detail=${b.status === 'ENQUIRY' ? 'Add what you quoted, or what the client proposed' : 'Add what you agreed on'} href=${edit} /><//>`}
     <${Detail} icon="notes" what="Description">${written.length ? written.map(([label, text]) => html`<${Labelled} label=${label}>${text.trim()}<//>`)

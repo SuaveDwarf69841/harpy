@@ -1,4 +1,5 @@
 /* How a booking is named to the client. The same as the top of feature/invoices/InvoicePaper.kt on the phone. */
+import { isPaidByAnother } from '../data.js';
 import { MONTHS, asLongDate, asSentence, dateOf, distinct, filled } from '../formats.js';
 import { typeInSentence, typeName } from '../words.js';
 
@@ -28,11 +29,11 @@ export function occasionFor(data, booking, payerId) {
   return booking ? `${occasion(booking)}${booker ? `, booked by ${booker.name.trim()}` : ''}` : '';
 }
 const SAME_WEDDING_DAYS = 30;
-/** An agency, a planner or a venue books weddings that aren't its own. Two of them well apart give it away. */
-export const isForOthers = (data, booking) => booking.type === 'WEDDING' && booking.clientId !== null &&
-  data.bookingsOf(booking.clientId).some(b => b.type === 'WEDDING' && b.status !== 'CANCELLED' && Math.abs(b.date - booking.date) > SAME_WEDDING_DAYS);
+/** An agency, a planner or a venue books weddings that aren't its own. Somebody else getting the invoice gives it away, and so do two of them well apart. */
+export const isForOthers = (data, booking) => booking.type === 'WEDDING' && booking.clientId !== null && (isPaidByAnother(booking) ||
+  data.bookingsOf(booking.clientId).some(b => b.type === 'WEDDING' && b.status !== 'CANCELLED' && Math.abs(b.date - booking.date) > SAME_WEDDING_DAYS));
 /** "your" to go before the event, or "the" for a reader who didn't book it, or who books for other people. */
-export const whose = (data, booking, readerId) => ((booking.clientId !== null && booking.clientId !== readerId) || isForOthers(data, booking) ? 'the' : yourOrThe(booking));
+export const whose = (data, booking, readerId) => ((booking.clientId !== null && booking.clientId !== readerId) || isPaidByAnother(booking) || isForOthers(data, booking) ? 'the' : yourOrThe(booking));
 /** " for 4 harp lessons", " for your wedding on 3 January 2027 at Sandalford Estate", or nothing without a booking. */
 export function forWhat(data, invoice) {
   const covered = data.bookingsOn(invoice.id);

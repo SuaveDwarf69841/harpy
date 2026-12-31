@@ -106,7 +106,7 @@ fun HarpyScope.EditContractScreen(id: Long, bookingId: Long?, clientId: Long?) {
                 ChoiceField(
                     "Booking", data.booking(draft.bookingId), listOf<Booking?>(null) + bookings,
                     { if (it == null) "Not for a booking" else "${data.titleOf(it)}, ${it.date.asShortDate(today)}" },
-                    { choose(draft.copy(bookingId = it?.id, clientId = if (draft.clientId == 0L) it?.clientId ?: 0 else draft.clientId, kind = if (it == null) draft.kind else kindFor(it))) },
+                    { choose(draft.copy(bookingId = it?.id, clientId = if (draft.clientId == 0L) it?.contactId ?: 0 else draft.clientId, kind = if (it == null) draft.kind else kindFor(it))) },
                 )
             }
             val another = data.goesToAnother(listOfNotNull(data.booking(draft.bookingId)), draft.clientId, "contract")

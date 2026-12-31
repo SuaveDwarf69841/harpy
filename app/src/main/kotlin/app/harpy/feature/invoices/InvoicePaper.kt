@@ -54,13 +54,14 @@ fun HarpyData.occasionFor(booking: Booking?, payerId: Long): String =
 
 private const val SAME_WEDDING_DAYS = 30L
 
-/** An agency, a planner or a venue books weddings that aren't its own. Two of them well apart give it away. */
-fun HarpyData.isForOthers(booking: Booking): Boolean = booking.type == BookingType.WEDDING && booking.clientId != null && bookingsOf(booking.clientId).any {
+/** An agency, a planner or a venue books weddings that aren't its own. Somebody else getting the invoice gives it away, and so do two of them well apart. */
+fun HarpyData.isForOthers(booking: Booking): Boolean = booking.type == BookingType.WEDDING && booking.clientId != null && (booking.isPaidByAnother || bookingsOf(booking.clientId).any {
     it.type == BookingType.WEDDING && it.status != BookingStatus.CANCELLED && abs(it.date - booking.date) > SAME_WEDDING_DAYS
-}
+})
 
 /** "your" to go before the event, or "the" for a reader who didn't book it, or who books for other people. */
-fun HarpyData.whose(booking: Booking, readerId: Long?): String = if (booking.clientId != null && booking.clientId != readerId || isForOthers(booking)) "the" else booking.yourOrThe
+fun HarpyData.whose(booking: Booking, readerId: Long?): String =
+    if (booking.clientId != null && booking.clientId != readerId || booking.isPaidByAnother || isForOthers(booking)) "the" else booking.yourOrThe
 
 /**
  * A tax invoice needs those words, the seller and ABN, the date, each item with its quantity and

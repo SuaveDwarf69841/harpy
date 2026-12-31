@@ -46,6 +46,7 @@ import app.harpy.data.Client
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
+import app.harpy.feature.clients.allBookingsOf
 import app.harpy.feature.invoices.MoreMenu
 import app.harpy.platform.contentUri
 import app.harpy.ui.HarpyScope
@@ -143,7 +144,7 @@ private fun HarpyScope.About(conversation: Conversation, client: Client, state: 
     val mail = mailbox()
     var choosing by rememberSaveable { mutableStateOf(false) }
     val booking = data.bookingFor(conversation, state.own, state.choices)
-    val theirs = data.bookings.filter { it.clientId == client.id && it.isActive }.sortedByDescending { it.date }
+    val theirs = data.allBookingsOf(client.id).filter { it.isActive }.sortedByDescending { it.date }
     if (booking != null) {
         ListRow(
             bookingLabel(booking), detail = booking.venue, string = MaterialTheme.strings.of(booking.type), onClick = { go(Routes.booking(booking.id)) },

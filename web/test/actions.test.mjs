@@ -7,9 +7,9 @@ import { TABLES } from '../site/js/schema.js';
 import { editInvoice, invoiceFormFor, newInvoiceForm, summarise } from '../site/js/sums/billing.js';
 import { emailFor, nameAndBusiness, worksFor } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
-import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/planning.js';
+import { UNSAVED_CLIENT, again, bookingForm, feeFrom, newBooking } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
-import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
+import { describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
 import { choiceOf, pastBookingTypes, typeChoices } from '../site/js/words.js';
 import { openStore } from './browser.mjs';
@@ -169,7 +169,7 @@ test('open paperwork goes to the new client of its booking', async () => {
   // Whoever has paid towards it keeps it.
   await act(s => s.put('payments', { invoiceId: invoice, date: today, amountCents: 30_000, method: 'Cash', creditInvoiceId: null }));
   const now = data.booking(id);
-  assert.deepEqual(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut, []);
+  assert.equal(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut.size, 0);
 });
 
 test('a wedding that moves to another venue takes its travel fee with it', async () => {

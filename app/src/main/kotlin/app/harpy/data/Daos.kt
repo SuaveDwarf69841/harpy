@@ -1,5 +1,6 @@
 package app.harpy.data
 
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -22,8 +23,16 @@ abstract class ClientDao {
     @Upsert protected abstract suspend fun upsert(client: Client): Long
     suspend fun save(client: Client): Long = upsert(client).let { if (client.id == 0L) it else client.id }
 
+    @Delete protected abstract suspend fun remove(client: Client)
+    @Query("SELECT COUNT(*) FROM bookings WHERE invoiceClientId = :clientId") protected abstract suspend fun bookingsBilledTo(clientId: Long): Int
+
     /** Throws if the client still has bookings or invoices, so check first. */
-    @Delete abstract suspend fun delete(client: Client)
+    @Transaction
+    open suspend fun delete(client: Client) {
+        // The database doesn't know about this link, so it can't refuse by itself.
+        if (bookingsBilledTo(client.id) > 0) throw SQLiteConstraintException("The invoice for a booking goes to this client")
+        remove(client)
+    }
 }
 
 @Dao

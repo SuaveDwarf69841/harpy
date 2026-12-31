@@ -71,12 +71,12 @@ fun HarpyScope.LessonsToBillScreen() {
     }
 }
 
-/** Starts an invoice for this client's lessons, when there are any to charge for. */
+/** Starts an invoice for this client's lessons, when there are any to charge for. Somebody else may be the one to charge. */
 @Composable
-fun HarpyScope.LessonsToBillRow(clientId: Long) {
-    val waiting = data.lessonsToBill(today).firstOrNull { it.client.id == clientId } ?: return
-    ListRow(
-        "${waiting.count} to invoice", detail = waiting.lessons.map { it.date }.asDates(),
-        string = MaterialTheme.strings.warning, onClick = { go(Routes.editInvoice(clientId = clientId, toBill = true)) },
+fun HarpyScope.LessonsToBillRow(clientId: Long) = data.lessonsToBill(today).forEach { (payer, lessons) ->
+    val theirs = if (payer.id == clientId) lessons else lessons.filter { it.clientId == clientId }
+    if (theirs.isNotEmpty()) ListRow(
+        "${lessonCount(theirs.size)} to invoice" + if (payer.id == clientId) "" else " to ${payer.name}", detail = theirs.map { it.date }.asDates(),
+        string = MaterialTheme.strings.warning, onClick = { go(Routes.editInvoice(clientId = payer.id, toBill = true)) },
     )
 }

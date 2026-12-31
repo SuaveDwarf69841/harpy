@@ -363,6 +363,10 @@ iframe.sheet { height: min(80dvh, 1000px); }
 .row .when { color: var(--primary); font-weight: 500; }
 .moment { min-height: 44px; padding-left: 38px; border: 0; } .moment + .moment { margin-top: -8px; }
 .player { width: 100%; margin: 8px 0 12px; }
+.row:has(> .to-book) { flex-wrap: wrap; row-gap: 0; }
+.to-book { flex-basis: 100%; padding-left: 38px; display: grid; gap: 12px; justify-items: start; }
+.to-book b { color: inherit; text-decoration: none; }
+.to-book > div { justify-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; } .to-book a { flex: 1 1 200px; display: flex; flex-direction: column; justify-content: center; min-height: 48px; } .to-book a b { color: var(--primary); } .to-book a:hover b { text-decoration: underline; }
 .trend { margin-top: 8px; color: var(--quiet); } .trend > div { display: flex; justify-content: space-between; }
 .trend svg { display: block; width: calc(100% - 14px); height: 72px; margin: 6px 7px; overflow: visible; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; }
 .trend .floor { stroke: var(--rule); stroke-width: 1; } .trend circle { fill: var(--primary); stroke: var(--card); } .trend .touch { fill: transparent; stroke: none; }

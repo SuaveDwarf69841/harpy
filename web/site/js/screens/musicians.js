@@ -30,7 +30,7 @@ export function Musician({ id }) {
     ${data.gearOf(id).length ? html`<${Panel}><${Labelled} label="They need from you">${linesOf(gearOf(data, id, false)) || 'Nothing'}<//><${Labelled} label="They bring">${linesOf(gearOf(data, id, true)) || 'Nothing'}<//><//>`
       : html`<${Quiet}>Nothing listed yet. Add what they bring and what they need from you with the pencil above.<//>`}
     ${gigs.length > 0 && html`<${SectionTitle}>Gigs<//><${FirstFew} items=${gigs} more=${`Show all ${gigs.length} gigs`}>${({ player, gig, booking: b }) => html`
-      <${Row} key=${gig.id} title=${data.titleOf(b)} detail=${!player.booked && 'Asked, not booked yet'} trailing=${asRelativeDate(b.date, today)} href=${`#/gig/${gig.id}`} />`}<//>`}<//>`;
+      <${Row} key=${gig.id} title=${data.titleOf(b)} detail=${!player.booked && 'Requested, not confirmed yet'} trailing=${asRelativeDate(b.date, today)} href=${`#/gig/${gig.id}`} />`}<//>`}<//>`;
 }
 
 const NEW_MUSICIAN = { name: '', instruments: '', phone: '', email: '', notes: '' };
@@ -80,17 +80,37 @@ function GearDialog({ title, gear, withSource, onSave, onClose, onDelete }) {
 /** The gig that a screen is about, under its title. */
 export const GigLine = ({ booking }) => { const { data, today } = useHarpy(); return html`<${Quiet}>${data.titleOf(booking)}, ${asShortDate(booking.date, today)}<//>`; };
 
+/** Whether a musician has only been asked, or has said yes. */
+function Answer({ player, musician }) {
+  const { act } = useHarpy();
+  return html`<${Chips} label=${`Has ${musician.name} said yes?`} value=${player.booked ? 1 : 0} choices=${[[0, 'Requested'], [1, 'Confirmed']]} onChange=${booked => act(s => s.put('gig_musicians', { gigId: player.gigId, musicianId: musician.id, booked }))} />`;
+}
+/** Under "Book the musicians" on the to-do list: everyone who has been asked, what they said, and the way to their profiles. */
+export function PlayersToBook({ gigId }) {
+  const { data, act, go } = useHarpy(), players = playersWithNames(data, gigId), others = notPlaying(data, players), [chosen, setChosen] = useState(null), newOne = `musician/new?gig=${gigId}`;
+  const add = () => { setChosen(null); act(s => chosen.forEach(musicianId => s.put('gig_musicians', { gigId, musicianId, booked: 0, demosSentOn: null }))); };
+  return html`<div class="to-book">${players.map(({ player, musician: m }) => html`<div key=${m.id}>
+      <a href=${`#/musician/${m.id}`}><b>${m.name}</b>${m.instruments.trim() && html`<span class="quiet">${m.instruments}</span>`}</a><${Answer} ...${{ player, musician: m }} /></div>`)}
+    <${Button} kind="plain" icon="add" onClick=${() => (others.length ? setChosen([]) : go(newOne))}>${players.length ? 'Add another musician' : 'Choose musicians'}<//>
+    ${chosen && html`<${FormDialog} title="Choose musicians" save="Add" canSave=${chosen.length} onSave=${add} onClose=${() => setChosen(null)}>
+      <${Quiet}>They start as requested. Change them to confirmed once they say yes.<//>
+      <${Rows}>${others.map(m => html`<label class="row" key=${m.id}><input class="tick" type="checkbox" checked=${chosen.includes(m.id)} onChange=${e => setChosen(e.target.checked ? [...chosen, m.id] : chosen.filter(c => c !== m.id))} />
+        <span class="words"><b>${m.name}</b><span>${m.instruments}</span></span></label>`)}<//>
+      <div><${Button} kind="plain" icon="add" onClick=${() => { setChosen(null); go(newOne); }}>New musician<//></div><//>`}</div>`;
+}
+const notPlaying = (data, players) => { const on = new Set(players.map(p => p.musician.id)); return data.musicians.filter(m => !on.has(m.id)); };
+
 /** Who plays at a gig, and whether they have said yes. */
 export function GigMusicians({ id }) {
   const { data, today, act, go, remove } = useHarpy(), gig = data.gig(id), booking = gig && data.booking(gig.bookingId);
   if (!booking) return html`<${Missing} />`;
-  const players = playersWithNames(data, id), on = new Set(players.map(p => p.musician.id)), others = data.musicians.filter(m => !on.has(m.id)), put = row => act(s => s.put('gig_musicians', row));
+  const players = playersWithNames(data, id), others = notPlaying(data, players), put = row => act(s => s.put('gig_musicians', row));
   return html`<${Screen} title="Musicians" back=${`gig/${id}`} add=${{ label: 'New musician', run: () => go(`musician/new?gig=${id}`) }}>
     <${GigLine} booking=${booking} />
     ${!players.length && html`<${Empty} title="Nobody is playing yet">${others.length ? 'Choose from your musicians below, or add someone new.' : 'Add the musicians you want at this gig. Harpy keeps their details for next time.'}<//>`}
     ${players.map(({ player, musician: m }) => html`<${Panel} key=${m.id}>
       <div class="removable"><div><h3>${m.name}</h3>${m.instruments.trim() && html`<${Quiet}>${m.instruments}<//>`}</div><${IconButton} icon="close" label=${`Take ${m.name} off this gig`} onClick=${() => remove(`Musician at a gig, ${m.name}`, s => s.remove('gig_musicians', player.id))} /></div>
-      <${Chips} label=${`Has ${m.name} said yes?`} value=${player.booked ? 1 : 0} choices=${[[0, 'Asked'], [1, 'Booked']]} onChange=${booked => put({ gigId: id, musicianId: m.id, booked })} />
+      <${Answer} ...${{ player, musician: m }} />
       <${Labelled} label="Contact details">${filled([m.phone, m.email]).join('\n')}<//>
       <${Labelled} label="Needs from you">${linesOf(gearOf(data, m.id, false))}<//><${Labelled} label="Brings">${linesOf(gearOf(data, m.id, true))}<//>
       ${player.demosSentOn !== null && html`<${Quiet}>Demos sent ${inSentence(player.demosSentOn, today)}<//>`}

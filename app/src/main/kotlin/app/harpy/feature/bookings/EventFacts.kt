@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Place
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.genreList
+import app.harpy.data.genreNames
 import app.harpy.data.ownWords
 import app.harpy.data.typeName
 import app.harpy.domain.asMoney
@@ -82,6 +85,7 @@ internal fun HarpyScope.EventFacts(booking: Booking) = Panel {
     Fact(Icons.Outlined.Schedule, "Times") { DayPlan(booking) }
     Where(booking)
     Who(booking)
+    Genre(booking)
     Fee(booking)
     Description(booking)
 }
@@ -132,6 +136,18 @@ private fun HarpyScope.Who(booking: Booking) {
     }
     if (payer != null) Fact(Icons.AutoMirrored.Outlined.ReceiptLong, "Invoice goes to") {
         FactLink(payer.nameAndBusiness, listOf("Gets the invoice", payer.invoiceEmail.ifBlank { payer.email }).filter { it.isNotBlank() }.joinToString("\n")) { go(Routes.client(payer.id)) }
+    }
+}
+
+/** What music the client asked for, if they did. */
+@Composable
+private fun Genre(booking: Booking) {
+    val count = booking.genreList.size
+    if (count > 0) Fact(Icons.Outlined.MusicNote, "Music") {
+        Column {
+            Text(booking.genreNames, style = MaterialTheme.typography.titleSmall)
+            Text(if (count == 1) "Genre requested" else "Genres requested", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

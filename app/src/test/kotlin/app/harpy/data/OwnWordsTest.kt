@@ -12,6 +12,7 @@ import app.harpy.feature.homehours.usualWork
 import app.harpy.feature.invoices.forWhat
 import app.harpy.feature.invoices.lineName
 import app.harpy.feature.invoices.occasion
+import app.harpy.feature.music.TagGroup
 import app.harpy.feature.search.SearchIndex
 import app.harpy.feature.tax.CategoryTotal
 import app.harpy.feature.tax.SourceTotal
@@ -78,6 +79,17 @@ class OwnWordsTest {
         assertEquals(listOf("rehearsal"), data.copy(bookings = typed, ownBookingTypes = types("recording session")).pastBookingTypes())
     }
 
+    @Test fun whatAClientCanAskFor() {
+        fun own(vararg names: String) = names.mapIndexed { i, name -> OwnGenre(i + 1L, name, i) }
+        assertEquals(GENRES, own().genreChoices())
+        assertEquals("each name shows once", GENRES + listOf("Bossa nova", "K-pop"), own("Bossa nova", "bossa  Nova ", "JAZZ", "K-pop", "").genreChoices())
+        assertEquals(listOf("Bossa nova", "R&B", "80s pop", ""), listOf(" bossa\n nova ", "R&B", "80s pop", "  ").map(::genreName))
+        assertEquals("every one of them finds songs", emptyList<String>(), GENRES - TagGroup.MOOD.common.toSet())
+        val asked = session.copy(genres = "Classical\nBossa nova")
+        assertEquals(listOf("Classical", "Bossa nova") to "Classical, Bossa nova", asked.genreList to asked.genreNames)
+        assertEquals(emptyList<String>() to "", session.genreList to session.genreNames)
+    }
+
     @Test fun aBookingGoesByThemEverywhere() {
         val on = "on ${day.asLongDate()}"
         assertEquals("Recording session, Mei Lin", data.titleOf(session))
@@ -110,6 +122,8 @@ class OwnWordsTest {
         val after = run[0].copy(otherType = "rehearsal")
         assertEquals(2, run.runChange(run[0], after).count)
         assertEquals("rehearsal", run[1].withSameChange(run[0], after).otherType)
+        assertEquals("Jazz", run[1].withSameChange(run[0], run[0].copy(genres = "Jazz")).genres)
+        assertEquals("one with its own is left alone", "Folk", run[1].copy(genres = "Folk").withSameChange(run[0], run[0].copy(genres = "Jazz")).genres)
         // One that was already something else keeps its own type and words together.
         val wedding = run[1].copy(type = BookingType.WEDDING, otherType = "")
         assertEquals(wedding, wedding.withSameChange(run[0], after))
@@ -149,6 +163,7 @@ class OwnWordsTest {
         assertEquals(listOf(1L), index.find("recording").bookings.map { it.id })
         // Kept when the booking has a name too, because then nothing else on its row says it.
         assertEquals(1, SearchIndex(data.copy(bookings = listOf(session.copy(title = "Album"))), day).find("recording").bookings.size)
+        assertEquals(1, SearchIndex(data.copy(bookings = listOf(session.copy(genres = "Classical\nBossa nova"))), day).find("bossa studio").bookings.size)
     }
 
     @Test fun paymentsKeepOneColumn() {

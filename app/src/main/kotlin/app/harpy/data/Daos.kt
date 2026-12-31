@@ -71,6 +71,11 @@ abstract class BookingDao {
     @Upsert abstract suspend fun saveOwnTypes(types: List<OwnBookingType>)
     @Delete abstract suspend fun deleteOwnTypes(types: List<OwnBookingType>)
 
+    /** In the same order as [ownTypes], and for the same reason. */
+    @Query("SELECT * FROM own_genres ORDER BY position, name COLLATE NOCASE, id") abstract suspend fun ownGenres(): List<OwnGenre>
+    @Upsert abstract suspend fun saveOwnGenres(genres: List<OwnGenre>)
+    @Delete abstract suspend fun deleteOwnGenres(genres: List<OwnGenre>)
+
     @Query("SELECT * FROM untold_changes") abstract suspend fun untoldChanges(): List<UntoldChange>
     /** Keeps the first one, because that is still what the client knows after a second change. */
     @Insert(onConflict = OnConflictStrategy.IGNORE) abstract suspend fun remember(change: UntoldChange)

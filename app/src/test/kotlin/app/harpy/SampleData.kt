@@ -103,6 +103,7 @@ suspend fun HarpyDb.insert(data: HarpyData) {
     data.lessonNotes.forEach { students().save(it) }
     data.timeOff.forEach { bookings().save(it) }
     bookings().saveOwnTypes(data.ownBookingTypes)
+    bookings().saveOwnGenres(data.ownGenres)
     data.untoldChanges.forEach { bookings().remember(it) }
     data.packing.forEach { packing().save(it) }
     data.songs.forEach { music().save(it) }

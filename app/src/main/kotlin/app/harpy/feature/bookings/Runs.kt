@@ -32,6 +32,7 @@ fun Booking.withSameChange(before: Booking, after: Booking): Booking {
         travelMinutes = same { it.travelMinutes }, setupMinutes = same { it.setupMinutes },
         venue = same { it.venue }, address = same { it.address }, returnKmTenths = same { it.returnKmTenths },
         runningOrder = same { it.runningOrder }, dressCode = same { it.dressCode }, accessNotes = same { it.accessNotes }, notes = same { it.notes }, feeCents = fee, feeProposed = proposed,
+        genres = same { it.genres },
     )
 }
 

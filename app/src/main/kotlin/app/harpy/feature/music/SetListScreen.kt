@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.SetListItem
 import app.harpy.data.Song
+import app.harpy.data.genreNames
 import app.harpy.domain.asDuration
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.blockTime
@@ -178,7 +179,8 @@ private fun HarpyScope.BookingSummary(booking: Booking) {
     val block = booking.timeBlock()
     Column(verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
         ListRow(
-            data.titleOf(booking), detail = "Play ${block.start.blockTime()} to ${block.end.blockTime()}", trailing = booking.date.asRelativeDate(today),
+            data.titleOf(booking), detail = "Play ${block.start.blockTime()} to ${block.end.blockTime()}" + if (booking.genreNames.isEmpty()) "" else "\nGenre requested: ${booking.genreNames}",
+            trailing = booking.date.asRelativeDate(today),
             string = MaterialTheme.strings.of(booking.type), onClick = { go(Routes.booking(booking.id)) },
         )
         if (totals.songs > 0) Panel {

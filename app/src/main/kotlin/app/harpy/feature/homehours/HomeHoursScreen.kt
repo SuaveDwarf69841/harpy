@@ -14,12 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.harpy.data.Booking
 import app.harpy.data.HomeHours
@@ -78,24 +76,11 @@ fun HarpyScope.HomeHoursScreen(first: FinancialYear? = null) {
     // 0 is a new entry.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var counting by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current.applicationContext
-    var timing by remember { mutableStateOf(HoursTimer.running(context)) }
-    // When the timer was stopped, until what it counted is saved.
-    var stoppedAt by rememberSaveable { mutableStateOf<Long?>(null) }
-    fun forgetTimer() { HoursTimer.clear(context); timing = null; stoppedAt = null }
 
     Screen("Hours at home", ::back, floatingAction = { AddButton("Add hours") { editing = 0 } }) { padding ->
         LazyColumn(contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { YearField(year, yearsWith(data.homeHours.map { it.date }, today)) { endYear = it.endYear } }
-            if (today in year) {
-                item {
-                    TimerPanel(
-                        timing, today,
-                        onStart = { HoursTimer.start(context, data.usualWork()); timing = HoursTimer.running(context) },
-                        onStop = { stoppedAt = System.currentTimeMillis() }, onDrop = ::forgetTimer,
-                    )
-                }
-            }
+            if (today in year) item { HoursStopwatch() }
             if (shown.isNotEmpty()) item { Total(data.homeClaim(year), year) }
             if (lessons.isNotEmpty()) item { LessonsOffer(lessons) { counting = true } }
             if (shown.isEmpty()) {
@@ -127,8 +112,6 @@ fun HarpyScope.HomeHoursScreen(first: FinancialYear? = null) {
         val entry = data.homeHours.firstOrNull { it.id == id }
         if (id == 0L || entry != null) HoursDialog(entry) { editing = null }
     }
-    val stopped = stoppedAt
-    timing?.let { if (stopped != null) HoursDialog(null, it.toHours(stopped).copy(otherWork = data.usualOtherWork()), forgotten = it.isForgotten(stopped), onSaved = ::forgetTimer) { stoppedAt = null } }
     if (counting) LessonsDialog(lessons) { counting = false }
 }
 
@@ -180,7 +163,7 @@ private fun HarpyScope.LessonsDialog(lessons: List<Booking>, onClose: () -> Unit
 /** One entry, stored or new. A new one starts as [start] and can cover several days of the same week, for practice that is the same every day. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HarpyScope.HoursDialog(
+internal fun HarpyScope.HoursDialog(
     stored: HomeHours?, start: HomeHours = HomeHours(date = today, work = data.usualWork(), otherWork = data.usualOtherWork()), forgotten: Boolean = false, onSaved: () -> Unit = {}, onClose: () -> Unit,
 ) {
     val original by rememberDraft { stored ?: start }

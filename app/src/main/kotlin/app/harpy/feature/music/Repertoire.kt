@@ -1,5 +1,6 @@
 package app.harpy.feature.music
 
+import app.harpy.data.GENRES
 import app.harpy.data.Song
 import java.text.Normalizer
 
@@ -15,7 +16,7 @@ enum class TagGroup(val label: String, val common: List<String>) {
     ),
     MOOD(
         "Mood and style",
-        listOf("Romantic", "Joyful", "Calm", "Reflective", "Elegant", "Lively", "Classical", "Celtic", "Folk", "Pop", "Film", "Jazz", "Sacred"),
+        listOf("Romantic", "Joyful", "Calm", "Reflective", "Elegant", "Lively") + GENRES,
     ),
     OWN("Your own tags", emptyList()),
 }

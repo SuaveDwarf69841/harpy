@@ -8,7 +8,7 @@ import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceM
 import { bookingsUnder } from './sums/contracts.js';
 import { keptAs, keptFrom } from './sums/kept-fees.js';
 import { UNSAVED_CLIENT, UNSAVED_PAYER, bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
-import { gigKindName, ownWords } from './words.js';
+import { genreName, gigKindName, ownWords } from './words.js';
 import { newId } from './crypt.js';
 
 const saveSettings = (step, changes) => step.put('settings', { id: 1, ...changes });
@@ -62,12 +62,16 @@ export function cancelBookings(step, bookings, today) {
   }
 }
 
-// Types of booking. One that was added on the phone and here is there twice, and both are changed.
+// Types of booking and genres of music. One that was added on the phone and here is there twice, and both are changed.
 
 const typesCalled = (step, name) => step.all('own_booking_types').filter(t => t.name.trim().toLowerCase() === name.trim().toLowerCase());
 export const addBookingType = (step, name) => step.put('own_booking_types', { name, position: nextPlace(step.all('own_booking_types')) });
 export const renameBookingType = (step, old, name) => typesCalled(step, old).forEach(t => step.put('own_booking_types', { id: t.id, name }));
 export const deleteBookingType = (step, name) => typesCalled(step, name).forEach(t => step.remove('own_booking_types', t.id));
+const genresCalled = (step, name) => step.all('own_genres').filter(g => genreName(g.name).toLowerCase() === name.toLowerCase());
+export const addGenre = (step, name) => step.put('own_genres', { name, position: nextPlace(step.all('own_genres')) });
+export const renameGenre = (step, old, name) => genresCalled(step, old).forEach(g => step.put('own_genres', { id: g.id, name }));
+export const deleteGenre = (step, name) => genresCalled(step, name).forEach(g => step.remove('own_genres', g.id));
 
 // Quotes and invoices
 

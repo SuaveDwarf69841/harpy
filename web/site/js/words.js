@@ -70,6 +70,22 @@ export function choiceOf(choices, booking) {
   return own?.words ? own : choices.find(c => c.type === booking.type && !c.words);
 }
 
+/*
+ * The genres of music that a client can ask for, for the chips under those: the ones that Harpy has,
+ * and then the ones that the harpist added. A booking keeps the names of any that were chosen.
+ */
+
+/** Songs have these as tags too. */
+export const GENRES = ['Classical', 'Celtic', 'Folk', 'Pop', 'Film', 'Jazz', 'Sacred'];
+/** On one line, because a booking keeps one to a line, and with a capital like the rest of the list. */
+export const genreName = typed => asName(typed.trim().replace(/\s+/g, ' '));
+/** Shows each name once, for the same reason as typeChoices. */
+export const genreChoices = own => distinctBy([...GENRES, ...own.map(g => genreName(g.name)).filter(Boolean)], g => g.toLowerCase());
+/** What the client asked for. */
+export const genreList = booking => booking.genres.split('\n').filter(g => g.trim());
+/** "Classical, Pop" */
+export const genreNames = booking => genreList(booking).join(', ');
+
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
 export const PAYMENT_METHODS = ['Bank transfer', 'Cash', 'Card'];
 export const OTHER_METHOD = 'Other';

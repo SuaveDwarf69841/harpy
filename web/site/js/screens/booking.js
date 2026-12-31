@@ -1,8 +1,8 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, FormDialog, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
-import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, filled, yearOf } from '../formats.js';
+import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, distinctBy, filled, yearOf } from '../formats.js';
 import { contactOf } from '../data.js';
-import { BOOKING_STATUSES, KINDS, called, choiceOf, pastBookingTypes, typeChoices, typeName } from '../words.js';
+import { BOOKING_STATUSES, GENRES, KINDS, called, choiceOf, genreChoices, genreList, genreName, pastBookingTypes, typeChoices, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
 import { nameAndBusiness } from '../sums/clients.js';
@@ -12,7 +12,7 @@ import { setListSummary } from '../sums/music.js';
 import { describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
 import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withBookingPayer, withSameChange, withStart, withType, withUnsaved } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
-import { addBookingType, bookingLabel, deleteBookingType, deleteInvoice, nextPlace, renameBookingType, reorder, saveBooking, saveInvoice } from '../actions.js';
+import { addBookingType, addGenre, bookingLabel, deleteBookingType, deleteGenre, deleteInvoice, nextPlace, renameBookingType, renameGenre, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
 import { TimeOffDialog } from './calendar.js';
 import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
@@ -166,6 +166,7 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: places.waiting ? WAITING_LABEL : id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && (problem || places.saveProblem) }}>
     <${SaveWhenFound} places=${places} save=${() => save()} />
     <${TypeOfBooking} booking=${booking} onChange=${(type, otherType) => edit(({ booking: now }) => ({ booking: { ...(id ? { ...now, type } : places.keepTravel(withType(now, type, data.settings))), otherType } }))} />
+    ${(!lesson || booking.genres) && html`<${GenreOfMusic} booking=${booking} onChange=${genres => edit(latest => ({ booking: { ...latest.booking, genres } }))} />`}
     <${BookedBy} form=${form} edit=${edit} tried=${tried} />
     ${lesson && (booking.clientId || newClient) && html`<${Choice} label="Student" value=${newStudent !== null ? NEW_STUDENT : booking.studentId} choices=${[[null, 'No student chosen'], ...data.studentsOf(booking.clientId).map(s => [s.id, s.name]), [NEW_STUDENT, 'Add a student']]}
         onChange=${s => edit({ booking: { ...booking, studentId: s === NEW_STUDENT ? null : s }, newStudent: s === NEW_STUDENT ? '' : null })} />
@@ -217,15 +218,43 @@ function TypeOfBooking({ booking, onChange }) {
   return html`<div class="lines"><${Chips} label="Kind of booking" value=${chosen} choices=${choices.map(c => [c, c.name])} onChange=${choose} add=${{ label: 'Add gig', run: () => setEditing('') }} />
       ${chosen.words && html`<div><${Button} kind="plain" onClick=${() => setEditing(chosen.words)}>Rename or delete this gig type<//></div>`}</div>
     ${chosen === other && html`<${OtherField} label="What kind of booking" value=${booking.otherType} onChange=${words => { setTyping(true); onChange('OTHER', words); }} past=${pastBookingTypes(data)} example="a recording session" capitals="none" />`}
-    ${editing !== null && html`<${TypeDialog} old=${editing} start=${editing || (chosen === other ? booking.otherType : '')} choices=${choices} onSave=${save} onDelete=${drop} onClose=${() => setEditing(null)} />`}`;
+    ${editing !== null && html`<${OwnNameDialog} what="gig type" label="What kind of gig" example="corporate event" capitals="none" old=${editing} start=${editing || (chosen === other ? booking.otherType : '')} called=${name => called(choices, name)?.name} past=${pastBookingTypes(data)} onSave=${save} onDelete=${drop} onClose=${() => setEditing(null)} />`}`;
 }
-/** Adds a type to the list, or changes the name of [old]. Adding one that is there already only chooses it. */
-function TypeDialog({ old, start, choices, onSave, onDelete, onClose }) {
-  const { data } = useHarpy(), [name, setName] = useState(start), [tried, setTried] = useState(false), now = name.trim().toLowerCase(), same = called(choices, name);
-  const problem = !now ? 'Give it a name' : old && same && same !== called(choices, old) ? `“${same.name}” is in the list already` : '', save = () => { setTried(true); if (!problem) onSave(name.trim()); };
-  return html`<${FormDialog} title=${old ? 'Edit gig type' : 'Add a gig type'} save=${old ? 'Save' : 'Add'} onSave=${save} onDelete=${old && onDelete} onClose=${onClose}>
-    <form onSubmit=${e => { e.preventDefault(); save(); }}><${Field} label="What kind of gig" value=${name} onChange=${setName} capitals="none" help=${old ? '' : 'Such as corporate event. It stays in the list for next time.'} error=${tried && problem} /></form>
-    ${old ? html`<${Quiet}>Bookings you’ve already made won’t change.<//>` : html`<${Suggestions} words=${pastBookingTypes(data).filter(w => w.toLowerCase().includes(now) && w.toLowerCase() !== now).slice(0, 3)} onPick=${setName} />`}<//>`;
+/** What music the client asked for, from a list that the harpist can add to. [onChange] is given the genres as the booking keeps them. */
+function GenreOfMusic({ booking, onChange }) {
+  // What the booking came with. One that has gone from the list since can be let go of and chosen again.
+  const { data, act, remove } = useHarpy(), [had, setHad] = useState(() => genreList(booking)), [editing, setEditing] = useState(null), same = (a, b) => a.toLowerCase() === b.toLowerCase(), once = list => distinctBy(list, g => g.toLowerCase());
+  const listed = genreChoices(data.ownGenres), find = name => listed.find(g => same(g, genreName(name))), without = (list, name) => list.filter(g => !same(g, name));
+  // As the list has them, which may have new capitals since.
+  const chosen = genreList(booking).map(g => find(g) ?? g), choices = once([...listed, ...had, ...chosen]), theirs = chosen.filter(g => listed.includes(g) && !GENRES.includes(g));
+  const choose = genres => onChange(once(genres).join('\n')), add = genre => choose([...choices.filter(g => g === genre || chosen.includes(g)), genre]);
+  const save = async typed => {
+    const old = editing, name = genreName(typed), known = !old && find(name);
+    setEditing(null);
+    if (known) add(known);
+    else if ((await act(s => (old ? renameGenre(s, old, name) : addGenre(s, name)))).done) {
+      if (old) { setHad(without(had, old)); choose(chosen.map(g => (g === old ? name : g))); } else add(name);
+    }
+  };
+  const drop = () => {
+    const old = editing;
+    setEditing(null);
+    // A booking that was saved with it keeps it, and this may be one of them.
+    if (!booking.id || !had.some(g => same(g, old))) { setHad(without(had, old)); choose(without(chosen, old)); }
+    remove(`Genre, ${old}`, s => deleteGenre(s, old));
+  };
+  return html`<${SectionTitle}>Genre of music<//><${Quiet}>What the client asked for. You can choose more than one.<//>
+    <div class="lines"><${Chips} label="Genre of music" value=${chosen} choices=${choices.map(g => [g, g])} onChange=${g => (chosen.includes(g) ? choose(without(chosen, g)) : add(g))} add=${{ label: 'Add genre', run: () => setEditing('') }} />
+      ${theirs.length > 0 && html`<div>${theirs.map(g => html`<${Button} key=${g} kind="plain" onClick=${() => setEditing(g)}>Rename or delete “${g}”<//>`)}</div>`}</div>
+    ${editing !== null && html`<${OwnNameDialog} what="genre" label="Genre" example="bossa nova" old=${editing} start=${editing} called=${find} onSave=${save} onDelete=${drop} onClose=${() => setEditing(null)} />`}`;
+}
+/** Adds a name to one of the harpist's lists of [what], or changes the [old] one. [called] finds a name that is there already, as the list has it. Adding one of those only chooses it. */
+function OwnNameDialog({ what, label, example, capitals, old, start, called, past = [], onSave, onDelete, onClose }) {
+  const [name, setName] = useState(start), [tried, setTried] = useState(false), now = name.trim().toLowerCase(), same = called(name);
+  const problem = !now ? 'Give it a name' : old && same && same !== called(old) ? `“${same}” is in the list already` : '', save = () => { setTried(true); if (!problem) onSave(name.trim()); };
+  return html`<${FormDialog} title=${old ? `Edit ${what}` : `Add a ${what}`} save=${old ? 'Save' : 'Add'} onSave=${save} onDelete=${old && onDelete} onClose=${onClose}>
+    <form onSubmit=${e => { e.preventDefault(); save(); }}><${Field} label=${label} value=${name} onChange=${setName} capitals=${capitals} help=${old ? '' : `Such as ${example}. It stays in the list for next time.`} error=${tried && problem} /></form>
+    ${old ? html`<${Quiet}>Bookings you’ve already made won’t change.<//>` : html`<${Suggestions} words=${past.filter(w => w.toLowerCase().includes(now) && w.toLowerCase() !== now).slice(0, 3)} onPick=${setName} />`}<//>`;
 }
 /** While it is only an enquiry, the fee is either what the harpist quoted or what the client proposed. After that it is just the fee. */
 function Fee({ form: { booking, everyWeeks }, set }) {

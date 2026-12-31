@@ -97,7 +97,7 @@ private val LABELS = mapOf(
 
 /** Rows that are part of something else, or not worth a line of their own. */
 private val DETAILS = setOf("packing_items", "set_list_items", "invoice_lines", "km_rates", "settings", "branding", "contract_wordings", "harp_profiles", "tax_years", "deleted_records", "follow_ups", "invoice_bookings", "untold_changes",
-    "gig_tasks", "gig_musicians", "gig_gear", "gig_counts", "musician_gear", "own_booking_types")
+    "gig_tasks", "gig_musicians", "gig_gear", "gig_counts", "musician_gear", "own_booking_types", "own_genres")
 
 /** One line of the comparison shown before a restore. */
 data class ComparisonLine(val label: String, val here: Int, val there: Int, val onlyHere: Int)

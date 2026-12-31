@@ -180,24 +180,27 @@ private fun HarpyScope.TaskRow(gig: Gig, task: GigTask, time: String = "", lengt
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val settled = task.state != GigTaskState.TO_DO
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                task.state == GigTaskState.DONE, enabled = task.state != GigTaskState.NOT_NEEDED, modifier = Modifier.semantics { contentDescription = "Done: ${task.title}" },
-                onCheckedChange = { done ->
-                    touch.performHapticFeedback(if (done) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                    write<Unit> { gigs().setState(task.id, if (done) GigTaskState.DONE else GigTaskState.TO_DO) }
-                },
-            )
-            Column(Modifier.weight(1f).clickable(onClickLabel = "Change", onClick = onOpen).heightIn(min = 52.dp).padding(vertical = 8.dp), verticalArrangement = Arrangement.Center) {
-                if (time.isNotEmpty()) Text(time, style = MaterialTheme.typography.titleSmall, color = timeColor)
-                Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (settled) quiet else Color.Unspecified, textDecoration = if (settled) TextDecoration.LineThrough else null)
-                val facts = listOf(if (task.state == GigTaskState.NOT_NEEDED) "Not needed" else "", length, task.who, task.notes).filter { it.isNotBlank() }
-                if (facts.isNotEmpty()) Text(facts.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        Column {
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    task.state == GigTaskState.DONE, enabled = task.state != GigTaskState.NOT_NEEDED, modifier = Modifier.semantics { contentDescription = "Done: ${task.title}" },
+                    onCheckedChange = { done ->
+                        touch.performHapticFeedback(if (done) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                        write<Unit> { gigs().setState(task.id, if (done) GigTaskState.DONE else GigTaskState.TO_DO) }
+                    },
+                )
+                Column(Modifier.weight(1f).clickable(onClickLabel = "Change", onClick = onOpen).heightIn(min = 52.dp).padding(vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+                    if (time.isNotEmpty()) Text(time, style = MaterialTheme.typography.titleSmall, color = timeColor)
+                    Text(task.title, style = MaterialTheme.typography.bodyLarge, color = if (settled) quiet else Color.Unspecified, textDecoration = if (settled) TextDecoration.LineThrough else null)
+                    val facts = listOf(if (task.state == GigTaskState.NOT_NEEDED) "Not needed" else "", length, task.who, task.notes).filter { it.isNotBlank() }
+                    if (facts.isNotEmpty()) Text(facts.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = quiet)
+                }
+                gig.routeTo(task.part)?.let { route ->
+                    IconButton(onClick = { go(route) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open ${task.part.words}", tint = MaterialTheme.colorScheme.primary) }
+                }
+                menu()
             }
-            gig.routeTo(task.part)?.let { route ->
-                IconButton(onClick = { go(route) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open ${task.part.words}", tint = MaterialTheme.colorScheme.primary) }
-            }
-            menu()
+            if (task.part == GigPart.MUSICIANS && task.state != GigTaskState.NOT_NEEDED) PlayersToBook(gig.id, Modifier.padding(start = 52.dp, end = 12.dp, bottom = 4.dp))
         }
     }
 }

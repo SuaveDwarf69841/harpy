@@ -102,6 +102,7 @@ Gigs that the harpist puts on, such as Folk in the Yard, are planned under Proje
 
 - A `Gig` always has a `Booking`, which holds its date, times, venue, set list and packing list, so it is in the calendar like anything else. Deleting the booking deletes the gig. The booking is `noCharge`, because no client pays for it.
 - A `GigTask` is due a number of days before the gig, so the list moves when the gig does. The ones with 0 are the jobs on the day, and `dayPlan` works their times back from when the doors open. The starting lists are in `ToDoList.kt`, and a new gig copies the list of the last one of its kind.
+- `GigMusician.booked` is "Confirmed" on the screen, and "Requested" until then. The job that has `GigPart.MUSICIANS` shows everyone on the gig under it, and links to their profiles.
 - Demos are files in `filesDir/demos`, links, or both. The website can't attach a file to an email, so it saves them to the computer instead.
 - `GigCount` is one website's numbers on one day. Ticket money is only a figure to watch, and never counts as income.
 - The phone reads ticket sales from [Humanitix](https://developer.humanitix.com/v1/documentation) and a post's numbers from [Instagram](https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login) twice a day. The harpist makes a key on each website and pastes it in. `GigLinks` keeps the keys in `noBackupFilesDir/gigs`, encrypted by the Android Keystore, and they never reach a backup, the sync or the website.

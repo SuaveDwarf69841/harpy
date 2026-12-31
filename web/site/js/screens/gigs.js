@@ -9,6 +9,7 @@ import { isActive } from '../sums/planning.js';
 import { DOORS_BEFORE, GIGS_TITLE, countsSummary, dayTime, demosSummary, fitted, fittingIn, gigDayPlan, gigProgress, gigToFollow, gigsAhead, gigsWithBookings, jobsOnTheDay, leadText, moved, newGig, nextTaskText, playersSummary, readyMinute, soundSummary, startingTasks, timeline, tooLate } from '../sums/gigs.js';
 import { PlaceFields, SaveWhenFound, TravelNote, WAITING_LABEL, usePlaces } from './maps.js';
 import { Missing } from './missing.js';
+import { PlayersToBook } from './musicians.js';
 import { DELETED_NOTE, bookingString } from './parts.js';
 
 /** On Home: the gig coming up, or an invitation to plan one. */
@@ -78,7 +79,8 @@ function TaskRow({ gig, task: t, time, length, children, onOpen }) {
   return html`<div class=${cx('row', t.state !== 'TO_DO' && 'packed')}>
     <input class="tick" type="checkbox" aria-label=${`Done: ${t.title}`} checked=${t.state === 'DONE'} disabled=${t.state === 'NOT_NEEDED'} onChange=${e => act(s => s.put('gig_tasks', { id: t.id, state: e.target.checked ? 'DONE' : 'TO_DO' }))} />
     <button type="button" class="words" onClick=${() => onOpen(t)}>${time && html`<small class="when">${time}</small>`}<b>${t.title}</b>${facts.length > 0 && html`<span>${facts.join('\n')}</span>`}</button>
-    ${children}${route && html`<${IconButton} icon="right" label=${`Open ${words}`} href=${`#/${route(gig)}`} />`}</div>`;
+    ${children}${route && html`<${IconButton} icon="right" label=${`Open ${words}`} href=${`#/${route(gig)}`} />`}
+    ${t.part === 'MUSICIANS' && t.state !== 'NOT_NEEDED' && html`<${PlayersToBook} gigId=${gig.id} />`}</div>`;
 }
 /** When to start each job so that everything is ready as the doors open. */
 function OnTheDay({ gig, booking, onOpen }) {

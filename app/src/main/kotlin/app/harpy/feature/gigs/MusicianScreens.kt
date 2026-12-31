@@ -1,10 +1,14 @@
 package app.harpy.feature.gigs
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.filled.Add
@@ -60,17 +64,22 @@ import app.harpy.ui.SaveBar
 import app.harpy.ui.Screen
 import app.harpy.ui.ScrollBody
 import app.harpy.ui.SectionTitle
+import app.harpy.ui.TickRow
 import app.harpy.ui.catchUp
 import app.harpy.ui.rememberDiscardGuard
 import app.harpy.ui.rememberDraft
 import kotlinx.serialization.Serializable
 
-/** "3 booked, 1 asked", or who it is when there is only one. */
+/** Who is at a gig, by name. */
+private fun HarpyData.playersWithNames(gigId: Long): List<Pair<GigMusician, Musician>> =
+    playersAt(gigId).mapNotNull { player -> musician(player.musicianId)?.let { player to it } }.sortedBy { it.second.name.lowercase() }
+
+/** "3 confirmed, 1 requested". */
 fun HarpyData.playersSummary(gigId: Long): String {
     val players = playersAt(gigId)
-    val booked = players.count { it.booked }
-    val asked = players.size - booked
-    return listOfNotNull(if (booked > 0) "$booked booked" else null, if (asked > 0) "$asked asked" else null).joinToString(", ").ifEmpty { "Nobody yet" }
+    val confirmed = players.count { it.booked }
+    val requested = players.size - confirmed
+    return listOfNotNull(if (confirmed > 0) "$confirmed confirmed" else null, if (requested > 0) "$requested requested" else null).joinToString(", ").ifEmpty { "Nobody yet" }
 }
 
 /** Everyone who plays at the harpist's gigs. */
@@ -131,7 +140,7 @@ fun HarpyScope.MusicianScreen(id: Long) {
             if (gigs.isNotEmpty()) {
                 SectionTitle("Gigs")
                 FirstFew(gigs, "Show all ${gigs.size} gigs") { (player, gig, booking) ->
-                    ListRow(data.titleOf(booking), detail = if (player.booked) "" else "Asked, not booked yet", trailing = booking.date.asRelativeDate(today), onClick = { go(Routes.gig(gig.id)) })
+                    ListRow(data.titleOf(booking), detail = if (player.booked) "" else "Requested, not confirmed yet", trailing = booking.date.asRelativeDate(today), onClick = { go(Routes.gig(gig.id)) })
                 }
             }
         }
@@ -229,7 +238,7 @@ internal fun HarpyScope.GearDialog(
 fun HarpyScope.GigMusiciansScreen(gigId: Long) {
     val gig = data.gig(gigId) ?: return
     val booking = data.booking(gig.bookingId) ?: return
-    val players = data.playersAt(gigId).mapNotNull { player -> data.musician(player.musicianId)?.let { player to it } }.sortedBy { it.second.name.lowercase() }
+    val players = data.playersWithNames(gigId)
     val others = data.musicians.filter { musician -> players.none { it.second.id == musician.id } }
     Screen(
         "Musicians", ::back,
@@ -248,6 +257,44 @@ fun HarpyScope.GigMusiciansScreen(gigId: Long) {
     }
 }
 
+/** Whether a musician has only been asked, or has said yes. */
+@Composable
+private fun HarpyScope.Answer(player: GigMusician) =
+    ChoiceChips(player.booked, listOf(false, true), { if (it) "Confirmed" else "Requested" }, { write<Unit> { gigs().savePlayers(listOf(player.copy(booked = it))) } })
+
+/** Under "Book the musicians" on the to-do list: everyone who has been asked, what they said, and the way to their profiles. */
+@Composable
+internal fun HarpyScope.PlayersToBook(gigId: Long, modifier: Modifier = Modifier) {
+    val players = data.playersWithNames(gigId)
+    val others = data.musicians.filter { musician -> players.none { it.second.id == musician.id } }
+    var choosing by rememberSaveable(gigId) { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth()) {
+        players.forEach { (player, musician) ->
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open their profile") { go(Routes.musician(musician.id)) }.heightIn(min = 48.dp).padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+                Text(musician.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                if (musician.instruments.isNotBlank()) Text(musician.instruments, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Answer(player)
+        }
+        TextButton(onClick = { if (others.isEmpty()) go(Routes.editMusician(gigId = gigId)) else choosing = true }) { Text(if (players.isEmpty()) "Choose musicians" else "Add another musician") }
+    }
+    if (choosing) ChooseMusicians(gigId, others) { choosing = false }
+}
+
+/** Ticks the musicians to ask, out of the [others] who aren't on the gig yet. */
+@Composable
+private fun HarpyScope.ChooseMusicians(gigId: Long, others: List<Musician>, onClose: () -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    FormDialog(
+        "Choose musicians", save = "Add", canSave = chosen.isNotEmpty(), onClose = onClose,
+        onSave = { write<Unit> { gigs().savePlayers(chosen.map { GigMusician(gigId, it) }) }; onClose() },
+    ) {
+        Text("They start as requested. Change them to confirmed once they say yes.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        others.forEach { TickRow(it.name, it.instruments, it.id in chosen) { on -> chosen = if (on) chosen + it.id else chosen - it.id } }
+        TextButton(onClick = { onClose(); go(Routes.editMusician(gigId = gigId)) }) { Text("New musician") }
+    }
+}
+
 @Composable
 private fun HarpyScope.PlayerPanel(player: GigMusician, musician: Musician) = Panel {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -257,7 +304,7 @@ private fun HarpyScope.PlayerPanel(player: GigMusician, musician: Musician) = Pa
         }
         IconButton(onClick = { delete("Musician at a gig, ${musician.name}") { gigs().delete(player) } }) { Icon(Icons.Filled.Close, "Take ${musician.name} off this gig") }
     }
-    ChoiceChips(player.booked, listOf(false, true), { if (it) "Booked" else "Asked" }, { write<Unit> { gigs().savePlayers(listOf(player.copy(booked = it))) } })
+    Answer(player)
     LabelledText("Contact details", listOf(musician.phone, musician.email).filter { it.isNotBlank() }.joinToString("\n"))
     LabelledText("Needs from you", data.gearOf(musician.id).filter { !it.brings }.asGearText())
     LabelledText("Brings", data.gearOf(musician.id).filter { it.brings }.asGearText())

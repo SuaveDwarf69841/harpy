@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -240,6 +241,34 @@ class GigScreensTest {
         app.untilShown("Call")
         compose.onNodeWithText("Add contact details").assertDoesNotExist()
         compose.screenshot("gigs-musician")
+    }
+
+    @Test fun bookingTheMusiciansFromTheToDoList() {
+        // Eleven weeks ahead, with one yes, one not sure yet and one still to ask.
+        val early = sample.copy(
+            bookings = sample.bookings.map { if (it.id == 40L) it.copy(date = today + 77) else it },
+            gigTasks = sample.gigTasks.map { if (it.gigId == 1L && it.daysBefore < 84) it.copy(state = GigTaskState.TO_DO) else it },
+            gigMusicians = listOf(GigMusician(1, 1, booked = true), GigMusician(1, 3)),
+        )
+        val app = LiveApp(compose, Routes.gig(1), early)
+        app.untilShown("Book the musicians")
+        tap("Add another musician")
+        text("Add").assertIsNotEnabled()
+        text("Ben Okoro").performClick()
+        text("Wren Doyle").performClick()
+        dialogShot("gigs-choose-musicians")
+        text("Add").performClick()
+        val asked = app.until { it.playersAt(1).size == 4 }
+        assertEquals("they start as requested", setOf(1L), asked.playersAt(1).filter { it.booked }.map { it.musicianId }.toSet())
+        // By name: Asha, Ben, Noor, Wren.
+        compose.onAllNodesWithText("Confirmed")[1].performScrollTo().performClick()
+        val after = app.until { data -> data.playersAt(1).count { it.booked } == 2 }
+        assertEquals(setOf(1L, 2L), after.playersAt(1).filter { it.booked }.map { it.musicianId }.toSet())
+        assertEquals("2 confirmed, 2 requested", after.playersSummary(1))
+        compose.screenshot("gigs-book-musicians")
+        tap("Noor Haddad")
+        text("Contact details").assertIsDisplayed()
+        text("noor@example.com").assertIsDisplayed()
     }
 
     @Test fun whoIsPlaying() {

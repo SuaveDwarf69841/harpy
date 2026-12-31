@@ -180,10 +180,10 @@ export function newGig(data, kind, otherKind, today) {
 
 /** Who is at a gig, as {player, musician}, by name. */
 export const playersWithNames = (data, gigId) => sorted(data.playersAt(gigId).map(player => ({ player, musician: data.musician(player.musicianId) })).filter(p => p.musician), p => p.musician.name.toLowerCase());
-/** "3 booked, 1 asked". */
+/** "3 confirmed, 1 requested". */
 export function playersSummary(data, gigId) {
-  const players = data.playersAt(gigId), booked = players.filter(p => p.booked).length, asked = players.length - booked;
-  return [booked > 0 && `${booked} booked`, asked > 0 && `${asked} asked`].filter(Boolean).join(', ') || 'Nobody yet';
+  const players = data.playersAt(gigId), confirmed = players.filter(p => p.booked).length, requested = players.length - confirmed;
+  return [confirmed > 0 && `${confirmed} confirmed`, requested > 0 && `${requested} requested`].filter(Boolean).join(', ') || 'Nobody yet';
 }
 
 // Sound gear

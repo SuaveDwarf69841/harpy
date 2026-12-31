@@ -31,7 +31,7 @@ class FoundationScreensTest {
 
     @Test fun home() {
         compose.openHarpy()
-        compose.onNodeWithText("Leave 1:30 pm").assertIsDisplayed()
+        compose.onNodeWithText("Leave tomorrow at 1:30 pm").assertIsDisplayed()
         compose.screenshot("home")
     }
 
@@ -97,9 +97,9 @@ class FoundationScreensTest {
     @Test fun homeTabReturnsHomeAfterFollowingALinkToAnotherTab() {
         compose.openHarpy()
         compose.onAllNodesWithText("Calendar").onFirst().performScrollTo().performClick()
-        compose.onNodeWithText("Leave 1:30 pm").assertDoesNotExist()
+        compose.onNodeWithText("Leave tomorrow at 1:30 pm").assertDoesNotExist()
         compose.onNodeWithText("Home").performClick()
-        compose.onNodeWithText("Leave 1:30 pm").assertExists()
+        compose.onNodeWithText("Leave tomorrow at 1:30 pm").assertExists()
     }
 
     @Test fun everyRouteOpens() {

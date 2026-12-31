@@ -104,9 +104,9 @@ fun HarpyScope.HomeScreen() = Screen(
             }
         }
 
-        if (upcoming.size > 1) {
+        if (upcoming.size > NAMED) {
             SectionTitle("After that") { TextButton(onClick = { go(Routes.CALENDAR) }) { Text("Calendar") } }
-            upcoming.drop(1).take(4).forEach { booking ->
+            upcoming.drop(NAMED).take(4).forEach { booking ->
                 ListRow(
                     data.titleOf(booking), detail = booking.venue, trailing = booking.date.asRelativeDate(today), trailingDetail = booking.startMinute.asTime(),
                     string = MaterialTheme.strings.of(booking.type), open = booking.status == BookingStatus.ENQUIRY, onClick = { go(Routes.booking(booking.id)) },

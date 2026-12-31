@@ -143,7 +143,7 @@ class SyncScreenTest {
         press("Connect")
         waitFor("Last synced")
         compose.onNodeWithContentDescription("Back").performClick()
-        waitFor("Leave 1:30 pm")
+        waitFor("Leave tomorrow at 1:30 pm")
         compose.onNodeWithText("Welcome to Harpy").assertDoesNotExist()
         val here = runBlocking { app.db.load() }
         assertEquals(SampleData.create().settings.copy(calendarKey = ""), here.settings.copy(calendarKey = ""))

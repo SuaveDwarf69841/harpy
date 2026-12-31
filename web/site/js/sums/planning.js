@@ -2,7 +2,7 @@
  * When things happen: how long a booking takes, what clashes, runs of bookings, time off, and what
  * a client hasn't been told. The same as domain/Schedule.kt and feature/bookings on the phone.
  */
-import { DAY, asDuration, asLongDate, asShortDate, asTime, by, distinctBy, filled, groupBy, mod, shortWeekday, sorted, weekday } from '../formats.js';
+import { DAY, asDuration, asLongDate, asShortDate, asTime, by, distinctBy, filled, groupBy, inSentence, mod, shortWeekday, sorted, weekday } from '../formats.js';
 import { ownWords } from '../words.js';
 import { greeting } from '../data.js';
 import { whose, yourEvent } from './wording.js';
@@ -315,4 +315,11 @@ export const bookingCount = bookings => (bookings.every(b => b.type === 'LESSON'
 export function departure(booking, today) {
   const block = timeBlock(booking), day = dayOfBlock(block.leave), near = { 0: 'today', 1: 'tomorrow', '-1': 'yesterday' };
   return `${block.leave === block.start ? 'Starts' : 'Leave'} ${near[day - today] ?? asShortDate(day, today)} at ${blockTime(block.leave)}`;
+}
+/** "Leave tomorrow at 1:30 pm", or whatever else comes first: the one time that can't be missed, for the top of Home. */
+export function firstMove(data, booking, today) {
+  // After the first of a day of lessons at one place, the harpist is already there.
+  const block = timeBlock(booking), there = sameDrive(data, booking).some(b => startOf(b) < block.start);
+  const [move, at] = !there && booking.travelMinutes > 0 ? ['Leave', block.leave] : !there && booking.setupMinutes > 0 ? ['Set up', block.arrive] : ['Starts', block.start];
+  return `${move} ${inSentence(dayOfBlock(at), today)} at ${blockTime(at)}`;
 }

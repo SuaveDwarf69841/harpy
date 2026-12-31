@@ -201,7 +201,7 @@ class BackupScreensTest {
         press("Go to Home")
         compose.onNodeWithText("Go to Home").assertDoesNotExist()
         compose.screenshot("restore-home")
-        compose.onNodeWithText("Leave 1:30 pm").assertExists()
+        compose.onNodeWithText("Leave tomorrow at 1:30 pm").assertExists()
     }
 
     @Test fun undo() {
@@ -244,7 +244,7 @@ class BackupScreensTest {
         assertEquals(uri.toString(), app.backups.state.value.place!!.uri)
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Leave 1:30 pm").assertExists()
+        compose.onNodeWithText("Leave tomorrow at 1:30 pm").assertExists()
     }
 
     @Test fun theWelcomeLeadsStraightToRestoring() {
@@ -273,7 +273,7 @@ class BackupScreensTest {
         press("Restore this backup")
         waitFor("Your records are back")
         press("Not now")
-        waitFor("Leave 1:30 pm")
+        waitFor("Leave tomorrow at 1:30 pm")
         compose.onNodeWithText("Welcome to Harpy").assertDoesNotExist()
         assertFalse(Welcome.isNeeded(app, runBlocking { app.db.load() }))
     }

@@ -96,7 +96,7 @@ fun Booking.departure(today: Long): String {
 
 private fun HarpyData.nameOf(clientId: Long): String = client(clientId)?.name.orEmpty().ifBlank { "A client" }
 
-private fun dayInSentence(day: Long, today: Long): String = when (day - today) { 0L -> "today"; 1L -> "tomorrow"; -1L -> "yesterday"; else -> day.asShortDate(today) }
+internal fun dayInSentence(day: Long, today: Long): String = when (day - today) { 0L -> "today"; 1L -> "tomorrow"; -1L -> "yesterday"; else -> day.asShortDate(today) }
 
 private fun HarpyData.owes(summary: InvoiceSummary): String {
     val who = nameOf(summary.invoice.clientId)

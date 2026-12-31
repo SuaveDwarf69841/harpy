@@ -2,6 +2,7 @@ package app.harpy.feature.homehours
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -128,10 +129,36 @@ class HoursTimerTest {
         assertNull(HoursTimer.running(context))
     }
 
-    @Test fun homeSaysThatTheTimerIsRunning() {
-        HoursTimer.start(context, HomeWork.PRACTICE)
+    @Test fun homeStartsStopsAndSaves() {
+        val app = LiveApp(compose, Routes.HOME, SampleData.create().copy(homeHours = emptyList()))
+        compose.onNodeWithText("Hours at home").assertTextEquals("Hours at home", "Nothing yet today")
+        compose.onNodeWithText("Start timer").performClick()
+        compose.onNodeWithContentDescription("Just started").assertIsDisplayed()
+        compose.onNodeWithText("Stop and add").performClick()
+        compose.onNodeWithText("Add hours at home").assertIsDisplayed()
+        compose.onNodeWithText("Minutes").performTextReplacement("40")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(40, app.until { it.homeHours.isNotEmpty() }.homeHours.single().minutes)
+        app.untilShown("40 min today")
+        compose.onNodeWithContentDescription("Stopwatch, not started").assertIsDisplayed()
+        assertNull(HoursTimer.running(context))
+    }
+
+    @Test fun homeAndHoursAtHomeShowTheSameTimer() {
         compose.openHarpy()
-        compose.onNodeWithText("Timing your work at home").performClick()
-        compose.onNodeWithText("Hours at home").assertIsDisplayed()
+        compose.onNodeWithText("Start timer").performClick()
+        compose.onNodeWithText("Hours at home").performClick()
+        compose.onNodeWithText("Financial year").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Just started").assertIsDisplayed()
+        compose.onNodeWithText("Don't count it").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Start timer").assertIsDisplayed()
+    }
+
+    @Test fun stopwatchOnHome() {
+        HoursTimer.start(context, HomeWork.PRACTICE, System.currentTimeMillis() - (85 * 60 + 7) * 1_000)
+        compose.openHarpy()
+        compose.onNodeWithContentDescription("1 hr 25 min").assertIsDisplayed()
+        compose.screenshot("stopwatch-home")
     }
 }

@@ -17,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -35,7 +34,7 @@ import app.harpy.feature.email.EmailButton
 import app.harpy.feature.email.emailAttention
 import app.harpy.feature.gigs.GigsRow
 import app.harpy.feature.harps.harpsSummary
-import app.harpy.feature.homehours.HoursTimer
+import app.harpy.feature.homehours.HoursStopwatch
 import app.harpy.feature.invoices.receivedByMonth
 import app.harpy.feature.reminders.ReminderPermissionCard
 import app.harpy.feature.reminders.Reminders
@@ -67,17 +66,14 @@ fun HarpyScope.HomeScreen() = Screen(
 ) { padding ->
     val upcoming = data.bookings.upcoming(today).notOver(today, LocalTime.now().toSecondOfDay() / 60)
     ScrollBody(padding, top = { Cover(upcoming) }) {
+        HoursStopwatch(Modifier.padding(top = 8.dp), onHome = true)
         QuickActions(
             listOf(
                 QuickAction("New booking", Icons.Outlined.EditCalendar) { go(Routes.editBooking()) },
                 QuickAction("New invoice", Icons.Outlined.RequestQuote) { go(Routes.editInvoice()) },
                 QuickAction("New expense", Icons.Outlined.ReceiptLong) { go(Routes.editExpense()) },
             ),
-            Modifier.padding(top = 12.dp),
         )
-
-        val timer = LocalContext.current.applicationContext.let { remember { HoursTimer.running(it) } }
-        if (timer != null) ListRow("Timing your work at home", detail = timer.startedText(today), onClick = { go(Routes.HOME_HOURS) })
 
         if ((data.settings.remindersOn || data.settings.leaveAlertMinutes > 0) && upcoming.isNotEmpty()) {
             val context = LocalContext.current.applicationContext

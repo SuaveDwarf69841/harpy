@@ -181,6 +181,23 @@ class FiguresTest {
         } + bookings.filter { it.clientId != null }.map { line(it.id, starts(newInvoiceForm(false, it.id, null, today))) } + clients.map { line(it.id, starts(newInvoiceForm(false, null, it.id, today, toBill = true))) }
         made["numbers"] = DocumentKind.entries.map { line(it, lowestNextNumber(it)) }
 
+        val forAll = clients.map { newInvoiceForm(false, null, it.id, today, toBill = true) }
+        made["prices"] = packages.map { line(it.id, it.priceText()) } + (HarpType.entries + null).map { line(it, shown(packagePrices(it))) } + line(pa()?.id) +
+            bookings.filter { it.type != BookingType.LESSON }.map { b ->
+                line(b.id, b.whatItTakes(), b.agreedCents?.let { feeDetail(b) }, (HARPS + null).map { agreed(withHarp(b, it)) }, (packagePrices(b.harp) + null).map { agreed(withPrice(b, it)) }, listOf(true, false).map { agreed(withPa(b, it)) })
+            } +
+            (forAll + invoices.take(12).map(::invoiceFormFor)).map { form -> line(form.invoice.clientId, shown(pricesFor(form)), pricesFor(form).map { form.add(it).lines.map { l -> "${l.description} ${l.quantity} ${l.cents} ${l.group}" } }) }
+        made["another harp"] = (bookings.filter { it.clientId != null && it.date >= today && it.isActive && it.type != BookingType.LESSON }.map { newInvoiceForm(it.id % 2 == 0L, it.id, null, today) } + forAll.filter { it.covers.isNotEmpty() })
+            .flatMap { listOf(it, withDeposit(it, true)) }.flatMap { form ->
+                val sent = having(form)
+                val b = sent.booking(form.invoice.bookingId ?: form.covers.first())!!
+                val onOther = sent.withHarp(b, if (b.harp == HarpType.PEDAL) HarpType.LEVER else HarpType.PEDAL)
+                listOf(onOther, sent.withPa(b, b.paCents == null), sent.withPa(onOther, b.paCents == null).copy(date = b.date + 7, returnKmTenths = b.returnKmTenths + 130)).map { after ->
+                    val change = sent.followOn(listOf(b to after), today)
+                    line(b.id, change.size, sent.describe(change).replace("\n\n", " "), change.forms.map { f -> "${f.invoice.dueDate} ${f.savedInvoice().depositCents} ${f.lines.map { "${it.description} ${it.quantity} ${it.cents}" }}" }, change.contracts.map { it.clauses })
+                }
+            }
+
         made["contracts"] = contracts.map { c -> line(c.id, shown(paperFor(c)), coverMessage(c), bookingsUnder(c).map { it.id }, missesDate(c, today), cancelledDates(c, today)) } +
             bookings.filter { it.clientId != null }.map { b -> newContract(b.id, null, today).let { line(b.id, it.kind, it.clauses) } }
 
@@ -224,6 +241,15 @@ class FiguresTest {
         made["links"] = listOf(line(listOf("", " facebook.com/events/1 ", "HTTPS://humanitix.com", "humanitix", "my gig.com", "https://a@b.com/x", "instagram.com/p/x?y=1#z", "http://x.y").map { webLink(it) ?: "no" }))
         made
     }
+
+    private fun shown(prices: List<Price>) = prices.map { "${it.name} ${it.cents}" }
+    private fun agreed(b: Booking) = b.run { "$harp $packageId $feeCents $feeProposed $paCents" }
+    /** The records once a new form has been sent. */
+    private fun HarpyData.having(form: InvoiceForm) = copy(
+        invoices = listOf(form.savedInvoice().copy(id = 9_000, number = "NEW-1", status = DocumentStatus.SENT)) + invoices,
+        invoiceLines = invoiceLines + form.savedLines().mapIndexed { i, line -> line.copy(id = 9_000L + i, invoiceId = 9_000, position = i) },
+        invoiceBookings = invoiceBookings + form.covers.map { InvoiceBooking(9_000, it) },
+    )
 
     private fun HarpyData.starts(form: InvoiceForm) = nextSet(form).let { listOf(likelyCall(form), likelySoundCheck(form), it.start, it.end) }
 
@@ -318,6 +344,22 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         )
     }
 
+    // The first business hasn't made a price list. The price of a cocktail hour was changed on a phone that knows of only one.
+    val packages = if (seed == 1) emptyList() else listOf(
+        ServicePackage(1, "Ceremony", "Up to 1 hour").byHarp(65_000, 50_000), ServicePackage(2, "Ceremony and drinks", "", 110_000), ServicePackage(3, " By the pool ", "Lever harp only").byHarp(null, 42_000),
+        ServicePackage(4, "Cocktail hour", "", 55_000, pedalCents = 48_000, leverCents = 38_000), ServicePackage(5, "45 minute lesson", "", 7_000).run { if (seed == 3) byHarp(7_500, 7_000) else this },
+        ServicePackage(6, "PA system", if (seed == 3) "Speaker and microphone" else "", 15_000, isPa = true),
+    )
+    HarpyData(packages = packages).run {
+        bookings.replaceAll { b ->
+            val n = b.id.toInt()
+            val played = b.copy(harp = listOf(null, HarpType.PEDAL, HarpType.LEVER, HarpType.PEDAL, HarpType.LEVER)[n % 5])
+            val price = packagePrices(played.harp).filterNot { "lesson" in it.name }.let { it.getOrNull(n % (it.size + 2)) }
+            if (b.type == BookingType.LESSON) played
+            else (if (price == null) played else withPrice(played, price)).run { if (n % 7 == 0) copy(feeCents = feeCents?.plus(2_500)) else this }.let { withPa(it, n % 4 == 0) }.run { if (n % 8 == 1) copy(paCents = 12_000L * (n % 3)) else this }
+        }
+    }
+
     val invoices = mutableListOf<Invoice>()
     val lines = mutableListOf<InvoiceLine>()
     val payments = mutableListOf<Payment>()
@@ -376,7 +418,7 @@ private fun madeUp(seed: Int, today: Long, settings: Settings): HarpyData = with
         packing = bookings.filter { it.date >= today && maybe(3) }.flatMap { b -> List(3) { b.id to it } }.mapIndexed { i, (b, at) -> PackingItem(i + 1L, b, listOf("Harp and cover", "tuning key", "Lights")[at], maybe(2), at) },
         songs = List(9) { Song(it + 1L, "Piece ${it + 1}", if (it % 2 == 0) "Debussy" else "", "Calm, Classical", it % 4 * 2) },
         setListItems = List(40) { SetListItem(it + 1L, bookings[56 + it % 12].id, if (maybe(4)) null else nextLong(1, 10), "Piece in list $it", some("", "Processional", "Signing"), maybe(3), it / 12) },
-        packages = if (seed == 1) emptyList() else listOf(ServicePackage(1, "Ceremony", "Up to 1 hour", 65_000)),
+        packages = packages,
         trips = List(45) { i ->
             val to = bookings.filter { it.date < today && it.type != BookingType.LESSON }.random(this).takeUnless { maybe(4) }
             Trip(i + 1L, to?.date ?: day(), some("Playing", "Rehearsal", ""), some("Home", "Home", "Mum's place", ""), to?.venue ?: "Fremantle", nextLong(1, 900), some("Outback", "outback", "Kombi", ""), to?.id, some(null, true, false))

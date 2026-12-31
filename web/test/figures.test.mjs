@@ -21,6 +21,7 @@ import * as gigs from '../site/js/sums/gigs.js';
 import * as fees from '../site/js/sums/kept-fees.js';
 import * as music from '../site/js/sums/music.js';
 import * as planning from '../site/js/sums/planning.js';
+import * as prices from '../site/js/sums/prices.js';
 import * as settling from '../site/js/sums/settling.js';
 import * as tax from '../site/js/sums/tax.js';
 import { COUNT_SOURCES, GIG_KINDS, choiceOf, gigKindName, pastBookingTypes, typeChoices } from '../site/js/words.js';
@@ -165,6 +166,37 @@ function figures(data, today, minute) {
     ...bookings.filter(b => b.clientId !== null).map(b => line(b.id, starts(billing.newInvoiceForm(data, { bookingId: b.id }, today)))), ...clients.map(c => line(c.id, starts(billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today)))),
   ];
   made.numbers = ['QUOTE', 'INVOICE'].map(kind => line(kind, billing.lowestNextNumber(data, kind)));
+
+  const priced = list => list.map(p => `${prices.priceName(p)} ${p.cents}`), agreed = b => `${b.harp} ${b.packageId} ${b.feeCents} ${yes(b.feeProposed)} ${b.paCents}`;
+  const forAll = clients.map(c => billing.newInvoiceForm(data, { clientId: c.id, toBill: true }, today));
+  made.prices = [
+    ...data.packages.map(p => line(p.id, prices.priceText(p))), ...['PEDAL', 'LEVER', 'OTHER', null].map(harp => line(harp, priced(prices.packagePrices(data, harp)))), line(prices.paOf(data)?.id),
+    ...bookings.filter(b => b.type !== 'LESSON').map(b => line(
+      b.id, prices.whatItTakes(b), prices.agreedCents(b) === null ? null : prices.feeDetail(data, b), [...prices.HARPS, null].map(harp => agreed(prices.withHarp(data, b, harp))),
+      [...prices.packagePrices(data, b.harp), null].map(price => agreed(prices.withPrice(data, b, price))), [true, false].map(wanted => agreed(prices.withPa(data, b, wanted))),
+    )),
+    ...[...forAll, ...invoices.slice(0, 12).map(i => billing.invoiceFormFor(data, i))].map(f => {
+      const list = billing.pricesFor(data, f);
+      return line(f.invoice.clientId, priced(list), list.map(price => `[${billing.addPrice(f, price).lines.map(l => `${l.description} ${l.quantity} ${l.cents} ${l.group}`).join(', ')}]`));
+    }),
+  ];
+  /** The records once a new form has been sent. */
+  const having = f => data.with({
+    invoices: [{ ...billing.savedInvoice(f), id: 'invoices #9000', number: 'NEW-1', status: 'SENT' }, ...invoices], invoiceBookings: [...data.invoiceBookings, ...f.covers.map(bookingId => ({ invoiceId: 'invoices #9000', bookingId }))],
+    invoiceLines: [...data.invoiceLines, ...billing.savedLines(f).map((l, position) => ({ ...l, id: `invoice_lines #${9000 + position}`, invoiceId: 'invoices #9000', position }))],
+  });
+  made['another harp'] = [
+    ...bookings.filter(b => b.clientId !== null && b.date >= today && planning.isActive(b) && b.type !== 'LESSON').map(b => billing.newInvoiceForm(data, { quote: Number(b.id.split('#')[1]) % 2 === 0, bookingId: b.id }, today)), ...forAll.filter(f => f.covers.length),
+  ].flatMap(f => [f, billing.withDeposit(data, f, true)]).flatMap(f => {
+    const sent = having(f), b = sent.booking(f.invoice.bookingId ?? f.covers[0]), onOther = prices.withHarp(sent, b, b.harp === 'PEDAL' ? 'LEVER' : 'PEDAL');
+    return [onOther, prices.withPa(sent, b, b.paCents === null), { ...prices.withPa(sent, onOther, b.paCents === null), date: b.date + 7, returnKmTenths: b.returnKmTenths + 130 }].map(after => {
+      const change = settling.followOn(sent, [[b, after]], today);
+      return line(
+        b.id, change.size, settling.describeFollowOn(sent, change).join(' '),
+        change.forms.map(now => `${now.invoice.dueDate} ${billing.savedInvoice(now).depositCents} [${now.lines.map(l => `${l.description} ${l.quantity} ${l.cents}`).join(', ')}]`), change.contracts.map(c => c.clauses),
+      );
+    });
+  });
 
   made.contracts = [
     ...data.contracts.map(c => line(c.id, paper(documents.contractPaper(data, c)), contracts.contractMessage(data, c), ids(contracts.bookingsUnder(data, c)), contracts.missesDate(data, c, today), contracts.cancelledDates(data, c, today))),

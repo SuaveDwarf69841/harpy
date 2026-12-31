@@ -1,11 +1,11 @@
 /* Songs, their tags and set lists. The same as feature/music/{Repertoire,SetLists}.kt on the phone. */
 import { asDuration, asLongDate, count, distinctBy, groupBy, sorted, sum, upper } from '../formats.js';
-import { searchable } from '../words.js';
+import { GENRES, searchable } from '../words.js';
 import { isActive, startOf, upcoming } from './planning.js';
 
 export const TAG_GROUPS = {
   OCCASION: { label: 'Occasion', common: ['Ceremony', 'Prelude', 'Processional', 'Signing', 'Recessional', 'Drinks', 'Dinner', 'Background', 'Funeral', 'Christmas'] },
-  MOOD: { label: 'Mood and style', common: ['Romantic', 'Joyful', 'Calm', 'Reflective', 'Elegant', 'Lively', 'Classical', 'Celtic', 'Folk', 'Pop', 'Film', 'Jazz', 'Sacred'] },
+  MOOD: { label: 'Mood and style', common: ['Romantic', 'Joyful', 'Calm', 'Reflective', 'Elegant', 'Lively', ...GENRES] },
   OWN: { label: 'Your own tags', common: [] },
 };
 const COMMON = new Map(Object.values(TAG_GROUPS).flatMap(g => g.common).map(t => [searchable(t), t]));

@@ -96,7 +96,7 @@ export function newBooking(settings, date, clientId = null) {
   return {
     title: '', type: 'WEDDING', status: 'CONFIRMED', clientId, date, startMinute: 15 * 60, endMinute: 17 * 60, travelMinutes: travel, setupMinutes: setup,
     venue: '', address: '', returnKmTenths: 0, runningOrder: '', dressCode: '', accessNotes: '', notes: '', seriesId: null, studentId: null,
-    tripSkipped: 0, noCharge: 0, addedOn: null, otherType: '', feeCents: null, feeProposed: 0,
+    tripSkipped: 0, noCharge: 0, addedOn: null, otherType: '', feeCents: null, feeProposed: 0, genres: '',
   };
 }
 /** Changes the type of a new booking. Times that were typed in are kept; untouched ones get the new type's usual values. */
@@ -154,7 +154,7 @@ export function withSameChange(booking, before, after) {
   together(['type', 'otherType']);
   together(['feeCents', 'feeProposed']);
   if (after.status !== 'COMPLETED') together(['status']);
-  for (const column of ['title', 'clientId', 'studentId', 'travelMinutes', 'setupMinutes', 'venue', 'address', 'returnKmTenths', 'runningOrder', 'dressCode', 'accessNotes', 'notes']) together([column]);
+  for (const column of ['title', 'clientId', 'studentId', 'travelMinutes', 'setupMinutes', 'venue', 'address', 'returnKmTenths', 'runningOrder', 'dressCode', 'accessNotes', 'notes', 'genres']) together([column]);
   if (mod(booking.date - before.date, 7) === 0) changed.date = booking.date + after.date - before.date;
   return changed;
 }

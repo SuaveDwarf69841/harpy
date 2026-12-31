@@ -11,7 +11,7 @@ import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/plannin
 import { yearChecks } from '../site/js/sums/tax.js';
 import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
-import { choiceOf, pastBookingTypes, typeChoices } from '../site/js/words.js';
+import { GENRES, choiceOf, genreChoices, genreName, genreNames, pastBookingTypes, typeChoices } from '../site/js/words.js';
 import { openStore } from './browser.mjs';
 import { sample } from './sample.mjs';
 
@@ -127,6 +127,24 @@ test('a type of booking is added to the list, renamed and deleted, and bookings 
   // A new one goes to the end, whatever has gone since.
   await act(s => actions.addBookingType(s, 'party'));
   assert.deepEqual(names(), [...harpys, 'Corporate event', 'Party', 'Other']);
+});
+
+test('a genre of music is added to the list, renamed and deleted, and bookings keep what was asked for', async () => {
+  const own = () => genreChoices(data.ownGenres).slice(GENRES.length), asked = { ...newBooking(data.settings, today + 40, 'c1'), genres: 'Classical\nBossa nova' };
+  assert.deepEqual([genreChoices(data.ownGenres), genreName(' bossa  nova '), genreName('R&B'), genreName(' ')], [GENRES, 'Bossa nova', 'R&B', '']);
+  for (const name of ['Bossa nova', 'Musicals']) await act(s => actions.addGenre(s, name));
+  // Added on the phone as well, before it knew.
+  await act(s => s.put('own_genres', { name: 'bossa nova', position: 0 }));
+  assert.deepEqual([own(), data.ownGenres.length], [['Bossa nova', 'Musicals'], 3]);
+  const id = await act(s => actions.saveBooking(s, data, { ...bookingForm(asked), everyWeeks: 1, times: 2 }, today)), run = () => data.bookings.filter(b => b.seriesId === data.booking(id).seriesId);
+  assert.deepEqual(run().map(genreNames), ['Classical, Bossa nova', 'Classical, Bossa nova']);
+  await act(s => actions.renameGenre(s, 'Bossa nova', 'Latin'));
+  await act(s => actions.deleteGenre(s, 'Musicals'));
+  assert.deepEqual([own(), data.ownGenres.length, run().map(genreNames)[0]], [['Latin'], 2, 'Classical, Bossa nova']);
+  // The rest of the run follows, and so does the next one with the same details.
+  await act(s => actions.saveBooking(s, data, bookingForm({ ...data.booking(id), genres: 'Latin' }), today, { wholeRun: true }));
+  assert.deepEqual(run().map(b => b.genres), ['Latin', 'Latin']);
+  assert.equal(again(data.bookings, data.booking(id), today).booking.genres, 'Latin');
 });
 
 test('a fee goes from an enquiry to its invoice, and to the same booking another day', async () => {

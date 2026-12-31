@@ -1,6 +1,7 @@
 /* The repertoire, its sheet music, and the set list for each booking. */
 import { Button, Chips, Confirm, Dialog, Empty, Fact, Field, FormDialog, IconButton, Labelled, NumberIn, Panel, Quiet, Row, Rows, Screen, SearchBox, SectionTitle, Suggestions, Switch, at, cx, html, useDraft, useFilledIn, useHarpy, useState } from '../ui.js';
 import { asDuration, asRelativeDate, asShortDate, asTime, count, filled } from '../formats.js';
+import { genreNames } from '../words.js';
 import { nextPlace, reorder, saveSong } from '../actions.js';
 import { playingMinutes, timeBlock } from '../sums/planning.js';
 import { MOMENTS, TAG_GROUPS, asTitle, bookingsNeedingMusic, bookingsWith, cleanTags, earlierSetLists, matchSong, searchSongs, setListSummary, setListText, setListTotals, setListsToCopy, songCount, tagList, tagsInUse, titled } from '../sums/music.js';
@@ -125,7 +126,7 @@ export function SetList({ id }) {
   const add = rows => act(s => rows.forEach((r, i) => s.put('set_list_items', { bookingId: id, songId: null, moment: '', requestedByClient: 0, ...r, position: nextPlace(items) + i })));
   const print = () => printThis(html`<h1>Set list for ${data.titleOf(booking)}</h1><p>${asShortDate(booking.date, today)}, ${hour(block.start)} to ${hour(block.end)}</p><ol>${items.map(i => { const song = data.song(i.songId); return html`<li><b>${i.title}</b>${song?.composer.trim() ? `, ${song.composer}` : ''}${i.moment.trim() ? ` (${i.moment})` : ''}${song?.notes.trim() ? html`<br /><small>${song.notes}</small>` : ''}</li>`; })}</ol>`, `Set list for ${data.titleOf(booking)}`, true);
   return html`<${Screen} title="Set list" back=${`booking/${id}`} actions=${items.length > 0 && html`<${IconButton} icon="print" label="Print set list" onClick=${print} /><${IconButton} icon="send" label="Send set list" onClick=${() => setSharing(true)} />`}>
-    <${Rows}><${Row} title=${data.titleOf(booking)} detail=${`Play ${hour(block.start)} to ${hour(block.end)}`} trailing=${asRelativeDate(booking.date, today)} string=${booking.type.toLowerCase()} href=${`#/booking/${id}`} /><//>
+    <${Rows}><${Row} title=${data.titleOf(booking)} detail=${`Play ${hour(block.start)} to ${hour(block.end)}${genreNames(booking) && `\nGenre requested: ${genreNames(booking)}`}`} trailing=${asRelativeDate(booking.date, today)} string=${booking.type.toLowerCase()} href=${`#/booking/${id}`} /><//>
     ${totals.songs > 0 && html`<${Panel}><${Fact} label="Music so far" value=${totals.minutes ? `${songCount(totals.songs)}, ${asDuration(totals.minutes)}` : songCount(totals.songs)} /><${Fact} label="Booked to play" value=${asDuration(playingMinutes(booking))} />
       ${totals.withoutLength > 0 && html`<${Quiet}>${totals.withoutLength === 1 ? '1 song has no length, so it isn’t counted in the time.' : `${totals.withoutLength} songs have no length, so they aren’t counted in the time.`}<//>`}<//>`}
     ${!items.length && html`<${Empty} title="Nothing on the set list yet" action=${others.length > 0 && { label: 'Copy another set list', run: () => setCopying(true) }}>Add songs from your repertoire, or what the client has asked for.<//>`}

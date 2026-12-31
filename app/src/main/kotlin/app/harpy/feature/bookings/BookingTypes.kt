@@ -57,21 +57,18 @@ internal fun HarpyScope.TypeOfBooking(booking: Booking, onChange: (BookingType, 
         write { changeOwnTypes(edit) }
     }
 
-    ChoiceChips(chosen, choices, { it.name }, ::choose) {
-        AssistChip(
-            onClick = { editing = "" }, label = { Text("Add gig") },
-            leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(AssistChipDefaults.IconSize)) },
-        )
-    }
+    ChoiceChips(chosen, choices, { it.name }, ::choose) { AddChip("Add gig") { editing = "" } }
     if (chosen.isOwn) TextButton(onClick = { editing = chosen.words }) { Text("Rename or delete this gig type") }
     if (chosen == other) OtherField(
-        // Typed without a capital, because it can end up in the middle of a sentence to the client.
+        // Without a capital, for the same reason as the name of one in the list.
         "What kind of booking", booking.otherType, { typing = true; onChange(BookingType.OTHER, it) }, data.pastBookingTypes(),
         example = "a recording session", capitals = KeyboardCapitalization.None,
     )
     editing?.let { old ->
-        TypeDialog(
-            old, start = if (old.isEmpty() && chosen == other) booking.otherType else old, choices, data.pastBookingTypes(),
+        OwnNameDialog(
+            // Typed without a capital, because it can end up in the middle of a sentence to the client.
+            "gig type", "What kind of gig", example = "corporate event", KeyboardCapitalization.None,
+            old, start = if (old.isEmpty() && chosen == other) booking.otherType else old, { choices.called(it)?.name }, data.pastBookingTypes(),
             onSave = { name ->
                 editing = null
                 val known = choices.called(name)
@@ -90,25 +87,36 @@ internal fun HarpyScope.TypeOfBooking(booking: Booking, onChange: (BookingType, 
     }
 }
 
-/** Adds a type to the list, or changes the name of [old]. Adding one that is there already only chooses it. */
+/** The last of the chips in a list that the harpist can add to. */
 @Composable
-private fun TypeDialog(old: String, start: String, choices: List<TypeChoice>, past: List<String>, onSave: (String) -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
+internal fun AddChip(text: String, onClick: () -> Unit) =
+    AssistChip(onClick, label = { Text(text) }, leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(AssistChipDefaults.IconSize)) })
+
+/**
+ * Adds a name to one of the harpist's lists of [what], or changes the [old] one. [called] finds a name
+ * that is there already, as the list has it. Adding one of those only chooses it.
+ */
+@Composable
+internal fun OwnNameDialog(
+    what: String, label: String, example: String, capitals: KeyboardCapitalization, old: String, start: String, called: (String) -> String?, past: List<String>,
+    onSave: (String) -> Unit, onDelete: () -> Unit, onClose: () -> Unit,
+) {
     val isNew = old.isEmpty()
     var name by rememberSaveable { mutableStateOf(start) }
     var tried by rememberSaveable { mutableStateOf(false) }
-    val same = choices.called(name)
+    val same = called(name)
     val problem = when {
         name.isBlank() -> "Give it a name"
-        !isNew && same != null && same != choices.called(old) -> "“${same.name}” is in the list already"
+        !isNew && same != null && same != called(old) -> "“$same” is in the list already"
         else -> ""
     }
     FormDialog(
-        if (isNew) "Add a gig type" else "Edit gig type", onSave = { tried = true; if (problem.isEmpty()) onSave(name.trim()) }, onClose = onClose,
+        if (isNew) "Add a $what" else "Edit $what", onSave = { tried = true; if (problem.isEmpty()) onSave(name.trim()) }, onClose = onClose,
         save = if (isNew) "Add" else "Save", onDelete = if (isNew) null else onDelete,
     ) {
         Field(
-            "What kind of gig", name, { name = it }, capitals = KeyboardCapitalization.None, error = if (tried) problem else "",
-            help = if (isNew) "Such as corporate event. It stays in the list for next time." else "",
+            label, name, { name = it }, capitals = capitals, error = if (tried) problem else "",
+            help = if (isNew) "Such as $example. It stays in the list for next time." else "",
         )
         if (isNew) Suggestions(past.filter { it.contains(name.trim(), ignoreCase = true) && !it.equals(name.trim(), ignoreCase = true) }.take(3), { it }) { name = it }
         else SmallNote("Bookings you've already made won't change.")

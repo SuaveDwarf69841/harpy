@@ -10,6 +10,7 @@ import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
 import app.harpy.data.TypeChoice
 import app.harpy.data.categoryName
+import app.harpy.data.genreName
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.EASILY_REPLACED
 import app.harpy.feature.backup.tables
@@ -463,8 +464,8 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
     private fun looksTheSame(shape: Shape, here: Collection<Record>, there: Collection<Record>): Boolean {
         fun Record.words(): Any? {
             val its = shape.tables[t] ?: return null
-            // The same type of booking may well be added in both places, and it still shows once.
-            if (its.key != null || t in EASILY_REPLACED || t == "own_booking_types") return null
+            // The same type of booking or genre may well be added in both places.
+            if (its.key != null || t in EASILY_REPLACED || t in SHOWN_ONCE) return null
             return t to its.columns.filterKeys { it !in its.links && "$t.$it" != GROUPS }.map { (column, start) -> r[column] ?: start }
         }
         val theirs = there.mapNotNull { it.words() }
@@ -560,6 +561,8 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
     }
 
     private companion object {
+        /** One of these that is there twice shows once. */
+        val SHOWN_ONCE = setOf("own_booking_types", "own_genres")
         const val LOOK_EVERY = 20_000L
         const val LOOK_AT_LEAST_EVERY = 5 * 60_000L
         const val SETTLE = 1_500L
@@ -591,6 +594,7 @@ private fun HarpyData.nameOf(gone: List<Pair<Record, Long>>): String {
         "home_hours" -> "Hours at home"
         "time_off" -> "Time off"
         "own_booking_types" -> "Gig type, ${TypeChoice(BookingType.OTHER, record["name"].orEmpty()).name}"
+        "own_genres" -> "Genre, ${genreName(record["name"].orEmpty())}"
         "packages" -> "Package, ${record["name"]}"
         "lesson_notes" -> "Lesson notes"
         "care_jobs" -> "Harp reminder, ${record["title"]}"

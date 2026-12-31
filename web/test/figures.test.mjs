@@ -23,7 +23,7 @@ import * as music from '../site/js/sums/music.js';
 import * as planning from '../site/js/sums/planning.js';
 import * as settling from '../site/js/sums/settling.js';
 import * as tax from '../site/js/sums/tax.js';
-import { COUNT_SOURCES, GIG_KINDS, choiceOf, gigKindName, pastBookingTypes, typeChoices } from '../site/js/words.js';
+import { COUNT_SOURCES, GIG_KINDS, choiceOf, genreChoices, genreList, genreNames, gigKindName, pastBookingTypes, typeChoices } from '../site/js/words.js';
 import { forWhat, occasion } from '../site/js/sums/wording.js';
 
 const DAY = 1440, words = value => value ?? '-', ids = list => list.map(item => item.id), yes = value => Boolean(value);
@@ -112,6 +112,7 @@ function figures(data, today, minute) {
   });
   const choices = typeChoices(data.ownBookingTypes);
   made['types of booking'] = [...choices.map(c => line(c.type, c.words, c.name)), line(bookings.map(b => choiceOf(choices, b).name)), line(pastBookingTypes(data))];
+  made.genres = [...genreChoices(data.ownGenres).map(g => line(g)), ...bookings.filter(b => b.genres).map(b => line(b.id, genreList(b), genreNames(b)))];
   made['time off'] = data.timeOff.map(off => line(
     off.id, ids(planning.bookingsIn(data, off, today, minute)), ids(planning.canPutBack(data, off, today, minute)), settling.stillInvoiced(data, off, today).map(s => `${s.booking.id} [${s.invoices.map(i => i.number).join(', ')}]`),
   ));

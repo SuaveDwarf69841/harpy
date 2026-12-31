@@ -9,6 +9,7 @@ import app.harpy.data.*
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.RestoreStep
 import app.harpy.feature.bookings.adding
+import app.harpy.feature.bookings.changeOwnGenres
 import app.harpy.feature.bookings.changeOwnTypes
 import app.harpy.feature.bookings.renaming
 import app.harpy.feature.email.FakeProvider
@@ -208,6 +209,28 @@ class SyncTest {
         assertNull(state.question)
         browser.sync()
         assertEquals(listOf("Corporate event", "Aged care concert"), load().ownBookingTypes.typeChoices().filter { it.isOwn }.map { it.name })
+        assertAllAgree()
+    }
+
+    @Test fun aGenreAddedInBothPlacesShowsOnce() {
+        fun own() = load().ownGenres.genreChoices() - GENRES.toSet()
+        fill()
+        browser.put(Record("own_genres", mapOf("name" to JsonPrimitive("Bossa nova"))))
+        browser.sync()
+        assertNull("sharing only a genre isn't having the same records", connect())
+        assertNull(state.question)
+        browser.sync()
+        assertEquals(listOf("Bossa nova", "Musicals"), own())
+        assertEquals("the booking takes its genres along", 1, browser.find("bookings").count { it.second["genres"] == "Classical\nBossa nova" })
+        phone { changeOwnGenres { renaming("bossa nova", "Latin") } }
+        both()
+        assertEquals(2, browser.find("own_genres").count { it.second["name"] == "Latin" })
+        assertTrue(browser.remove(browser.find("own_genres").first { it.second["name"] == "Musicals" }.first))
+        browser.sync()
+        round()
+        assertEquals(listOf("Latin"), own())
+        assertEquals("Classical\nBossa nova", load().booking(1)!!.genres)
+        assertEquals("Genre, Musicals, on the website", load().deleted.first { "on the website" in it.title }.title)
         assertAllAgree()
     }
 

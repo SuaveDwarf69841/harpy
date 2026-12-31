@@ -51,6 +51,9 @@ import app.harpy.data.typeName
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.asTime
+import app.harpy.feature.clients.Reach
+import app.harpy.feature.clients.askWho
+import app.harpy.feature.clients.emailsOf
 import app.harpy.feature.invoices.withSignature
 import app.harpy.feature.paper.Paper
 import app.harpy.feature.paper.printPaper
@@ -109,12 +112,12 @@ fun HarpyScope.emailAttention(): List<EmailAttention> {
     } + listOfNotNull(state.trouble?.takeIf { it.problem.needsSignIn }?.let { EmailAttention("Sign in to your email again", it.signInReason(), Routes.EMAIL_SETUP) })
 }
 
-/** Starts an email in Harpy, or in the phone's email app when no account is connected here. */
+/** Starts an email to an address, or to several, in Harpy, or in the phone's email app when no account is connected here. */
 @Composable
-fun HarpyScope.emailStarter(): (Client) -> Unit {
+fun HarpyScope.emailStarter(): (String) -> Unit {
     val context = LocalContext.current
-    val write = emailWriter() ?: return { context.email(it.email) }
-    return { client -> write(MailDraft(sendTo = client.email.ifBlank { client.invoiceEmail }.addresses().joinToString(", ")), emptyList()) }
+    val write = emailWriter() ?: return { context.email(it) }
+    return { to -> write(MailDraft(sendTo = to.addresses().joinToString(", ")), emptyList()) }
 }
 
 /** Opens a new email with everything in [MailDraft] filled in, and the harpist's signature under it. Null when no account is connected. */
@@ -192,21 +195,23 @@ fun HarpyScope.bookingLabel(booking: Booking): String = "${booking.title.ifBlank
 @Composable
 fun HarpyScope.EmailSection(client: Client, booking: Booking? = null) {
     val state by mailbox().state.collectAsState()
-    if (!state.connected || client.addresses().isEmpty()) return
+    if (!state.connected || data.addressesOf(client).isEmpty()) return
     val theirs = state.conversations.filter { if (booking == null) data.clientIn(it, state.own)?.id == client.id else data.bookingFor(it, state.own, state.choices)?.id == booking.id }
     val start = emailStarter()
+    val emails = data.emailsOf(client).ifEmpty { listOf(Reach(client.name, "", client.invoiceEmail)) }
+    val write = askWho("Who do you want to email?", emails, together = true) { start(it.at) }
     var all by rememberSaveable { mutableStateOf(false) }
-    SectionTitle("Emails") { TextButton(onClick = { start(client) }) { Text("Write email") } }
+    SectionTitle("Emails") { TextButton(onClick = write) { Text("Write email") } }
     if (theirs.isEmpty()) Text(if (booking == null) "None in the last two months." else "None about this booking yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // A long planning conversation would push everything else off the screen.
-    (if (all) theirs else theirs.take(3)).forEach { ConversationRow(it, state, showBooking = booking == null, showName = false) }
+    (if (all) theirs else theirs.take(3)).forEach { ConversationRow(it, state, showBooking = booking == null, showName = emails.any { reach -> reach.isOther }) }
     if (!all && theirs.size > 3) TextButton(onClick = { all = true }) { Text("Show all ${theirs.size}") }
     if (booking == null) OlderEmails(client)
 }
 
 /** Looks through the whole mailbox for one client, which is only worth doing when asked. */
 @Composable
-private fun OlderEmails(client: Client) {
+private fun HarpyScope.OlderEmails(client: Client) {
     val mail = mailbox()
     val scope = rememberCoroutineScope()
     var result by rememberSaveable(client.id) { mutableStateOf("") }
@@ -216,7 +221,7 @@ private fun OlderEmails(client: Client) {
             onClick = {
                 looking = true
                 scope.launch {
-                    val found = mail.findOlder(client.addresses())
+                    val found = mail.findOlder(data.addressesOf(client))
                     looking = false
                     result = found.fold({ if (it == 0) "Everything from this client is here." else if (it == 1) "Found 1 older email." else "Found $it older emails." }, { (it as MailTrouble).problem.text })
                 }

@@ -10,6 +10,7 @@ package app.harpy.data
  */
 data class HarpyData(
     val clients: List<Client> = emptyList(),
+    val clientContacts: List<ClientContact> = emptyList(),
     val bookings: List<Booking> = emptyList(),
     val packing: List<PackingItem> = emptyList(),
     val songs: List<Song> = emptyList(),
@@ -53,6 +54,7 @@ data class HarpyData(
     val gigCounts: List<GigCount> = emptyList(),
 ) {
     private val clientsById by lazy { clients.associateBy { it.id } }
+    private val contactsByClient by lazy { clientContacts.groupBy { it.clientId } }
     private val bookingsById by lazy { bookings.associateBy { it.id } }
     private val invoicesById by lazy { invoices.associateBy { it.id } }
     private val linesByInvoice by lazy { invoiceLines.groupBy { it.invoiceId } }
@@ -80,6 +82,8 @@ data class HarpyData(
     private val gearByMusician by lazy { musicianGear.groupBy { it.musicianId } }
 
     fun client(id: Long?): Client? = clientsById[id]
+    /** Everybody else to reach about a client, and their other numbers and emails, in the order the harpist gave them. */
+    fun contactsOf(clientId: Long): List<ClientContact> = contactsByClient[clientId].orEmpty()
     fun booking(id: Long?): Booking? = bookingsById[id]
     fun invoice(id: Long?): Invoice? = invoicesById[id]
     fun song(id: Long?): Song? = songsById[id]

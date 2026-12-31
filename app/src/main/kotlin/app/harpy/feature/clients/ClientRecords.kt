@@ -2,6 +2,7 @@ package app.harpy.feature.clients
 
 import app.harpy.data.Booking
 import app.harpy.data.Client
+import app.harpy.data.ClientContact
 import app.harpy.data.HarpyData
 import app.harpy.data.Invoice
 import app.harpy.data.Student
@@ -9,18 +10,21 @@ import app.harpy.domain.unpaidInvoices
 import app.harpy.domain.notOver
 import app.harpy.domain.upcoming
 
-/** Clients whose name, business, email, phone, ABN or student contains [text]. Spaces and brackets in numbers don't matter. */
-fun List<Client>.matching(text: String, students: List<Student> = emptyList()): List<Client> {
+/** Clients whose name, business, email, phone, ABN, student or other contact contains [text]. Spaces and brackets in numbers don't matter. */
+fun List<Client>.matching(text: String, students: List<Student> = emptyList(), contacts: List<ClientContact> = emptyList()): List<Client> {
     val wanted = text.trim()
     if (wanted.isEmpty()) return this
     val digits = if (wanted.any { it.isLetter() }) "" else wanted.filter { it.isDigit() }
+    fun has(vararg words: String) = words.any { it.contains(wanted, ignoreCase = true) }
+    fun hasNumber(vararg numbers: String) = digits.isNotEmpty() && numbers.any { number -> digits in number.filter { it.isDigit() } }
+    val throughOthers = students.filter { has(it.name) }.map { it.clientId }.toSet() + contacts.filter { has(it.name, it.role, it.email) || hasNumber(it.phone) }.map { it.clientId }
     return filter { client ->
-        client.name.contains(wanted, ignoreCase = true) || client.greetingName.contains(wanted, ignoreCase = true) || client.businessName.contains(wanted, ignoreCase = true) ||
-            client.email.contains(wanted, ignoreCase = true) || client.invoiceEmail.contains(wanted, ignoreCase = true) ||
-            students.any { it.clientId == client.id && it.name.contains(wanted, ignoreCase = true) } ||
-            (digits.isNotEmpty() && listOf(client.phone, client.abn).any { number -> digits in number.filter { it.isDigit() } })
+        has(client.name, client.greetingName, client.businessName, client.email, client.invoiceEmail) || hasNumber(client.phone, client.abn) || client.id in throughOthers
     }
 }
+
+/** Everything of a client's own to find them by, except for their address and notes. Numbers can be typed with or without the spaces. */
+val Client.searchText: String get() = "$name $greetingName $businessName $phone ${phone.filter(Char::isDigit)} $abn ${abn.filter(Char::isDigit)} $email $invoiceEmail"
 
 fun HarpyData.nextBookingFor(clientId: Long, today: Long, minute: Int): Booking? = bookings.filter { it.clientId == clientId }.upcoming(today).notOver(today, minute).firstOrNull()
 

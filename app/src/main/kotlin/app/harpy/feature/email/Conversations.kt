@@ -2,8 +2,12 @@ package app.harpy.feature.email
 
 import app.harpy.data.Booking
 import app.harpy.data.Client
+import app.harpy.data.ClientContact
 import app.harpy.data.HarpyData
+import app.harpy.feature.clients.Reach
+import app.harpy.feature.clients.emailsOf
 import app.harpy.feature.clients.madeOutTo
+import app.harpy.feature.paper.filled
 import app.harpy.domain.isActive
 import java.time.Instant
 import java.time.ZoneId
@@ -76,12 +80,16 @@ fun String.addresses(): List<String> = split(BETWEEN_ADDRESSES).map { it.trim('<
 /** Everywhere a client writes from, which for a business can include its accounts department. */
 fun Client.addresses(): List<String> = email.addresses() + invoiceEmail.addresses()
 
+/** The same with everybody else to reach about them. */
+fun HarpyData.addressesOf(client: Client): List<String> = client.addresses() + contactsOf(client.id).flatMap { it.email.addresses() }
+
 private fun String.has(address: String): Boolean = addresses().any { it.equals(address, ignoreCase = true) }
 
-fun Client.hasAddress(address: String): Boolean = email.has(address) || invoiceEmail.has(address)
+/** Two clients can share a planner, or where their invoices go, so an address of somebody's own counts first. */
+fun HarpyData.clientAt(address: String): Client? =
+    if (address.isBlank()) null else clients.firstOrNull { it.email.has(address) } ?: contactAt(address)?.let { client(it.clientId) } ?: clients.firstOrNull { it.invoiceEmail.has(address) }
 
-/** Two clients from one business can share where their invoices go, so an address of somebody's own counts first. */
-fun HarpyData.clientAt(address: String): Client? = if (address.isBlank()) null else clients.firstOrNull { it.email.has(address) } ?: clients.firstOrNull { it.invoiceEmail.has(address) }
+private fun HarpyData.contactAt(address: String): ClientContact? = clientContacts.firstOrNull { it.email.has(address) }
 
 fun HarpyData.clientIn(conversation: Conversation, own: String): Client? = conversation.others(own).firstNotNullOfOrNull(::clientAt)
 
@@ -102,6 +110,34 @@ fun HarpyData.bookingFor(conversation: Conversation, own: String, choices: List<
     return theirs.firstOrNull { it.date >= day } ?: theirs.lastOrNull()
 }
 
-/** How to name whoever is at [address]: the client's name, the name they write under, or the address itself. Someone in accounts isn't the client, so that is the business. */
+/** How to name whoever is at [address]: the name the harpist has for them, the name they write under, or the address itself. */
 fun HarpyData.nameAt(address: String, messages: List<MailMessage>): String =
-    clientAt(address)?.run { if (email.has(address)) name else madeOutTo }?.ifBlank { null } ?: messages.firstOrNull { it.fromAddress == address && it.fromName.isNotBlank() }?.fromName ?: address
+    knownName(address)?.ifBlank { null } ?: messages.firstOrNull { it.fromAddress == address && it.fromName.isNotBlank() }?.fromName ?: address
+
+private fun HarpyData.knownName(address: String): String? {
+    val client = clientAt(address) ?: return null
+    if (client.email.has(address)) return client.name
+    // Someone in accounts isn't the client, so that is the business.
+    val contact = contactAt(address) ?: return client.madeOutTo
+    return contact.name.ifBlank { client.name }
+}
+
+private const val MOST_SUGGESTED = 4
+
+/** What is being typed after the last comma, or nothing once that is the whole address of someone the harpist knows. */
+private fun HarpyData.beingTyped(sendTo: String): String = sendTo.substringAfterLast(',').trim().let { if (isAddress(it) && clientAt(it) != null) "" else it }
+
+/** Who to offer under [sendTo] while it is filled in: whoever is being typed, or else the others to reach about the same client. */
+fun HarpyData.suggestedFor(sendTo: String): List<Reach> {
+    val typed = beingTyped(sendTo)
+    if (typed.isNotEmpty()) return clients.flatMap { client ->
+        val clientFits = client.name.contains(typed, ignoreCase = true) || client.businessName.contains(typed, ignoreCase = true)
+        emailsOf(client).filter { reach -> clientFits && !reach.isOther || listOf(reach.name, reach.role, reach.at).any { it.contains(typed, ignoreCase = true) } }
+    }.take(MOST_SUGGESTED)
+    val there = sendTo.addresses()
+    return there.firstNotNullOfOrNull(::clientAt)?.let(::emailsOf).orEmpty().filter { reach -> reach.at.addresses().none { at -> there.any { it.equals(at, ignoreCase = true) } } }.take(MOST_SUGGESTED)
+}
+
+/** [sendTo] once one of [suggestedFor] is chosen, in place of what was being typed. */
+fun HarpyData.withSuggestion(sendTo: String, chosen: Reach): String =
+    (sendTo.trim().removeSuffix(beingTyped(sendTo)).split(',') + chosen.at.addresses().first()).filled().joinToString(", ")

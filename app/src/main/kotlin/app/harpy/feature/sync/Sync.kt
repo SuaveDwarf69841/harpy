@@ -13,6 +13,7 @@ import app.harpy.data.categoryName
 import app.harpy.domain.FinancialYear
 import app.harpy.feature.backup.EASILY_REPLACED
 import app.harpy.feature.backup.tables
+import app.harpy.feature.clients.title
 import app.harpy.feature.email.LockedFile
 import app.harpy.feature.email.MailLock
 import app.harpy.feature.email.Web
@@ -578,6 +579,7 @@ class Sync(private val app: HarpyApp, lock: MailLock, private val web: Web = Web
 private fun HarpyData.nameOf(gone: List<Pair<Record, Long>>): String {
     fun name(record: Record, id: Long): String? = when (record.t) {
         "clients" -> "Client, ${record["name"]}"
+        "client_contacts" -> clientContacts.firstOrNull { it.id == id }?.let { "Contact, ${it.title}" }
         "students" -> "Student, ${record["name"]}"
         "bookings" -> bookings.firstOrNull { it.id == id }?.let { titleOf(it) }
         "invoices" -> invoices.firstOrNull { it.id == id }?.let { "${it.kind.label} ${it.number}, ${client(it.clientId)?.name.orEmpty()}" }

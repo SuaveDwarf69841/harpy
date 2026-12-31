@@ -3,6 +3,7 @@ package app.harpy.feature.phonecalendar
 import androidx.compose.ui.graphics.toArgb
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
+import app.harpy.data.Client
 import app.harpy.data.HarpyData
 import app.harpy.data.TimeOff
 import app.harpy.data.typeName
@@ -15,6 +16,12 @@ import app.harpy.feature.bookings.colourOf
 import app.harpy.feature.bookings.daySteps
 import app.harpy.feature.bookings.feeFrom
 import app.harpy.feature.bookings.name
+import app.harpy.feature.clients.emailsOf
+import app.harpy.feature.clients.ownLines
+import app.harpy.feature.clients.peopleFor
+import app.harpy.feature.clients.phonesOf
+import app.harpy.feature.clients.who
+import app.harpy.feature.paper.filled
 
 /** A booking or time off as it will look in the phone's calendar. Times are minutes since the epoch, local time. */
 data class EventText(
@@ -54,8 +61,7 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
     val startsLater = link.wholeBlock && block.leave != block.start
     val details = listOfNotNull(
         steps.takeIf { it.size > 2 }?.joinToString("\n") { "${booking.clock(it.at)}  ${it.label}" },
-        listOfNotNull(client?.phone?.takeIf { link.phone }, client?.email?.takeIf { link.email }).filter { it.isNotBlank() }.ifEmpty { null }
-            ?.joinToString("\n", prefix = "${if (link.names) client!!.name else "Client"}: ") { it.trim() },
+        client?.let { waysToReach(it, link) }?.ifEmpty { null },
         booking.runningOrder.labelled("Details", link.notes),
         booking.dressCode.labelled("Dress code", link.notes),
         booking.accessNotes.labelled("Getting the harp in", link.notes),
@@ -74,6 +80,14 @@ fun HarpyData.eventFor(booking: Booking, link: CalendarLink): EventText {
         colour = colourOf(booking.status).toArgb(),
         googleColour = when (booking.status) { BookingStatus.ENQUIRY -> FLAMINGO; BookingStatus.CONFIRMED -> TOMATO; else -> GRAPHITE },
     )
+}
+
+/** "Mia Hart: 0400 000 001" with the rest of hers under it, and then the same for everybody else there is to reach. */
+private fun HarpyData.waysToReach(client: Client, link: CalendarLink): String {
+    fun lines(who: String, phones: String, emails: String): String =
+        listOf(if (link.phone) phones else "", if (link.email) emails else "").filled().joinToString("\n").let { if (it.isEmpty()) "" else "$who: $it" }
+    val others = peopleFor(client.id).map { lines(if (link.names) it.who else "Other contact", it.phone, it.email) }
+    return (listOf(lines(if (link.names) client.name else "Client", phonesOf(client).ownLines(), emailsOf(client).ownLines())) + others).filled().joinToString("\n\n")
 }
 
 /** From the first midnight to the one after the last day. */

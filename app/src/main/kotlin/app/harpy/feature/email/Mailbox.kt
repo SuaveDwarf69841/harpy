@@ -333,7 +333,7 @@ class Mailbox(
         followChanges(link)
         settleUnsure(link)
         // After everything else, so that slow downloads don't hold up the list.
-        val theirs = records().clients().all().flatMap { it.addresses() }.map { it.lowercase() }.toSet()
+        val theirs = clientAddresses()
         db.mail().messages().filter { email -> !email.downloaded && (email.writer in theirs || email.fromAddress in theirs || email.mine && email.recipients.any { it in theirs }) }.take(MOST_TEXTS).forEach { download(link, it) }
     }
 
@@ -367,17 +367,21 @@ class Mailbox(
         return if (before == null) emptyList() else new
     }
 
+    /** Where every client writes from, and everybody else there is to reach about them. */
+    private suspend fun clientAddresses(): Set<String> =
+        records().clients().run { all().flatMap { it.addresses() } + contacts().flatMap { it.email.addresses() } }.map { it.lowercase() }.toSet()
+
     /** Email read, moved or deleted in another app. */
     private suspend fun followChanges(link: MailLink) {
         val mail = db.mail()
-        val theirs = records().clients().all()
+        val theirs = clientAddresses()
         mail.messages().filter { it.uid > 0 && it.folder != MailFolder.ARCHIVE }.groupBy { it.folder }.forEach { (folder, all) ->
             val recent = all.take(MOST_FOLLOWED)
             val there = link.seen(folder, recent)
             listOf(true, false).forEach { seen -> recent.filter { there[it.id] == seen && it.seen != seen }.map { it.id }.ifEmpty { null }?.let { mail.setSeen(it, seen) } }
             val (keep, drop) = recent.filter { it.id !in there }.partition { email ->
                 // Tidied away isn't thrown away: a client's email stays here unless it is in the bin.
-                (email.recipients + email.fromAddress + email.writer).any { address -> theirs.any { it.hasAddress(address) } } && !link.isInBin(email.messageId)
+                (email.recipients + email.fromAddress + email.writer).any { it.lowercase() in theirs } && !link.isInBin(email.messageId)
             }
             keep.forEach { if (mail.find(MailFolder.ARCHIVE, it.messageId) == null) mail.archive(it.id) }
             mail.deleteMessages(drop.map { it.id })

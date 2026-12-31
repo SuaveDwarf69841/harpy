@@ -21,7 +21,7 @@ import java.time.LocalDate
  */
 @Database(
     entities = [
-        Client::class, Booking::class, PackingItem::class, Song::class, SetListItem::class,
+        Client::class, ClientContact::class, Booking::class, PackingItem::class, Song::class, SetListItem::class,
         ServicePackage::class, Invoice::class, InvoiceLine::class, Payment::class,
         Expense::class, Trip::class, KmRate::class, Settings::class,
         Student::class, LessonNote::class, Sheet::class, Branding::class, Contract::class, ContractWording::class,
@@ -60,6 +60,7 @@ abstract class HarpyDb : RoomDatabase() {
     suspend fun load(): HarpyData = withTransaction {
         HarpyData(
             clients = clients().all(),
+            clientContacts = clients().contacts(),
             bookings = bookings().all(),
             packing = packing().all(),
             songs = music().songs(),
@@ -109,7 +110,7 @@ abstract class HarpyDb : RoomDatabase() {
         const val FILE = "harpy.db"
 
         private val TABLES = arrayOf(
-            "clients", "bookings", "packing_items", "songs", "set_list_items", "packages", "invoices",
+            "clients", "client_contacts", "bookings", "packing_items", "songs", "set_list_items", "packages", "invoices",
             "invoice_lines", "payments", "expenses", "trips", "km_rates", "settings",
             "students", "lesson_notes", "sheets", "branding", "contracts", "contract_wordings",
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",

@@ -82,7 +82,7 @@ fun HarpyScope.ClientsScreen() {
             ExtendedFloatingActionButton(onClick = { go(Routes.editClient()) }, icon = { Icon(Icons.Filled.Add, "Add client") }, text = { Text("Add client") })
         },
     ) { padding ->
-        val shown = remember(data.clients, data.students, search) { data.clients.matching(search, data.students) }
+        val shown = remember(data.clients, data.clientContacts, data.students, search) { data.clients.matching(search, data.students, data.clientContacts) }
         val students = remember(data.students, search) { data.students.filter { it.name.contains(search.trim(), ignoreCase = true) } }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (data.clients.isEmpty()) {
@@ -98,7 +98,7 @@ fun HarpyScope.ClientsScreen() {
                 val next = data.nextBookingFor(client.id, today, minuteNow())
                 val owed = data.owedBy(client.id, today)
                 ListRow(
-                    client.name, detail = listOf(client.worksFor, if (next != null) "${next.date.asRelativeDate(today)}, ${next.typeInSentence}" else client.phone.ifBlank { client.email }).filled().joinToString("\n"),
+                    client.name, detail = listOf(client.worksFor, data.foundBy(client, search)?.inOneLine.orEmpty(), if (next != null) "${next.date.asRelativeDate(today)}, ${next.typeInSentence}" else client.phone.ifBlank { client.email }).filled().joinToString("\n"),
                     trailing = if (owed > 0) owed.asMoney() else "", trailingDetail = if (owed > 0) "Owing" else "",
                     trailingDetailColor = MaterialTheme.strings.warning, onClick = { go(Routes.client(client.id)) },
                 )
@@ -120,18 +120,25 @@ fun HarpyScope.ClientScreen(id: Long) {
         val ahead = bookings.upcoming(today)
         val past = (bookings - ahead.toSet()).sortedByDescending { it.timeBlock().start }
         val invoices = data.invoicesOf(id, today)
+        val phones = data.phonesOf(client).ownLines()
+        val emails = data.emailsOf(client).ownLines()
         ScrollBody(padding) {
             ContactButtons(client)
             Panel {
-                if (listOf(client.greetingName, client.phone, client.email, client.address, client.notes).all { it.isBlank() }) {
+                if (listOf(client.greetingName, phones, emails, client.address, client.notes).all { it.isBlank() }) {
                     Text("No contact details yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 LabelledText("Called", client.greetingName)
-                LabelledText("Phone", client.phone)
-                LabelledText("Email", client.email)
+                LabelledText("Phone", phones)
+                LabelledText("Email", emails)
                 LabelledText("Address", client.address)
                 LabelledText("Notes", client.notes)
                 if (client.address.isNotBlank()) ActionButton("Directions", Icons.Outlined.Directions) { context.directionsTo(client.address) }
+            }
+            val people = data.peopleFor(id)
+            if (people.isNotEmpty()) {
+                SectionTitle("Other contacts")
+                people.forEach { PersonPanel(it) }
             }
             if (client.hasBusinessDetails) {
                 SectionTitle("Business details")
@@ -221,6 +228,8 @@ fun HarpyScope.EditClientScreen(id: Long) {
     if (id != 0L && data.client(id) == null) return
     val original by rememberDraft { data.client(id) ?: Client() }
     var draft by rememberDraft { original }
+    val contactsAtFirst by rememberDraft { data.contactsOf(id) }
+    var contacts by rememberDraft { contactsAtFirst }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -231,15 +240,17 @@ fun HarpyScope.EditClientScreen(id: Long) {
         if (draft.name.isBlank() || saving) return
         saving = true
         val edited = catchUp(original, draft, data.client(id)).trimmed()
-        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.client(saved)) else back() }) { clients().save(edited) }
+        val people = caughtUp(contactsAtFirst, contacts, data.contactsOf(id))
+        write(then = { saved: Long -> if (id == 0L) replaceWith(Routes.client(saved)) else back() }) { saveClient(edited, people) }
     }
 
     Screen(
-        if (id == 0L) "New client" else "Edit client", rememberDiscardGuard(draft != original, ::back),
+        if (id == 0L) "New client" else "Edit client", rememberDiscardGuard(draft != original || contacts.filterNot { it.isEmpty } != contactsAtFirst, ::back),
         bottomBar = { SaveBar(if (id == 0L) "Add client" else "Save") { save() } },
     ) { padding ->
         ScrollBody(padding) {
             ClientBasics(draft, { draft = it }, nameError = if (tried && draft.name.isBlank()) "Add a name so you can find them again." else "")
+            ContactFields(draft, contacts) { contacts = it }
             Field(
                 "What to call them", draft.greetingName, { draft = draft.copy(greetingName = it) }, capitals = KeyboardCapitalization.Words,
                 help = if (draft.name.isBlank()) "Used in messages. Leave it empty to use their whole name." else "Messages start with “${greeting(draft)}”",

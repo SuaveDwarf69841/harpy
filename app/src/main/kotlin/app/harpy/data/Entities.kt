@@ -37,6 +37,27 @@ data class Client(
     @ColumnInfo(defaultValue = "") val invoiceAddress: String = "",
 )
 
+/**
+ * Somebody else to reach about a client, or another number or email for the client themselves, which has no [name].
+ * The client's own details stay the main ones: they go on paper, and messages are written to them. See Contacts.kt.
+ */
+@Serializable
+@Entity(
+    tableName = "client_contacts",
+    foreignKeys = [ForeignKey(Client::class, ["id"], ["clientId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("clientId")],
+)
+data class ClientContact(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clientId: Long = 0,
+    val name: String = "",
+    /** Who they are, such as "Groom" or "Planner". Without a [name], what the number or email is, such as "Work". */
+    val role: String = "",
+    val phone: String = "",
+    val email: String = "",
+    val position: Int = 0,
+)
+
 enum class BookingType(val label: String) {
     WEDDING("Wedding"), EVENT("Event"), FUNERAL("Funeral"), LESSON("Lesson"), OTHER("Other")
 }

@@ -10,6 +10,7 @@ import app.harpy.domain.FinancialYear
 import app.harpy.domain.InvoiceSummary
 import app.harpy.domain.asMoney
 import app.harpy.domain.unpaidInvoices
+import app.harpy.feature.clients.peopleFor
 import app.harpy.feature.expenses.categoryOf
 import app.harpy.feature.expenses.suppliers
 import app.harpy.feature.invoices.keptFrom
@@ -140,10 +141,10 @@ fun HarpyData.newLines(read: List<FileLine>, loadedAt: Long): List<BankLine> {
 /** Words in so many businesses' names that they say nothing about whose it is. */
 private val IN_ANY_NAME = setOf("pty", "ltd", "limited", "the", "and")
 
-/** Whether a statement line has the client, their business or the invoice in it. */
+/** Whether a statement line has the client, their business, one of their other contacts or the invoice in it. */
 private fun HarpyData.names(line: BankLine, summary: InvoiceSummary): Boolean {
     val text = line.description.lowercase()
-    val names = client(summary.invoice.clientId)?.run { "$name $businessName" }.orEmpty().lowercase().split(' ').filter { it.length > 2 && it !in IN_ANY_NAME }
+    val names = client(summary.invoice.clientId)?.let { client -> (listOf(client.name, client.businessName) + peopleFor(client.id).map { it.name }).joinToString(" ") }.orEmpty().lowercase().split(' ').filter { it.length > 2 && it !in IN_ANY_NAME }
     // A number from another system can be as short as "14", which is also in dates and amounts.
     return names.any { it in text } || Regex("(?<![\\w/.-])${Regex.escape(summary.invoice.number.lowercase())}(?![\\w/.-])").containsMatchIn(text)
 }

@@ -13,6 +13,8 @@ import app.harpy.domain.asLongDate
 import app.harpy.domain.asMoney
 import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
+import app.harpy.feature.clients.peopleFor
+import app.harpy.feature.clients.searchText
 import app.harpy.feature.invoices.searchText
 import app.harpy.feature.music.searchable
 
@@ -34,14 +36,17 @@ class SearchIndex(data: HarpyData, today: Long) {
         val words = text.searchable()
     }
 
+    /** The other people to reach about a booking, so that a groom's name finds the wedding his bride booked. */
+    private fun HarpyData.othersIn(booking: Booking) = booking.clientId?.let(::peopleFor).orEmpty().joinToString(" ") { it.name }
+
     private fun <T> List<T>.index(text: (T) -> String) = map { Entry(it, text(it)) }
     private fun <T> List<Entry<T>>.with(wanted: List<String>) = filter { entry -> wanted.all { it in entry.words } }.map { it.item }
 
-    private val clients = data.clients.index { "${it.name} ${it.greetingName} ${it.businessName} ${it.phone} ${it.phone.filter(Char::isDigit)} ${it.abn} ${it.abn.filter(Char::isDigit)} ${it.email} ${it.invoiceEmail} ${it.address} ${it.invoiceAddress} ${it.notes}" }
+    private val clients = data.clients.index { client -> "${client.searchText} ${client.address} ${client.invoiceAddress} ${client.notes} ${data.contactsOf(client.id).joinToString(" ") { it.searchText }}" }
     private val students = data.students.index { "${it.name} ${data.client(it.clientId)?.name.orEmpty()} ${it.level}" }
     // What is coming up, soonest first, and then back through the past.
     private val bookings = data.bookings.sortedBy { it.timeBlock().start }.partition { it.date >= today }.let { (ahead, past) -> ahead + past.reversed() }
-        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label}" }
+        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${data.othersIn(it)} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label}" }
     private val invoices = data.invoices.sortedByDescending { it.issueDate }.map { data.summarise(it, today) }.index { "${data.searchText(it)} ${it.invoice.issueDate.asLongDate()}" }
     private val songs = data.songs.index { "${it.title} ${it.composer} ${it.tags} ${it.notes}" }
     private val expenses = data.expenses.sortedByDescending { it.date }

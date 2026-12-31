@@ -43,6 +43,12 @@ import app.harpy.domain.asMoney
 import app.harpy.domain.asShortDate
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
+import app.harpy.feature.clients.emailsOf
+import app.harpy.feature.clients.ownLines
+import app.harpy.feature.clients.peopleFor
+import app.harpy.feature.clients.phonesOf
+import app.harpy.feature.clients.who
+import app.harpy.feature.paper.filled
 import app.harpy.platform.directionsTo
 import app.harpy.ui.HarpyScope
 import app.harpy.ui.LabelledText
@@ -121,7 +127,13 @@ private fun HarpyScope.Who(booking: Booking) = Fact(Icons.Outlined.PersonOutline
     val client = data.client(booking.clientId)
     if (client == null) FactLink("No client yet", "Add one to send a quote or invoice") { go(Routes.editBooking(booking.id)) }
     else {
-        FactLink(client.name, listOf(client.phone, client.email).filter { it.isNotBlank() }.joinToString("\n")) { go(Routes.client(client.id)) }
+        FactLink(client.name, listOf(data.phonesOf(client).ownLines(), data.emailsOf(client).ownLines()).filled().joinToString("\n")) { go(Routes.client(client.id)) }
+        data.peopleFor(client.id).forEach { person ->
+            Column {
+                Text(person.who, style = MaterialTheme.typography.titleSmall)
+                listOf(person.phone, person.email).filled().forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
         ContactButtons(client)
     }
 }

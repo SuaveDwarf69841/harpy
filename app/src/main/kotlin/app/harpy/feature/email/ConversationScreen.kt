@@ -46,6 +46,9 @@ import app.harpy.data.Client
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
+import app.harpy.feature.clients.ClientPicker
+import app.harpy.feature.clients.adding
+import app.harpy.feature.clients.calledAlready
 import app.harpy.feature.invoices.MoreMenu
 import app.harpy.platform.contentUri
 import app.harpy.ui.HarpyScope
@@ -166,20 +169,29 @@ private fun HarpyScope.About(conversation: Conversation, client: Client, state: 
     }
 }
 
-/** Most new work starts as an email from a stranger. */
+/** Most new work starts as an email from a stranger. Some are from somebody new about work the harpist already has, such as the groom or a planner. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HarpyScope.NewPerson(address: String, state: MailState) {
     val name = data.nameAt(address, state.messages).takeIf { it != address }.orEmpty()
-    val same = data.clients.firstOrNull { name.isNotBlank() && it.name.trim().equals(name.trim(), ignoreCase = true) }
+    val same = data.calledAlready(name)
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    fun addAsClient(called: String) = write(then = { id: Long -> go(Routes.editClient(id)) }) { clients().save(Client(name = called.ifEmpty { address.substringBefore('@') }, email = address)) }
+    fun addTo(client: Client) = data.adding(client, name, address).let { (its, contacts) -> write<Long> { clients().save(its, contacts) } }
     Panel {
         Text("${name.ifEmpty { address }} isn't in your clients", style = MaterialTheme.typography.titleSmall)
         if (name.isNotEmpty()) Text(address, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (same != null) Button(onClick = { write<Long> { clients().save(same.copy(email = (same.email.addresses() + address).joinToString(", "))) } }) { Text("Add this address to ${same.name}") }
-            else Button(onClick = { write(then = { id: Long -> go(Routes.editClient(id)) }) { clients().save(Client(name = name.ifEmpty { address.substringBefore('@') }, email = address)) } }) { Text("Add as a client") }
+            if (same != null) Button(onClick = { addTo(same) }) { Text("Add this address to $name") }
+            else {
+                Button(onClick = { addAsClient(name) }) { Text("Add as a client") }
+                if (data.clients.isNotEmpty()) TextButton(onClick = { choosing = true }) { Text("Add to a client you have") }
+            }
         }
     }
+    if (choosing) ClientPicker(
+        data.clients, onPick = { choosing = false; it?.let(::addTo) }, onNew = { choosing = false; addAsClient(it.ifEmpty { name }) }, onDismiss = { choosing = false }, students = data.students,
+    )
 }
 
 @Composable

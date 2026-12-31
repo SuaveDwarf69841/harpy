@@ -29,6 +29,8 @@ import app.harpy.data.BookingStatus
 import app.harpy.domain.asShortDate
 import app.harpy.domain.isActive
 import app.harpy.feature.clients.StudentRow
+import app.harpy.feature.clients.foundBy
+import app.harpy.feature.clients.inOneLine
 import app.harpy.feature.expenses.ExpenseRow
 import app.harpy.feature.invoices.DocumentRow
 import app.harpy.ui.EmptyState
@@ -70,7 +72,7 @@ fun HarpyScope.SearchScreen() {
                     text.trim().length < SearchIndex.LEAST || found == null -> {}
                     found.isEmpty -> item { EmptyState("Nothing found", "Try fewer words, or part of a word.") }
                     else -> {
-                        group("Clients", found.clients, { it.id }) { ListRow(it.name, detail = it.phone.ifBlank { it.email }, onClick = { go(Routes.client(it.id)) }) }
+                        group("Clients", found.clients, { it.id }) { ListRow(it.name, detail = data.foundBy(it, text)?.inOneLine ?: it.phone.ifBlank { it.email }, onClick = { go(Routes.client(it.id)) }) }
                         group("Students", found.students, { it.id }) { StudentRow(it) }
                         group("Bookings", found.bookings, { it.id }) { FoundBooking(it) }
                         group("Quotes and invoices", found.invoices, { it.invoice.id }) { DocumentRow(it) }

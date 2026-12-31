@@ -22,7 +22,20 @@ abstract class ClientDao {
     @Upsert protected abstract suspend fun upsert(client: Client): Long
     suspend fun save(client: Client): Long = upsert(client).let { if (client.id == 0L) it else client.id }
 
-    /** Throws if the client still has bookings or invoices, so check first. */
+    @Query("SELECT * FROM client_contacts ORDER BY position, id") abstract suspend fun contacts(): List<ClientContact>
+    @Upsert protected abstract suspend fun upsertContacts(contacts: List<ClientContact>)
+    @Query("DELETE FROM client_contacts WHERE clientId = :clientId AND id NOT IN (:kept)") protected abstract suspend fun removeOtherContacts(clientId: Long, kept: List<Long>)
+
+    /** Saves the client with their [contacts], which is all of them: any others they had go. */
+    @Transaction
+    open suspend fun save(client: Client, contacts: List<ClientContact>): Long {
+        val id = save(client)
+        removeOtherContacts(id, contacts.map { it.id })
+        upsertContacts(contacts.mapIndexed { i, contact -> contact.copy(clientId = id, position = i) })
+        return id
+    }
+
+    /** Takes their contacts too. Throws if the client still has bookings or invoices, so check first. */
     @Delete abstract suspend fun delete(client: Client)
 }
 

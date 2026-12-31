@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -54,21 +55,56 @@ import app.harpy.ui.ListRow
 import app.harpy.ui.QuickAction
 import app.harpy.ui.QuickActions
 import app.harpy.ui.Routes
+import app.harpy.ui.ScrollColumn
 import app.harpy.ui.strings
 
-/** Call, text and email, for whichever of those details the client has. */
+/** Call, text and email, for whichever of those details the client and their other contacts have. */
 @Composable
 fun HarpyScope.ContactButtons(client: Client) {
     val context = LocalContext.current
     val startEmail = emailStarter()
+    val phones = data.phonesOf(client)
+    val emails = data.emailsOf(client)
+    val call = askWho("Who do you want to call?", phones) { context.dial(it.at) }
+    val text = askWho("Who do you want to text?", phones) { context.textMessage(it.at) }
+    val email = askWho("Who do you want to email?", emails, together = true) { startEmail(it.at) }
     val ways = buildList {
-        if (client.phone.isNotBlank()) {
-            add(QuickAction("Call", Icons.Outlined.Call) { context.dial(client.phone) })
-            add(QuickAction("Text", Icons.AutoMirrored.Outlined.Message) { context.textMessage(client.phone) })
+        if (phones.isNotEmpty()) {
+            add(QuickAction("Call", Icons.Outlined.Call, call))
+            add(QuickAction("Text", Icons.AutoMirrored.Outlined.Message, text))
         }
-        if (client.email.isNotBlank()) add(QuickAction("Email", Icons.Outlined.Email) { startEmail(client) })
+        if (emails.isNotEmpty()) add(QuickAction("Email", Icons.Outlined.Email, email))
     }
     if (ways.isNotEmpty()) QuickActions(ways)
+}
+
+/**
+ * What a button does that calls, texts or emails. It goes ahead when the client has one number or address of
+ * their own, and otherwise asks which, so that nobody rings the groom by mistake. [together] offers all of them at once.
+ */
+@Composable
+fun askWho(question: String, choices: List<Reach>, together: Boolean = false, onPick: (Reach) -> Unit): () -> Unit {
+    var asking by rememberSaveable(question) { mutableStateOf(false) }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text(question) },
+        text = {
+            ScrollColumn {
+                choices.forEach { reach -> WhoRow(reach.who, reach.at.trim()) { asking = false; onPick(reach) } }
+                if (together && choices.size > 1) choices.together().let { all -> WhoRow(all.who, "") { asking = false; onPick(all) } }
+            }
+        },
+        confirmButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+    )
+    return { choices.singleOrNull()?.takeIf { !it.isOther }?.let(onPick) ?: run { asking = true } }
+}
+
+@Composable
+private fun WhoRow(title: String, detail: String, onClick: () -> Unit) = Column(
+    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 4.dp), verticalArrangement = Arrangement.Center,
+) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodyLarge)
 }
 
 /** Starts a quote or an invoice, for a client or one of their bookings. */

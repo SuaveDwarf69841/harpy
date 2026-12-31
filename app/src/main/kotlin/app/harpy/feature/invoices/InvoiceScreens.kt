@@ -244,8 +244,8 @@ fun HarpyScope.InvoiceScreen(id: Long) {
                 0 -> ""
                 1 -> " and its booking as confirmed"
                 else -> " and its $count bookings as confirmed"
-            } +
-                ". You can check the invoice before you send it.",
+            } + ". " + data.payerFor(invoice)?.takeIf { it.id != invoice.clientId }?.let { "The invoice goes to ${it.name.trim()}. " }.orEmpty() +
+                "You can check the invoice before you send it.",
             "Make invoice", { close(); write(then = { new: Long -> go(Routes.invoice(new)) }) { acceptQuote(id, today) } }, close,
         )
         Asking.VOID -> ConfirmDialog(

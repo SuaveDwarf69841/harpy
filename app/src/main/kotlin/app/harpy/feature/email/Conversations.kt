@@ -5,6 +5,7 @@ import app.harpy.data.Client
 import app.harpy.data.ClientContact
 import app.harpy.data.HarpyData
 import app.harpy.feature.clients.Reach
+import app.harpy.feature.clients.allBookingsOf
 import app.harpy.feature.clients.emailsOf
 import app.harpy.feature.clients.madeOutTo
 import app.harpy.feature.paper.filled
@@ -105,7 +106,7 @@ fun Conversation.choice(choices: List<BookingChoice>): BookingChoice? = choices.
 fun HarpyData.bookingFor(conversation: Conversation, own: String, choices: List<BookingChoice>): Booking? {
     conversation.choice(choices)?.let { choice -> if (choice.bookingId == null) return null else booking(choice.bookingId)?.let { return it } }
     val client = clientIn(conversation, own) ?: return null
-    val theirs = bookings.filter { it.clientId == client.id && it.isActive }.sortedBy { it.date }
+    val theirs = allBookingsOf(client.id).filter { it.isActive }.sortedBy { it.date }
     val day = conversation.latest.date.toDay()
     return theirs.firstOrNull { it.date >= day } ?: theirs.lastOrNull()
 }

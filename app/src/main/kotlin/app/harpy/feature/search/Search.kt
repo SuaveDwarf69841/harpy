@@ -37,7 +37,7 @@ class SearchIndex(data: HarpyData, today: Long) {
     }
 
     /** The other people to reach about a booking, so that a groom's name finds the wedding his bride booked. */
-    private fun HarpyData.othersIn(booking: Booking) = booking.clientId?.let(::peopleFor).orEmpty().joinToString(" ") { it.name }
+    private fun HarpyData.othersIn(booking: Booking) = listOfNotNull(booking.clientId, booking.invoiceClientId).flatMap(::peopleFor).joinToString(" ") { it.name }
 
     private fun <T> List<T>.index(text: (T) -> String) = map { Entry(it, text(it)) }
     private fun <T> List<Entry<T>>.with(wanted: List<String>) = filter { entry -> wanted.all { it in entry.words } }.map { it.item }
@@ -46,7 +46,7 @@ class SearchIndex(data: HarpyData, today: Long) {
     private val students = data.students.index { "${it.name} ${data.client(it.clientId)?.name.orEmpty()} ${it.level}" }
     // What is coming up, soonest first, and then back through the past.
     private val bookings = data.bookings.sortedBy { it.timeBlock().start }.partition { it.date >= today }.let { (ahead, past) -> ahead + past.reversed() }
-        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${data.othersIn(it)} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label}" }
+        .index { "${data.titleOf(it)} ${it.typeName} ${data.client(it.clientId)?.name.orEmpty()} ${data.client(it.invoiceClientId)?.name.orEmpty()} ${data.othersIn(it)} ${it.venue} ${it.address} ${it.notes} ${it.date.asLongDate()} ${it.status.label}" }
     private val invoices = data.invoices.sortedByDescending { it.issueDate }.map { data.summarise(it, today) }.index { "${data.searchText(it)} ${it.invoice.issueDate.asLongDate()}" }
     private val songs = data.songs.index { "${it.title} ${it.composer} ${it.tags} ${it.notes}" }
     private val expenses = data.expenses.sortedByDescending { it.date }

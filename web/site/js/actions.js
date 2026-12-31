@@ -4,11 +4,10 @@
  * [data] is how everything was when the change was asked for.
  */
 import { asShortDate, distinct } from './formats.js';
-import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceMadeFrom, isOpen, otherHalf, savedInvoice, savedLines } from './sums/billing.js';
+import { CREDIT_METHOD, creditToMove, documentNumber, invoiceFromQuote, invoiceMadeFrom, otherHalf, savedInvoice, savedLines, stillOn } from './sums/billing.js';
 import { bookingsUnder } from './sums/contracts.js';
 import { keptAs, keptFrom } from './sums/kept-fees.js';
-import { bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
-import { UNSAVED_CLIENT } from './sums/settling.js';
+import { UNSAVED_CLIENT, UNSAVED_PAYER, bookingsFrom, laterInRun, toRemember, trimmedBooking, withSameChange } from './sums/planning.js';
 import { gigKindName, ownWords } from './words.js';
 import { newId } from './crypt.js';
 
@@ -33,18 +32,20 @@ function remember(step, before, after, today) {
   // The first one is kept, because that is still what the client knows after a second change.
   if (told && !step.get('untold_changes', told.bookingId)) step.put('untold_changes', told);
 }
-/** Saves the form, with any new client or student in it, and brings the rest of its run and its paperwork along if asked. */
+/** Saves the form, with any new clients or student in it, and brings the rest of its run and its paperwork along if asked. */
 export function saveBooking(step, data, form, today, { wholeRun = false, follow = null } = {}) {
   follow?.invoices.forEach(i => step.put('invoices', i));
   if (follow) [...follow.dates, ...follow.travel].forEach(f => saveInvoice(step, data, f));
   const clientId = form.newClient ? step.put('clients', trimmedClient(form.newClient)) : form.booking.clientId;
-  follow?.contracts.forEach(c => step.put('contracts', c.clientId === UNSAVED_CLIENT ? { ...c, clientId } : c));
-  follow?.madeOut.forEach(id => step.put('invoices', { id, clientId }));
+  const payerId = form.newPayer ? step.put('clients', trimmedClient(form.newPayer)) : form.booking.invoiceClientId ?? null, saved = id => (id === UNSAVED_CLIENT ? clientId : id === UNSAVED_PAYER ? payerId : id);
+  follow?.contracts.forEach(c => step.put('contracts', { ...c, clientId: saved(c.clientId) }));
+  follow?.madeOut.forEach((to, id) => step.put('invoices', { id, clientId: saved(to.id) }));
   follow?.trips.forEach(t => step.put('trips', t));
   follow?.hours.forEach(h => step.put('home_hours', h));
   const lesson = form.booking.type === 'LESSON';
   const studentId = !lesson ? null : form.newStudent !== null && clientId ? step.put('students', { clientId, name: form.newStudent.trim() }) : form.booking.studentId;
-  const booking = { ...trimmedBooking(form.booking), clientId, studentId };
+  // Never the same one twice, or the invoice would stay with them when somebody else turns out to have booked.
+  const booking = { ...trimmedBooking(form.booking), clientId, invoiceClientId: payerId === clientId ? null : payerId, studentId };
   if (booking.id) {
     const before = data.booking(booking.id), later = wholeRun ? laterInRun(data.bookings, before).map(b => [b, withSameChange(b, before, booking)]) : [];
     for (const [old, now] of [...later, [before, booking]]) { step.put('bookings', now); remember(step, old, now, today); }
@@ -107,9 +108,8 @@ export function acceptQuote(step, data, quote, today) {
   if (made) return made.id;
   step.put('invoices', { ...quote, status: 'ACCEPTED' });
   data.bookingsFor(quote).filter(b => b.status === 'ENQUIRY').forEach(b => step.put('bookings', { ...b, status: 'CONFIRMED' }));
-  // Since the quote went out, some may have been cancelled or put on an invoice of their own.
-  const covered = data.bookingsOn(quote.id), open = covered.filter(b => isOpen(data, b)), on = open.length ? open : covered;
-  return saveDocument(step, data, invoiceFromQuote(data, quote, today, on.length < covered.length ? on : null), on.map(b => b.id));
+  const on = stillOn(data, quote);
+  return saveDocument(step, data, invoiceFromQuote(data, quote, today, on.length < data.bookingsOn(quote.id).length ? on : null), on.map(b => b.id));
 }
 /** Puts what is over on one invoice towards another, as a payment on each. */
 export function useCredit(step, data, from, to, today) {

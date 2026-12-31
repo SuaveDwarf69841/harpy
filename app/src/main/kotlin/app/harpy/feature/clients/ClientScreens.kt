@@ -116,7 +116,7 @@ fun HarpyScope.ClientScreen(id: Long) {
         client.name, ::back,
         actions = { IconButton(onClick = { go(Routes.editClient(id)) }) { Icon(Icons.Outlined.Edit, "Edit client") } },
     ) { padding ->
-        val bookings = data.bookings.filter { it.clientId == id }
+        val bookings = data.allBookingsOf(id)
         val ahead = bookings.upcoming(today)
         val past = (bookings - ahead.toSet()).sortedByDescending { it.timeBlock().start }
         val invoices = data.invoicesOf(id, today)
@@ -152,7 +152,7 @@ fun HarpyScope.ClientScreen(id: Long) {
 
             val students = data.studentsOf(id)
             // Most clients never have lessons, so this only shows for the ones who might.
-            if (students.isNotEmpty() || bookings.isEmpty() || bookings.any { it.type == BookingType.LESSON }) {
+            if (students.isNotEmpty() || bookings.isEmpty() || data.bookingsOf(id).any { it.type == BookingType.LESSON }) {
                 SectionTitle("Students") { TextButton(onClick = { go(Routes.editStudent(clientId = id)) }) { Text("Add student") } }
                 if (students.isEmpty()) Text("Add one to keep notes on their lessons.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 students.forEach { StudentRow(it) }
@@ -160,12 +160,12 @@ fun HarpyScope.ClientScreen(id: Long) {
 
             SectionTitle("Bookings") { TextButton(onClick = { go(Routes.editBooking(clientId = id)) }) { Text("Add booking") } }
             if (bookings.isEmpty()) Text("No bookings yet.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FirstFew(ahead, "Show all ${ahead.size} coming up") { ClientBooking(it) }
+            FirstFew(ahead, "Show all ${ahead.size} coming up") { ClientBooking(it, id) }
             if (past.isNotEmpty()) {
                 // A cancelled one is in here even when its day is still to come.
                 val which = if (past.any { !it.isActive }) "past and cancelled" else "past"
                 if (ahead.isNotEmpty()) SectionTitle("${which.replaceFirstChar(Char::uppercase)} bookings")
-                FirstFew(past, "Show all ${past.size} $which bookings") { ClientBooking(it) }
+                FirstFew(past, "Show all ${past.size} $which bookings") { ClientBooking(it, id) }
             }
 
             EmailSection(client)
@@ -195,9 +195,10 @@ internal fun HarpyScope.StudentRow(student: Student) {
 }
 
 @Composable
-private fun HarpyScope.ClientBooking(booking: Booking) = ListRow(
+private fun HarpyScope.ClientBooking(booking: Booking, clientId: Long) = ListRow(
     // The client's own name is already at the top of the screen.
-    booking.title.ifBlank { listOfNotNull(booking.typeName, data.student(booking.studentId)?.name).joinToString(", ") }, detail = booking.venue,
+    booking.title.ifBlank { listOfNotNull(booking.typeName, data.student(booking.studentId)?.name).joinToString(", ") },
+    detail = listOf(booking.venue, data.otherClient(booking, clientId)).filled().joinToString("\n"),
     trailing = booking.date.asRelativeDate(today),
     trailingDetail = if (booking.status == BookingStatus.CONFIRMED) booking.startMinute.asTime() else booking.status.label,
     trailingDetailColor = if (booking.status == BookingStatus.ENQUIRY) MaterialTheme.strings.warning else Color.Unspecified,

@@ -26,7 +26,17 @@ fun List<Client>.matching(text: String, students: List<Student> = emptyList(), c
 /** Everything of a client's own to find them by, except for their address and notes. Numbers can be typed with or without the spaces. */
 val Client.searchText: String get() = "$name $greetingName $businessName $phone ${phone.filter(Char::isDigit)} $abn ${abn.filter(Char::isDigit)} $email $invoiceEmail"
 
-fun HarpyData.nextBookingFor(clientId: Long, today: Long, minute: Int): Booking? = bookings.filter { it.clientId == clientId }.upcoming(today).notOver(today, minute).firstOrNull()
+/** What a client booked, and what somebody else booked that they get the invoice for. */
+fun HarpyData.allBookingsOf(clientId: Long): List<Booking> = bookingsOf(clientId) + bookingsBilledTo(clientId).filter { it.clientId != clientId }
+
+/** "Booked by Perth Events" or "Invoice goes to Mia Hart", for a booking of [clientId]'s that has another client on it as well. */
+fun HarpyData.otherClient(booking: Booking, clientId: Long): String {
+    val booked = booking.clientId == clientId
+    val other = if (booking.isPaidByAnother) client(if (booked) booking.payerId else booking.clientId)?.name?.trim().orEmpty() else ""
+    return if (other.isEmpty()) "" else if (booked) "Invoice goes to $other" else "Booked by $other"
+}
+
+fun HarpyData.nextBookingFor(clientId: Long, today: Long, minute: Int): Booking? = allBookingsOf(clientId).upcoming(today).notOver(today, minute).firstOrNull()
 
 fun HarpyData.owedBy(clientId: Long, today: Long): Long =
     unpaidInvoices(today).filter { it.invoice.clientId == clientId }.sumOf { it.owingCents }
@@ -43,12 +53,15 @@ fun HarpyData.madeOutToOthers(clientId: Long): List<Invoice> =
 
 /** A client on a booking, invoice or contract can't be deleted, because those records need their name. Nor can one with students. */
 fun HarpyData.canDeleteClient(clientId: Long): Boolean =
-    bookings.none { it.clientId == clientId } && invoices.none { it.clientId == clientId } &&
+    bookings.none { it.clientId == clientId || it.invoiceClientId == clientId } && invoices.none { it.clientId == clientId } &&
         contracts.none { it.clientId == clientId } && studentsOf(clientId).isEmpty()
 
 /** Another client who already has this name, so the same person isn't added twice. */
-fun HarpyData.sameName(client: Client): Client? =
-    clients.firstOrNull { it.id != client.id && client.name.isNotBlank() && it.name.trim().equals(client.name.trim(), ignoreCase = true) }
+fun HarpyData.sameName(client: Client): Client? = clients.firstOrNull { it.id != client.id && it.isCalled(client.name) }
+
+internal fun Client.isCalled(name: String): Boolean = this.name.isSameName(name)
+internal fun ClientContact.isCalled(name: String): Boolean = this.name.isSameName(name)
+private fun String.isSameName(other: String): Boolean = isNotBlank() && trim().equals(other.trim(), ignoreCase = true)
 
 fun Client.trimmed() = copy(
     name = name.trim(), greetingName = greetingName.trim(), phone = phone.trim(), email = email.trim(), address = address.trim(), notes = notes.trim(),

@@ -40,12 +40,13 @@ fun ClientContact.trimmed() = copy(name = name.trim(), role = role.trim(), phone
 fun HarpyData.peopleFor(clientId: Long): List<ClientContact> = contactsOf(clientId).filter { it.isPerson }
 
 /** The contact that a search for [text] found [client] by, or null when it was by something of the client's own. */
-fun HarpyData.foundBy(client: Client, text: String): ClientContact? {
-    val contacts = contactsOf(client.id)
-    if (text.isBlank() || contacts.isEmpty()) return null
+fun HarpyData.foundBy(client: Client, text: String): ClientContact? = contactsOf(client.id).foundBy(client, text)
+
+internal fun List<ClientContact>.foundBy(client: Client, text: String): ClientContact? {
+    if (text.isBlank() || isEmpty()) return null
     val own = client.searchText.searchable()
     val others = text.searchable().split(' ').filter { it.isNotEmpty() && it !in own }
-    return contacts.firstOrNull { contact -> contact.searchText.searchable().let { words -> others.any { it in words } } }
+    return firstOrNull { contact -> contact.searchText.searchable().let { words -> others.any { it in words } } }
 }
 
 /** One number or email to reach somebody [at], and whose it is. [isOther] when it isn't the client's own. */
@@ -90,6 +91,9 @@ fun caughtUp(opened: List<ClientContact>, draft: List<ClientContact>, now: List<
     return (kept + now.filter { it.id !in before }).map { it.trimmed() }.filterNot { it.isEmpty }
 }
 
+/** The ones typed for a new client, once anything left empty is out. */
+fun List<ClientContact>.toAdd(): List<ClientContact> = caughtUp(emptyList(), this, emptyList())
+
 /** Saves a client with all of their [contacts]. Any that were taken off can be put back for a week, like anything deleted. */
 suspend fun HarpyDb.saveClient(client: Client, contacts: List<ClientContact>): Long {
     val gone = clients().contacts().filter { old -> old.clientId == client.id && contacts.none { it.id == old.id } }
@@ -99,17 +103,15 @@ suspend fun HarpyDb.saveClient(client: Client, contacts: List<ClientContact>): L
     return id
 }
 
-private fun String.isCalled(other: String): Boolean = isNotBlank() && trim().equals(other.trim(), ignoreCase = true)
-
 /** The client who goes by [name], or who has a contact that does. */
-fun HarpyData.calledAlready(name: String): Client? = clients.firstOrNull { it.name.isCalled(name) } ?: clientContacts.firstOrNull { it.name.isCalled(name) }?.let { client(it.clientId) }
+fun HarpyData.calledAlready(name: String): Client? = clients.firstOrNull { it.isCalled(name) } ?: clientContacts.firstOrNull { it.isCalled(name) }?.let { client(it.clientId) }
 
 /** A [client] and their contacts once they have the address that somebody called [name] wrote from. It is the client's own if they had none, and otherwise another contact. */
 fun HarpyData.adding(client: Client, name: String, email: String): Pair<Client, List<ClientContact>> {
-    val own = name.isBlank() || name.isCalled(client.name)
+    val own = name.isBlank() || client.isCalled(name)
     val contacts = contactsOf(client.id)
     if (own && client.email.isBlank()) return client.copy(email = email) to contacts
     // Someone whose number is there already only lacks an address.
-    val known = contacts.firstOrNull { it.email.isBlank() && it.name.isCalled(name) }
+    val known = contacts.firstOrNull { it.email.isBlank() && it.isCalled(name) }
     return client to if (known != null) contacts.map { if (it == known) it.copy(email = email) else it } else contacts + ClientContact(name = if (own) "" else name.trim(), email = email)
 }

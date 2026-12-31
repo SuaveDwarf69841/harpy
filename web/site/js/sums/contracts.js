@@ -3,9 +3,9 @@
  * feature/contracts/Contracts.kt on the phone. The clauses are stored as JSON: [{heading, text}].
  */
 import { MONTHS, asLongDate, asMoney, asTime, dayOf, distinct, distinctBy, filled, sorted } from '../formats.js';
-import { greeting } from '../data.js';
+import { contactOf, greeting, payerOf } from '../data.js';
 import { summarise } from './billing.js';
-import { madeOutTo } from './clients.js';
+import { allBookingsOf, madeOutTo } from './clients.js';
 import { blockTime, bookingCount, isActive, startOf, timeBlock } from './planning.js';
 import { STARTING_WORDING } from './starting-wording.js';
 import { asDates, forBooking, kindOfEvent } from './wording.js';
@@ -40,7 +40,9 @@ export function fillIn(data, wording, clientId, booking) {
 const best = (list, better) => list.reduce((top, item) => (top === null || better(item, top) ? item : top), null);
 /** The invoice for the booking, or its quote if there is no invoice yet. Without one of its own, an event goes by the one that covers the most others with it. */
 function priceFor(data, booking, clientId) {
-  const priced = data.invoicesCovering(booking.id).filter(i => i.clientId === clientId && i.status !== 'VOID' && i.status !== 'DECLINED');
+  // Whoever booked can agree to a price that somebody else pays.
+  const both = [contactOf(booking), payerOf(booking)], isTheirs = i => i.clientId === clientId || (both.includes(clientId) && both.includes(i.clientId));
+  const priced = data.invoicesCovering(booking.id).filter(i => isTheirs(i) && i.status !== 'VOID' && i.status !== 'DECLINED');
   const shared = i => data.bookingsOn(i.id).length > 1, newer = (a, b) => (a.kind === b.kind ? a.id > b.id : a.kind === 'INVOICE');
   const own = best(priced.filter(i => !shared(i)), newer);
   if (own || booking.type === 'LESSON') return own;
@@ -49,7 +51,9 @@ function priceFor(data, booking, clientId) {
 }
 /** The bookings that one agreement is for: this one, and any others with the same price that are going ahead. */
 export function agreedWith(data, booking) {
-  const price = booking.clientId === null ? null : priceFor(data, booking, booking.clientId), shared = price ? data.bookingsOn(price.id) : [];
+  const contact = contactOf(booking), price = contact === null ? null : priceFor(data, booking, contact);
+  // Whoever pays can be paying for what other people booked as well.
+  const shared = price ? data.bookingsOn(price.id).filter(b => price.clientId === contact || contactOf(b) === contact) : [];
   return sorted(distinctBy([booking, ...shared.filter(b => isActive(b) && b.type !== 'LESSON')], b => b.id), startOf);
 }
 /** The bookings that a contract covers. Others agreed with its own only count while it gives their dates. */
@@ -72,7 +76,7 @@ export const kindFor = booking => (booking?.type === 'LESSON' ? 'LESSONS' : 'PER
 export function newContract(data, { bookingId = null, clientId = null }, today) {
   const booking = data.booking(bookingId);
   const contract = {
-    clientId: booking?.clientId ?? data.client(clientId)?.id ?? null, bookingId: booking?.id ?? null, kind: kindFor(booking), status: 'DRAFT', date: today, clauses: '',
+    clientId: (booking && contactOf(booking)) ?? data.client(clientId)?.id ?? null, bookingId: booking?.id ?? null, kind: kindFor(booking), status: 'DRAFT', date: today, clauses: '',
     signerName: '', signature: '', signedDate: null, signedMinute: 0, harpistName: '', harpistSignature: '',
   };
   return { ...contract, clauses: draftClauses(data, contract) };
@@ -128,7 +132,7 @@ export function missesDate(data, contract, today) {
 export function cancelledDates(data, contract, today) {
   if (contract.status !== 'DRAFT') return [];
   return [...datesIn(contract)].filter(d => d >= today).sort((a, b) => a - b).filter(day => {
-    const theirs = data.bookings.filter(b => b.clientId === contract.clientId && b.date === day);
+    const theirs = allBookingsOf(data, contract.clientId).filter(b => b.date === day);
     return theirs.length > 0 && !theirs.some(isActive);
   });
 }

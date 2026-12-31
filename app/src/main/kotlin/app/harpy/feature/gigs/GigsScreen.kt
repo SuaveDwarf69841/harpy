@@ -65,7 +65,7 @@ fun HarpyScope.GigsRow() {
 fun HarpyScope.GigPlanRow(booking: Booking) {
     val gig = data.gigOf(booking.id)
     if (gig != null) ListRow("Your gig plan", detail = data.gigProgress(gig.id).text, onClick = { go(Routes.gig(gig.id)) })
-    else if (booking.isActive && booking.date >= today && booking.clientId == null && booking.type in listOf(BookingType.EVENT, BookingType.OTHER)) {
+    else if (booking.isActive && booking.date >= today && booking.payerId == null && booking.type in listOf(BookingType.EVENT, BookingType.OTHER)) {
         ListRow("Are you putting this on yourself?", detail = "Plan it in $GIGS_TITLE, with a to-do list, musicians and tickets", onClick = { go(Routes.editGig(bookingId = booking.id)) })
     }
 }

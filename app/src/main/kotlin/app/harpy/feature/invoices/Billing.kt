@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
+import app.harpy.data.Client
 import app.harpy.data.DocumentKind
 import app.harpy.data.DocumentStatus
 import app.harpy.data.HarpyData
@@ -238,7 +239,7 @@ private fun incomeTypeOf(booking: Booking?): IncomeType = if (booking?.type == B
 /** What this client pays for when an invoice isn't for one booking, such as a month of lessons. */
 fun HarpyData.usualIncome(clientId: Long?): IncomeType {
     if (clientId == null) return IncomeType.EVENTS
-    val theirs = bookings.filter { it.clientId == clientId && it.status != BookingStatus.CANCELLED }
+    val theirs = bookingsBilledTo(clientId).filter { it.status != BookingStatus.CANCELLED }
     val onlyLessons = if (theirs.isEmpty()) studentsOf(clientId).isNotEmpty() else theirs.all { it.type == BookingType.LESSON }
     return if (onlyLessons) IncomeType.LESSONS else IncomeType.EVENTS
 }
@@ -252,17 +253,36 @@ fun HarpyData.withClient(form: InvoiceForm, clientId: Long): InvoiceForm {
     return form.edit { copy(clientId = clientId, incomeType = if (untouched) usualIncome(clientId) else incomeType) }
 }
 
-/** Says so when what is being written, such as an "invoice", goes to someone who didn't book it, because that can also be a slip. */
+/**
+ * Says so when what is being written, such as an "invoice", goes to someone who didn't book it, or an invoice goes to
+ * whoever did though the booking says that somebody else gets it, because either can also be a slip.
+ */
 fun HarpyData.goesToAnother(bookings: List<Booking>, clientId: Long, what: String): String {
     val name = client(clientId)?.name?.trim().orEmpty()
     val bookers = bookings.mapNotNull { bookerOf(it, clientId)?.name?.trim() }.distinct()
-    return if (name.isEmpty() || bookers.isEmpty()) "" else "Booked by ${bookers.asSentence()}. The $what goes to $name."
+    val payers = if (what == "invoice") bookings.filter { it.isPaidByAnother && it.payerId != clientId }.mapNotNull { client(it.payerId)?.name?.trim()?.ifEmpty { null } }.distinct() else emptyList()
+    return when {
+        name.isEmpty() -> ""
+        bookers.isNotEmpty() -> "Booked by ${bookers.asSentence()}. The $what goes to $name."
+        payers.isNotEmpty() -> "On ${if (bookings.size == 1) "this booking" else "these bookings"}, you chose ${payers.asSentence()} to get the invoice."
+        else -> ""
+    }
 }
 
-/** Whose bookings this client has been invoiced for along with others, such as a plan manager who pays for a student's lessons. */
+/** Who else's bookings this client has been invoiced for, such as a plan manager who has paid for a student's lessons before. Bookings that say so themselves are the client's own to pay. */
 internal fun HarpyData.paysFor(clientId: Long): List<Long> = invoices
     .filter { it.clientId == clientId && it.kind == DocumentKind.INVOICE && it.status != DocumentStatus.VOID }
-    .flatMap { bookingsOn(it.id) }.mapNotNull { it.clientId }.distinct() - clientId
+    .flatMap { bookingsOn(it.id) }.mapNotNull { it.payerId }.distinct() - clientId
+
+/** Who it goes to once it is for [bookings]: whoever booked gets a quote, and whoever pays gets an invoice. Anyone chosen already stays, unless a new invoice was going to whoever booked them. */
+internal fun InvoiceForm.clientFor(bookings: List<Booking>): Long {
+    val theirs = bookings.mapNotNull { if (isQuote) it.contactId else it.payerId }.distinct()
+    return when {
+        invoice.clientId == 0L -> theirs.firstOrNull() ?: 0
+        !isQuote && invoice.id == 0L && bookings.all { it.clientId == invoice.clientId } -> theirs.singleOrNull() ?: invoice.clientId
+        else -> invoice.clientId
+    }
+}
 
 private fun HarpyData.travelLineFor(booking: Booking?): LineForm? = travelLineFor(booking?.returnKmTenths ?: 0)
 
@@ -278,7 +298,7 @@ fun HarpyData.newInvoiceForm(quote: Boolean, bookingId: Long?, clientId: Long?, 
     val blank = InvoiceForm(
         Invoice(
             kind = if (quote) DocumentKind.QUOTE else DocumentKind.INVOICE,
-            clientId = booking?.clientId ?: client(clientId)?.id ?: 0,
+            clientId = booking?.let { if (quote) it.contactId else it.payerId } ?: client(clientId)?.id ?: 0,
             issueDate = today,
             dueDate = if (quote) quoteEnds(today, null) else dueDates(today, settings.paymentTermDays, null, false).balance,
             includesGst = settings.gstRegistered,
@@ -336,7 +356,7 @@ fun HarpyData.withBooking(form: InvoiceForm, booking: Booking?): InvoiceForm {
     val linked = form.copy(lines = kept).let { if (fee == null || kept.any { line -> line.kind == LineKind.ITEM }) it else it.add(fee) }.edit {
         copy(
             bookingId = booking?.id,
-            clientId = if (clientId == 0L) booking?.clientId ?: 0 else clientId,
+            clientId = if (booking != null && booking.id != bookingId) form.clientFor(listOf(booking)) else clientId,
             incomeType = if (booking == null) incomeType else incomeTypeOf(booking),
         )
     }
@@ -386,11 +406,20 @@ data class NewDocument(val invoice: Invoice, val lines: List<InvoiceLine>)
  * document. It can be for only [some] of the quote's bookings.
  */
 fun HarpyData.invoiceFromQuote(quote: Invoice, today: Long, some: List<Booking>? = null): NewDocument {
+    fun Invoice.asInvoice() = copy(kind = DocumentKind.INVOICE, quoteId = id, clientId = payerIdFor(quote, some ?: bookingsFor(quote)))
     val form = some?.let { onlyFor(quote, it) } ?: return copyOf(quote.asInvoice(), today, bookingsFor(quote).firstDay())
     return copyOf(form.savedInvoice().asInvoice(), today, some.firstDay()).copy(lines = form.savedLines())
 }
 
-private fun Invoice.asInvoice(): Invoice = copy(kind = DocumentKind.INVOICE, quoteId = id)
+/** Who gets the invoice for a quote: whoever pays for what it's for, when the quote went to whoever booked that. */
+private fun payerIdFor(quote: Invoice, bookings: List<Booking>): Long =
+    if (bookings.any { it.clientId != quote.clientId }) quote.clientId else bookings.mapNotNull { it.payerId }.distinct().singleOrNull() ?: quote.clientId
+
+/** Who the invoice will be made out to once this quote is accepted. */
+fun HarpyData.payerFor(quote: Invoice): Client? = client(payerIdFor(quote, stillOn(quote).ifEmpty { bookingsFor(quote) }))
+
+/** The bookings that an accepted quote is still for. Since it went out, some may have been cancelled or put on an invoice of their own. */
+private fun HarpyData.stillOn(quote: Invoice): List<Booking> = bookingsOn(quote.id).let { covered -> covered.filter { isOpen(it) }.ifEmpty { covered } }
 
 /**
  * An invoice or quote for several bookings, once it is only for [some] of them. A deposit that nobody
@@ -431,10 +460,8 @@ suspend fun HarpyDb.acceptQuote(quoteId: Long, today: Long): Long = withTransact
     now.invoiceMadeFrom(quote)?.let { return@withTransaction it.id }
     invoices().update(quote.copy(status = DocumentStatus.ACCEPTED))
     now.bookingsFor(quote).filter { it.status == BookingStatus.ENQUIRY }.forEach { bookings().save(it.copy(status = BookingStatus.CONFIRMED)) }
-    val covered = now.bookingsOn(quoteId)
-    // Since the quote went out, some may have been cancelled or put on an invoice of their own.
-    val on = covered.filter { now.isOpen(it) }.ifEmpty { covered }
-    val (invoice, lines) = now.invoiceFromQuote(quote, today, some = on.takeIf { it.size < covered.size })
+    val on = now.stillOn(quote)
+    val (invoice, lines) = now.invoiceFromQuote(quote, today, some = on.takeIf { it.size < now.bookingsOn(quoteId).size })
     invoices().save(invoice, lines, on.map { it.id })
 }
 

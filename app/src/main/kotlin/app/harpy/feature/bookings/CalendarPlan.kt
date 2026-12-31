@@ -175,4 +175,4 @@ fun Long.briefTime(): String = Math.floorMod(this, WHOLE_DAY).toInt().asTime().r
 
 /** Who or what it is, without the kind of booking, for where one or two words are all that fits. */
 fun HarpyData.briefTitle(booking: Booking): String =
-    booking.title.ifBlank { student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.clientId)?.name?.ifBlank { null } ?: booking.typeName }
+    booking.title.ifBlank { student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.contactId)?.name?.ifBlank { null } ?: booking.typeName }

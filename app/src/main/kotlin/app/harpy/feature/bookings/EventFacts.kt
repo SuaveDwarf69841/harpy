@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PersonOutline
@@ -44,6 +45,7 @@ import app.harpy.domain.asShortDate
 import app.harpy.feature.clients.ActionButton
 import app.harpy.feature.clients.ContactButtons
 import app.harpy.feature.clients.emailsOf
+import app.harpy.feature.clients.nameAndBusiness
 import app.harpy.feature.clients.ownLines
 import app.harpy.feature.clients.peopleFor
 import app.harpy.feature.clients.phonesOf
@@ -122,19 +124,26 @@ private fun Where(booking: Booking) {
     }
 }
 
+/** Whoever booked, and whoever gets the invoice when that's somebody else. */
 @Composable
-private fun HarpyScope.Who(booking: Booking) = Fact(Icons.Outlined.PersonOutline, "Client") {
+private fun HarpyScope.Who(booking: Booking) {
     val client = data.client(booking.clientId)
-    if (client == null) FactLink("No client yet", "Add one to send a quote or invoice") { go(Routes.editBooking(booking.id)) }
-    else {
-        FactLink(client.name, listOf(data.phonesOf(client).ownLines(), data.emailsOf(client).ownLines()).filled().joinToString("\n")) { go(Routes.client(client.id)) }
-        data.peopleFor(client.id).forEach { person ->
-            Column {
-                Text(person.who, style = MaterialTheme.typography.titleSmall)
-                listOf(person.phone, person.email).filled().forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val payer = if (booking.isPaidByAnother) data.client(booking.payerId) else null
+    Fact(Icons.Outlined.PersonOutline, if (payer == null) "Client" else "Booked by") {
+        if (client != null) {
+            FactLink(client.name, listOf(if (payer == null) "" else "Booked you", data.phonesOf(client).ownLines(), data.emailsOf(client).ownLines()).filled().joinToString("\n")) { go(Routes.client(client.id)) }
+            data.peopleFor(client.id).forEach { person ->
+                Column {
+                    Text(person.who, style = MaterialTheme.typography.titleSmall)
+                    listOf(person.phone, person.email).filled().forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
-        }
-        ContactButtons(client)
+            ContactButtons(client)
+        } else if (payer == null) FactLink("No client yet", "Add one to send a quote or invoice") { go(Routes.editBooking(booking.id)) }
+        else FactLink("Who booked you?", "Nobody chosen yet") { go(Routes.editBooking(booking.id)) }
+    }
+    if (payer != null) Fact(Icons.AutoMirrored.Outlined.ReceiptLong, "Invoice goes to") {
+        FactLink(payer.nameAndBusiness, listOf("Gets the invoice", payer.invoiceEmail.ifBlank { payer.email }).filter { it.isNotBlank() }.joinToString("\n")) { go(Routes.client(payer.id)) }
     }
 }
 

@@ -222,8 +222,8 @@ private fun HarpyScope.SeveralBookings(form: InvoiceForm, onChange: (InvoiceForm
     var choosing by rememberSaveable { mutableStateOf(false) }
     val covered = form.covers.mapNotNull(data::booking)
     // Whoever they pay for as well as their own.
-    val whose = (listOf(invoice.clientId) + covered.mapNotNull { it.clientId } + data.paysFor(invoice.clientId)).distinct()
-    val open = remember(data, whose, invoice.id) { whose.flatMap { if (form.isQuote) data.quotable(it, today) else data.billable(it, today, invoice.id) }.sortedBy { it.timeBlock().start } }
+    val whose = (listOf(invoice.clientId) + covered.mapNotNull { if (form.isQuote) it.contactId else it.payerId } + data.paysFor(invoice.clientId)).distinct()
+    val open = remember(data, whose, invoice.id) { whose.flatMap { if (form.isQuote) data.quotable(it, today) else data.billable(it, today, invoice.id) }.distinct().sortedBy { it.timeBlock().start } }
     val now = remember(data, whose) { if (form.isQuote) emptyList() else whose.flatMap { data.toBillNow(it, today) } }
     if (covered.isEmpty() && open.size < 2 && (form.isQuote || open.none { it.type == BookingType.LESSON })) return
 

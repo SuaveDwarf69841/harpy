@@ -81,6 +81,17 @@ class UndoTest {
         assertNull(load().trips.single { it.id == 50L }.bookingId)
     }
 
+    @Test fun aBookingComesBackWithWhoeverGetsItsInvoice() = runBlocking {
+        val payer = db.clients().save(Client(name = "Ana"))
+        db.bookings().save(load().booking(1)!!.copy(invoiceClientId = payer))
+        thereAndBack("Wedding") { bookings().delete(it.booking(1)!!) }
+        // Nothing holds on to them once the booking has gone.
+        val gone = db.deleting("Booking") { bookings().delete(load().booking(1)!!) }!!
+        db.clients().delete(load().client(payer)!!)
+        db.putBack(gone)
+        assertEquals("somebody still has to pay", 1L, load().booking(1)!!.let { assertNull(it.invoiceClientId); it.payerId })
+    }
+
     @Test fun aLessonComesBackWithoutTheInvoiceItWasOn() = runBlocking {
         val lesson = load().booking(2)!!
         db.invoices().cover(4, listOf(2))

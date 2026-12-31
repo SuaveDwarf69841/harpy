@@ -72,6 +72,27 @@
       "target": { "c": ["clients", { "name": "Tom" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] }
     },
     {
+      "name": "a client deleted there comes back when the invoice for a booking was sent to them here",
+      "base": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "local": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "invoiceClientId": "p", "date": 20000 }] },
+      "incoming": { "p": null },
+      "target": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "invoiceClientId": "p", "date": 20000 }] }
+    },
+    {
+      "name": "a client deleted here comes back when the invoice for a booking was sent to them there",
+      "base": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "local": { "c": ["clients", { "name": "Perth Events" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "incoming": { "b": ["bookings", { "clientId": "c", "invoiceClientId": "p", "date": 20000 }] },
+      "target": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "invoiceClientId": "p", "date": 20000 }] }
+    },
+    {
+      "name": "who booked and who gets the invoice can be chosen on two devices",
+      "base": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "date": 20000 }] },
+      "local": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "date": 20000 }] },
+      "incoming": { "b": ["bookings", { "invoiceClientId": "p", "date": 20000 }] },
+      "target": { "c": ["clients", { "name": "Perth Events" }], "p": ["clients", { "name": "Mia Hart" }], "b": ["bookings", { "clientId": "c", "invoiceClientId": "p", "date": 20000 }] }
+    },
+    {
       "name": "a packing item added to a booking that was deleted there goes with it",
       "base": { "b": ["bookings", { "date": 20000 }] },
       "local": { "b": ["bookings", { "date": 20000 }], "p": ["packing_items", { "bookingId": "b", "label": "Lamp" }] },

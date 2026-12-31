@@ -270,6 +270,21 @@ class HarpyMigrationTest {
         after.packages.single().let { assertEquals(listOf(65_000L, 65_000L, 50_000L), listOf(it.priceCents, it.pedalCents, it.leverCents)) }
     }
 
+    /** Harpy 1.24 and earlier had one client on a booking, who got the invoice as well. */
+    @Test fun version10BookingsAreInvoicedToWhoeverBooked() = runBlocking {
+        oldDatabase(10) {
+            execSQL("INSERT INTO clients (id, name, phone, email, address, notes) VALUES (1, 'Jo Lim', '', '', '', ''), (2, 'Mia Hart', '', '', '', '')")
+            execSQL("INSERT INTO bookings (id, clientId, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) VALUES (1, 1, '', 'WEDDING', 'CONFIRMED', 20500, 900, 1020, 45, 45, '', '', 0, '', '', '', '')")
+        }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load().booking(1)!!
+        db.bookings().save(before.copy(invoiceClientId = 2))
+        val after = db.load().booking(1)!!
+        db.close()
+        assertEquals(Triple(1L, null, 1L), Triple(before.clientId, before.invoiceClientId, before.payerId))
+        assertEquals(1L to 2L, after.clientId to after.payerId)
+    }
+
     /** Harpy 1.24 and earlier had one name, one number and one email for a client. */
     @Test fun version10ClientsHaveNoOtherContacts() = runBlocking {
         oldDatabase(10) { execSQL("INSERT INTO clients VALUES (1, 'Priya', '04', 'p@example.com', '1 Example Street', 'likes Debussy', 'Pri', '', '', '', '')") }

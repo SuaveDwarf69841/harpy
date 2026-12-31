@@ -125,9 +125,9 @@ private fun HarpyScope.ContractRow(contract: Contract) {
 fun HarpyScope.BookingContractRow(booking: Booking) {
     val contract = data.contractFor(booking.id)
     if (contract == null) {
-        val client = data.client(booking.clientId) ?: return
+        val client = data.client(booking.contactId) ?: return
         if (booking.type == BookingType.LESSON || booking.date < today || booking.status == BookingStatus.CANCELLED) return
-        ListRow("Contract", detail = "Write one for ${client.name} to sign", onClick = { go(Routes.editContract(bookingId = booking.id, clientId = booking.clientId)) })
+        ListRow("Contract", detail = "Write one for ${client.name} to sign", onClick = { go(Routes.editContract(bookingId = booking.id, clientId = client.id)) })
     } else {
         ListRow(
             "Contract",

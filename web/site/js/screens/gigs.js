@@ -1,5 +1,6 @@
 /* Gigs the harpist puts on: the list of them, what to do for one and when, the plan for the day, and its form. */
 import { Button, Chips, DateField, DeleteButton, Empty, Field, FirstFew, FormDialog, IconButton, NumberIn, OtherField, Pair, Panel, QuickActions, Quiet, Row, Rows, Screen, SectionTitle, Switch, TimeField, at, cx, html, useDraft, useFilledIn, useHarpy, useState } from '../ui.js';
+import { payerOf } from '../data.js';
 import { asDuration, asFullDate, asRelativeDate, asShortDate, asTime, filled, inSentence } from '../formats.js';
 import { BOOKING_STATUSES, GIG_KINDS, gigKindName, ownWords, pastGigKinds } from '../words.js';
 import { addGig, bookingLabel, nextPlace, reorder } from '../actions.js';
@@ -21,7 +22,7 @@ export function GigsRow() {
 export function GigPlanRow({ booking: b }) {
   const { data, today } = useHarpy(), gig = data.gigOf(b.id);
   if (gig) return html`<${Row} title="Your gig plan" detail=${gigProgress(data, gig.id).text} href=${`#/gig/${gig.id}`} />`;
-  if (!isActive(b) || b.date < today || b.clientId !== null || !['EVENT', 'OTHER'].includes(b.type)) return null;
+  if (!isActive(b) || b.date < today || payerOf(b) !== null || !['EVENT', 'OTHER'].includes(b.type)) return null;
   return html`<${Row} title="Are you putting this on yourself?" detail=${`Plan it in ${GIGS_TITLE}, with a to-do list, musicians and tickets`} href=${`#/gig/new?booking=${b.id}`} />`;
 }
 

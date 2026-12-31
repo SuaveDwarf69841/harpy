@@ -1,14 +1,16 @@
 /* One booking: its times, venue, client and money, the form for it, and its packing list. */
 import { Button, Chips, Choice, Confirm, DateField, Dialog, Empty, Field, FormDialog, IconButton, KmField, Labelled, MoneyField, NumberIn, OtherField, Pair, Panel, Quiet, Row, Rows, Screen, SectionTitle, Suggestions, Switch, TimeField, cx, html, useDraft, useHarpy, useState } from '../ui.js';
 import { DAY, asDuration, asKm, asLongDate, asMoney, asRelativeDate, asShortDate, count, distinct, filled, yearOf } from '../formats.js';
+import { contactOf } from '../data.js';
 import { BOOKING_STATUSES, KINDS, called, choiceOf, pastBookingTypes, typeChoices, typeName } from '../words.js';
 import { formTotal, isUnbilled, stillOwed } from '../sums/billing.js';
 import { packingProgress, usualItems, usualItemsMissing } from '../sums/attention.js';
+import { nameAndBusiness } from '../sums/clients.js';
 import { GIGS_TITLE } from '../sums/gigs.js';
 import { cancelledDates, contractFor, missesDate, signedText } from '../sums/contracts.js';
 import { setListSummary } from '../sums/music.js';
-import { UNSAVED_CLIENT, describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
-import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withSameChange, withStart, withType } from '../sums/planning.js';
+import { describeFollowOn, followOn, takeCancelledOff, toSettle } from '../sums/settling.js';
+import { again, bookingForm, bookingProblem, bookingsFrom, clashesWith, clock, daySteps, daysOff, departure, isActive, laterInRun, newBooking, offOn, pastVenues, runChange, runOf, sameDrive, timeBlock, timeOffName, toTell, withBookingClient, withBookingPayer, withSameChange, withStart, withType, withUnsaved } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { addBookingType, bookingLabel, deleteBookingType, deleteInvoice, nextPlace, renameBookingType, reorder, saveBooking, saveInvoice } from '../actions.js';
 import { Missing } from './missing.js';
@@ -17,7 +19,7 @@ import { ClashText, DayPlan, EventFacts, EventHead } from './event.js';
 import { GigPlanRow } from './gigs.js';
 import { PlaceFields, SaveWhenFound, TravelNote, WAITING_LABEL, usePlaces } from './maps.js';
 import { PaymentDialog } from './payment.js';
-import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, ReadyMessages, TellPanel } from './parts.js';
+import { BillingButtons, ClientBasics, ClientPicker, DELETED_NOTE, InvoiceRow, NEW_CLIENT, PayerBasics, ReadyMessages, TellPanel } from './parts.js';
 import { NoteCard } from './people.js';
 
 /** The first few pieces by name, and how many more there are. */
@@ -78,7 +80,7 @@ function Lesson({ booking }) {
     ${note && html`<${NoteCard} note=${note} />`}${before && html`<${Panel}><${Labelled} label=${`Practice set on ${asShortDate(before.date, today)}`}>${before.practice}<//><//>`}`;
 }
 function ContractRow({ booking }) {
-  const { data, today } = useHarpy(), contract = contractFor(data, booking.id), client = data.client(booking.clientId);
+  const { data, today } = useHarpy(), contract = contractFor(data, booking.id), client = data.client(contactOf(booking));
   if (!contract) {
     if (!client || booking.type === 'LESSON' || booking.date < today || !isActive(booking)) return null;
     return html`<${Row} icon="contract" title="Contract" detail=${`Write one for ${client.name} to sign`} href=${`#/contract/new?booking=${booking.id}`} />`;
@@ -142,11 +144,11 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   }, stored);
   const places = usePlaces(form?.booking, form?.needsDate, change => edit(latest => ({ booking: change(latest.booking) })));
   if (id && !stored) return html`<${Missing} />`;
-  const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, booking) : { count: 0 };
+  const { booking } = form, set = change => edit({ booking: { ...booking, ...change } }), put = next => edit({ booking: next }), problem = bookingProblem(form), lesson = booking.type === 'LESSON', runs = id ? runChange(data.bookings, stored, withUnsaved(form)) : { count: 0 };
   const follow = wholeRun => {
     if (!id) return { size: 0 };
-    const after = form.newClient ? { ...booking, clientId: UNSAVED_CLIENT } : booking;
-    return followOn(data, [[stored, after], ...(wholeRun ? laterInRun(data.bookings, stored).map(b => [b, withSameChange(b, stored, after)]) : [])], today, form.newClient);
+    const after = withUnsaved(form);
+    return followOn(data, [[stored, after], ...(wholeRun ? laterInRun(data.bookings, stored).map(b => [b, withSameChange(b, stored, after)]) : [])], today, form.newClient, form.newPayer);
   };
   const save = (wholeRun = null, match = null) => {
     setTried(true);
@@ -158,16 +160,17 @@ export function EditBooking({ id, date, start, client, student, again: like }) {
   };
   const all = bookingsFrom(form, data.timeOff), clashes = form.needsDate || !isActive(booking) ? [] : distinct(all.flatMap(b => clashesWith(data.bookings, b))), off = form.needsDate || !isActive(booking) ? [] : all.map(b => offOn(data.timeOff, b.date)).filter(Boolean);
   const venues = pastVenues(data.bookings.filter(b => b.id !== id), booking.venue).filter(b => b.venue.trim() !== booking.venue || (!booking.address.trim() && b.address.trim()));
-  const { newClient, newStudent } = form, called = (lesson && newStudent?.trim()) || newClient?.name.trim(), title = called ? `${typeName(booking)}, ${called}` : data.titleOf({ ...booking, title: '', studentId: lesson ? booking.studentId : null });
+  const { newClient, newStudent, newPayer } = form, called = (lesson && newStudent?.trim()) || (newClient ?? (booking.clientId === null ? newPayer : null))?.name.trim(), title = called ? `${typeName(booking)}, ${called}` : data.titleOf({ ...booking, title: '', studentId: lesson ? booking.studentId : null });
   const deleteThese = gone => { setDeleting(false); remove(gone.length === 1 ? `Booking, ${bookingLabel(data, stored, today)}` : `${gone.length} bookings, ${data.titleOf(stored)}`, s => gone.forEach(b => s.remove('bookings', b.id)), 'calendar'); };
   const later = id ? laterInRun(data.bookings, stored) : [], kept = `${data.gigOf(id) ? `Its gig in ${GIGS_TITLE} goes with it, with the to-do list and sound gear. ` : ''}Packing lists and set lists go too. Quotes, invoices, lesson notes and logged trips are kept. If it was called off, you can mark it as cancelled instead. ${DELETED_NOTE}`;
   return html`<${Screen} title=${newDay ? 'Choose another day' : id ? 'Edit booking' : 'New booking'} back=${id ? `booking/${id}` : 'calendar'} save=${{ label: places.waiting ? WAITING_LABEL : id ? 'Save' : form.everyWeeks > 0 ? `Add ${form.times} bookings` : 'Add booking', run: () => save(), problem: tried && (problem || places.saveProblem) }}>
     <${SaveWhenFound} places=${places} save=${() => save()} />
     <${TypeOfBooking} booking=${booking} onChange=${(type, otherType) => edit(({ booking: now }) => ({ booking: { ...(id ? { ...now, type } : places.keepTravel(withType(now, type, data.settings))), otherType } }))} />
-    <${ClientPart} form=${form} edit=${edit} tried=${tried} />
+    <${BookedBy} form=${form} edit=${edit} tried=${tried} />
     ${lesson && (booking.clientId || newClient) && html`<${Choice} label="Student" value=${newStudent !== null ? NEW_STUDENT : booking.studentId} choices=${[[null, 'No student chosen'], ...data.studentsOf(booking.clientId).map(s => [s.id, s.name]), [NEW_STUDENT, 'Add a student']]}
         onChange=${s => edit({ booking: { ...booking, studentId: s === NEW_STUDENT ? null : s }, newStudent: s === NEW_STUDENT ? '' : null })} />
       ${newStudent !== null && html`<${Field} label="Student’s name" capitals="words" value=${newStudent} onChange=${n => edit({ newStudent: n })} help="Use the client’s own name if the lessons are for them" error=${tried && !newStudent.trim() && 'Add the student’s name.'} />`}`}
+    <${InvoiceGoesTo} form=${form} edit=${edit} tried=${tried} />
     <${Field} label="Name for this booking (optional)" value=${booking.title} onChange=${t => set({ title: t })} help=${booking.title.trim() ? '' : `Leave empty to call it “${title}”`} />
     ${id ? html`<${Choice} label="Status" value=${booking.status} choices=${BOOKING_STATUSES} onChange=${status => set({ status })} />` : html`<div class="lines"><b>Is it definite?</b>
       <${Chips} label="Is it definite?" value=${booking.status} choices=${{ ENQUIRY: 'Only an enquiry', CONFIRMED: 'Confirmed' }} onChange=${status => set({ status })} />
@@ -238,13 +241,29 @@ function FollowOnDialog({ change, onAnswer, onClose }) {
   return html`<${Dialog} title=${one ? 'Change this too?' : 'Change these too?'} onClose=${onClose} buttons=${html`<${Button} kind="plain" onClick=${() => onAnswer(false)}>${one ? 'Leave it' : 'Leave them'}<//><${Button} kind="main" onClick=${() => onAnswer(true)}>${one ? 'Change it' : 'Change them'}<//>`}>
     ${describeFollowOn(data, change).map(t => html`<p>${t}</p>`)}<//>`;
 }
-function ClientPart({ form, edit, tried }) {
-  const { data } = useHarpy(), [picking, setPicking] = useState(false), chosen = data.client(form.booking.clientId), { newClient } = form;
-  return html`<${SectionTitle} action=${newClient && html`<${Button} kind="plain" onClick=${() => setPicking(true)}>Choose another<//>`}>Client<//>
-    ${newClient ? html`<${ClientBasics} client=${newClient} onChange=${more => edit({ newClient: { ...newClient, ...more } })} nameError=${tried && !newClient.name.trim() && 'Add a name so you can find them again.'} />`
-      : html`<${Rows}><${Row} icon="people" title=${chosen?.name ?? 'Choose a client'} detail=${chosen ? 'Change' : 'Or add a new one'} onClick=${() => setPicking(true)} /><//>`}
-    ${picking && html`<${ClientPicker} students=${data.students} onClose=${() => setPicking(false)} onPick=${c => { edit(withBookingClient(form, c?.id ?? null, data.students)); setPicking(false); }}
-      onNew=${name => { edit({ ...withBookingClient(form, null, []), newClient: { ...NEW_CLIENT, name } }); setPicking(false); }} />`}`;
+/** Whoever arranged it, and who to talk to about the day. */
+function BookedBy({ form, edit, tried }) {
+  const { data } = useHarpy(), { newClient } = form;
+  return html`<${ClientChoice} title="Booked by" chosen=${data.client(form.booking.clientId)} otherwise="Choose a client" hint="Or add a new one"
+    typing=${newClient && html`<${ClientBasics} client=${newClient} onChange=${more => edit({ newClient: { ...newClient, ...more } })} nameError=${tried && !newClient.name.trim() && 'Add a name so you can find them again.'} />`}
+    picker=${close => html`<${ClientPicker} students=${data.students} onClose=${close} onPick=${c => { edit(withBookingClient(form, c?.id ?? null, data.students)); close(); }}
+      onNew=${name => { edit({ ...withBookingClient(form, null, []), newClient: { ...NEW_CLIENT, name } }); close(); }} />`} />`;
+}
+const SAME_CLIENT = 'The same client';
+/** For when a planner, an agency or a parent books, and somebody else pays. */
+function InvoiceGoesTo({ form, edit, tried }) {
+  const { data } = useHarpy(), { booking, newPayer } = form;
+  return html`<${ClientChoice} title="Invoice goes to" chosen=${booking.invoiceClientId !== booking.clientId && data.client(booking.invoiceClientId)} otherwise=${SAME_CLIENT} hint="Send it to someone else"
+    typing=${newPayer && html`<${PayerBasics} client=${newPayer} booker=${form.newClient} onChange=${more => edit({ newPayer: { ...newPayer, ...more } })} nameError=${tried && !newPayer.name.trim() && 'Add a name so you can find them again.'} />`}
+    picker=${close => html`<${ClientPicker} title="Who gets the invoice?" same=${SAME_CLIENT} onClose=${close} onPick=${c => { edit(withBookingPayer(form, c?.id ?? null)); close(); }}
+      onNew=${name => { edit({ ...withBookingPayer(form, null), newPayer: { ...NEW_CLIENT, name } }); close(); }} />`} />`;
+}
+/** One of a booking's clients: who is [chosen], or else what [otherwise] says. [typing] has the fields for someone new, while there is one. */
+function ClientChoice({ title, chosen, otherwise, hint, typing, picker }) {
+  const [picking, setPicking] = useState(false);
+  return html`<${SectionTitle} action=${typing && html`<${Button} kind="plain" onClick=${() => setPicking(true)}>Choose another<//>`}>${title}<//>
+    ${typing || html`<${Rows}><${Row} icon="people" title=${chosen ? nameAndBusiness(chosen) : otherwise} detail=${chosen ? 'Change' : hint} onClick=${() => setPicking(true)} /><//>`}
+    ${picking && picker(() => setPicking(false))}`;
 }
 function Repeat({ form, edit }) {
   const { data, today } = useHarpy(), [adding, setAdding] = useState(false), skipped = form.needsDate ? [] : daysOff(form, data.timeOff), names = distinct(skipped.map(d => timeOffName(offOn(data.timeOff, d))));

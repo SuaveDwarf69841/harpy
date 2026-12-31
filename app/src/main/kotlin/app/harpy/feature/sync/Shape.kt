@@ -17,8 +17,11 @@ import kotlinx.serialization.json.JsonPrimitive
 /** These belong to one device. */
 internal val NOT_SYNCED = setOf("deleted_records")
 
-/** Columns that point at another record without the database knowing. */
-private val SOFT_LINKS = mapOf("bookings.studentId" to "students", "bookings.packageId" to "packages", "invoices.quoteId" to "invoices", "payments.creditInvoiceId" to "invoices")
+/** Columns that point at another record without the database knowing, and what happens when that goes. */
+private val SOFT_LINKS = mapOf(
+    "bookings.studentId" to Link("students", "SET NULL"), "bookings.invoiceClientId" to Link("clients", "RESTRICT"), "bookings.packageId" to Link("packages", "SET NULL"),
+    "invoices.quoteId" to Link("invoices", "SET NULL"), "payments.creditInvoiceId" to Link("invoices", "SET NULL"),
+)
 
 /** Columns with the name of a file, and the folder it is in. */
 internal val FILE_COLUMNS = mapOf("expenses.receiptFile" to "receipts", "equipment.receiptFile" to "receipts", "sheets.file" to "sheets", "branding.logoFile" to "brand", "demos.file" to "demos")
@@ -69,7 +72,7 @@ internal fun SupportSQLiteDatabase.shape(): Shape {
         val columns = query("PRAGMA table_info(`$table`)").rows()
         val numbered = "AUTOINCREMENT" in made[table].orEmpty()
         val links = query("PRAGMA foreign_key_list(`$table`)").rows().associate { it[3] as String to Link(it[2] as String, it[6] as String) } +
-            SOFT_LINKS.filterKeys { it.substringBefore('.') == table }.map { (name, to) -> name.substringAfter('.') to Link(to, "SET NULL") }
+            SOFT_LINKS.filterKeys { it.substringBefore('.') == table }.mapKeys { (name, _) -> name.substringAfter('.') }
         TableShape(
             key = if (numbered) null else columns.filter { it[5] != 0L }.sortedBy { it[5] as Long }.map { it[1] as String },
             links = links,

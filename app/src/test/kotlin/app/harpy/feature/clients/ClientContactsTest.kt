@@ -1,6 +1,7 @@
 package app.harpy.feature.clients
 
 import android.content.Intent
+import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import app.harpy.feature.music.LiveApp
 import app.harpy.feature.search.SearchIndex
 import app.harpy.feature.undo.putBack
 import app.harpy.insert
+import app.harpy.ui.HarpyTheme
 import app.harpy.ui.Routes
 import app.harpy.ui.openHarpy
 import app.harpy.ui.screenshot
@@ -171,6 +173,32 @@ class ClientContactsTest {
         compose.onNodeWithText("Save").performClick()
         assertEquals(listOf("Work", "Jo Marsh"), live.until { it.contactsOf(1).size == 2 }.contactsOf(1).map { it.title })
         assertEquals("Contact, Sam Lee", live.load().deleted.single().title)
+    }
+
+    @Test fun aNewClientOnABookingCanHaveThemAtOnce() {
+        val live = LiveApp(compose, Routes.editBooking(date = 21_000))
+        compose.onNodeWithText("Choose a client").performScrollTo().performClick()
+        compose.onNodeWithText("Add a new client").performClick()
+        fields("Name").onFirst().performScrollTo().performTextInput("Mia Hart")
+        val another = compose.onNodeWithText("+ Another name, number or email")
+        repeat(2) { another.performScrollTo().performClick() }
+        fields("Name").onLast().performScrollTo().performTextInput("Leo Hart")
+        compose.screenshot("booking-new-client-contacts")
+        compose.onNodeWithText("Add booking").performClick()
+        val saved = live.until { data -> data.clients.any { it.name == "Mia Hart" } }
+        val mia = saved.clients.first { it.name == "Mia Hart" }
+        assertEquals("and the one left empty isn't kept", listOf("Leo Hart"), saved.contactsOf(mia.id).map { it.title })
+        assertEquals(mia.id, saved.bookings.first { it.date == 21_000L }.clientId)
+    }
+
+    @Test fun aClientIsChosenByTheirGroom() {
+        val many = data.copy(clients = data.clients + List(6) { Client(10L + it, "Client $it") })
+        var picked: Client? = null
+        compose.setContent { HarpyTheme { Surface { ClientPickerList(many.clients, onPick = { picked = it }, onNew = {}, students = many.students, contacts = many.clientContacts, orNone = false) } } }
+        compose.onNodeWithText("No client").assertDoesNotExist()
+        fields("Search").onFirst().performTextInput("sam")
+        compose.onNodeWithText("Priya Nair (Sam Lee)").performClick()
+        assertEquals(priya, picked)
     }
 
     @Test fun anEmptyOneIsNoReasonToAsk() {

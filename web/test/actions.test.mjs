@@ -1,15 +1,15 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as actions from '../site/js/actions.js';
-import { Data } from '../site/js/data.js';
+import { Data, contactOf, isPaidByAnother, payerOf } from '../site/js/data.js';
 import { dayOf, sum } from '../site/js/formats.js';
 import { TABLES } from '../site/js/schema.js';
-import { editInvoice, invoiceFormFor, newInvoiceForm, summarise } from '../site/js/sums/billing.js';
-import { emailFor, nameAndBusiness, worksFor } from '../site/js/sums/clients.js';
+import { editInvoice, goesToAnother, invoiceFormFor, newInvoiceForm, payerFor, summarise } from '../site/js/sums/billing.js';
+import { allBookingsOf, canDeleteClient, emailFor, nameAndBusiness, otherClient, worksFor } from '../site/js/sums/clients.js';
 import { newContract } from '../site/js/sums/contracts.js';
-import { again, bookingForm, feeFrom, newBooking } from '../site/js/sums/planning.js';
+import { UNSAVED_CLIENT, again, bookingForm, bookingProblem, feeFrom, newBooking, withBookingClient, withBookingPayer, withUnsaved } from '../site/js/sums/planning.js';
 import { yearChecks } from '../site/js/sums/tax.js';
-import { UNSAVED_CLIENT, describeFollowOn, followOn } from '../site/js/sums/settling.js';
+import { describeFollowOn, followOn } from '../site/js/sums/settling.js';
 import { keptExpense, keptFrom, keptText } from '../site/js/sums/kept-fees.js';
 import { choiceOf, pastBookingTypes, typeChoices } from '../site/js/words.js';
 import { openStore } from './browser.mjs';
@@ -169,7 +169,56 @@ test('open paperwork goes to the new client of its booking', async () => {
   // Whoever has paid towards it keeps it.
   await act(s => s.put('payments', { invoiceId: invoice, date: today, amountCents: 30_000, method: 'Cash', creditInvoiceId: null }));
   const now = data.booking(id);
-  assert.deepEqual(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut, []);
+  assert.equal(followOn(data, [[now, { ...now, clientId: mia }]], today).madeOut.size, 0);
+});
+
+/** A wedding that a planner booked, c3, and somebody else pays for, c1. */
+const planned = () => act(s => actions.saveBooking(s, data, withBookingPayer(bookingForm(newBooking(data.settings, today + 40, 'c3')), 'c1'), today));
+
+test('who booked and who gets the invoice are two clients, and both can be new', async () => {
+  const form = { ...bookingForm(newBooking(data.settings, today + 40, null)), newClient: { name: ' Jo Lim ' }, everyWeeks: 1, times: 2 }, name = id => data.client(id).name;
+  assert.equal(bookingProblem({ ...form, newPayer: { name: ' ' } }), 'Add a name for who the invoice goes to, or choose the same client.');
+  const id = await act(s => actions.saveBooking(s, data, { ...form, newPayer: { name: 'Mia Hart ', businessName: 'Hart Trust' } }, today)), booking = data.booking(id);
+  assert.deepEqual([name(contactOf(booking)), name(payerOf(booking)), isPaidByAnother(booking), data.client(payerOf(booking)).businessName], ['Jo Lim', 'Mia Hart', true, 'Hart Trust']);
+  assert.ok(data.bookings.filter(b => b.seriesId === booking.seriesId).every(b => b.invoiceClientId === booking.invoiceClientId));
+  assert.deepEqual([booking.clientId, booking.invoiceClientId].map(c => otherClient(data, booking, c)), ['Invoice goes to Mia Hart', 'Booked by Jo Lim']);
+  assert.deepEqual([booking.clientId, booking.invoiceClientId].map(c => allBookingsOf(data, c).length), [2, 2]);
+  // Whoever pays turns out to have booked, so there is one client again.
+  await act(s => actions.saveBooking(s, data, withBookingClient(bookingForm(booking), booking.invoiceClientId, []), today, { wholeRun: true }));
+  assert.ok(data.bookings.filter(b => b.seriesId === booking.seriesId).every(b => b.clientId === booking.invoiceClientId && b.invoiceClientId === null));
+});
+
+test('a quote and a contract go to whoever booked, and the invoice to whoever pays', async () => {
+  const id = await planned(), wedding = data.booking(id), form = quote => newInvoiceForm(data, { quote, bookingId: id }, today);
+  assert.deepEqual([form(true).invoice.clientId, form(false).invoice.clientId, newContract(data, { bookingId: id }, today).clientId], ['c3', 'c1', 'c3']);
+  assert.deepEqual([goesToAnother(data, [wedding], 'c1', 'invoice'), goesToAnother(data, [wedding], 'c3', 'invoice')], ['Booked by Harbour View Events. The invoice goes to Priya Nair.', 'On this booking, you chose Priya Nair to get the invoice.']);
+  const quote = await act(s => actions.saveInvoice(s, data, form(true)));
+  assert.equal(payerFor(data, data.invoice(quote)).name, 'Priya Nair');
+  const made = await act(s => actions.acceptQuote(s, data, data.invoice(quote), today));
+  assert.deepEqual([data.invoice(quote).clientId, data.invoice(made).clientId], ['c3', 'c1']);
+});
+
+test('open paperwork follows whichever of the two clients changed', async () => {
+  const id = await planned(), before = data.booking(id), made = [];
+  for (const quote of [true, false]) made.push(await act(s => actions.saveInvoice(s, data, newInvoiceForm(data, { quote, bookingId: id }, today))));
+  const [quote, invoice] = made, names = follow => [...follow.madeOut].map(([i, to]) => [data.invoice(i).number, to.name]);
+  assert.deepEqual(names(followOn(data, [[before, { ...before, invoiceClientId: 'c2' }]], today)), [['INV-0005', 'Tom Whitlam']]);
+  assert.deepEqual(names(followOn(data, [[before, { ...before, clientId: 'c2' }]], today)), [['Q-0002', 'Tom Whitlam']]);
+  const form = { ...bookingForm(before), newClient: { name: 'Bea Lark' }, newPayer: { name: 'Cy Dunn' } }, follow = followOn(data, [[before, withUnsaved(form)]], today, form.newClient, form.newPayer);
+  await act(s => actions.saveBooking(s, data, form, today, { follow }));
+  assert.deepEqual([quote, invoice].map(i => data.client(data.invoice(i).clientId).name), ['Bea Lark', 'Cy Dunn']);
+});
+
+test('a client who gets the invoice for a booking can’t be deleted', async () => {
+  const mia = await act(s => s.put('clients', { name: 'Mia Hart' })), form = bookingForm(data.booking('b1'));
+  assert.equal(canDeleteClient(data, mia), true);
+  await act(s => actions.saveBooking(s, data, withBookingPayer(form, mia), today));
+  assert.equal(canDeleteClient(data, mia), false);
+  await assert.rejects(store.change(s => s.remove('clients', mia)));
+  await act(s => actions.saveBooking(s, data, withBookingPayer(form, 'c1'), today));
+  assert.equal(data.booking('b1').invoiceClientId, null);
+  await act(s => s.remove('clients', mia));
+  assert.equal(data.client(mia), null);
 });
 
 test('a wedding that moves to another venue takes its travel fee with it', async () => {

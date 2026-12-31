@@ -5,6 +5,7 @@ import app.harpy.data.Booking
 import app.harpy.data.BookingStatus
 import app.harpy.data.BookingType
 import app.harpy.data.Client
+import app.harpy.data.ClientContact
 import app.harpy.data.HarpyDb
 import app.harpy.data.Settings
 import app.harpy.data.Student
@@ -14,6 +15,7 @@ import app.harpy.domain.asDuration
 import app.harpy.domain.blockTime
 import app.harpy.domain.timeBlock
 import app.harpy.domain.toDate
+import app.harpy.feature.clients.toAdd
 import app.harpy.feature.clients.trimmed
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -106,14 +108,19 @@ fun Booking.atVenueOf(past: Booking): Booking = copy(
     accessNotes = accessNotes.ifBlank { past.accessNotes },
 )
 
+/** Stand for the clients of a booking who were typed on its form and aren't saved yet: whoever booked, and whoever gets the invoice. */
+const val UNSAVED_CLIENT = -1L
+const val UNSAVED_PAYER = -2L
+
 /**
- * Everything on the booking form. A new client or student is saved together with the booking.
+ * Everything on the booking form. A new client or student is saved together with the booking, and so is
+ * [newPayer], who gets the invoice instead of whoever booked. [newContacts] are the new client's.
  * [needsDate] is true until someone has said which day it is, so that a guess is never saved.
  */
 @Serializable
 data class BookingForm(
     val booking: Booking, val newClient: Client? = null, val newStudent: String? = null, val everyWeeks: Int = 0, val times: Int = 8, val needsDate: Boolean = false,
-    val skipTimeOff: Boolean = true,
+    val skipTimeOff: Boolean = true, val newPayer: Client? = null, val newContacts: List<ClientContact> = emptyList(),
 ) {
     private val isRun: Boolean get() = booking.id == 0L && everyWeeks > 0
 
@@ -132,6 +139,7 @@ data class BookingForm(
     fun problem(): String = when {
         newClient != null && newClient.name.isBlank() -> "Add the new client's name, or choose no client."
         booking.type == BookingType.LESSON && newStudent != null && newStudent.isBlank() -> "Add the student's name, or choose no student."
+        newPayer != null && newPayer.name.isBlank() -> "Add a name for who the invoice goes to, or choose the same client."
         needsDate -> "Choose the date."
         booking.startMinute == booking.endMinute -> "The start and finish times are the same."
         else -> ""
@@ -139,7 +147,15 @@ data class BookingForm(
 
     /** Another client means another student: theirs, when they have only one. */
     fun withClient(id: Long?, students: List<Student>): BookingForm =
-        copy(booking = booking.copy(clientId = id, studentId = students.filter { it.clientId == id }.singleOrNull()?.id), newClient = null, newStudent = null)
+        copy(booking = booking.copy(clientId = id, studentId = students.filter { it.clientId == id }.singleOrNull()?.id), newClient = null, newStudent = null, newContacts = emptyList())
+
+    /** Null, or whoever booked, is for the invoice to go to the same client. */
+    fun withPayer(id: Long?): BookingForm = copy(booking = booking.copy(invoiceClientId = id?.takeIf { it != booking.clientId }), newPayer = null)
+
+    /** The booking with [UNSAVED_CLIENT] and [UNSAVED_PAYER] in place of anyone who isn't saved yet. */
+    fun withUnsaved(): Booking = booking.copy(
+        clientId = if (newClient == null) booking.clientId else UNSAVED_CLIENT, invoiceClientId = if (newPayer == null) booking.invoiceClientId else UNSAVED_PAYER,
+    )
 }
 
 /**
@@ -149,9 +165,11 @@ data class BookingForm(
 suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn: FollowOn = FollowOn()): Long = withTransaction {
     followOn.invoices.forEach { invoices().update(it) }
     (followOn.dates + followOn.travel).forEach { invoices().save(it.savedInvoice(), it.savedLines(), it.covers) }
-    val clientId = form.newClient?.let { clients().save(it.trimmed()) } ?: form.booking.clientId
-    followOn.contracts.forEach { contracts().save(if (it.clientId == UNSAVED_CLIENT) it.copy(clientId = clientId!!) else it) }
-    if (clientId != null) invoices().makeOut(followOn.madeOut, clientId)
+    val clientId = form.newClient?.let { clients().save(it.trimmed(), form.newContacts.toAdd()) } ?: form.booking.clientId
+    val payerId = form.newPayer?.let { clients().save(it.trimmed()) } ?: form.booking.invoiceClientId
+    fun saved(id: Long): Long = when (id) { UNSAVED_CLIENT -> clientId!!; UNSAVED_PAYER -> payerId!!; else -> id }
+    followOn.contracts.forEach { contracts().save(it.copy(clientId = saved(it.clientId))) }
+    followOn.madeOut.entries.groupBy({ saved(it.value.id) }, { it.key }).forEach { (to, ids) -> invoices().makeOut(ids, to) }
     expenses().saveTrips(followOn.trips)
     tax().saveHours(followOn.hours)
     val lesson = form.booking.type == BookingType.LESSON
@@ -160,7 +178,8 @@ suspend fun HarpyDb.save(form: BookingForm, wholeRun: Boolean = false, followOn:
         form.newStudent != null && clientId != null -> students().save(Student(clientId = clientId, name = form.newStudent.trim()))
         else -> form.booking.studentId
     }
-    val booking = form.booking.copy(clientId = clientId, studentId = studentId).trimmed()
+    // Never the same one twice, or the invoice would stay with them when somebody else turns out to have booked.
+    val booking = form.booking.copy(clientId = clientId, invoiceClientId = payerId.takeIf { it != clientId }, studentId = studentId).trimmed()
     if (booking.id != 0L) bookings().all().let { all ->
         val before = all.first { it.id == booking.id }
         val later = if (wholeRun) all.laterInRun(before).map { it to it.withSameChange(before, booking) } else emptyList()

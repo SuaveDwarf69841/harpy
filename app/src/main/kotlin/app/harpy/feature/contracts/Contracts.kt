@@ -20,6 +20,7 @@ import app.harpy.domain.isActive
 import app.harpy.domain.summarise
 import app.harpy.domain.timeBlock
 import app.harpy.feature.clients.addressLines
+import app.harpy.feature.clients.allBookingsOf
 import app.harpy.feature.clients.madeOutTo
 import app.harpy.feature.invoices.asDates
 import app.harpy.feature.invoices.bookingCount
@@ -96,8 +97,10 @@ fun HarpyData.fillIn(wording: List<Clause>, clientId: Long, booking: Booking?): 
  * don't, because their agreement goes on after the ones that are paid for.
  */
 private fun HarpyData.priceFor(booking: Booking, clientId: Long): Invoice? {
+    // Whoever booked can agree to a price that somebody else pays.
+    val both = listOf(booking.contactId, booking.payerId)
     val (shared, own) = invoicesCovering(booking.id)
-        .filter { it.clientId == clientId && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
+        .filter { (it.clientId == clientId || clientId in both && it.clientId in both) && it.status != DocumentStatus.VOID && it.status != DocumentStatus.DECLINED }
         .partition { bookingsOn(it.id).size > 1 }
     val newest = compareBy<Invoice>({ it.kind == DocumentKind.INVOICE }, { it.id })
     return own.maxWithOrNull(newest) ?: shared.takeIf { booking.type != BookingType.LESSON }?.maxWithOrNull(compareBy<Invoice> { bookingsOn(it.id).count { other -> other.isActive } }.then(newest))
@@ -105,7 +108,9 @@ private fun HarpyData.priceFor(booking: Booking, clientId: Long): Invoice? {
 
 /** The bookings that one agreement is for: this one, and any others with the same price that are going ahead. */
 internal fun HarpyData.agreedWith(booking: Booking): List<Booking> {
-    val shared = booking.clientId?.let { priceFor(booking, it) }?.let { bookingsOn(it.id) }.orEmpty()
+    val price = booking.contactId?.let { priceFor(booking, it) }
+    // Whoever pays can be paying for what other people booked as well.
+    val shared = price?.let { bookingsOn(it.id) }.orEmpty().filter { price?.clientId == booking.contactId || it.contactId == booking.contactId }
     return (listOf(booking) + shared.filter { it.isActive && it.type != BookingType.LESSON }).distinctBy { it.id }.sortedBy { it.timeBlock().start }
 }
 
@@ -138,7 +143,7 @@ fun kindFor(booking: Booking?): ContractKind = if (booking?.type == BookingType.
 
 fun HarpyData.newContract(bookingId: Long?, clientId: Long?, today: Long): Contract {
     val booking = booking(bookingId)
-    val client = booking?.clientId ?: client(clientId)?.id ?: 0
+    val client = booking?.contactId ?: client(clientId)?.id ?: 0
     return Contract(clientId = client, bookingId = booking?.id, kind = kindFor(booking), date = today).let { it.copy(clauses = draftClauses(it)) }
 }
 
@@ -193,7 +198,7 @@ fun HarpyData.missesDate(contract: Contract, today: Long): Boolean {
 /** Days still to come that an unsigned contract gives, though everything this client had on them is cancelled. */
 fun HarpyData.cancelledDates(contract: Contract, today: Long): List<Long> = if (contract.status != ContractStatus.DRAFT) emptyList() else {
     datesIn(contract).filter { it >= today }.sorted().filter { day ->
-        val theirs = bookings.filter { it.clientId == contract.clientId && it.date == day }
+        val theirs = allBookingsOf(contract.clientId).filter { it.date == day }
         theirs.isNotEmpty() && theirs.none { it.isActive }
     }
 }

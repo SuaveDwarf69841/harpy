@@ -62,6 +62,7 @@ data class HarpyData(
     private val songsById by lazy { songs.associateBy { it.id } }
     private val studentsById by lazy { students.associateBy { it.id } }
     private val bookingsByClient by lazy { bookings.groupBy { it.clientId } }
+    private val bookingsByPayer by lazy { bookings.groupBy { it.payerId } }
     private val expensesByDay by lazy { expenses.groupBy { it.date } }
     private val invoicesByBooking by lazy { invoices.groupBy { it.bookingId } }
     private val packingByBooking by lazy { packing.groupBy { it.bookingId } }
@@ -89,7 +90,10 @@ data class HarpyData(
     fun song(id: Long?): Song? = songsById[id]
     fun linesOf(invoiceId: Long): List<InvoiceLine> = linesByInvoice[invoiceId].orEmpty()
     fun paymentsOf(invoiceId: Long): List<Payment> = paymentsByInvoice[invoiceId].orEmpty()
+    /** What this client booked, whoever the invoice goes to. */
     fun bookingsOf(clientId: Long): List<Booking> = bookingsByClient[clientId].orEmpty()
+    /** What this client gets the invoice for, whoever booked it. */
+    fun bookingsBilledTo(clientId: Long): List<Booking> = bookingsByPayer[clientId].orEmpty()
     fun expensesOn(day: Long): List<Expense> = expensesByDay[day].orEmpty()
     fun invoicesFor(bookingId: Long): List<Invoice> = invoicesByBooking[bookingId].orEmpty()
     /** Every invoice or quote that charges for this booking, alone or among others. */
@@ -127,5 +131,5 @@ data class HarpyData(
 
     /** The booking's own title, or a sensible stand-in such as "Wedding, Priya Nair" or "Lesson, Isla". */
     fun titleOf(booking: Booking): String =
-        booking.title.ifBlank { listOfNotNull(booking.typeName, student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.clientId)?.name).joinToString(", ") }
+        booking.title.ifBlank { listOfNotNull(booking.typeName, student(booking.studentId)?.name?.ifBlank { null } ?: client(booking.contactId)?.name).joinToString(", ") }
 }

@@ -12,10 +12,11 @@ const { database } = JSON.parse(readFileSync(`${folder}${newest}.json`, 'utf8'))
 // The same lists as in feature/sync/Shape.kt.
 const NOT_SYNCED = ['deleted_records'];
 const SOFT_LINKS = {
-  'bookings.studentId': 'students',
-  'bookings.packageId': 'packages',
-  'invoices.quoteId': 'invoices',
-  'payments.creditInvoiceId': 'invoices',
+  'bookings.studentId': { to: 'students', gone: 'SET NULL' },
+  'bookings.invoiceClientId': { to: 'clients', gone: 'RESTRICT' },
+  'bookings.packageId': { to: 'packages', gone: 'SET NULL' },
+  'invoices.quoteId': { to: 'invoices', gone: 'SET NULL' },
+  'payments.creditInvoiceId': { to: 'invoices', gone: 'SET NULL' },
 };
 
 const value = text => (text === undefined ? undefined : /^'.*'$/.test(text) ? text.slice(1, -1).replaceAll("''", "'") : text === 'NULL' ? null : Number(text));
@@ -25,9 +26,9 @@ for (const e of database.entities) {
   const auto = e.primaryKey.autoGenerate;
   const links = {};
   for (const k of e.foreignKeys ?? []) links[k.columns[0]] = { to: k.table, gone: k.onDelete };
-  for (const [name, to] of Object.entries(SOFT_LINKS)) {
+  for (const [name, link] of Object.entries(SOFT_LINKS)) {
     const [table, column] = name.split('.');
-    if (table === e.tableName) links[column] = { to, gone: 'SET NULL' };
+    if (table === e.tableName) links[column] = link;
   }
   const columns = {};
   for (const f of e.fields) {

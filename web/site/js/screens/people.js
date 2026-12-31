@@ -4,7 +4,7 @@ import { asFullDate, asLongDate, asMoney, asRelativeDate, asShortDate, asTime, f
 import { KINDS, abnProblem, spacedAbn, typeInSentence, typeName } from '../words.js';
 import { greeting } from '../data.js';
 import { creditsFor, invoicesOf, isOwedCredit, lessonsToBill, madeOutToOthers, owedBy, taughtAtOldPrice } from '../sums/billing.js';
-import { hasBusinessDetails, worksFor } from '../sums/clients.js';
+import { allBookingsOf, canDeleteClient, hasBusinessDetails, otherClient, worksFor } from '../sums/clients.js';
 import { isActive, lessonCount, notOver, startOf, upcoming } from '../sums/planning.js';
 import { asDates } from '../sums/wording.js';
 import { deleteStudent, trimmed, trimmedClient } from '../actions.js';
@@ -24,16 +24,16 @@ export function Clients() {
       <${SearchBox} hint=${teaching ? 'Search by name' : 'Search by name, phone or email'} value=${text} onChange=${type} />
       ${teaching ? (students.length ? html`<${Rows}>${students.map(s => html`<${StudentRow} key=${s.id} student=${s} />`)}<//>` : html`<${Empty} title="No match">No student has “${text.trim()}” in their name.<//>`)
         : shown.length ? html`<${Rows}>${shown.map(c => {
-          const next = nextOf(data.bookings.filter(b => b.clientId === c.id), today, minute), owed = owedBy(data, c.id, today);
+          const next = nextOf(allBookingsOf(data, c.id), today, minute), owed = owedBy(data, c.id, today);
           return html`<${Row} key=${c.id} title=${c.name} detail=${filled([worksFor(c), next ? `${asRelativeDate(next.date, today)}, ${typeInSentence(next)}` : c.phone.trim() || c.email]).join('\n')} trailing=${owed > 0 && asMoney(owed)} under=${owed > 0 && 'Owing'} tone="warning" href=${`#/client/${c.id}`} />`;
         })}<//>` : html`<${Empty} title="No match">No client has “${text.trim()}” in their name, phone or email.<//>`}`}<//>`;
 }
 export function Client({ id }) {
   const { data, today } = useHarpy(), client = data.client(id);
   if (!client) return html`<${Missing} />`;
-  const bookings = data.bookings.filter(b => b.clientId === id), ahead = upcoming(bookings, today), coming = new Set(ahead), past = sorted(bookings.filter(b => !coming.has(b)), b => -startOf(b)), invoices = invoicesOf(data, id, today), others = madeOutToOthers(data, id), students = data.studentsOf(id), owed = owedBy(data, id, today);
+  const bookings = allBookingsOf(data, id), ahead = upcoming(bookings, today), coming = new Set(ahead), past = sorted(bookings.filter(b => !coming.has(b)), b => -startOf(b)), invoices = invoicesOf(data, id, today), others = madeOutToOthers(data, id), students = data.studentsOf(id), owed = owedBy(data, id, today);
   // The client's own name is already at the top of the screen.
-  const row = b => html`<${BookingRow} key=${b.id} booking=${b} title=${b.title.trim() || [typeName(b), data.student(b.studentId)?.name].filter(Boolean).join(', ')} />`, which = past.some(b => !isActive(b)) ? 'past and cancelled' : 'past';
+  const row = b => html`<${BookingRow} key=${b.id} booking=${b} title=${b.title.trim() || [typeName(b), data.student(b.studentId)?.name].filter(Boolean).join(', ')} detail=${filled([b.venue, otherClient(data, b, id)]).join('\n')} />`, which = past.some(b => !isActive(b)) ? 'past and cancelled' : 'past';
   return html`<${Screen} title=${client.name} back="clients" wide actions=${html`<${Button} icon="edit" href=${`#/client/${id}/edit`}>Edit<//>`}><div class="columns"><div>
       <${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/booking/new?client=${id}`}>Add booking<//>`}>Bookings<//>
       ${!bookings.length && html`<${Quiet}>No bookings yet.<//>`}
@@ -52,14 +52,17 @@ export function Client({ id }) {
         ${client.address.trim() && html`<div class="buttons-row"><${Button} icon="place" href=${mapOf(client.address)}>Directions<//></div>`}<//>
       ${hasBusinessDetails(client) && html`<${SectionTitle}>Business details<//><${Panel}><${Labelled} label="Business name">${client.businessName}<//><${Labelled} label="ABN">${spacedAbn(client.abn)}<//>
         <${Labelled} label="Email for invoices">${client.invoiceEmail}<//><${Labelled} label="Address for invoices">${client.invoiceAddress}<//><//>`}
-      ${(students.length > 0 || !bookings.length || bookings.some(b => b.type === 'LESSON')) && html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/student/new?client=${id}`}>Add student<//>`}>Students<//>
+      ${(students.length > 0 || !bookings.length || data.bookingsOf(id).some(b => b.type === 'LESSON')) && html`<${SectionTitle} action=${html`<${Button} kind="plain" href=${`#/student/new?client=${id}`}>Add student<//>`}>Students<//>
         ${!students.length && html`<${Quiet}>Add one to keep notes on their lessons.<//>`}<${Rows}>${students.map(s => html`<${StudentRow} key=${s.id} student=${s} />`)}<//>`}
     </div></div><//>`;
 }
-/** Lessons that are ready for an invoice, for a client who has any. */
+/** Lessons that are ready for an invoice, for a client who has any. Somebody else may be the one to charge. */
 export function LessonsToBillRow({ clientId }) {
-  const { data, today } = useHarpy(), found = lessonsToBill(data, today).find(w => w.client.id === clientId);
-  return found ? html`<${Row} icon="student" title=${`${lessonCount(found.lessons.length)} to invoice`} detail=${asDates(found.lessons.map(l => l.date))} href=${`#/invoice/new?client=${clientId}&toBill=1`} />` : null;
+  const { data, today } = useHarpy();
+  return lessonsToBill(data, today).map(({ client: payer, lessons }) => {
+    const theirs = payer.id === clientId ? lessons : lessons.filter(b => b.clientId === clientId);
+    return theirs.length > 0 && html`<${Row} key=${payer.id} icon="student" title=${`${lessonCount(theirs.length)} to invoice${payer.id === clientId ? '' : ` to ${payer.name}`}`} detail=${asDates(theirs.map(l => l.date))} href=${`#/invoice/new?client=${payer.id}&toBill=1`} />`;
+  });
 }
 /** Money they have paid that isn't for anything yet. */
 export function CreditRows({ clientId }) {
@@ -77,7 +80,6 @@ function BusinessFields({ client, onChange }) {
 export function EditClient({ id }) {
   const { data, finish, remove } = useHarpy(), stored = data.client(id), [draft, edit] = useDraft(() => stored ?? NEW_CLIENT, stored), [tried, setTried] = useState(false), [business, setBusiness] = useState(hasBusinessDetails(stored));
   if (id && !stored) return html`<${Missing} />`;
-  const used = id && (data.bookings.some(b => b.clientId === id) || data.invoices.some(i => i.clientId === id) || data.contracts.some(c => c.clientId === id) || data.studentsOf(id).length > 0);
   const save = () => { setTried(true); if (draft.name.trim()) finish(s => s.put('clients', trimmedClient(draft)), id ? null : made => `client/${made}`, `client/${id}`); };
   return html`<${Screen} title=${id ? 'Edit client' : 'New client'} back=${id ? `client/${id}` : 'clients'} save=${{ label: id ? 'Save' : 'Add client', run: save }}>
     <${ClientBasics} client=${draft} onChange=${edit} nameError=${tried && !draft.name.trim() && 'Add a name so you can find them again.'} />
@@ -86,7 +88,7 @@ export function EditClient({ id }) {
     <${Field} label="Notes" lines=${3} value=${draft.notes} onChange=${notes => edit({ notes })} />
     <${SectionTitle} action=${!business && html`<${Button} kind="plain" onClick=${() => setBusiness(true)}>Add business<//>`}>Business details<//>
     ${business ? html`<${BusinessFields} client=${draft} onChange=${edit} />` : html`<${Quiet}>For a venue, agency, school or company. Its name and ABN go on their invoices.<//>`}
-    ${id && (used ? html`<${Quiet}>This client can’t be deleted while they have bookings, invoices, contracts or students.<//>`
+    ${id && (!canDeleteClient(data, id) ? html`<${Quiet}>This client can’t be deleted while they have bookings, invoices, contracts or students.<//>`
       : html`<${DeleteButton} label="Delete client" title=${`Delete ${stored.name}?`} onDelete=${() => remove(`Client, ${stored.name}`, s => s.remove('clients', id), 'clients')}>Their contact details and notes will be removed. ${DELETED_NOTE}<//>`)}<//>`;
 }
 

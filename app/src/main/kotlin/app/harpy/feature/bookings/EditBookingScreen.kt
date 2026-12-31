@@ -145,6 +145,8 @@ fun HarpyScope.EditBookingScreen(id: Long, date: Long?, clientId: Long?, student
                 edit { (if (id == 0L) places.keepTravel(withType(type, data.settings)) else copy(type = type)).copy(otherType = words) }
                 if (type != booking.type) refill++
             }
+            // Nobody requests music for a lesson, but anything already chosen stays visible.
+            if (booking.type != BookingType.LESSON || booking.genres.isNotBlank()) GenreOfMusic(booking) { edit { copy(genres = it) } }
             ClientSection(form, tried) { form = it }
             if (booking.type == BookingType.LESSON) StudentChoice(form, tried) { form = it }
             Field(

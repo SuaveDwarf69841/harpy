@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import app.harpy.domain.byCar
 import app.harpy.feature.bookings.adding
+import app.harpy.feature.bookings.changeOwnGenres
 import app.harpy.feature.bookings.changeOwnTypes
 import app.harpy.feature.clients.addressLines
 import app.harpy.feature.invoices.workFacts
@@ -96,6 +97,7 @@ class HarpyMigrationTest {
     @Test fun version7KeepsEveryColumn() = keepsEveryColumn(version = 7, tables = 32)
     @Test fun version8KeepsEveryColumn() = keepsEveryColumn(version = 8, tables = 40)
     @Test fun version9KeepsEveryColumn() = keepsEveryColumn(version = 9, tables = 40)
+    @Test fun version10KeepsEveryColumn() = keepsEveryColumn(version = 10, tables = 41)
 
     /** Years of records in every table, so that a table the update forgets or rebuilds wrongly is noticed whatever it holds. */
     private fun keepsEveryColumn(version: Int, tables: Int) {
@@ -268,6 +270,20 @@ class HarpyMigrationTest {
         before.booking(1)!!.let { assertEquals(listOf(null, null, null, 65_000L), listOf(it.harp, it.packageId, it.paCents, it.feeCents)) }
         after.booking(1)!!.let { assertEquals(listOf(HarpType.LEVER, 1L, 15_000L), listOf(it.harp, it.packageId, it.paCents)) }
         after.packages.single().let { assertEquals(listOf(65_000L, 65_000L, 50_000L), listOf(it.priceCents, it.pedalCents, it.leverCents)) }
+    }
+
+    /** Harpy 1.24 and earlier didn't say which genres of music a client asked for. */
+    @Test fun version10BookingsHaveNoGenre() = runBlocking {
+        oldDatabase(10) { execSQL("INSERT INTO bookings (id, title, type, status, date, startMinute, endMinute, travelMinutes, setupMinutes, venue, address, returnKmTenths, runningOrder, dressCode, accessNotes, notes) VALUES (1, '', 'WEDDING', 'CONFIRMED', 20500, 900, 1020, 45, 45, '', '', 0, '', '', '', 'Loves Clair de Lune')") }
+        val db = HarpyDb.open(context, OLD)
+        val before = db.load()
+        db.changeOwnGenres { adding("Bossa nova") }
+        db.bookings().save(before.booking(1)!!.copy(genres = "Classical\nBossa nova"))
+        val after = db.load()
+        db.close()
+        assertEquals(emptyList<OwnGenre>() to emptyList<String>(), before.ownGenres to before.booking(1)!!.genreList)
+        assertEquals(listOf(OwnGenre(1, "Bossa nova")), after.ownGenres)
+        assertEquals(before.booking(1)!!.copy(genres = "Classical\nBossa nova"), after.booking(1))
     }
 
     /** Harpy 1.20 and earlier had no fee on a booking. */

@@ -27,7 +27,7 @@ import java.time.LocalDate
         Student::class, LessonNote::class, Sheet::class, Branding::class, Contract::class, ContractWording::class,
         Equipment::class, HarpProfile::class, CareJob::class, CareEntry::class, TaxYearDetails::class,
         OtherIncome::class, HomeHours::class, BankLine::class, DeletedRecord::class, FollowUp::class,
-        InvoiceBooking::class, TimeOff::class, UntoldChange::class, OwnBookingType::class,
+        InvoiceBooking::class, TimeOff::class, UntoldChange::class, OwnBookingType::class, OwnGenre::class,
         Gig::class, GigTask::class, Musician::class, MusicianGear::class, GigMusician::class, GigGear::class, Demo::class, GigCount::class,
     ],
     version = 11,
@@ -92,6 +92,7 @@ abstract class HarpyDb : RoomDatabase() {
             timeOff = bookings().timeOff(),
             untoldChanges = bookings().untoldChanges(),
             ownBookingTypes = bookings().ownTypes(),
+            ownGenres = bookings().ownGenres(),
             gigs = gigs().all(),
             gigTasks = gigs().tasks(),
             musicians = gigs().musicians(),
@@ -114,7 +115,7 @@ abstract class HarpyDb : RoomDatabase() {
             "students", "lesson_notes", "sheets", "branding", "contracts", "contract_wordings",
             "equipment", "harp_profiles", "care_jobs", "care_entries", "tax_years",
             "other_income", "home_hours", "bank_lines", "deleted_records", "follow_ups",
-            "invoice_bookings", "time_off", "untold_changes", "own_booking_types",
+            "invoice_bookings", "time_off", "untold_changes", "own_booking_types", "own_genres",
             "gigs", "gig_tasks", "musicians", "musician_gear", "gig_musicians", "gig_gear", "demos", "gig_counts",
         )
 

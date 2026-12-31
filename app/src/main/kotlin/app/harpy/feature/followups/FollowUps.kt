@@ -8,6 +8,7 @@ import app.harpy.data.DocumentStatus
 import app.harpy.data.FollowUp
 import app.harpy.data.FollowUpKind
 import app.harpy.data.HarpyData
+import app.harpy.data.genreNames
 import app.harpy.domain.asLongDate
 import app.harpy.domain.asRelativeDate
 import app.harpy.domain.asShortDate
@@ -142,6 +143,7 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         "When I'll play" to booking.playingTimes(),
         "Getting the harp in" to booking.accessNotes.trim(),
         "Details" to booking.runningOrder.trim(),
+        "Genre of music" to booking.genreNames,
         "Music" to music.joinToString("\n"),
     ).filter { it.second.isNotEmpty() }.joinToString("\n\n") { (label, text) -> if ('\n' in text) "$label:\n$text" else "$label: $text" }
     val missing = listOfNotNull(
@@ -149,7 +151,7 @@ internal fun HarpyData.detailsText(booking: Booking): String {
         "the best way to bring the harp in, and where I can park".takeIf { booking.accessNotes.isBlank() },
         // Few other events have one worth asking for.
         "the order of the day".takeIf { booking.runningOrder.isBlank() && booking.type == BookingType.WEDDING },
-        "any music you'd like".takeIf { music.isEmpty() },
+        (if (booking.genreNames.isEmpty()) "any music you'd like" else "any pieces you'd especially like").takeIf { music.isEmpty() },
     )
     val ask = when (missing.size) {
         0 -> "Please let me know if anything has changed."

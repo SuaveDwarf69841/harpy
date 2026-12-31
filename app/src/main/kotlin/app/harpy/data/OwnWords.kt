@@ -49,6 +49,25 @@ fun List<TypeChoice>.called(name: String): TypeChoice? = firstOrNull { it.name.l
 fun List<TypeChoice>.choiceOf(booking: Booking): TypeChoice =
     called(booking.otherType)?.takeIf { it.isOwn && booking.type == BookingType.OTHER } ?: TypeChoice(booking.type)
 
+/*
+ * The genres of music that a client can ask for, for the chips under those: the ones that Harpy has,
+ * and then the ones that the harpist added. A booking keeps the names of any that were chosen.
+ */
+
+/** Songs have these as tags too. */
+val GENRES = listOf("Classical", "Celtic", "Folk", "Pop", "Film", "Jazz", "Sacred")
+
+/** On one line, because a booking keeps one to a line, and with a capital like the rest of the list. */
+fun genreName(typed: String): String = typed.trim().replace(Regex("\\s+"), " ").asName()
+
+/** Shows each name once, for the same reason as [typeChoices]. */
+fun List<OwnGenre>.genreChoices(): List<String> = (GENRES + map { genreName(it.name) }).filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+/** What the client asked for. */
+val Booking.genreList: List<String> get() = genres.lines().filter { it.isNotBlank() }
+/** "Classical, Pop" */
+val Booking.genreNames: String get() = genreList.joinToString(", ")
+
 /** Ways to pay that Harpy offers. Anything else is the harpist's own words, kept in the same column. */
 val PAYMENT_METHODS = listOf("Bank transfer", "Cash", "Card")
 const val OTHER_METHOD = "Other"

@@ -173,7 +173,7 @@ private fun HarpyScope.CopyChoices(draft: CalendarLink, calendars: List<PhoneCal
     SwitchRow("Client's phone number", draft.phone, { onChange(draft.copy(phone = it)) })
     SwitchRow("Client's email", draft.email, { onChange(draft.copy(email = it)) })
     SwitchRow("Details and notes", draft.notes, { onChange(draft.copy(notes = it)) }, help = "With the dress code, and getting the harp in")
-    SwitchRow("Set list", draft.music, { onChange(draft.copy(music = it)) })
+    SwitchRow("Set list", draft.music, { onChange(draft.copy(music = it)) }, help = "With the genre of music that the client asked for")
     SwitchRow("Fee", draft.fee, { onChange(draft.copy(fee = it)) }, help = "Anyone who can see this calendar sees it too")
     SwitchRow("Time off", draft.timeOff, { onChange(draft.copy(timeOff = it)) }, help = "Such as school holidays, as whole days. Other calendars won't show you as busy.")
     if (!draft.ownCalendar) Quiet("If this calendar belongs to an online account, these details go there too, and anyone you share it with can see them.")

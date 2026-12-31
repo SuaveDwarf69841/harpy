@@ -4,6 +4,7 @@
  * the phone.
  */
 import { asLongDate, asRelativeDate, asShortDate, asTime, dateOf, filled, groupBy, least, most, plusYears, sorted, upper, weekday } from '../formats.js';
+import { genreNames } from '../words.js';
 import { greeting } from '../data.js';
 import { blockTime, clock, playingTimes, timeBlock, what } from './planning.js';
 import { forBooking, forWhat, isForOthers, kindOfEvent, ownName, whose } from './wording.js';
@@ -68,12 +69,13 @@ export function detailsText(data, b) {
     ['When I\'ll play', playingTimes(b)],
     ['Getting the harp in', b.accessNotes.trim()],
     ['Details', b.runningOrder.trim()],
+    ['Genre of music', genreNames(b)],
     ['Music', music.join('\n')],
   ].filter(([, text]) => text).map(([label, text]) => (text.includes('\n') ? `${label}:\n${text}` : `${label}: ${text}`)).join('\n\n');
   const missing = [
     !place && 'where it is', !b.accessNotes.trim() && 'the best way to bring the harp in, and where I can park',
     // Few other events have one worth asking for.
-    !b.runningOrder.trim() && b.type === 'WEDDING' && 'the order of the day', !music.length && "any music you'd like",
+    !b.runningOrder.trim() && b.type === 'WEDDING' && 'the order of the day', !music.length && (genreNames(b) ? "any pieces you'd especially like" : "any music you'd like"),
   ].filter(Boolean);
   const ask = !missing.length ? 'Please let me know if anything has changed.'
     : missing.length === 1 ? `Could you also tell me ${missing[0]}? And please let me know if anything has changed.`

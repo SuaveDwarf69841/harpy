@@ -112,6 +112,10 @@ class FollowUpsTest {
         assertTrue(event, "Could you also tell me:\n- the best way to bring the harp in, and where I can park\n- any music you'd like\n\n" in event)
         assertTrue("I'm looking forward to playing for you on Monday" in message(bare.copy(type = BookingType.OTHER)))
         assertTrue("Could you also tell me any music you'd like?" in message(bare.copy(accessNotes = "Lift", runningOrder = "3 pm guests")))
+        // Knowing the genre, only the pieces are still to ask about.
+        val asked = bare.copy(accessNotes = "Lift", runningOrder = "3 pm guests", genres = "Classical\nBossa nova")
+        message(asked).let { assertTrue(it, "Details: 3 pm guests\n\nGenre of music: Classical, Bossa nova\n\nCould you also tell me any pieces you'd especially like? And" in it) }
+        message(asked, listOf("Canon in D")).let { assertTrue(it, "Genre of music: Classical, Bossa nova\n\nMusic: Canon in D\n\nPlease let me know if anything has changed." in it) }
     }
 
     @Test fun anAgencyIsNotToldItsTheirWedding() {
